@@ -476,9 +476,11 @@ export function roundedOutline(
 
 /**
  * A soft box in a frame (2026-11-28: the bed's boxes read as blocks): every edge and corner rounded
- * by `r`. Its silhouette (the hull of its rounded corners, projected) in its colour, then its top, a
- * rounded rectangle in the top's shade, with any decoration of the top and of the face toward where
- * it faces. For bedding: pillows, a mattress, a quilt.
+ * by `r`. Its silhouette (the hull of its rounded corners, projected) in its colour; then its top as a
+ * cap on the rounded edge, in two steps (half the top's shade where the edge starts to turn, the full
+ * shade where it is nearly level), so the top turns into the sides and no plate stands proud of the
+ * outline (2026-11-28: "a weird flat layer on top"); then any decoration of the top and of the face
+ * toward where it faces, which keep to the flat part, inset by `r`. For bedding.
  */
 export function softBox(
 	fr: Frame,
@@ -487,45 +489,54 @@ export function softBox(
 	c: Pair,
 	colour: string,
 	r: number,
-	deco: {top?: (S: Painter) => string; front?: (S: Painter) => string} = {}
+	deco: {top?: (S: Painter) => string; front?: (S: Painter) => string; topColour?: string} = {}
 ): string {
-	const q: Array<[number, number, number]> = [];
+	/** The rounded corners' points, projected: the top four only when `fromAngle` is set, from that elevation up. */
+	const corners = (fromAngle?: number): Array<[number, number, number]> => {
+		const q: Array<[number, number, number]> = [];
+		const steps = 6;
 
-	for (const ia of [0, 1]) {
-		for (const ib of [0, 1]) {
-			for (const ic of [0, 1]) {
-				const sa = ia ? 1 : -1;
-				const sb = ib ? 1 : -1;
-				const sc = ic ? 1 : -1;
-				const ca = a[ia] - sa * r;
-				const cb = b[ib] - sb * r;
-				const cc = c[ic] - sc * r;
+		for (const ia of [0, 1]) {
+			for (const ib of [0, 1]) {
+				for (const ic of fromAngle === undefined ? [0, 1] : [1]) {
+					const sa = ia ? 1 : -1;
+					const sb = ib ? 1 : -1;
+					const sc = ic ? 1 : -1;
+					const ca = a[ia] - sa * r;
+					const cb = b[ib] - sb * r;
+					const cc = c[ic] - sc * r;
 
-				for (let u = 0; u <= 3; u++) {
-					for (let v = 0; v <= 3; v++) {
-						const th = (u / 3) * (Math.PI / 2);
-						const ph = (v / 3) * (Math.PI / 2);
-						q.push(
-							project(
-								fr.pt(
-									ca + sa * r * Math.cos(ph) * Math.cos(th),
-									cb + sb * r * Math.cos(ph) * Math.sin(th),
-									cc + sc * r * Math.sin(ph)
+					for (let u = 0; u <= 3; u++) {
+						for (let v = 0; v <= steps; v++) {
+							const ph0 = fromAngle ?? 0;
+							const th = (u / 3) * (Math.PI / 2);
+							const ph = ph0 + (v / steps) * (Math.PI / 2 - ph0);
+							q.push(
+								project(
+									fr.pt(
+										ca + sa * r * Math.cos(ph) * Math.cos(th),
+										cb + sb * r * Math.cos(ph) * Math.sin(th),
+										cc + sc * r * Math.sin(ph)
+									)
 								)
-							)
-						);
+							);
+						}
 					}
 				}
 			}
 		}
-	}
 
+		return q;
+	};
+
+	const topCls = deco.topColour ? `class="ps-yt-c-${deco.topColour}"` : fill(colour, "top");
 	const T = surface((s, t) => fr.pt(s, t, c[1]));
 	const F = surface((s, t) => fr.pt(s, b[1], t));
 	return (
-		`<polygon points="${pts(hull(q))}" class="ps-yt-c-${colour}"/>` +
+		`<polygon points="${pts(hull(corners()))}" class="ps-yt-c-${colour}"/>` +
 		(deco.front?.(F) ?? "") +
-		T.poly(roundedOutline(a[0], b[0], a[1], b[1], r), fill(colour, "top")) +
+		`<polygon points="${pts(hull(corners((20 * Math.PI) / 180)))}" ${topCls} opacity=".5"/>` +
+		`<polygon points="${pts(hull(corners((55 * Math.PI) / 180)))}" ${topCls}/>` +
 		(deco.top?.(T) ?? "")
 	);
 }

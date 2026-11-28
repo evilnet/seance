@@ -26,6 +26,31 @@ import {
 	windowWeather,
 } from "../../../client/js/scenes/ps/room";
 
+/** Whether [x, y] lies in the polygon `o` or within half a pixel of its edge. */
+function inPolygon(o: number[][], [x, y]: number[]): boolean {
+	let inside = false;
+	let near = Infinity;
+
+	for (let k = 0, j = o.length - 1; k < o.length; j = k++) {
+		const [xi, yi] = o[k];
+		const [xj, yj] = o[j];
+
+		if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
+			inside = !inside;
+		}
+
+		const dx = xj - xi;
+		const dy = yj - yi;
+		const t = Math.max(
+			0,
+			Math.min(1, ((x - xi) * dx + (y - yi) * dy) / (dx * dx + dy * dy || 1))
+		);
+		near = Math.min(near, Math.hypot(x - (xi + t * dx), y - (yi + t * dy)));
+	}
+
+	return inside || near <= 0.5;
+}
+
 describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", function () {
 	const markup = roomMarkup();
 
@@ -924,6 +949,69 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 				expect(counts.length, c).to.be.at.least(1);
 				counts.forEach((k) => expect(k, `${c}: a rounded silhouette`).to.be.at.least(16));
 			}
+		});
+
+		it("keeps every top and pattern of the bedding inside its own rounded outline: no plate overhanging it (2026-11-28)", function () {
+			const polys = [...bed.matchAll(/<polygon points="([^"]*)" class="([^"]*)"/g)].map(
+				(m) => ({
+					pts: m[1]
+						.trim()
+						.split(/\s+/)
+						.map((q) => q.split(",").map(Number)),
+					cls: m[2],
+				})
+			);
+			const inOne = (outlines: number[][][], q: number[]) =>
+				outlines.some((o) => inPolygon(o, q));
+			const span = (l: number[][]) =>
+				(Math.max(...l.map((v) => v[0])) - Math.min(...l.map((v) => v[0]))) *
+				(Math.max(...l.map((v) => v[1])) - Math.min(...l.map((v) => v[1])));
+			// Each soft piece's outline; for the throw, the largest gold one (the finials are gold too).
+			const outlinesOf = (c: string) => {
+				const l = polys
+					.filter((p) => p.cls === `ps-yt-c-${c}` && p.pts.length >= 16)
+					.map((p) => p.pts);
+				return c === "gold" ? [...l].sort((p, q) => span(q) - span(p)).slice(0, 1) : l;
+			};
+			const checks: Array<[string, string]> = [
+				["ps-yt-c-pillow ps-yt-f-top", "pillow"],
+				["ps-yt-c-mattress ps-yt-f-top", "mattress"],
+				["ps-yt-c-quiltTop", "blue"],
+				["ps-yt-c-sheet", "sheetSide"],
+				["ps-yt-c-gold ps-yt-f-top", "gold"],
+				["ps-yt-c-rug", "gold"],
+			];
+			for (const [c, of] of checks) {
+				const outlines = outlinesOf(of);
+				// The throw's stripes: the rug-red shapes about the throw (the wall rug over the bed is red too).
+				const box = outlines.flat();
+				const about = (q: number[]) =>
+					q[0] > Math.min(...box.map((v) => v[0])) - 6 &&
+					q[0] < Math.max(...box.map((v) => v[0])) + 6 &&
+					q[1] > Math.min(...box.map((v) => v[1])) - 6 &&
+					q[1] < Math.max(...box.map((v) => v[1])) + 6;
+				const tops = polys.filter(
+					(p) => p.cls === c && (c !== "ps-yt-c-rug" || p.pts.some(about))
+				);
+				expect(tops.length, c).to.be.at.least(1);
+				expect(outlines.length, `${of}'s outline`).to.be.at.least(1);
+				for (const t of tops) {
+					t.pts.forEach((q) =>
+						expect(
+							inOne(outlines, q),
+							`${c}: ${q.join(",")} inside the ${of}`
+						).to.equal(true)
+					);
+				}
+			}
+		});
+
+		it("stands the stove's body on its feet: no skirt round its foot with the hearth showing between (2026-11-28)", function () {
+			const at = markup.indexOf('<g class="ps-yt-p-stove">');
+			const stove = markup.slice(at, markup.indexOf('<g class="ps-yt-p-', at + 10));
+			// The skirt was an ironTop band a little wider than the body, uncapped, under it.
+			const bands = stove.split('class="ps-yt-c-ironTop"').length - 1;
+			expect(bands, "only the top plate's rim").to.equal(1);
 		});
 
 		it("stands the stove's front feet either side of its door, mirror images about the way it faces", function () {

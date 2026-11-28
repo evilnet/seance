@@ -12,6 +12,31 @@ import {
 	wallFrame,
 } from "../../../client/js/scenes/ps/yurt";
 
+/** Whether [x, y] lies in the polygon `o` or within half a pixel of its edge. */
+function inPolygon(o: number[][], [x, y]: number[]): boolean {
+	let inside = false;
+	let near = Infinity;
+
+	for (let k = 0, j = o.length - 1; k < o.length; j = k++) {
+		const [xi, yi] = o[k];
+		const [xj, yj] = o[j];
+
+		if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
+			inside = !inside;
+		}
+
+		const dx = xj - xi;
+		const dy = yj - yi;
+		const t = Math.max(
+			0,
+			Math.min(1, ((x - xi) * dx + (y - yi) * dy) / (dx * dx + dy * dy || 1))
+		);
+		near = Math.min(near, Math.hypot(x - (xi + t * dx), y - (yi + t * dy)));
+	}
+
+	return inside || near <= 0.5;
+}
+
 describe("ps yurt: the room's geometry (yurt.ts, docs/projects/ps-yurt.md §5)", function () {
 	it("projects the mockup's anchors in the design frame", function () {
 		const near = (got: number[], want: number[]) =>
@@ -95,5 +120,20 @@ describe("ps yurt: the room's geometry (yurt.ts, docs/projects/ps-yurt.md §5)",
 		const top = polys.find((p) => p.cls === "ps-yt-c-pillow ps-yt-f-top");
 		expect(top, "the top").to.not.equal(undefined);
 		expect(top!.n, "its rounded corners").to.be.at.least(16);
+		// Its top lies on its rounded edge, inside its outline: no plate overhanging it (the user,
+		// 2026-11-28: "a weird flat layer on top of the rounded bed objects").
+		const pts = (l: string) =>
+			l
+				.trim()
+				.split(/\s+/)
+				.map((q) => q.split(",").map(Number));
+		const all = [...soft.matchAll(/<polygon points="([^"]*)" class="([^"]*)"/g)];
+		const outline = pts(all[0][1]);
+		const inside = (q: number[]) => inPolygon(outline, q);
+		for (const m of all.slice(1)) {
+			pts(m[1]).forEach((q) =>
+				expect(inside(q), `${m[2]}: ${q.join(",")} inside the outline`).to.equal(true)
+			);
+		}
 	});
 });

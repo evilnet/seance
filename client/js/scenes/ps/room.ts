@@ -670,9 +670,8 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 		const MB = (0.02 + QB) / 2;
 		const QR = 0.04;
 		s += softBox(fr, [QA, QF], [0.02, QB], [HEM, QT], "blue", QR, {
+			topColour: "quiltTop",
 			top: (S) =>
-				S.poly(roundedOutline(QA, 0.02, QF, QB, QR), cls("quiltTop")) +
-				S.poly(roundedOutline(QA, 0.02, BED.sheetEnd, QB, QR), cls("sheet")) +
 				S.poly(
 					roundedOutline(PC - 0.42, 0.18, PC + 0.42, QB - 0.16, 0.05),
 					`fill="none" ${cls(undefined, "cream")} stroke-width="${strokeAt(
@@ -692,24 +691,35 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 					.map(([da, db]) => S.circle(PC + da, MB + db, 0.035, cls("gold")))
 					.join(""),
 			front: (S) =>
-				S.poly(roundedOutline(QA, HEM, BED.sheetEnd, QT, QR), cls("sheetSide")) +
 				S.line(
 					[
 						[BED.sheetEnd, HEM + 0.05],
-						[QF, HEM + 0.05],
+						[QF - QR, HEM + 0.05],
 					],
 					`${cls(undefined, "cream")} stroke-width="${strokeAt(S, 0, HEM + 0.05, 0.014)}"`
 				),
 		});
+		// The sheet turned down over the quilt's head end and down its side to the hem: a soft band round
+		// it, barely proud of it (it drew as flat shapes on the quilt's top and side, 2026-11-28).
+		s += softBox(
+			fr,
+			[QA - 0.006, BED.sheetEnd],
+			[0.014, QB + 0.006],
+			[HEM - 0.003, QT + 0.007],
+			"sheetSide",
+			0.03,
+			{topColour: "sheet"}
+		);
 		const TA = BED.throwStart;
 		const TB = FOOT - 0.12;
 		const stripes = (S: Painter, t0: number, t1: number) =>
 			S.rect(TA + 0.06, t0, TA + 0.1, t1, cls("rug")) +
 			S.rect(TB - 0.1, t0, TB - 0.06, t1, cls("rug"));
-		s += softBox(fr, [TA, TB], [0, QB + 0.02], [HEM + 0.04, QT + 0.02], "gold", 0.015, {
-			top: (S) => stripes(S, 0, QB + 0.02),
+		const TR = 0.015;
+		s += softBox(fr, [TA, TB], [0, QB + 0.02], [HEM + 0.04, QT + 0.02], "gold", TR, {
+			top: (S) => stripes(S, TR, QB + 0.02 - TR),
 			front(S) {
-				let fringe = stripes(S, HEM + 0.04, QT + 0.02);
+				let fringe = stripes(S, HEM + 0.04 + TR, QT + 0.02 - TR);
 
 				for (let a = TA + 0.02; a < TB; a += 0.035) {
 					fringe += S.line(
@@ -1606,8 +1616,9 @@ export function roomMarkup(): string {
 		STOVE_FEET.map(([fx, fz]) =>
 			abox([fx - 0.03, fx + 0.03], [0, 0.16], [fz - 0.03, fz + 0.03], "ironD")
 		).join("") +
-		cylinderSide(STOVE.x, STOVE.z, STOVE.r + 0.02, 0.14, 0.18, cls("ironTop")) +
-		cylinderSide(STOVE.x, STOVE.z, STOVE.r, 0.18, 0.72, 'fill="url(#ps-yt-iron)"') +
+		// The body stands on its feet (2026-11-28: a skirt a little wider than it, uncapped, showed the
+		// hearth between them and read as a loose ring).
+		cylinderSide(STOVE.x, STOVE.z, STOVE.r, 0.15, 0.72, 'fill="url(#ps-yt-iron)"') +
 		cylinderSide(STOVE.x, STOVE.z, STOVE.r + 0.008, 0.22, 0.25, 'fill="url(#ps-yt-brass)"') +
 		cylinderSide(STOVE.x, STOVE.z, STOVE.r + 0.008, 0.64, 0.67, 'fill="url(#ps-yt-brass)"') +
 		Dr.arched(
