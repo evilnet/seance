@@ -12,7 +12,8 @@ import {
 import {
 	BASKET,
 	BED,
-	BENCH,
+	STEREO,
+	BAR,
 	CHAIR_PARTS,
 	CHAIRS,
 	CURTAIN_ROD,
@@ -651,7 +652,7 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 		});
 	});
 
-	describe("the dining set at the centre, solid; a bench where it stood (the user, 2026-11-27)", function () {
+	describe("the dining set at the centre, solid (the user, 2026-11-27)", function () {
 		const onRug = (x: number, z: number, reach: number) =>
 			Math.hypot(x, z - 0.1) + reach <= 2.5;
 
@@ -685,16 +686,116 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			expect(of("rail").length).to.be.at.least(1);
 		});
 
-		it("gives the table no blue band, and the room a bench wholly on the rug where the table stood", function () {
+		it("gives the table no blue band", function () {
 			const at = markup.indexOf('<g class="ps-yt-p-table">');
 			const end = markup.indexOf('<g class="ps-yt-p-', at + 10);
 			// No band round the pedestal (a cylinder in the blue class); the blue teapot is a sprite, not a polygon.
 			expect(markup.slice(at, end)).to.not.match(
 				/<polygon points="[^"]*" class="ps-yt-c-blue"/
 			);
-			expect(ROOM_PIECES).to.include("ps-yt-p-bench");
-			expect(markup).to.include('<g class="ps-yt-p-bench">');
-			expect(onRug(BENCH.x, BENCH.z, BENCH.length / 2 + 0.05)).to.equal(true);
+		});
+	});
+
+	describe('a kitchenette and a wet bar (the user, 2026-11-28: either a tiny kitchen or a wet bar, "I rather like the idea of both")', function () {
+		const kitchen = (() => {
+			const at = markup.indexOf('<g class="ps-yt-p-kitchen">');
+			return markup.slice(at, markup.indexOf('<g class="ps-yt-p-', at + 10));
+		})();
+
+		it("keeps the bar and the sink where a 1440-wide window shows them: along the wall short of a = 0.2", function () {
+			expect(BAR.bottles.length, "bottles").to.be.at.least(4);
+			expect(BAR.hanging.length, "glasses hanging").to.be.at.least(3);
+			expect(BAR.tumblers.length, "tumblers").to.be.at.least(2);
+			[
+				...BAR.bottles,
+				...BAR.hanging,
+				...BAR.tumblers,
+				BAR.shaker[0],
+				BAR.basin[0],
+				BAR.tap[0],
+			].forEach((a) => expect(a).to.be.below(0.2));
+			// The tap stands behind the basin, toward the wall.
+			expect(BAR.tap[0]).to.be.closeTo(BAR.basin[0], 0.02);
+			expect(BAR.tap[1]).to.be.below(BAR.basin[1] - 0.14);
+		});
+
+		it("draws the bar: bottles, glasses hanging and on the shelf, a wine cooler's glass door with bottles lying in it", function () {
+			expect(kitchen.split('class="ps-yt-c-mirror"').length - 1, "glass").to.be.at.least(
+				BAR.hanging.length + BAR.tumblers.length
+			);
+			expect(kitchen).to.match(/<polygon points="[^"]*" class="ps-yt-c-monitor"/);
+			const ends = ["green", "thermos", "jarAmber"]
+				.map(
+					(c) =>
+						[
+							...kitchen.matchAll(
+								new RegExp(`<polygon points="([^"]*)" class="ps-yt-c-${c}"`, "g")
+							),
+						].filter((m) => m[1].trim().split(/\s+/).length >= 12).length
+				)
+				.reduce((p, q) => p + q, 0);
+			expect(ends, "bottle ends in the cooler").to.be.at.least(8);
+		});
+
+		it("gives the sink its tap", function () {
+			expect(kitchen).to.include('class="ps-yt-s-tin"');
+		});
+	});
+
+	describe('a stereo where the bench stood (the user, 2026-11-28: "replace it with a cool stereo system")', function () {
+		const stereo = (() => {
+			const at = markup.indexOf('<g class="ps-yt-p-stereo">');
+			return at < 0 ? "" : markup.slice(at, markup.indexOf('<g class="ps-yt-p-', at + 10));
+		})();
+
+		it("stands it wholly on the rug in the bench's place, and the bench gone", function () {
+			expect(ROOM_PIECES).to.include("ps-yt-p-stereo");
+			expect(ROOM_PIECES).to.not.include("ps-yt-p-bench");
+			expect(markup).to.not.include("ps-yt-p-bench");
+			expect(stereo).to.not.equal("");
+			expect(
+				Math.hypot(STEREO.x + 1.45, STEREO.z + 0.35),
+				"about where the bench stood"
+			).to.be.below(0.5);
+			expect(Math.hypot(STEREO.x, STEREO.z - 0.1) + STEREO.length / 2 + 0.05).to.be.at.most(
+				2.5
+			);
+		});
+
+		it("turns its face toward the eye, within 45°, so its speakers, meters and records show", function () {
+			const eye = ROOM_GEOMETRY.eye;
+			const toEye = Math.atan2(eye[2] - STEREO.z, eye[0] - STEREO.x);
+			let d = Math.atan2(STEREO.nz, STEREO.nx) - toEye;
+
+			while (d > Math.PI) {
+				d -= 2 * Math.PI;
+			}
+
+			while (d < -Math.PI) {
+				d += 2 * Math.PI;
+			}
+
+			expect(Math.abs(d)).to.be.below(Math.PI / 4);
+		});
+
+		it("is a stereo: two speakers with a cone and a tweeter each, a record on a turntable, a receiver's two meters, records on its shelves", function () {
+			const discs = (c: string) =>
+				[
+					...stereo.matchAll(
+						new RegExp(`<polygon points="([^"]*)" class="ps-yt-c-${c}"`, "g")
+					),
+				].filter((m) => m[1].trim().split(/\s+/).length >= 12).length;
+			expect(discs("ironMid"), "two cones and two tweeters").to.be.at.least(4);
+			expect(discs("monitor"), "the record").to.be.at.least(1);
+			expect(
+				stereo.split('class="ps-yt-c-jarAmber"').length - 1,
+				"the meters"
+			).to.be.at.least(2);
+			// The sleeves' spines in their many colours.
+			const spines = ["rug", "cream", "blue", "gold", "green"].filter((c) =>
+				stereo.includes(`class="ps-yt-c-${c}"`)
+			);
+			expect(spines.length).to.be.at.least(4);
 		});
 	});
 
@@ -769,14 +870,14 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			const at = markup.indexOf('<g class="ps-yt-shadows"');
 			expect(at).to.be.above(markup.indexOf('<g class="ps-yt-p-rug">'));
 			const first = Math.min(
-				...["stove", "table", "chair", "bench", "closet", "bed", "kitchen"].map((p) =>
+				...["stove", "table", "chair", "stereo", "closet", "bed", "kitchen"].map((p) =>
 					markup.indexOf(`<g class="ps-yt-p-${p}">`)
 				)
 			);
 			expect(at).to.be.below(first);
 			const g = /<g class="ps-yt-shadows" opacity="([\d.]+)">(.*?)<\/g>/.exec(markup)!;
 			expect(Number(g[1]), "no more than a fifth black").to.be.at.most(0.2);
-			// The stove, the table, two chairs, the bench, the basket, and the seven pieces along the wall.
+			// The stove, the table, two chairs, the stereo, the basket, and the seven pieces along the wall.
 			expect(g[2].split("<polygon").length - 1).to.be.at.least(13);
 		});
 

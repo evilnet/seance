@@ -80,13 +80,42 @@ export const CHAIRS = [
 	{x: -0.45, z: 1.35, nx: 0.45, nz: -0.55},
 	{x: 0.45, z: 1.35, nx: -0.45, nz: -0.55},
 ] as const;
-/** A low bench where the table stood, on the rug, facing the room's middle. */
-export const BENCH = {x: -1.45, z: -0.35, length: 1.1, nx: 1, nz: 0.35} as const;
+/**
+ * The stereo where the bench stood (the user, 2026-11-28: "replace it with a cool stereo system"): a low
+ * walnut console on the rug, turned 30° from the eye toward the room's middle, so its face shows (the
+ * footboard and the stove's door both failed seen edge-on).
+ */
+const STEREO_AT = [-1.65, 0] as const;
+const STEREO_FACE =
+	Math.atan2(ROOM_GEOMETRY.eye[2] - STEREO_AT[1], ROOM_GEOMETRY.eye[0] - STEREO_AT[0]) +
+	(30 * Math.PI) / 180;
+export const STEREO = {
+	x: STEREO_AT[0],
+	z: STEREO_AT[1],
+	length: 1.0,
+	nx: Math.cos(STEREO_FACE),
+	nz: Math.sin(STEREO_FACE),
+} as const;
 /**
  * The wood basket, beside the stove toward the middle, on the rug, off the hearth plate; left of the
  * stove on screen as well, since the stove is drawn again over its glow and would cover it.
  */
 export const BASKET = [0.95, 0.5] as const;
+/**
+ * The kitchen made a kitchenette and a wet bar (the user, 2026-11-28: "I rather like the idea of both"),
+ * along the wall (a, from the kitchen's middle; + toward the door, where a window crops it first) and out
+ * from it (b): the bar's bottles on the upper shelf, its glasses hanging under it and tumblers below, a
+ * shaker on the counter; the basin with its tap behind it, toward the wall. All short of a = 0.2, which a
+ * 1440-wide window still shows; the plates and the cutting board past it.
+ */
+export const BAR = {
+	bottles: [-0.48, -0.385, -0.29, -0.195, -0.1],
+	hanging: [-0.5, -0.42, -0.34, -0.26],
+	tumblers: [-0.5, -0.43, -0.36],
+	shaker: [-0.47, 0.3],
+	basin: [0.06, 0.37],
+	tap: [0.06, 0.08],
+} as const;
 /** The back window: 3.1 m wide, from 0.45 m to 1.9 m, flat in the curved wall. */
 const WX = 1.55;
 const WY0 = 0.45;
@@ -163,7 +192,7 @@ export const ROOM_PIECES: readonly string[] = [
 	"stove",
 	"table",
 	"chair",
-	"bench",
+	"stereo",
 	"rug",
 	"crown",
 	"window-back",
@@ -202,12 +231,56 @@ const SPR = {
 		"cream"
 	)} stroke-width="2.4"/>`,
 	plant: `<path d="${PLANT.pot}" ${cls("clay")}/><path d="${PLANT.leaves}" ${cls("leaf")}/>`,
-	jarA: `<rect x="-7" y="-22" width="14" height="22" rx="3" ${cls(
+	// The bar's bottles (2026-11-28): a wine, a whisky, a gin, a liqueur and a rum, each with its label.
+	wine: `<path d="M-3.4,0 L-3.4,-11 C-3.4,-14 -1.3,-14.5 -1.3,-17 L-1.3,-21 L1.3,-21 L1.3,-17 C1.3,-14.5 3.4,-14 3.4,-11 L3.4,0 Z" ${cls(
+		"green"
+	)}/><rect x="-3.4" y="-8.5" width="6.8" height="4.5" ${cls(
+		"cream"
+	)}/><rect x="-1.5" y="-21.5" width="3" height="3" ${cls("rug")}/>`,
+	whisky: `<path d="M-4.2,0 L-4.2,-11 L-2.6,-13 L-1.2,-13 L-1.2,-17 L1.2,-17 L1.2,-13 L2.6,-13 L4.2,-11 L4.2,0 Z" ${cls(
 		"jarAmber"
-	)}/><rect x="-8" y="-25" width="16" height="4" rx="1" ${cls("woodD")}/>`,
-	jarB: `<rect x="-6" y="-16" width="12" height="16" rx="3" ${cls(
-		"jarGreen"
-	)}/><rect x="-7" y="-19" width="14" height="4" rx="1" ${cls("woodD")}/>`,
+	)}/><rect x="-3.2" y="-8.5" width="6.4" height="4.5" ${cls(
+		"cream"
+	)}/><rect x="-1.6" y="-19.5" width="3.2" height="2.6" ${cls("woodD")}/>`,
+	gin: `<path d="M-3.6,0 L-3.6,-12 C-3.6,-14.5 -1.2,-15 -1.2,-17.5 L-1.2,-20 L1.2,-20 L1.2,-17.5 C1.2,-15 3.6,-14.5 3.6,-12 L3.6,0 Z" ${cls(
+		"mirror"
+	)}/><rect x="-2.6" y="-8" width="5.2" height="4" ${cls(
+		"blue"
+	)}/><rect x="-1.4" y="-21" width="2.8" height="1.6" ${cls("tin")}/>`,
+	liqueur: `<path d="M-4,0 C-5,-4.5 -4.6,-9 -1.3,-11 L-1.3,-16 L1.3,-16 L1.3,-11 C4.6,-9 5,-4.5 4,0 Z" ${cls(
+		"thermos"
+	)}/><rect x="-1.5" y="-17.5" width="3" height="2" ${cls("gold")}/>`,
+	rum: `<path d="M-3.8,0 L-3.8,-10 L-1.4,-12.5 L-1.4,-16 L1.4,-16 L1.4,-12.5 L3.8,-10 L3.8,0 Z" ${cls(
+		"woodRed"
+	)}/><rect x="-3.8" y="-7.5" width="7.6" height="3.5" ${cls(
+		"gold"
+	)}/><rect x="-1.6" y="-17.5" width="3.2" height="2" ${cls("woodD")}/>`,
+	// A wine glass hanging upside down from the rack, its foot at the anchor; a tumbler; one with a drink.
+	glassHang: `<path d="M-2.6,0 L2.6,0 L0.4,0.7 L0.4,5 C2.8,5.6 3.4,8 3.2,12 L-3.2,12 C-3.4,8 -2.8,5.6 -0.4,5 L-0.4,0.7 Z" ${cls(
+		"mirror"
+	)} opacity=".8"/>`,
+	tumbler: `<rect x="-2.6" y="-7" width="5.2" height="7" rx=".6" ${cls(
+		"mirror"
+	)} opacity=".85"/>`,
+	drink: `<rect x="-2.8" y="-7.5" width="5.6" height="7.5" rx=".7" ${cls(
+		"mirror"
+	)} opacity=".8"/><rect x="-2.3" y="-4.6" width="4.6" height="4.2" ${cls("jarAmber")}/>`,
+	shaker: `<path d="M-3.2,0 L-4,-11 L4,-11 L3.2,0 Z" ${cls(
+		"tin"
+	)}/><path d="M-3.4,-11 L-2.4,-15 L2.4,-15 L3.4,-11 Z" ${cls(
+		"tinL"
+	)}/><rect x="-1.2" y="-17" width="2.4" height="2" rx=".6" ${cls("tin")}/>`,
+	lemon: `<ellipse cx="0" cy="-2.2" rx="3.2" ry="2.4" ${cls("gold")}/>`,
+	// The sink's tap: a gooseneck, its spout over the basin (toward the room), a lever on its side.
+	tap: `<path d="M0,0 L0,-17 C0,-23 -7,-23 -7,-17 L-7,-15" fill="none" ${cls(
+		undefined,
+		"tin"
+	)} stroke-width="1.6" stroke-linecap="round"/><path d="M0,-9 L3.5,-11" fill="none" ${cls(
+		undefined,
+		"tin"
+	)} stroke-width="1.2" stroke-linecap="round"/><rect x="-2" y="-1.5" width="4" height="1.5" ${cls(
+		"tin"
+	)}/>`,
 	bowls: `<path d="M-12,-10 h24 l-3,10 h-18 Z" ${cls(
 		"china"
 	)}/><path d="M-9,-18 h18 l-2,8 h-14 Z" ${cls("chinaB")}/>`,
@@ -216,12 +289,6 @@ const SPR = {
 	)}/><rect x="10" y="-14" width="16" height="14" rx="3" ${cls(
 		"cream"
 	)}/><rect x="28" y="-14" width="14" height="14" rx="3" ${cls("green")}/>`,
-	thermos: `<rect x="-8" y="-38" width="16" height="38" rx="5" ${cls(
-		"thermos"
-	)}/><path d="M-8,-24 h16 M-8,-14 h16" ${cls(
-		undefined,
-		"gold"
-	)} stroke-width="2"/><rect x="-5" y="-44" width="10" height="7" rx="2" ${cls("iron")}/>`,
 	basin: `<path d="M-22,-12 h44 l-6,12 h-32 Z" ${cls(
 		"tin"
 	)}/><ellipse cx="0" cy="-12" rx="22" ry="4" ${cls("tinL")}/>`,
@@ -388,27 +455,122 @@ function chair(fr: Frame): string {
 	return piece("chair", partsInFrame(fr, CHAIR_PARTS));
 }
 
-/** A low wooden bench with a cushion. */
-const BENCH_PARTS: readonly Part[] = [
-	...(
-		[
-			[-0.5, -0.14],
-			[0.46, -0.14],
-			[-0.5, 0.1],
-			[0.46, 0.1],
-		] as const
-	).map(
-		([a, b]): Part => ({
-			part: "leg",
-			a: [a, a + 0.05],
-			b: [b, b + 0.05],
-			c: [0, 0.38],
-			colour: "wood",
-		})
-	),
-	{part: "seat", a: [-0.55, 0.55], b: [-0.17, 0.17], c: [0.38, 0.43], colour: "woodL"},
-	{part: "cushion", a: [-0.48, 0.48], b: [-0.14, 0.14], c: [0.43, 0.49], colour: "curtain"},
+/** The sleeves' spines on the stereo's shelves, in turn. */
+const SPINES: readonly RoomColour[] = [
+	"rug",
+	"cream",
+	"blue",
+	"gold",
+	"green",
+	"curtain",
+	"rugB",
+	"woodL",
 ];
+
+/**
+ * The stereo (2026-11-28): a walnut console on short legs, its front a shelf of records either side
+ * of a receiver (a brushed face, two amber meters with their needles, a row of knobs) over a tape deck;
+ * on its top a turntable, a record on its platter and its arm across it, between two speakers, each a
+ * cone in its surround and a tweeter on a dark grille. What stands on the top is drawn far to near.
+ * Drawn at four fifths of the measures below (a whole size, it outweighed the stove).
+ */
+function stereo(at: Frame): string {
+	const SCALE = 0.8;
+	const fr: Frame = {...at, pt: (a, b, c) => at.pt(SCALE * a, SCALE * b, SCALE * c)};
+	const thin = (S: Painter, a: number, t: number, w: number) =>
+		`stroke-width="${strokeAt(S, a, t, w)}"`;
+	const shelf = (S: Painter, a0: number, a1: number) => {
+		let out = S.rect(a0, 0.14, a1, 0.48, cls("woodD"));
+		let k = 0;
+
+		for (let a = a0 + 0.012; a + 0.02 <= a1 - 0.008; a += 0.024) {
+			const h = 0.26 + ((k * 7) % 5) * 0.013;
+			out += S.rect(a, 0.15, a + 0.02, 0.15 + h, cls(SPINES[(k * 3) % SPINES.length]));
+			k++;
+		}
+
+		return out;
+	};
+	const front = (S: Painter) =>
+		shelf(S, -0.56, -0.22) +
+		shelf(S, 0.22, 0.56) +
+		S.rect(-0.19, 0.3, 0.19, 0.48, cls("tin")) +
+		[-0.09, 0.09]
+			.map(
+				(m) =>
+					S.rect(m - 0.065, 0.39, m + 0.065, 0.455, cls("jarAmber")) +
+					S.line(
+						[
+							[m, 0.395],
+							[m + 0.03, 0.447],
+						],
+						`${cls(undefined, "ironD")} ${thin(S, m, 0.42, 0.006)}`
+					)
+			)
+			.join("") +
+		[-0.14, -0.07, 0, 0.07, 0.14].map((a) => S.circle(a, 0.34, 0.016, cls("ironD"))).join("") +
+		S.rect(-0.19, 0.15, 0.19, 0.28, cls("ironD")) +
+		S.rect(-0.12, 0.18, 0.12, 0.25, cls("ironMid")) +
+		S.circle(-0.05, 0.215, 0.018, cls("tin")) +
+		S.circle(0.05, 0.215, 0.018, cls("tin"));
+	const speaker = (a0: number, a1: number) => {
+		const m = (a0 + a1) / 2;
+		return box(fr, [a0, a1], [-0.17, 0.17], [0.55, 0.93], "woodD", {
+			front: (S) =>
+				S.rect(a0 + 0.02, 0.57, a1 - 0.02, 0.91, cls("monitor")) +
+				S.circle(m, 0.69, 0.105, cls("ironRing")) +
+				S.circle(m, 0.69, 0.092, cls("ironMid")) +
+				S.circle(m, 0.69, 0.032, cls("ironRing")) +
+				S.circle(m, 0.84, 0.036, cls("ironMid")) +
+				S.circle(m, 0.84, 0.013, cls("tin")),
+		});
+	};
+	const deck = box(fr, [-0.22, 0.22], [-0.16, 0.16], [0.55, 0.6], "woodL", {
+		top: (S) =>
+			S.circle(-0.04, 0, 0.125, cls("monitor")) +
+			S.circle(
+				-0.04,
+				0,
+				0.09,
+				`fill="none" ${cls(undefined, "ironMid")} ${thin(S, -0.04, 0, 0.005)}`
+			) +
+			S.circle(-0.04, 0, 0.04, cls("rug")) +
+			S.circle(-0.04, 0, 0.007, cls("tinL")) +
+			S.circle(0.16, -0.1, 0.022, cls("tin")) +
+			S.line(
+				[
+					[0.16, -0.1],
+					[0.13, 0.04],
+					[0.06, 0.07],
+				],
+				`fill="none" ${cls(undefined, "tinL")} ${thin(S, 0.12, 0, 0.012)}`
+			),
+	});
+	const onTop = [
+		{at: -0.46, svg: speaker(-0.6, -0.32)},
+		{at: 0, svg: deck},
+		{at: 0.46, svg: speaker(0.32, 0.6)},
+	]
+		.sort((p, q) => depthOf(fr.pt(q.at, 0, 0.7)) - depthOf(fr.pt(p.at, 0, 0.7)))
+		.map((t) => t.svg)
+		.join("");
+	return piece(
+		"stereo",
+		(
+			[
+				[-0.55, -0.16],
+				[0.51, -0.16],
+				[-0.55, 0.12],
+				[0.51, 0.12],
+			] as const
+		)
+			.map(([a, b]) => box(fr, [a, a + 0.04], [b, b + 0.04], [0, 0.1], "woodD"))
+			.join("") +
+			box(fr, [-0.6, 0.6], [-0.21, 0.21], [0.1, 0.52], "wood", {front}) +
+			box(fr, [-0.62, 0.62], [-0.22, 0.22], [0.52, 0.55], "woodL") +
+			onTop
+	);
+}
 
 /**
  * The painted furniture's medallion (the user, 2026-11-27: the plain blue discs read as nonsense): a blue
@@ -861,11 +1023,14 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 
 		s += box(fr, [-0.575, 0.575], [0, 0.34], [1.87, 1.9], "woodD");
 
-		// Three plates stood on the shelf against the wall, facing the room: china discs with a rim and a well.
+		// The bar's glass rack under the upper shelf, the glasses hanging from it upside down.
+		s += box(fr, [-0.55, -0.21], [0.12, 0.18], [1.54, 1.56], "woodD");
+		// Three plates stood on the upper shelf against the wall, facing the room: china discs with a rim and
+		// a well, past the bar's bottles.
 		const Rack = surface((a, c) => fr.pt(a, 0.05, c));
 
 		for (let i = 0; i < 3; i++) {
-			const a = -0.42 + i * 0.16;
+			const a = 0.12 + i * 0.16;
 			s +=
 				Rack.circle(
 					a,
@@ -875,35 +1040,69 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 				) + Rack.circle(a, 1.665, 0.042, cls("chinaB"));
 		}
 
-		s += sprite(fr.pt(0.22, 0.14, 1.59), SPR.jarA) + sprite(fr.pt(0.4, 0.14, 1.59), SPR.jarB);
-		s +=
-			sprite(fr.pt(-0.32, 0.15, 1.27), SPR.bowls) + sprite(fr.pt(0.05, 0.15, 1.27), SPR.cups);
+		const BOTTLES = [SPR.wine, SPR.whisky, SPR.gin, SPR.liqueur, SPR.rum];
+		s += BAR.bottles
+			.map((a, k) => sprite(fr.pt(a, 0.17, 1.59), BOTTLES[k % BOTTLES.length]))
+			.join("");
+		s += BAR.hanging.map((a) => sprite(fr.pt(a, 0.15, 1.54), SPR.glassHang)).join("");
+		s += BAR.tumblers.map((a) => sprite(fr.pt(a, 0.15, 1.27), SPR.tumbler)).join("");
+		s += sprite(fr.pt(0.02, 0.15, 1.27), SPR.bowls) + sprite(fr.pt(0.2, 0.15, 1.27), SPR.cups);
 		s += box(fr, [-0.55, 0.55], [0.02, 0.56], [0, 0.06], "furnD");
-		// Two doors, each a raised panel in its frame, with a brass pull by the meeting edge.
+		// Two doors: a wine cooler's, dark glass with bottles lying in its racks and a long steel bar; a
+		// cupboard's, a raised panel in its frame with a brass pull.
+		const ENDS: readonly RoomColour[] = ["green", "thermos", "jarAmber", "green"];
 		s += box(fr, [-0.575, 0.575], [0, 0.58], [0.06, 0.86], "furn", {
 			front(S) {
-				return (
+				let cooler =
 					S.rect(-0.53, 0.12, -0.03, 0.8, cls("furnL")) +
+					S.rect(-0.48, 0.17, -0.1, 0.75, cls("monitor"));
+
+				for (const c of [0.27, 0.43, 0.59]) {
+					cooler += S.rect(-0.48, c - 0.05, -0.1, c - 0.04, cls("woodL"));
+					cooler += ENDS.map((k, i) =>
+						S.circle(-0.43 + i * 0.095, c, 0.032, cls(k))
+					).join("");
+				}
+
+				return (
+					cooler +
+					S.rect(-0.075, 0.3, -0.058, 0.62, cls("handle")) +
 					S.rect(0.03, 0.12, 0.53, 0.8, cls("furnL")) +
-					S.rect(-0.47, 0.18, -0.09, 0.74, cls("furn")) +
 					S.rect(0.09, 0.18, 0.47, 0.74, cls("furn")) +
-					S.rect(-0.075, 0.4, -0.055, 0.54, cls("handle")) +
 					S.rect(0.055, 0.4, 0.075, 0.54, cls("handle"))
 				);
 			},
 		});
-		// The counter, its top thick and overhanging the doors, the basin set into it.
+		// The counter, its top thick and overhanging the doors, the basin set into it, its tap behind it.
 		s += box(fr, [-0.6, 0.6], [0, 0.63], [0.86, 0.91], "woodL");
 		const Top = surface((a, b) => fr.pt(a, b, 0.911));
+		const [ba, bb] = BAR.basin;
 		s +=
 			Top.ellipse(
-				0.22,
-				0.34,
+				ba,
+				bb,
 				0.18,
 				0.14,
-				`${cls("china", "chinaB")} stroke-width="${strokeAt(Top, 0.22, 0.34, 0.01)}"`
-			) + Top.ellipse(0.22, 0.34, 0.14, 0.1, cls("chinaB"));
-		s += sprite(fr.pt(-0.3, 0.3, 0.91), SPR.thermos);
+				`${cls("china", "chinaB")} stroke-width="${strokeAt(Top, ba, bb, 0.01)}"`
+			) + Top.ellipse(ba, bb, 0.14, 0.1, cls("chinaB"));
+		s += sprite(fr.pt(BAR.tap[0], BAR.tap[1], 0.91), SPR.tap);
+		// A cutting board past the sink, its knife on it.
+		s += box(fr, [0.3, 0.52], [0.2, 0.44], [0.91, 0.93], "woodL", {
+			top: (S) =>
+				S.line(
+					[
+						[0.34, 0.26],
+						[0.47, 0.38],
+					],
+					`${cls(undefined, "tin")} stroke-width="${strokeAt(S, 0.4, 0.32, 0.012)}"`
+				),
+		});
+		// The bar's end of the counter: the shaker, two drinks poured, a lemon.
+		s +=
+			sprite(fr.pt(BAR.shaker[0], BAR.shaker[1], 0.91), SPR.shaker) +
+			sprite(fr.pt(-0.36, 0.42, 0.91), SPR.drink) +
+			sprite(fr.pt(-0.28, 0.3, 0.91), SPR.drink) +
+			sprite(fr.pt(-0.42, 0.5, 0.91), SPR.lemon);
 		return {d: 0.62, svg: s};
 	},
 
@@ -1799,11 +1998,8 @@ export function roomMarkup(): string {
 	}
 
 	things.push({
-		z: depthOf([BENCH.x, 0.4, BENCH.z]),
-		svg: piece(
-			"bench",
-			partsInFrame(freeFrame(BENCH.x, BENCH.z, BENCH.nx, BENCH.nz), BENCH_PARTS)
-		),
+		z: depthOf([STEREO.x, 0.4, STEREO.z]),
+		svg: stereo(freeFrame(STEREO.x, STEREO.z, STEREO.nx, STEREO.nz)),
 	});
 
 	things.push({
@@ -1827,13 +2023,9 @@ export function roomMarkup(): string {
 		Fs.ellipse(STOVE.x, STOVE.z, STOVE.r + 0.12, STOVE.r + 0.12, SH) +
 		Fs.ellipse(TABLE[0], TABLE[1], 0.5, 0.5, SH) +
 		CHAIRS.map((c) => Fs.ellipse(c.x, c.z, 0.28, 0.28, SH)).join("") +
-		surface((a, b) => freeFrame(BENCH.x, BENCH.z, BENCH.nx, BENCH.nz).pt(a, b, 0.006)).ellipse(
-			0,
-			0,
-			0.62,
-			0.24,
-			SH
-		) +
+		surface((a, b) =>
+			freeFrame(STEREO.x, STEREO.z, STEREO.nx, STEREO.nz).pt(a, b, 0.006)
+		).ellipse(0, 0, 0.56, 0.22, SH) +
 		Fs.ellipse(BASKET[0], BASKET[1], 0.2, 0.2, SH) +
 		footprints
 			.map(({fr, d}) =>
