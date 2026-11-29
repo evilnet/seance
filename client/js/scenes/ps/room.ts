@@ -145,10 +145,12 @@ const onStove = (a: number, y: number, b: number): P3 => [
 ];
 /** The bed's half-length along the wall. */
 const BED_L = 1.08;
+/** The quilt's top, where the pillows lie. */
+const QUILT_TOP = 0.575;
 /**
- * The bed's measures (2026-11-27/28): a four-poster's head posts over its headboard; the wall rug centred
- * over it; a slim mattress, the quilt resting on it and the pillows lying on it; the quilt's pattern
- * centred on the part that shows, between the turned-down sheet at the head and the throw at the foot.
+ * The bed's measures (2026-11-27/29): a four-poster's head posts over its headboard; the wall rug centred
+ * over it; a slim mattress (not drawn: the quilt covers it), the quilt over it and the pillows lying on
+ * the quilt; the quilt's pattern centred on the part that shows, between the pillows and the throw.
  */
 export const BED = {
 	headPost: 1.52,
@@ -156,14 +158,16 @@ export const BED = {
 	rugOffset: 0,
 	mattressBottom: 0.36,
 	mattressTop: 0.54,
-	quiltTop: 0.575,
-	// The quilt drapes partway down the mattress's side, which shows under it head to foot (2026-11-29:
-	// hanging past the mattress, the quilt left only a stub of it at the head, "truncated").
-	quiltHem: 0.44,
-	pillowBottom: 0.54,
-	sheetEnd: -BED_L + 0.64,
+	quiltTop: QUILT_TOP,
+	// The quilt covers the mattress whole (2026-11-29: "I can see the mattress under the pillows through
+	// the blanket/comforter"): from the headboard, under the pillows, and over its sides to below its foot.
+	quiltHem: 0.33,
+	quiltStart: -BED_L + 0.03,
+	pillowStart: -BED_L + 0.08,
+	pillowEnd: -BED_L + 0.46,
+	pillowBottom: QUILT_TOP,
 	throwStart: BED_L - 0.44,
-	patternCentre: (-BED_L + 0.64 + BED_L - 0.44) / 2,
+	patternCentre: (-BED_L + 0.46 + BED_L - 0.44) / 2,
 } as const;
 /**
  * The stove's four feet, turned with it: two either side of its door, two behind (they stood at the
@@ -632,9 +636,9 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 
 	/* A painted four-poster: shaped head- and footboards with thickness, turned posts with brass
 	 * finials, the head posts over the headboard, an orange frame with cream line-work; the bedding as
-	 * solids in its own colours (2026-11-28) — a slim mattress, two pillows lying at the head, a blue
-	 * quilt resting on the mattress with its sheet turned down at the head and its pattern centred, and
-	 * a mustard throw across the foot; the rug on the wall above it, centred, below the roof line. */
+	 * solids in its own colours (2026-11-28/29) — a blue quilt over the mattress whole, its pattern
+	 * centred, two pillows lying on it at the head, and a mustard throw across the foot; the rug on the
+	 * wall above it, centred, below the roof line. */
 	bed(fr) {
 		const Wl = surface((s, t) => onWall(fr, s, t));
 		const kw = Wl.px(0, 1.4);
@@ -801,32 +805,11 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 				),
 		});
 		// The bedding, as solids that rest on one another (2026-11-28: the tilted cards read in a perspective
-		// of their own): a slim mattress; two pillows lying on it at the head (the upright cushion read as a
-		// book standing on the bed); the quilt on the mattress, its sheet turned down at the head; the throw across the foot.
-		s += softBox(
-			fr,
-			[HEAD + 0.02, FOOT - 0.02],
-			[0.04, D - 0.02],
-			[BED.mattressBottom, BED.mattressTop],
-			"mattress",
-			0.04
-		);
-
-		for (const [b0, b1] of [
-			[0.1, 0.68],
-			[0.74, 1.32],
-		]) {
-			s += softBox(
-				fr,
-				[HEAD + 0.08, HEAD + 0.46],
-				[b0, b1],
-				[BED.pillowBottom, BED.pillowBottom + 0.14],
-				"pillow",
-				0.065
-			);
-		}
-
-		const QA = HEAD + 0.5;
+		// of their own): the quilt over the mattress whole, from the headboard to the foot and down its sides
+		// over the frame's rail (2026-11-29: the mattress showing under the pillows and under the quilt's hem
+		// read as seen through the quilt), so the mattress is not drawn; two pillows lying on the quilt at
+		// the head; the throw across the foot.
+		const QA = BED.quiltStart;
 		const QF = FOOT - 0.03;
 		const QB = D + 0.03;
 		const QT = BED.quiltTop;
@@ -855,27 +838,22 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 				]
 					.map(([da, db]) => S.circle(PC + da, MB + db, 0.035, cls("gold")))
 					.join(""),
-			front: (S) =>
-				S.line(
-					[
-						[BED.sheetEnd, HEM + 0.05],
-						[QF - QR, HEM + 0.05],
-					],
-					`${cls(undefined, "cream")} stroke-width="${strokeAt(S, 0, HEM + 0.05, 0.014)}"`
-				),
 		});
-		// The sheet turned down over the quilt's head end and down its side to the hem: a soft band lying
-		// on it (it drew as flat shapes on the quilt's top and side, 2026-11-28; proud of it, it read as a
-		// slab the mattress stopped at, 2026-11-29).
-		s += softBox(
-			fr,
-			[QA - 0.006, BED.sheetEnd],
-			[0.016, QB + 0.002],
-			[HEM, QT + 0.004],
-			"sheetSide",
-			0.03,
-			{topColour: "sheet"}
-		);
+
+		for (const [b0, b1] of [
+			[0.1, 0.68],
+			[0.74, 1.32],
+		]) {
+			s += softBox(
+				fr,
+				[BED.pillowStart, BED.pillowEnd],
+				[b0, b1],
+				[BED.pillowBottom, BED.pillowBottom + 0.14],
+				"pillow",
+				0.065
+			);
+		}
+
 		const TA = BED.throwStart;
 		const TB = FOOT - 0.12;
 		const stripes = (S: Painter, t0: number, t1: number) =>

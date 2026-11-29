@@ -268,28 +268,6 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 				"every dark-wood face is a post's"
 			).to.equal(inPosts);
 		});
-
-		it("turns the quilt's sheet down its side to the hem, not a block at its top", function () {
-			const cuff = points(
-				(/<polygon points="([^"]+)" class="ps-yt-c-sheetSide"/.exec(bed) ?? ["", ""])[1]
-			);
-			// The quilt's drape: its box's face toward the room (no face shade), the lowest of them (2026-11-28).
-			const drape = [...bed.matchAll(/<polygon points="([^"]+)" class="ps-yt-c-blue"/g)]
-				.map((m) => points(m[1]))
-				.sort(
-					(p, q) => Math.max(...q.map(([, y]) => y)) - Math.max(...p.map(([, y]) => y))
-				)[0];
-			expect(drape, "the quilt's drape").to.not.equal(undefined);
-			// At the head end, where the cuff and the drape share an edge: the cuff's foot is the hem's.
-			const lowestAtLeft = (l: number[][]) => {
-				const left = [...l].sort((p, q) => p[0] - q[0]).slice(0, 2);
-				return Math.max(...left.map(([, y]) => y));
-			};
-			expect(lowestAtLeft(cuff), "down to the hem").to.be.closeTo(
-				lowestAtLeft(drape ?? []),
-				1.5
-			);
-		});
 	});
 
 	it("draws the stove's fire soft and flowing: three blurred layers of six poses, a white-hot core, the embers and the firebox's glow, clipped to the door (the user, 2026-11-21)", function () {
@@ -1017,20 +995,22 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			expect(BED.rugOffset).to.equal(0);
 		});
 
-		it("lays the bedding as solids that rest on one another: a slim mattress, the quilt on it, the pillows on the mattress", function () {
+		it("lays the bedding as solids that rest on one another: a slim mattress, the quilt on it, the pillows on the quilt", function () {
 			expect(
 				BED.quiltTop - BED.mattressTop,
 				"the quilt on the mattress, not floating over it"
 			).to.be.within(0.02, 0.05);
 			expect(BED.mattressTop - BED.mattressBottom, "a slim mattress").to.be.at.most(0.2);
-			expect(BED.pillowBottom, "the pillows on the mattress").to.equal(BED.mattressTop);
+			expect(BED.pillowBottom, "the pillows on the quilt (2026-11-29)").to.equal(
+				BED.quiltTop
+			);
 			// The old tilted cards: the pillows' shade patches and creases, the cushion's plane, the wavy hem.
 			expect(bed).to.not.include("ps-yt-c-pillowShade");
 			expect(bed).to.not.include("ps-yt-s-crease");
 		});
 
-		it("centres the quilt's pattern on the part of the quilt that shows, between the turned-down sheet and the throw", function () {
-			expect(BED.patternCentre).to.be.closeTo((BED.sheetEnd + BED.throwStart) / 2, 0.005);
+		it("centres the quilt's pattern on the part of the quilt that shows, between the pillows and the throw", function () {
+			expect(BED.patternCentre).to.be.closeTo((BED.pillowEnd + BED.throwStart) / 2, 0.005);
 		});
 	});
 
@@ -1040,8 +1020,8 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			return markup.slice(at, markup.indexOf('<g class="ps-yt-p-', at + 10));
 		})();
 
-		it("rounds the pillows, the mattress and the quilt: no blocks", function () {
-			for (const c of ["pillow", "mattress", "blue"]) {
+		it("rounds the pillows and the quilt: no blocks", function () {
+			for (const c of ["pillow", "blue"]) {
 				const counts = [
 					...bed.matchAll(
 						new RegExp(`<polygon points="([^"]*)" class="ps-yt-c-${c}"`, "g")
@@ -1052,30 +1032,16 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			}
 		});
 
-		it("shows the mattress's side below the quilt's hem from head to foot, not cut off at the turned-down sheet (the user, 2026-11-29: \"the mattress is truncated, now\")", function () {
-			// The quilt drapes partway down the mattress's side: some of the side shows under it all along.
-			expect(
-				BED.quiltHem - BED.mattressBottom,
-				"the mattress's side under the hem"
-			).to.be.within(0.05, 0.12);
-			expect(BED.mattressTop - BED.quiltHem, "the quilt's drape").to.be.at.least(0.06);
-			// The sheet lies on the quilt, not a slab proud of it: its band's foot is the quilt's hem.
-			const lowest = (c: string) =>
-				Math.max(
-					...[
-						...bed.matchAll(
-							new RegExp(`<polygon points="([^"]*)" class="ps-yt-c-${c}"`, "g")
-						),
-					]
-						.filter((m) => m[1].trim().split(/\s+/).length >= 16)
-						.flatMap((m) =>
-							m[1]
-								.trim()
-								.split(/\s+/)
-								.map((q) => Number(q.split(",")[1]))
-						)
-				);
-			expect(lowest("sheetSide"), "the sheet's foot").to.be.at.most(lowest("blue") + 0.5);
+		it('covers the mattress whole with the quilt, the pillows lying on it: no mattress or sheet shows (the user, 2026-11-29: "I can see the mattress under the pillows through the blanket/comforter")', function () {
+			for (const c of ["mattress", "sheet", "sheetSide"]) {
+				expect(bed, c).to.not.include(`ps-yt-c-${c}"`);
+				expect(bed, c).to.not.include(`ps-yt-c-${c} `);
+			}
+
+			// The quilt hangs over the mattress's sides to its foot, and runs from the headboard, under the pillows.
+			expect(BED.quiltHem, "over the mattress's side").to.be.at.most(BED.mattressBottom);
+			expect(BED.quiltStart, "from the head, under the pillows").to.be.below(BED.pillowStart);
+			expect(BED.pillowBottom).to.equal(BED.quiltTop);
 		});
 
 		it("keeps every top and pattern of the bedding inside its own rounded outline: no plate overhanging it (2026-11-28)", function () {
@@ -1102,9 +1068,7 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			};
 			const checks: Array<[string, string]> = [
 				["ps-yt-c-pillow ps-yt-f-top", "pillow"],
-				["ps-yt-c-mattress ps-yt-f-top", "mattress"],
 				["ps-yt-c-quiltTop", "blue"],
-				["ps-yt-c-sheet", "sheetSide"],
 				["ps-yt-c-gold ps-yt-f-top", "gold"],
 				["ps-yt-c-rug", "gold"],
 			];
