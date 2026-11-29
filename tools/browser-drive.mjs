@@ -41,6 +41,10 @@
 //   --quiet           only log failures, frame errors and scenario output
 //   --max-frame=<n>   truncate logged frame payloads (default 200 chars)
 //   --chrome=<bin>    Chromium binary (default $CHROME_BIN or "chromium")
+//   --chrome-arg=<switch>  one more Chromium switch, repeatable; e.g.
+//                     --chrome-arg='--host-resolver-rules=MAP img.test:443 127.0.0.1:9178'
+//                     sends https://img.test/ to a local server (avatar URLs
+//                     must use the default port)
 //   --timeout=<ms>    default wait timeout inside a scenario (default 20000)
 //   --profile=<dir>   reuse a profile dir instead of a throwaway one
 //   --width=<px>      viewport width (default 1280); --height=<px> (default 900)
@@ -49,6 +53,10 @@
 //   --touch-laptop    a desktop whose browser calls its touchscreen the primary input:
 //                     (hover: none) and (pointer: coarse), with a mouse there too
 //                     (any-hover: hover, any-pointer: fine)
+//   --stable-raster   rasterise on one thread, whole tiles at a time, so two runs give
+//                     pixel-identical screenshots (the capture gallery, gallery.mjs);
+//                     without it a blurred backdrop or a gradient's edge can differ
+//                     by a few pixels from run to run
 //
 // A throwaway profile is the default on purpose: localStorage (saved
 // networks, settings, `thelounge.media.trusted`) survives inside one profile,
@@ -69,6 +77,9 @@ const opt = (name, fallback) => {
 const scenarioPath = argv.find((a) => !a.startsWith("--"));
 
 const chromeBin = opt("chrome", process.env.CHROME_BIN || "chromium");
+const chromeArgs = argv
+	.filter((a) => a.startsWith("--chrome-arg="))
+	.map((a) => a.slice("--chrome-arg=".length));
 const headful = flags.has("--headful") || flags.has("--devtools");
 const logWs = !flags.has("--no-ws");
 const quiet = flags.has("--quiet");
@@ -105,6 +116,9 @@ const chrome = spawn(
 		// The dev ircd and the dev web server use self-signed certificates.
 		"--ignore-certificate-errors",
 		"--window-size=1280,900",
+		...(flags.has("--stable-raster")
+			? ["--num-raster-threads=1", "--disable-partial-raster"]
+			: []),
 		// A headless Chromium with no input device answers `(hover: none)` and
 		// `(pointer: none)`, which is neither a desktop nor a phone: the
 		// `@media (hover: none)` rules (the message action toolbar's touch
@@ -122,6 +136,7 @@ const chrome = spawn(
 			: [
 					"--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
 			  ]),
+		...chromeArgs,
 		`--remote-debugging-port=${port}`,
 		`--user-data-dir=${profile}`,
 		"about:blank",

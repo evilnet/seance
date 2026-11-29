@@ -39,7 +39,10 @@ python3 -c 'import http.server as h, mimetypes as m, functools; m.add_type("text
 
 Chromium comes from `$CHROME_BIN` or `chromium`; `--chrome=` overrides. The
 tool passes `--ignore-certificate-errors` because the dev ircd's certificate is
-self-signed.
+self-signed. `--chrome-arg=<switch>` (repeatable) adds a Chromium switch of
+your own: `--chrome-arg='--host-resolver-rules=MAP img.test:443 127.0.0.1:9178'`
+sends `https://img.test/` to a local server, for pictures that must be on the
+default port (avatars; `tools/scenarios/channel-avatar.mjs`).
 
 ## Wire watching
 
@@ -85,7 +88,9 @@ you are confirming they stay fixed; against an older build, this is how you
 recognise them.
 
 `--headful` shows the browser, `--devtools` opens DevTools with it, `--keep`
-leaves it running afterwards, `--no-ws` silences frames, `--quiet` drops
+leaves it running afterwards, `--stable-raster` rasterises on one thread so
+screenshots are pixel-identical run to run (the capture gallery, `themes.md`
+§ Checking a theme), `--no-ws` silences frames, `--quiet` drops
 everything but failures and scenario output. The viewport is 1280×900 unless
 `--width=`/`--height=` say otherwise; `--mobile` adds touch emulation and the
 mobile viewport flag, so `--width=390 --height=844 --mobile` is a phone (the

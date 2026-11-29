@@ -90,6 +90,8 @@ interface ServerToClientEvents {
 		at: number;
 	}>;
 	"mode:shared": EventHandler<{network: string; mode: "online" | "auto" | "away"; at: number}>;
+	/** The account's settings sync pointer was read or changed (`IrcClient.syncPointer`). */
+	"sync:pointer": EventHandler<{network: string}>;
 	/** Another device removed the shared do-not-disturb entry while this one wanted it. */
 	"dnd:cleared": EventHandler<{network: string}>;
 	"network:status": EventHandler<{
@@ -108,7 +110,7 @@ interface ServerToClientEvents {
 	 * the lobby; the view follows it there.
 	 */
 	"network:aborted": EventHandler<{network: string; reason: string}>;
-	"network:info": EventHandler<{uuid: string}>;
+	"network:info": EventHandler<{uuid: string; services?: ServicesConfig}>;
 	"network:name": EventHandler<{uuid: string; name: string}>;
 
 	nick: EventHandler<{network: string; nick: string}>;

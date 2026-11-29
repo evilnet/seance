@@ -14,7 +14,9 @@ import {
 	metadataPlan,
 	parseUploadResponse,
 	uploadFile,
+	uploadFilehost,
 	uploadMaxSize,
+	withCanonicalType,
 	xhrFetch,
 } from "../../client/js/upload";
 
@@ -135,6 +137,8 @@ class FakeXhr {
 	status = 0;
 	statusText = "";
 	responseText = "";
+	/** What `getAllResponseHeaders` answers: the headers CORS lets the page read. */
+	responseHeaders = "";
 	upload: {onprogress: ((event: ProgressEvent) => void) | null} = {onprogress: null};
 	onload: (() => void) | null = null;
 	onerror: (() => void) | null = null;
@@ -167,10 +171,15 @@ class FakeXhr {
 		this.upload.onprogress?.({lengthComputable: true, loaded, total} as ProgressEvent);
 	}
 
-	respond(status: number, text: string) {
+	respond(status: number, text: string, headers = "") {
 		this.status = status;
 		this.responseText = text;
+		this.responseHeaders = headers;
 		this.onload?.();
+	}
+
+	getAllResponseHeaders() {
+		return this.responseHeaders;
 	}
 
 	fail() {
@@ -535,6 +544,51 @@ describe("upload", function () {
 		});
 	});
 
+	describe("withCanonicalType", function () {
+		const file = (name: string, type: string) => new File(["x"], name, {type});
+
+		it("names audio by the standard type a host and an accept list use", function () {
+			expect(withCanonicalType(file("song.m4a", "audio/x-m4a")).type).to.equal("audio/mp4");
+			expect(withCanonicalType(file("song.flac", "audio/x-flac")).type).to.equal(
+				"audio/flac"
+			);
+			expect(withCanonicalType(file("song.wav", "audio/vnd.wave")).type).to.equal(
+				"audio/wav"
+			);
+			expect(withCanonicalType(file("song.mp3", "audio/mp3")).type).to.equal("audio/mpeg");
+		});
+
+		it("gives an audio file with no type its type by extension", function () {
+			expect(withCanonicalType(file("song.flac", "")).type).to.equal("audio/flac");
+			expect(withCanonicalType(file("Song.M4A", "")).type).to.equal("audio/mp4");
+			expect(withCanonicalType(file("voice.opus", "")).type).to.equal("audio/ogg");
+		});
+
+		it("keeps the name and the bytes", async function () {
+			const out = withCanonicalType(new File(["hello"], "song.m4a", {type: "audio/x-m4a"}));
+			expect(out.name).to.equal("song.m4a");
+			expect(await out.text()).to.equal("hello");
+		});
+
+		it("leaves a standard type, a non-audio type and an unknown extension alone", function () {
+			for (const f of [
+				file("song.mp3", "audio/mpeg"),
+				file("pic.png", "image/png"),
+				file("clip.mkv", "video/x-matroska"),
+				file("notes.txt", ""),
+			]) {
+				expect(withCanonicalType(f), f.name).to.equal(f);
+			}
+		});
+
+		it("lets a deploy that accepts audio/mp4 take an m4a labelled audio/x-m4a", function () {
+			const config = {endpoint: ENDPOINT, accept: ["audio/mp4", "audio/flac"]};
+			expect(acceptsType(config, withCanonicalType(file("a.m4a", "audio/x-m4a")).type)).to.be
+				.true;
+			expect(acceptsType(config, withCanonicalType(file("a.flac", "")).type)).to.be.true;
+		});
+	});
+
 	describe("fieldsBlamedBy", function () {
 		it("blames a field the message names by one of its words", function () {
 			expect(fieldsBlamedBy("Could not strip metadata", BOXLABS)).to.deep.equal([
@@ -827,6 +881,30 @@ describe("upload", function () {
 			expect(response.status).to.equal(201);
 			expect(response.ok).to.be.true;
 			expect(await response.text()).to.equal("https://cdn.example.test/x");
+		});
+
+		it("keeps the response's headers: a 201's Location with no body", async function () {
+			const pending = xhrFetch(ENDPOINT, {method: "POST"}, {XHR});
+			(await lastXhr()).respond(
+				201,
+				"",
+				"content-length: 0\r\nlocation: /f/abc.webp\r\nx-bad header: no\r\n"
+			);
+			const response = await pending;
+
+			expect(response.headers.get("Location")).to.equal("/f/abc.webp");
+			expect(response.headers.get("Content-Length")).to.equal("0");
+		});
+
+		it("takes a FILEHOST upload's URL from Location when the body is empty", async function () {
+			const pending = uploadFilehost(
+				new File(["PNG"], "avatar.webp", {type: "image/webp"}),
+				{endpoint: ENDPOINT, generate: () => Promise.resolve("t")},
+				{xhr: XHR}
+			);
+			(await lastXhr()).respond(201, "", "Location: https://cdn.example.test/abc.webp\r\n");
+
+			expect(await pending).to.equal("https://cdn.example.test/abc.webp");
 		});
 
 		it("reports upload progress", async function () {
