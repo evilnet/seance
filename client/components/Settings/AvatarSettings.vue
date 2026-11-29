@@ -643,7 +643,9 @@ export default defineComponent({
 		const helpText = computed(() =>
 			props.channel
 				? t("avatar.channelHelp", {channel: props.channel})
-				: t("avatar.help", {network: networkName.value || t("avatar.thisNetwork")})
+				: networkName.value
+				? t("avatar.help", {network: networkName.value})
+				: t("avatar.helpUnnamed")
 		);
 
 		const notEditableText = computed(() => {
