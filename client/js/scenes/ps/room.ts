@@ -157,6 +157,9 @@ export const BED = {
 	mattressBottom: 0.36,
 	mattressTop: 0.54,
 	quiltTop: 0.575,
+	// The quilt drapes partway down the mattress's side, which shows under it head to foot (2026-11-29:
+	// hanging past the mattress, the quilt left only a stub of it at the head, "truncated").
+	quiltHem: 0.44,
 	pillowBottom: 0.54,
 	sheetEnd: -BED_L + 0.64,
 	throwStart: BED_L - 0.44,
@@ -827,7 +830,7 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 		const QF = FOOT - 0.03;
 		const QB = D + 0.03;
 		const QT = BED.quiltTop;
-		const HEM = 0.33;
+		const HEM = BED.quiltHem;
 		const PC = BED.patternCentre;
 		const MB = (0.02 + QB) / 2;
 		const QR = 0.04;
@@ -861,13 +864,14 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 					`${cls(undefined, "cream")} stroke-width="${strokeAt(S, 0, HEM + 0.05, 0.014)}"`
 				),
 		});
-		// The sheet turned down over the quilt's head end and down its side to the hem: a soft band round
-		// it, barely proud of it (it drew as flat shapes on the quilt's top and side, 2026-11-28).
+		// The sheet turned down over the quilt's head end and down its side to the hem: a soft band lying
+		// on it (it drew as flat shapes on the quilt's top and side, 2026-11-28; proud of it, it read as a
+		// slab the mattress stopped at, 2026-11-29).
 		s += softBox(
 			fr,
 			[QA - 0.006, BED.sheetEnd],
-			[0.014, QB + 0.006],
-			[HEM - 0.003, QT + 0.007],
+			[0.016, QB + 0.002],
+			[HEM, QT + 0.004],
 			"sheetSide",
 			0.03,
 			{topColour: "sheet"}

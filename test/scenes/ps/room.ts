@@ -1052,6 +1052,32 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			}
 		});
 
+		it("shows the mattress's side below the quilt's hem from head to foot, not cut off at the turned-down sheet (the user, 2026-11-29: \"the mattress is truncated, now\")", function () {
+			// The quilt drapes partway down the mattress's side: some of the side shows under it all along.
+			expect(
+				BED.quiltHem - BED.mattressBottom,
+				"the mattress's side under the hem"
+			).to.be.within(0.05, 0.12);
+			expect(BED.mattressTop - BED.quiltHem, "the quilt's drape").to.be.at.least(0.06);
+			// The sheet lies on the quilt, not a slab proud of it: its band's foot is the quilt's hem.
+			const lowest = (c: string) =>
+				Math.max(
+					...[
+						...bed.matchAll(
+							new RegExp(`<polygon points="([^"]*)" class="ps-yt-c-${c}"`, "g")
+						),
+					]
+						.filter((m) => m[1].trim().split(/\s+/).length >= 16)
+						.flatMap((m) =>
+							m[1]
+								.trim()
+								.split(/\s+/)
+								.map((q) => Number(q.split(",")[1]))
+						)
+				);
+			expect(lowest("sheetSide"), "the sheet's foot").to.be.at.most(lowest("blue") + 0.5);
+		});
+
 		it("keeps every top and pattern of the bedding inside its own rounded outline: no plate overhanging it (2026-11-28)", function () {
 			const polys = [...bed.matchAll(/<polygon points="([^"]*)" class="([^"]*)"/g)].map(
 				(m) => ({
