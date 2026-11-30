@@ -565,27 +565,49 @@ function stereo(at: Frame): string {
 				S.circle(m, 0.84, 0.013, cls("tin")),
 		});
 	};
-	const deck = box(fr, [-0.22, 0.22], [-0.16, 0.16], [0.55, 0.6], "woodL", {
-		top: (S) =>
-			S.circle(-0.04, 0, 0.125, cls("monitor")) +
-			S.circle(
-				-0.04,
-				0,
-				0.09,
-				`fill="none" ${cls(undefined, "ironMid")} ${thin(S, -0.04, 0, 0.005)}`
-			) +
-			S.circle(-0.04, 0, 0.04, cls("rug")) +
-			S.circle(-0.04, 0, 0.007, cls("tinL")) +
-			S.circle(0.16, -0.1, 0.022, cls("tin")) +
-			S.line(
-				[
-					[0.16, -0.1],
-					[0.13, 0.04],
-					[0.06, 0.07],
-				],
-				`fill="none" ${cls(undefined, "tinL")} ${thin(S, 0.12, 0, 0.012)}`
-			),
-	});
+	// The turntable (2026-11-30: its arm "looks unusually flat", a line painted on the deck): a plinth;
+	// the platter a low cylinder with the record and its label on it; the arm raised over the record on
+	// a pivot post, a counterweight behind it and the headshell at its tip, its shadow on the record.
+	const plinth = box(fr, [-0.22, 0.22], [-0.16, 0.16], [0.55, 0.6], "woodL");
+	const y = (c: number) => c * SCALE;
+	const [px, , pz] = fr.pt(-0.04, 0, 0);
+	const pr = 0.125 * SCALE;
+	const platter =
+		cylinderSide(px, pz, pr, y(0.6), y(0.615), cls("ironD")) +
+		poly3(circle3(px, y(0.615), pz, pr, 32), cls("monitor")) +
+		poly3(
+			circle3(px, y(0.6155), pz, 0.09 * SCALE, 28),
+			`fill="none" ${cls(undefined, "ironMid")} stroke-width="0.6"`
+		) +
+		poly3(circle3(px, y(0.616), pz, 0.04 * SCALE, 16), cls("rug")) +
+		poly3(circle3(px, y(0.6165), pz, 0.007 * SCALE, 8), cls("tinL"));
+	// The arm runs across the eye's view, from a pivot right of the platter: running toward the eye it
+	// foreshortened to a stub.
+	const pivot = fr.pt(0.185, 0.02, 0);
+	const tip = fr.pt(0.06, -0.02, 0);
+	const len = Math.hypot(tip[0] - pivot[0], tip[2] - pivot[2]);
+	// A frame whose `a` runs from the pivot to the tip.
+	const along = freeFrame(
+		pivot[0],
+		pivot[2],
+		(tip[2] - pivot[2]) / len,
+		-(tip[0] - pivot[0]) / len
+	);
+	const Deck = surface((a, b) => fr.pt(a, b, 0.6165));
+	const arm =
+		Deck.line(
+			[
+				[0.185, 0.02],
+				[0.06, -0.02],
+			],
+			`${cls(undefined, "black")} opacity=".3" ${thin(Deck, 0.12, 0, 0.012)}`
+		) +
+		box(along, [-0.035, -0.008], [-0.011, 0.011], [y(0.627), y(0.649)], "ironD") +
+		cylinderSide(pivot[0], pivot[2], 0.016, y(0.6), y(0.645), cls("tin")) +
+		poly3(circle3(pivot[0], y(0.645), pivot[2], 0.016, 16), cls("tinL")) +
+		box(along, [len - 0.008, len + 0.02], [-0.009, 0.009], [y(0.622), y(0.637)], "tin") +
+		box(along, [0, len], [-0.005, 0.005], [y(0.636), y(0.646)], "tinL");
+	const deck = plinth + platter + arm;
 	const onTop = [
 		{at: -0.46, svg: speaker(-0.6, -0.32)},
 		{at: 0, svg: deck},

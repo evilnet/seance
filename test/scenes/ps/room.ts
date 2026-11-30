@@ -768,6 +768,25 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			expect(Math.abs(d)).to.be.below(Math.PI / 4);
 		});
 
+		it('raises the tone arm over the record on a pivot post, the record on a platter, all as solids (the user, 2026-11-30: "the record player needle arm looks unusually flat")', function () {
+			// The flat arm was a stroked line on the deck's top.
+			expect(stereo).to.not.include('class="ps-yt-s-tinL"');
+			const round = (c: string) =>
+				[
+					...stereo.matchAll(
+						new RegExp(`<polygon points="([^"]*)" class="ps-yt-c-${c}"`, "g")
+					),
+				].filter((m) => m[1].trim().split(/\s+/).length >= 12).length;
+			expect(round("tin"), "the pivot post").to.be.at.least(1);
+			expect(round("ironD"), "the platter's side").to.be.at.least(1);
+			// The arm, its headshell and its counterweight: box faces.
+			expect(
+				stereo.split('class="ps-yt-c-tinL').length - 1,
+				"the arm's faces"
+			).to.be.at.least(2);
+			expect(stereo, "its shadow on the record").to.include("ps-yt-s-black");
+		});
+
 		it("is a stereo: two speakers with a cone and a tweeter each, a record on a turntable, a receiver's two meters, records on its shelves", function () {
 			const discs = (c: string) =>
 				[
