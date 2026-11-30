@@ -7,7 +7,8 @@
 //   night the fire overlay stands in its door;
 // - the back window's peaks carry their caps exactly as the plains do (on in
 //   January, off in July), pale on a snowy day;
-// - screenshots of a winter and a summer noon, a snowy noon and a winter night.
+// - in calm, the back window's clouds drift and the side windows' rest on their still drawing;
+// - screenshots of a winter and a summer noon, a snowy noon, a winter night and a calm noon.
 //
 //   node tools/browser-drive.mjs tools/scenarios/ps-room.mjs
 //   node tools/browser-drive.mjs tools/scenarios/ps-room.mjs --mobile --width=390 --height=844
@@ -164,6 +165,32 @@ export default async function run(page) {
 			night.fire && night.stove && fx > night.stove.l && fx < night.stove.r
 		);
 		await page.screenshot(tag("room-winter-night"));
+
+		// Calm (2026-11-30: "make them cheaper, then let a few drift"): the back window's clouds drift, the
+		// side windows' rest on their still drawing.
+		await page.evaluate(update("psAnimation", "calm"));
+		await at(AT.summerNoon);
+		const calm = JSON.parse(
+			await page.evaluate(`JSON.stringify((() => {
+				const shown = (el) => getComputedStyle(el).display !== "none";
+				const back = [...document.querySelectorAll('.ps-ym-pane[data-pane="back"] .ps-ym-cloud')];
+				const side = [...document.querySelectorAll('.ps-ym-pane:not([data-pane="back"]) .ps-ym-cloud')];
+				const still = [...document.querySelectorAll(".ps-yt-still-side")];
+				return {
+					calm: document.getElementById("theme-scene").classList.contains("psng-calm"),
+					backMoving: back.filter((el) => shown(el) && el.getAnimations().some((a) => a.playState === "running")).length,
+					sideShown: side.filter(shown).length,
+					sideStill: still.filter(shown).length,
+				};
+			})())`)
+		);
+		page.check(
+			`calm: the back window's clouds drift, the side windows' rest on their still drawing (${JSON.stringify(
+				calm
+			)})`,
+			calm.calm && calm.backMoving > 0 && calm.sideShown === 0 && calm.sideStill > 0
+		);
+		await page.screenshot(tag("room-calm-noon"));
 
 		page.check(
 			`no console errors (${JSON.stringify(page.consoleErrors)})`,

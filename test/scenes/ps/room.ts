@@ -1524,4 +1524,34 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 		expect(lit, "pines in the windows").to.be.at.least(1);
 		expect(markup.split('class="ps-l-pine-trunk"').length - 1, "a trunk each").to.equal(lit);
 	});
+
+	describe('the window clouds made cheaper (the user, 2026-11-30: "make them cheaper, then let a few drift")', function () {
+		it("draws each moving window cloud as four blobs, no svg each", function () {
+			const motion = windowMotion("clear", false);
+			const clouds = [...motion.matchAll(/<div class="ps-ym-cloud"[^>]*>(.*?)<\/div>/g)].map(
+				(m) => m[1]
+			);
+			expect(clouds.length, "clouds in the windows").to.be.at.least(2);
+			for (const c of clouds) {
+				expect(c, "no svg").to.not.include("<svg");
+				expect(c.split("<i ").length - 1, "four blobs").to.equal(4);
+			}
+		});
+
+		it("marks the side windows' still clouds, which calm shows while the back window's drift", function () {
+			const still = windowWeather("clear", false);
+			const groups = [
+				...still.matchAll(/<g class="ps-yt-cloud ps-yt-still-clouds([^"]*)"/g),
+			].map((m) => m[1]);
+			expect(groups.length).to.be.at.least(3);
+			expect(
+				groups.filter((g) => g.includes("ps-yt-still-side")).length,
+				"the side windows'"
+			).to.be.at.least(1);
+			expect(
+				groups.filter((g) => !g.includes("ps-yt-still-side")).length,
+				"the back window's"
+			).to.be.at.least(1);
+		});
+	});
 });

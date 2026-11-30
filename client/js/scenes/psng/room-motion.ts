@@ -48,10 +48,12 @@ export const ROOM_MOTION_CSS = `/* One design unit on screen: the svg's xMidYMid
 	transform: translateX(calc((100cqw + 100% + 0.5rem) * var(--cp) - 100% - 0.25rem));
 }
 
-#theme-scene .ps-ym-cloud > svg {
-	display: block;
-	inline-size: 100%;
-	block-size: 100%;
+/* Its blobs (room.ts WINDOW_CLOUD_BLOBS): rounded boxes in the plains' cloud colour, cheaper to move
+ * than an svg each (2026-11-30). */
+#theme-scene .ps-ym-cloud > i {
+	position: absolute;
+	border-radius: 50%;
+	background: var(--ps-cloud);
 }
 
 #theme-scene .ps-ym-stars {
@@ -281,13 +283,14 @@ export const ROOM_MOTION_CSS = `/* One design unit on screen: the svg's xMidYMid
 	display: none;
 }
 
-/* Calm keeps the hearth and lets the window clouds rest (spec §11: measured over the plains' calm, the
- * window clouds leave calm before the stove's fire does; ps-yurt.md §11.2): the still clouds show. */
-#theme-scene.psng.psng-calm .ps-ym-cloud {
+/* Calm keeps the hearth, and of the window clouds lets the back window's drift and the side windows'
+ * rest on their still drawing (2026-11-30: "make them cheaper, then let a few drift"; blobs now, not an
+ * svg each; ps-yurt.md §11.2 and §11.5 hold the measures). */
+#theme-scene.psng.psng-calm .ps-ym-pane:not([data-pane="back"]) .ps-ym-cloud {
 	display: none;
 }
 
-#theme-scene.psng.psng-calm .ps-yt-still-clouds {
+#theme-scene.psng.psng-calm .ps-yt-still-side {
 	display: inline;
 }
 `;

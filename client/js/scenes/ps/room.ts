@@ -1862,6 +1862,20 @@ function cloud(
 	})">${CLOUD_SHAPE}</g>`;
 }
 
+/**
+ * A moving window cloud's blobs (2026-11-30: an svg each cost more to move than the plains' blob clouds,
+ * so calm rested them): CLOUD_SHAPE's four ellipses as boxes of its 47 × 23 box, left, top, width and
+ * height in %, each a rounded `<i>` (room-motion.ts).
+ */
+const WINDOW_CLOUD_BLOBS = [
+	[3.2, 41.3, 93.6, 52.2],
+	[13.8, 19.6, 38.3, 60.9],
+	[37.2, 2.2, 46.8, 78.3],
+	[64.9, 32.6, 34, 52.2],
+]
+	.map(([l, t, w, h]) => `<i style="left:${l}%;top:${t}%;width:${w}%;height:${h}%"></i>`)
+	.join("");
+
 /** How many of a pane's `k` (the back window's count) it draws: by its width, halved on a phone. */
 const paneCount = (k: number, width: number, backWidth: number, phone: boolean) =>
 	Math.max(1, Math.round(k * (width / backWidth) * (phone ? 0.5 : 1)));
@@ -1901,7 +1915,8 @@ export function windowWeather(weather: Weather, phone: boolean): string {
 					iy + ih * (0.1 + 0.25 * r()),
 					(0.55 + 0.35 * r()) * (iw / backWidth) ** 0.3,
 					undefined,
-					"ps-yt-still-clouds"
+					// The side windows' still clouds show in calm, while the back window's drift.
+					i === 0 ? "ps-yt-still-clouds" : "ps-yt-still-clouds ps-yt-still-side"
 				);
 			}
 		} else {
@@ -2015,7 +2030,7 @@ export function windowMotion(weather: Weather, phone: boolean): string {
 						(47 * kk) / w
 					)};--cd:${d}s;--cdl:${dl}s;--cp:${Number(
 						(-dl / d).toFixed(4)
-					)}"><svg viewBox="-23 -12 47 23" style="fill: var(--ps-cloud)">${CLOUD_SHAPE}</svg></div>`;
+					)}">${WINDOW_CLOUD_BLOBS}</div>`;
 				}
 			}
 
