@@ -309,6 +309,7 @@ describe("ps NG scene: mount (psng/scene.ts, on a stand-in page)", function () {
 					"--ps-peak-snow-op": "0.000",
 					"--ps-pine": "#6d9857",
 					"--ps-pine-sh": "#59804a",
+					"--ps-pine-trunk": "#6e5931",
 					"--ps-pipe": "#7d7670",
 					"--ps-stone": "#96ab7b",
 					"--ps-lattice": "#c1b5a7",

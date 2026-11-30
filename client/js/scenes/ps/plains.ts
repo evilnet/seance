@@ -89,11 +89,14 @@ function pine(x: number, foot: number, h: number): string {
 	const w = h * 0.5;
 	const trunk = h * 0.12;
 	const p = (dx: number, dy: number) => `${(x + dx).toFixed(1)},${(foot - dy).toFixed(1)}`;
-	let lit = "";
-	let shade = `M${p(-h * 0.035, 0)} L${p(h * 0.035, 0)} L${p(h * 0.035, trunk)} L${p(
-		-h * 0.035,
-		trunk
+	// Its trunk, brown, from the ground up into its lowest tier, under the needles (2026-11-30: it stopped
+	// at the tier's corners, short of the notch in its middle, and floated, in the needles' green).
+	const trunkPath = `M${p(-h * 0.04, 0)} L${p(h * 0.04, 0)} L${p(h * 0.03, trunk + h * 0.1)} L${p(
+		-h * 0.03,
+		trunk + h * 0.1
 	)} Z`;
+	let lit = "";
+	let shade = "";
 
 	for (let k = 0; k < 3; k++) {
 		const base = trunk + k * h * 0.24;
@@ -103,7 +106,7 @@ function pine(x: number, foot: number, h: number): string {
 		shade += ` M${p(0, apex)} L${p(0, base + h * 0.04)} L${p(half, base)} Z`;
 	}
 
-	return `<g class="ps-l-pine"><path class="ps-l-pine-lit" d="${lit}"/><path class="ps-l-pine-sh" d="${shade}"/></g>`;
+	return `<g class="ps-l-pine"><path class="ps-l-pine-trunk" d="${trunkPath}"/><path class="ps-l-pine-lit" d="${lit}"/><path class="ps-l-pine-sh" d="${shade.trim()}"/></g>`;
 }
 
 /** Small pines scattered on the far plain, clear of the river's head, back to front. */

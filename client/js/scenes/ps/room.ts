@@ -559,6 +559,115 @@ function tableLamp(fr: Frame, a: number, b: number, c0: number): {svg: string; l
 	};
 }
 
+/**
+ * A wine bottle lying on its side on a plane square to the eye's view of the cooler (metres along it,
+ * height), its base at s0, its neck toward `dir` (2026-11-30): its outline whole (a body with a rounded
+ * base, a shoulder, a neck), its lower half in its glass's shade, a label, its foil and a glint along it;
+ * one further back is shaded whole.
+ */
+function bottleSide(
+	P: Painter,
+	s0: number,
+	t0: number,
+	dir: 1 | -1,
+	glass: RoomColour,
+	foil: RoomColour,
+	behind = false
+): string {
+	const r = 0.034;
+	const body = 0.17;
+	const neckR = 0.012;
+	const tip = body + 0.045 + 0.07;
+	const at = (u: number) => s0 + dir * u;
+	const span = (u0: number, u1: number): [number, number] => [
+		Math.min(at(u0), at(u1)),
+		Math.max(at(u0), at(u1)),
+	];
+	const upper: Array<[number, number]> = [
+		[at(0), t0 + r * 0.6],
+		[at(0.006), t0 + r * 0.92],
+		[at(0.016), t0 + r],
+		[at(body), t0 + r],
+		...quadratic(
+			[at(body), t0 + r],
+			[at(body + 0.036), t0 + r],
+			[at(body + 0.045), t0 + neckR]
+		),
+		[at(tip), t0 + neckR],
+	];
+	const outline = [
+		...upper,
+		...[...upper].reverse().map(([u, t]): [number, number] => [u, 2 * t0 - t]),
+	];
+	const [l0, l1] = span(0.02, body - 0.02);
+	const [b0, b1] = span(0.004, body);
+	const [f0, f1] = span(tip - 0.035, tip);
+	const [g0, g1] = span(0.03, body - 0.012);
+	return (
+		`<g class="ps-yt-winebottle">` +
+		P.poly(outline, behind ? fill(glass, "side") : cls(glass)) +
+		P.rect(
+			b0,
+			t0 - r + 0.003,
+			b1,
+			t0 - 0.004,
+			`${fill(glass, "side")} opacity="${behind ? 0.5 : 0.85}"`
+		) +
+		P.rect(l0 + 0.02, t0 - 0.022, l1 - 0.03, t0 + 0.022, cls(behind ? "rugB" : "cream")) +
+		P.rect(f0, t0 - neckR - 0.002, f1, t0 + neckR + 0.002, cls(foil)) +
+		P.rect(
+			g0,
+			t0 + r * 0.42,
+			g1,
+			t0 + r * 0.68,
+			`${cls("white")} opacity="${behind ? 0.12 : 0.3}"`
+		) +
+		`</g>`
+	);
+}
+
+/**
+ * A clay vase of dried feather grass, the steppe's (2026-11-30: in place of a picture of the mountains the
+ * window already shows): its round body, shoulder and neck, its mouth dark, and five stalks rising from it,
+ * fanned, each with its plume.
+ */
+function featherVase(fr: Frame, a: number, b: number, c0: number): string {
+	const [x, , z] = fr.pt(a, b, 0);
+	const P = surface((s, t) => fr.pt(a + s, b, t));
+	const mouth = c0 + 0.15;
+	let grass = "";
+
+	for (const [dx, h, lean] of [
+		[-0.02, 0.34, -0.11],
+		[-0.01, 0.41, -0.05],
+		[0, 0.45, 0.01],
+		[0.01, 0.39, 0.07],
+		[0.02, 0.32, 0.13],
+	] as const) {
+		const top: [number, number] = [dx + lean, mouth + h];
+		grass += P.line(
+			[[dx, mouth], ...quadratic([dx, mouth], [dx + lean * 0.2, mouth + h * 0.6], top)],
+			`fill="none" ${cls(undefined, "gold")} stroke-width="${strokeAt(
+				P,
+				0,
+				mouth + 0.2,
+				0.004
+			)}"`
+		);
+		grass += P.ellipse(top[0] - lean * 0.12, top[1] - 0.045, 0.012, 0.05, cls("rugB"));
+	}
+
+	return (
+		`<g class="ps-yt-vase">` +
+		cylinderSide(x, z, 0.042, c0, c0 + 0.1, cls("clay")) +
+		poly3(circle3(x, c0 + 0.1, z, 0.042, 18), fill("clay", "top")) +
+		cylinderSide(x, z, 0.02, c0 + 0.1, mouth, cls("clay")) +
+		poly3(circle3(x, mouth, z, 0.02, 14), fill("clay", "side")) +
+		grass +
+		`</g>`
+	);
+}
+
 /** The logs standing in the wood basket: [x, z] from its middle, radius, height of the top. */
 const BASKET_LOGS: ReadonlyArray<readonly [number, number, number, number]> = [
 	[-0.065, 0.06, 0.044, 0.4],
@@ -1147,21 +1256,18 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 		let s = box(fr, [-0.48, 0.48], [0.02, 0.5], [0, 0.06], "furnD");
 		s += box(fr, [-0.5, 0.5], [0, 0.52], [0.06, 0.6], "furn", {front: deco(0.5, 0.06, 0.54)});
 		s += box(fr, [-0.45, 0.45], [0, 0.46], [0.6, 1.05], "furn", {front: deco(0.45, 0.6, 0.45)});
-		s += box(fr, [0.08, 0.32], [0.05, 0.08], [1.05, 1.34], "woodD", {
-			front: (S) =>
-				S.rect(0.1, 1.08, 0.3, 1.31, cls("photoSky")) +
-				S.poly(
-					[
-						[0.1, 1.11],
-						[0.16, 1.21],
-						[0.2, 1.16],
-						[0.24, 1.2],
-						[0.3, 1.11],
-					],
-					cls("photoHill")
-				) +
-				S.rect(0.1, 1.08, 0.3, 1.11, cls("photoGrass")),
-		});
+		// In the picture's place (2026-11-30: a picture of the mountains the window shows): a stack of two
+		// books lying flat, their pages' edges toward the room, and on them a clay vase of dried feather grass.
+		s +=
+			`<g class="ps-yt-books">` +
+			box(fr, [0.04, 0.3], [0.06, 0.27], [1.05, 1.085], "rug", {
+				front: (S) => S.rect(0.055, 1.057, 0.285, 1.078, cls("cream")),
+			}) +
+			box(fr, [0.07, 0.28], [0.08, 0.25], [1.085, 1.115], "green", {
+				front: (S) => S.rect(0.085, 1.092, 0.265, 1.108, cls("cream")),
+			}) +
+			`</g>`;
+		s += featherVase(fr, 0.17, 0.165, 1.115);
 		const lamp = tableLamp(fr, -0.25, 0.24, 1.05);
 		s += lamp.svg + sprite(fr.pt(0.36, 0.3, 1.05), SPR.bowl);
 		lights.lamp = fr.pt(-0.25, 0.24, 1.29);
@@ -1269,31 +1375,38 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 				);
 			},
 		});
-		// The wine cooler's inside, behind its dark glass (2026-11-30: its bottles "just appear as circles"):
-		// three wire racks of bottles lying neck out, each its shoulder deep in the cooler, in its glass's
-		// shade, a glint on it, its neck nearer and its foil at the glass; then the glass over them, dark.
-		const At = (b: number) => surface((a, c) => fr.pt(a, b, c));
-		const deep = At(0.46);
-		const mid = At(0.53);
-		const glass = At(0.572);
-		const BOTTLE_GLASS: readonly RoomColour[] = ["green", "woodD", "green", "woodRed"];
-		const FOIL: readonly RoomColour[] = ["rug", "gold", "cream", "rug"];
+		// The wine cooler's inside, behind its dark glass (2026-11-30: its bottles "just appear as circles",
+		// then, as discs at three depths that slid apart, "look super weird"): four wire racks, each with a
+		// bottle lying on its side square to the glass and another behind it, their necks turned alternately;
+		// then the glass over them, dark.
+		const glass = surface((a, c) => fr.pt(a, 0.572, c));
+		const BOTTLE_GLASS: readonly RoomColour[] = ["green", "woodD", "woodRed", "green"];
+		const FOIL: readonly RoomColour[] = ["rug", "gold", "curtain", "gold"];
 		let inside = "";
 
-		for (const [row, c] of [0.27, 0.43, 0.59].entries()) {
-			inside += deep.rect(-0.46, c - 0.046, -0.12, c - 0.04, cls("tin"));
-
-			// Set left of the glass's middle: the shoulders, deeper, show shifted toward its right edge.
-			for (const [i, a] of [-0.44, -0.37, -0.3, -0.23].entries()) {
-				const k = (i + row) % BOTTLE_GLASS.length;
-				inside +=
-					`<g class="ps-yt-winebottle">` +
-					deep.circle(a, c, 0.032, fill(BOTTLE_GLASS[k], "side")) +
-					deep.circle(a - 0.011, c + 0.011, 0.009, `${cls("white")} opacity=".22"`) +
-					mid.circle(a, c, 0.016, cls(BOTTLE_GLASS[k])) +
-					glass.circle(a, c, 0.0135, cls(FOIL[k])) +
-					`</g>`;
-			}
+		for (const [row, c] of [0.25, 0.38, 0.51, 0.64].entries()) {
+			const dir = row % 2 === 0 ? 1 : -1;
+			const k = row % BOTTLE_GLASS.length;
+			const back = surface((a, cc) => fr.pt(a, 0.46, cc));
+			const front = surface((a, cc) => fr.pt(a, 0.52, cc));
+			inside += back.rect(-0.47, c - 0.044, -0.13, c - 0.038, cls("tin"));
+			inside += bottleSide(
+				back,
+				dir > 0 ? -0.2 : -0.45,
+				c + 0.012,
+				-dir as 1 | -1,
+				BOTTLE_GLASS[(k + 1) % 4],
+				FOIL[(k + 1) % 4],
+				true
+			);
+			inside += bottleSide(
+				front,
+				dir > 0 ? -0.465 : -0.18,
+				c,
+				dir as 1 | -1,
+				BOTTLE_GLASS[k],
+				FOIL[k]
+			);
 		}
 
 		// Clipped to the glass: the inside shows only through it, never on the door's frame.
@@ -1471,15 +1584,19 @@ function windowMoon(cx: number, cy: number, r: number): string {
 	);
 }
 
-/** A small pine in a window's view, in the plains' pine colours: a lit and a shaded half, on a trunk. */
+/**
+ * A small pine in a window's view, in the plains' pine colours: a lit and a shaded half, on a brown trunk
+ * that rises into its lowest tier, as the plains' pines (2026-11-30).
+ */
 function viewPine(x: number, foot: number, h: number): string {
 	const w = h * 0.5;
 	const p = (dx: number, dy: number) => `${n(x + dx)},${n(foot - dy)}`;
-	let lit = "";
-	let shade = `M${p(-h * 0.035, 0)} L${p(h * 0.035, 0)} L${p(h * 0.035, h * 0.12)} L${p(
-		-h * 0.035,
-		h * 0.12
+	const trunk = `M${p(-h * 0.04, 0)} L${p(h * 0.04, 0)} L${p(h * 0.03, h * 0.22)} L${p(
+		-h * 0.03,
+		h * 0.22
 	)} Z`;
+	let lit = "";
+	let shade = "";
 
 	for (let k = 0; k < 3; k++) {
 		const base = h * 0.12 + k * h * 0.24;
@@ -1489,7 +1606,7 @@ function viewPine(x: number, foot: number, h: number): string {
 		shade += ` M${p(0, apex)} L${p(0, base + h * 0.04)} L${p(half, base)} Z`;
 	}
 
-	return `<path class="ps-l-pine-lit" d="${lit}"/><path class="ps-l-pine-sh" d="${shade}"/>`;
+	return `<path class="ps-l-pine-trunk" d="${trunk}"/><path class="ps-l-pine-lit" d="${lit}"/><path class="ps-l-pine-sh" d="${shade.trim()}"/>`;
 }
 
 /** The view out of one window: the sky and the land in the plains' own colours, the stars, and (the back window) the moon and the low sun. */

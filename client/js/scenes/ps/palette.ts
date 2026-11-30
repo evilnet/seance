@@ -209,6 +209,8 @@ export interface Palette {
 	peakSnow: string;
 	pine: string;
 	pineShade: string;
+	/** The pines' trunks: brown, in the hour's light (2026-11-30: green, they read as part of the needles). */
+	pineTrunk: string;
 }
 
 /**
@@ -335,6 +337,7 @@ export function paletteAt(m: Moment): Palette {
 	const trees = {
 		pine: mixOklab(s.hill2, "#1f3a24", 0.66),
 		pineShade: mixOklab(s.hill2, "#1f3a24", 0.5),
+		pineTrunk: mixOklab(s.hill2, "#5e3b20", 0.22),
 	};
 	const scenery: Record<string, string> = {
 		...ranges,
@@ -351,7 +354,9 @@ export function paletteAt(m: Moment): Palette {
 		const white = mixOklab("#eef2f8", s.far, (1 - s.dark) ** 3);
 
 		for (const k of Object.keys(scenery)) {
-			scenery[k] = mixOklab(scenery[k], white, k.endsWith("Shade") ? 0.3 : 0.15);
+			// The trunks keep most of their brown: snow settles on the needles, not on the trunks.
+			const keep = k === "pineTrunk" ? 0.7 : k.endsWith("Shade") ? 0.3 : 0.15;
+			scenery[k] = mixOklab(scenery[k], white, keep);
 		}
 	}
 
@@ -412,6 +417,7 @@ export function paletteAt(m: Moment): Palette {
 		peakSnow: mixOklab("#f4f7fb", "#55648c", 1 - s.dark * 0.7),
 		pine: scenery.pine,
 		pineShade: scenery.pineShade,
+		pineTrunk: scenery.pineTrunk,
 	};
 }
 

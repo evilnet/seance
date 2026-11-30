@@ -170,6 +170,31 @@ describe("ps plains: the land, the near grass, the yurt, its smoke and the firef
 			expect(bed.match(/<ellipse /g)).to.have.length(7);
 		});
 
+		it('roots each pine\'s trunk in its lowest tier, in its own brown, under the needles (the user, 2026-11-30: "the trees in the scene have a disconnected trunk")', function () {
+			const pts = (d: string): number[][] =>
+				(d.match(/-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?/g) ?? []).map((q: string): number[] =>
+					q.split(",").map(Number)
+				);
+
+			for (const g of land.match(/<g class="ps-l-pine">[\s\S]*?<\/g>/g) ?? []) {
+				const trunk = /<path class="ps-l-pine-trunk" d="([^"]*)"/.exec(g);
+				expect(trunk, "a trunk of its own").to.not.equal(null);
+				expect(g.indexOf("ps-l-pine-trunk"), "under the needles").to.be.below(
+					g.indexOf("ps-l-pine-lit")
+				);
+				const t = pts(trunk![1]);
+				const cx = (Math.min(...t.map((q) => q[0])) + Math.max(...t.map((q) => q[0]))) / 2;
+				const lit = pts(/<path class="ps-l-pine-lit" d="([^"]*)"/.exec(g)![1]);
+				// The lowest tier's notch: its needles' lowest point on the trunk's line.
+				const notch = Math.max(
+					...lit.filter((q) => Math.abs(q[0] - cx) < 0.11).map((q) => q[1])
+				);
+				expect(Math.min(...t.map((q) => q[1])), "up into its lowest tier").to.be.below(
+					notch
+				);
+			}
+		});
+
 		it("roots every far pine on the far plain, clear of the river's head, and every edge pine on the back hill behind the front one", function () {
 			for (const p of pines(land)) {
 				if (p.foot < 160) {

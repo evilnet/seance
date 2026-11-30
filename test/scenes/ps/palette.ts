@@ -372,6 +372,19 @@ describe("the avatar's mountains and pines", function () {
 		}
 	});
 
+	it("browns the pines' trunks, not the needles' green, by day, by night and under snow (the user, 2026-11-30)", function () {
+		const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+		for (const m of [at(720, 180), at(1320, 180), at(720, 15, "snow")]) {
+			const p = paletteAt(m);
+			const [r, g, b] = rgb(p.pineTrunk);
+			expect(r, `${p.pineTrunk}: red over green`).to.be.above(g);
+			expect(g, `${p.pineTrunk}: green over blue`).to.be.at.least(b);
+			const [pr, pg] = rgb(p.pine);
+			expect(pg, `${p.pine}: the needles green`).to.be.above(pr);
+		}
+	});
+
 	it("keeps the peaks' faces and the pines' shaded halves under snow", function () {
 		const p = paletteAt(at(720, 15, "snow"));
 		expect(contrast(p.mountNear, p.mountNearShade)).to.be.at.least(1.2);

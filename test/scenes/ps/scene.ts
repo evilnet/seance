@@ -159,6 +159,7 @@ describe("ps scene: plan 3's land, yurt and level vars", function () {
 			"--ps-peak-snow",
 			"--ps-pine",
 			"--ps-pine-sh",
+			"--ps-pine-trunk",
 		];
 
 		for (const name of HEX_NAMES) {

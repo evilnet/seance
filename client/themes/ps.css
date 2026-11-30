@@ -1544,6 +1544,7 @@ html:not([data-reduce-motion]) #chat .chat-view[data-type="channel"] .content:ha
 #theme-scene .ps-l-far { fill: var(--ps-far); }
 #theme-scene .ps-l-pine-lit { fill: var(--ps-pine); }
 #theme-scene .ps-l-pine-sh { fill: var(--ps-pine-sh); }
+#theme-scene .ps-l-pine-trunk { fill: var(--ps-pine-trunk); }
 #theme-scene .ps-l-hill2 { fill: var(--ps-hill2); }
 #theme-scene .ps-l-tuft2 { fill: var(--ps-tuft2); }
 

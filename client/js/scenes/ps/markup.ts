@@ -93,6 +93,7 @@ export function sceneVars(m: Moment, p: Palette): Record<string, string> {
 		"--ps-peak-snow-op": l.peakSnow.toFixed(3),
 		"--ps-pine": p.pine,
 		"--ps-pine-sh": p.pineShade,
+		"--ps-pine-trunk": p.pineTrunk,
 		// The day's levels.
 		"--ps-water": l.water.toFixed(2),
 		"--ps-flowers": l.flowers.toFixed(2),

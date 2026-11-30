@@ -732,17 +732,20 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 				BAR.hanging.length + BAR.tumblers.length
 			);
 			expect(kitchen).to.match(/<polygon points="[^"]*" class="ps-yt-c-monitor"/);
-			// Bottles lying neck out, in depth (2026-11-30: "just appear as circles"): each its shoulder deep in
-			// the cooler, its neck nearer, its foil at the glass, a glint; the dark glass over them all.
+			// Bottles lying on their sides on the racks, square to the glass (2026-11-30: discs at three depths
+			// "look super weird"): each its outline whole (body, shoulder, neck), its label, its foil and a glint.
 			const bottles = [...kitchen.matchAll(/<g class="ps-yt-winebottle">(.*?)<\/g>/g)].map(
 				(m) => m[1]
 			);
-			expect(bottles.length, "bottles in the cooler").to.be.at.least(8);
+			expect(bottles.length, "bottles in the cooler").to.be.at.least(6);
 			for (const b of bottles) {
-				const round = [...b.matchAll(/<polygon points="([^"]*)"/g)].filter(
-					(m) => m[1].trim().split(/\s+/).length >= 12
+				const outline = [...b.matchAll(/<polygon points="([^"]*)"/g)][0];
+				expect(outline[1].trim().split(/\s+/).length, "a bottle's outline").to.be.at.least(
+					16
 				);
-				expect(round.length, "shoulder, neck, foil").to.be.at.least(3);
+				expect(b, "its label").to.match(/class="ps-yt-c-(cream|rugB)"/);
+				expect(b, "its foil").to.match(/class="ps-yt-c-(rug|gold|curtain)"/);
+				expect(b, "a glint along it").to.include('class="ps-yt-c-white"');
 			}
 			const lastBottle = kitchen.lastIndexOf('<g class="ps-yt-winebottle">');
 			expect(
@@ -1467,5 +1470,39 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 				expect(win, "the rod").to.include('class="ps-yt-rod"');
 			});
 		}
+	});
+
+	describe('on the chests, no picture of the mountains (the user, 2026-11-30: "Why would there be a picture of the very thing someone could look at out the window?")', function () {
+		const chests = (() => {
+			const at = markup.indexOf('<g class="ps-yt-p-chests">');
+			return markup.slice(at, markup.indexOf('<g class="ps-yt-p-', at + 10));
+		})();
+
+		it("takes the framed mountain picture away", function () {
+			for (const c of ["photoSky", "photoHill", "photoGrass"]) {
+				expect(chests, c).to.not.include(`ps-yt-c-${c}`);
+			}
+		});
+
+		it("stands a clay vase of dried feather grass on a stack of books in its place", function () {
+			const vase = (/<g class="ps-yt-vase">(.*?)<\/g>/.exec(chests) ?? ["", ""])[1];
+			expect(vase, "the vase").to.not.equal("");
+			const clay = [
+				...vase.matchAll(/<polygon points="([^"]*)" class="ps-yt-c-clay/g),
+			].filter((m) => m[1].trim().split(/\s+/).length >= 12);
+			expect(clay.length, "its round body and neck").to.be.at.least(2);
+			expect(
+				vase.split('class="ps-yt-s-gold"').length - 1,
+				"the grass's stalks, golden"
+			).to.be.at.least(4);
+			const books = (/<g class="ps-yt-books">(.*?)<\/g>/.exec(chests) ?? ["", ""])[1];
+			expect(books.split("ps-yt-c-cream").length - 1, "the books' pages").to.be.at.least(2);
+		});
+	});
+
+	it("roots the window views' pines on brown trunks too (the user, 2026-11-30)", function () {
+		const lit = markup.split('class="ps-l-pine-lit"').length - 1;
+		expect(lit, "pines in the windows").to.be.at.least(1);
+		expect(markup.split('class="ps-l-pine-trunk"').length - 1, "a trunk each").to.equal(lit);
 	});
 });
