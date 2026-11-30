@@ -735,6 +735,21 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 		const HEAD = -L;
 		const FOOT = L;
 		const T = 0.07;
+		// The floor under the bed in its shade (2026-11-30: its boards, seen under the frame, read as rails
+		// joining the legs): four soft steps, darkest under its front half, fading just past its front.
+		const Under = surface((a, b) => fr.pt(a, b, 0.007));
+
+		for (let k = 0; k < 4; k++) {
+			s += Under.ellipse(
+				0,
+				D - 0.32,
+				L + 0.04 - k * 0.08,
+				0.4 - k * 0.07,
+				`${cls("black")} opacity=".12"`,
+				40
+			);
+		}
+
 		const eye = ROOM_GEOMETRY.eye;
 		const across = (A: number) => surface((b, c) => fr.pt(A, b, c));
 		const seesPlus = (A: number) => {

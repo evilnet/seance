@@ -1093,6 +1093,25 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			expect(BED.pillowBottom).to.equal(BED.quiltTop);
 		});
 
+		it("shades the floor under the bed, so the boards there read as floor in its shadow, not rails joining its legs (the user, 2026-11-30)", function () {
+			const frame = bed.indexOf('class="ps-yt-c-furn');
+			const shade = [
+				...bed.matchAll(
+					/<polygon points="([^"]*)" class="ps-yt-c-black" opacity="([\d.]+)"/g
+				),
+			];
+			expect(shade.length, "soft, in steps").to.be.at.least(3);
+			for (const m of shade) {
+				expect(m.index, "under the bed: drawn before its frame").to.be.below(frame);
+				expect(
+					m[1].trim().split(/\s+/).length,
+					"an ellipse, no straight edge"
+				).to.be.at.least(16);
+			}
+			const total = shade.reduce((p, m) => p + Number(m[2]), 0);
+			expect(total, "dark at its heart, not black").to.be.within(0.3, 0.5);
+		});
+
 		it("keeps every top and pattern of the bedding inside its own rounded outline: no plate overhanging it (2026-11-28)", function () {
 			const polys = [...bed.matchAll(/<polygon points="([^"]*)" class="([^"]*)"/g)].map(
 				(m) => ({
