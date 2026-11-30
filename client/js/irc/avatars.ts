@@ -27,7 +27,10 @@
  * channel's is `METADATA <channel> SET avatar …`. The server answers each
  * of our GETs and SETs in turn, with a 761 (766 for none) or a FAIL; a SET's
  * answer settles {@link setOwnAvatar}'s or {@link setChannelAvatar}'s
- * promise, and none of ours is shown.
+ * promise, and none of ours is shown. Nor is another device's answer about
+ * our own avatar, which a shared session relays to every connection (each
+ * device asks for ours as it connects): its value is taken, and nothing is
+ * printed.
  */
 
 import {
@@ -95,7 +98,9 @@ type State = {
 	 * is the one an answer is for; a METADATA notification answers nothing
 	 * (another op's change can come before our own refusal). The user's own
 	 * requests are filed here too, so theirs and ours are told apart; an
-	 * answer with nothing waiting for it is shown, as theirs is.
+	 * answer with nothing waiting for it is shown, as theirs is, unless it is
+	 * about our own avatar: what was typed here is filed, so that one is
+	 * another device's (a shared session hears those).
 	 */
 	inFlight: Map<string, InFlight[]>;
 	/** Folded channels asked with a SYNC on this connection: they and their members are covered. */
@@ -222,8 +227,9 @@ export function onAvatarValue(client: IrcClient, target: string, value: string):
 /**
  * A 761/766 for the avatar key: the value (`undefined` for a private one,
  * which is not anyone's avatar), and the answer to our oldest GET or SET
- * for its target, if one is in flight. True when it was ours, so is not
- * shown; a user's own `/metadata … get avatar` is shown as any reply is.
+ * for its target, if one is in flight. True when it is not to be shown:
+ * ours, or another device's about our own avatar. A user's own
+ * `/metadata … get avatar` is shown as any reply is.
  */
 export function onAvatarReply(
 	client: IrcClient,
@@ -234,12 +240,15 @@ export function onAvatarReply(
 		onAvatarValue(client, target, value);
 	}
 
-	const oldest = stateOf(client).inFlight.get(targetKey(client, target))?.[0];
+	const key = targetKey(client, target);
+	const own = key === "*";
+	const oldest = stateOf(client).inFlight.get(key)?.[0];
 
 	// Our SET's answer says the value it wrote: another, the server's answer
-	// to another of the account's devices (a shared session hears those).
+	// to another of the account's devices (a shared session hears those). About
+	// our own avatar it is state, not news; a channel's is shown.
 	if (oldest?.kind === "set" && oldest.value !== (value ?? oldest.value)) {
-		return false;
+		return own;
 	}
 
 	const answered = untrack(client, target);
@@ -248,7 +257,14 @@ export function onAvatarReply(
 		finish(answered);
 	}
 
-	return answered !== undefined && answered.kind !== "user";
+	if (answered?.kind === "user") {
+		return false;
+	}
+
+	// Nothing waiting: about someone else the user may have asked another way;
+	// about ourselves it is another device's answer, since what is typed here
+	// is filed (noteTypedLine), and every device asks for ours as it connects.
+	return answered !== undefined || own;
 }
 
 /**
