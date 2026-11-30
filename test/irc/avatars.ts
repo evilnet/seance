@@ -108,14 +108,38 @@ describe("avatars on the wire (irc/avatars.ts)", function () {
 		expect(h.lastMessage().showInActive).to.equal(true);
 	});
 
-	it("shows a reply about its own avatar that it did not ask for in the server window only", function () {
-		h.transport.line(`:irc.test 761 alice alice avatar * :${URL_A}`);
+	it("keeps quiet another device's answer about its own avatar, and takes its value", function () {
 		const before = h.messages().length;
-		// Another device of the account read its own avatar: this one hears it.
+		// A shared session relays the answers to the account's other devices: one set ours
+		// (or read it as it connected), another cleared it. Nothing typed here waits for them.
 		h.transport.line(`:irc.test 761 alice alice avatar * :${URL_A}`);
+		expect(avatarOf(uuid(), "alice")?.value).to.equal(URL_A);
+		h.transport.line(":irc.test 766 alice alice avatar :key not set");
+		expect(avatarOf(uuid(), "alice")?.value).to.equal("");
+		expect(h.messages().length).to.equal(before);
+	});
 
+	it("keeps quiet another device's answer about its own avatar while its own SET waits, which its own answer settles", async function () {
+		const done = setOwnAvatar(h.client, URL_B);
+		let settled = false;
+		void done.then(() => (settled = true));
+		const before = h.messages().length;
+		h.transport.line(`:irc.test 761 alice alice avatar * :${URL_A}`);
+		await Promise.resolve();
+		expect(settled).to.equal(false);
+		h.transport.line(`:irc.test 761 alice alice avatar * :${URL_B}`);
+		await done;
+		expect(h.messages().length).to.equal(before);
+		expect(avatarOf(uuid(), "alice")?.value).to.equal(URL_B);
+	});
+
+	it("shows the reply to a /metadata about its own avatar typed here, where the user is", function () {
+		dispatchInput(h.client, h.client.lobby, "/metadata * get avatar");
+		expect(h.sent()).to.deep.equal(["metadata * get avatar"]);
+		const before = h.messages().length;
+		h.transport.line(`:irc.test 761 alice alice avatar * :${URL_A}`);
 		expect(h.messages().length).to.equal(before + 1);
-		expect(h.lastMessage().showInActive).to.equal(false);
+		expect(h.lastMessage().showInActive).to.equal(true);
 		expect(h.lastMessage().text).to.include(URL_A);
 	});
 
