@@ -1820,6 +1820,12 @@ export function roomMarkup(): string {
 		) +
 		cylinderSide(pipeX, pipeZ, 0.11, 0.76, 0.84, cls("collar")) +
 		poly3(circle3(pipeX, 0.84, pipeZ, 0.11, 24), cls("collarTop")) +
+		// The roof collar's underside, behind the pipe that rises into it (2026-11-30: seen from below, its
+		// open foot showed the roof through it either side of the pipe, a see-through partial ring).
+		poly3(
+			circle3(pipeX, pipeTop - 0.06, pipeZ, 0.13, 24),
+			'class="ps-yt-c-collar ps-yt-f-bottom"'
+		) +
 		cylinderSide(pipeX, pipeZ, 0.075, 0.84, pipeTop, cls("pipe")) +
 		[1.1, 1.6, 2.1]
 			.filter((h) => h + 0.04 < pipeTop - 0.1)

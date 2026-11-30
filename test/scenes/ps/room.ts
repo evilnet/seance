@@ -544,6 +544,18 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 					.map((p) => p.split(",").map(Number))
 			);
 
+		it("closes the roof collar underneath, behind the pipe: no see-through crescent either side of it (the user, 2026-11-30)", function () {
+			// Seen from below, the collar's open foot showed the roof through it, either side of the pipe.
+			const under = stoveGroup.indexOf('class="ps-yt-c-collar ps-yt-f-bottom"');
+			expect(under, "the collar's underside").to.be.above(-1);
+			const pipe = stoveGroup.indexOf('class="ps-yt-c-pipe"');
+			expect(under, "drawn behind the pipe").to.be.below(pipe);
+			const disc = (/<polygon points="([^"]*)" class="ps-yt-c-collar ps-yt-f-bottom"/.exec(
+				stoveGroup
+			) ?? ["", ""])[1];
+			expect(disc.trim().split(/\s+/).length, "a disc").to.be.at.least(16);
+		});
+
 		it("stands on the right, its plate wholly on the big rug, clear of the bed's foot post", function () {
 			expect(STOVE.x).to.be.within(1.7, 1.9);
 			expect(STOVE.z).to.be.within(0.3, 0.8);
