@@ -7,8 +7,8 @@
 //   night the fire overlay stands in its door;
 // - the back window's peaks carry their caps exactly as the plains do (on in
 //   January, off in July), pale on a snowy day;
-// - in calm, one of the back window's clouds drifts by day and rests by night, and the side windows' rest
-//   on their still drawing;
+// - in calm, one of the back window's clouds drifts, and while the stove burns the back window shows its
+//   still drawing as the side windows always do;
 // - screenshots of a winter and a summer noon, a snowy noon, a winter night and a calm noon.
 //
 //   node tools/browser-drive.mjs tools/scenarios/ps-room.mjs
@@ -168,7 +168,7 @@ export default async function run(page) {
 		await page.screenshot(tag("room-winter-night"));
 
 		// Calm (2026-11-30: "make them cheaper, then let a few drift"): one of the back window's clouds
-		// drifts by day and rests by night, the side windows' rest on their still drawing.
+		// drifts, and while the stove burns the back window shows its still drawing, as the side windows do.
 		await page.evaluate(update("psAnimation", "calm"));
 		await at(AT.summerNoon);
 		const CALM_CLOUDS = `JSON.stringify((() => {
@@ -176,6 +176,7 @@ export default async function run(page) {
 				const back = [...document.querySelectorAll('.ps-ym-pane[data-pane="back"] .ps-ym-cloud')];
 				const side = [...document.querySelectorAll('.ps-ym-pane:not([data-pane="back"]) .ps-ym-cloud')];
 				const still = [...document.querySelectorAll(".ps-yt-still-side")];
+				const backStill = [...document.querySelectorAll(".ps-yt-still-clouds:not(.ps-yt-still-side)")];
 				return {
 					calm: document.getElementById("theme-scene").classList.contains("psng-calm"),
 					backMoving: back.filter((el) => shown(el) && el.getAnimations().some((a) => a.playState === "running")).length,
@@ -183,6 +184,8 @@ export default async function run(page) {
 					backShown: back.filter(shown).length,
 					backAnimated: back.filter((el) => el.getAnimations().length > 0).length,
 					sideStill: still.filter(shown).length,
+					backStill: backStill.filter(shown).length,
+					burn: document.querySelector(".ps-indoor").classList.contains("ps-ym-burn"),
 				};
 			})())`;
 		const calm = JSON.parse(await page.evaluate(CALM_CLOUDS));
@@ -191,21 +194,25 @@ export default async function run(page) {
 				calm
 			)})`,
 			calm.calm &&
+				!calm.burn &&
 				calm.backMoving === 1 &&
 				calm.backShown === 1 &&
 				calm.sideShown === 0 &&
-				calm.sideStill > 0
+				calm.sideStill > 0 &&
+				calm.backStill === 0
 		);
 		await page.screenshot(tag("room-calm-noon"));
 		await at(AT.winterNight);
 		const calmNight = JSON.parse(await page.evaluate(CALM_CLOUDS));
 		page.check(
-			`calm by night: the back window's cloud rests, no animation object (${JSON.stringify(
+			`calm with the stove lit (a winter night): the back window shows its still drawing, no cloud moving (${JSON.stringify(
 				calmNight
 			)})`,
 			calmNight.calm &&
-				calmNight.backShown === 1 &&
+				calmNight.burn &&
+				calmNight.backShown === 0 &&
 				calmNight.backAnimated === 0 &&
+				calmNight.backStill > 0 &&
 				calmNight.sideShown === 0 &&
 				calmNight.sideStill > 0
 		);

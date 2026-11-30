@@ -285,18 +285,17 @@ export const ROOM_MOTION_CSS = `/* One design unit on screen: the svg's xMidYMid
 
 /* Calm keeps the hearth, and of the window clouds lets the back window's first drift (one, whatever the
  * weather or the device) and the side windows' rest on their still drawing (2026-11-30: "make them
- * cheaper, then let a few drift"; blobs now, not an svg each). By night, with the stars out, that one
- * stands where its loop puts it, no animation object at all: one drifting cloud cost a calm query by day
- * less than a calm channel, by night five times one (ps-yurt.md §11.2 and §11.5 hold the measures). */
+ * cheaper, then let a few drift"; blobs now, not an svg each). While the stove burns (scene.ts marks the
+ * room .ps-ym-burn with the smoke's gate, as it wakes the fire), that one leaves too and the back window
+ * shows its still drawing, as calm did before: one drifting cloud cost a calm query less than a calm
+ * channel alone, five times one with the fire (ps-yurt.md §11.2 and §11.5 hold the measures). */
 #theme-scene.psng.psng-calm .ps-ym-pane:not([data-pane="back"]) .ps-ym-cloud,
-#theme-scene.psng.psng-calm .ps-ym-pane[data-pane="back"] .ps-ym-cloud ~ .ps-ym-cloud {
+#theme-scene.psng.psng-calm .ps-ym-pane[data-pane="back"] .ps-ym-cloud ~ .ps-ym-cloud,
+#theme-scene.psng.psng-calm .ps-indoor.ps-ym-burn .ps-ym-cloud {
 	display: none;
 }
 
-#theme-scene.psng.psng-calm .ps-ym-stars:not(.ps-off) ~ .ps-ym-cloud {
-	animation: none;
-}
-
+#theme-scene.psng.psng-calm .ps-indoor.ps-ym-burn .ps-yt-still-clouds,
 #theme-scene.psng.psng-calm .ps-yt-still-side {
 	display: inline;
 }

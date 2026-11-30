@@ -86,18 +86,23 @@ describe("the yurt's motion stylesheet (psng/room-motion.ts)", function () {
 					sel.includes('.ps-ym-pane[data-pane="back"] .ps-ym-cloud ~ .ps-ym-cloud')
 				)
 		);
-		expect(calmCloudRules.length, "nothing else leaves calm").to.equal(2);
-		// By night, with the stars out, that one stands still where it rests: no animation object, not a
-		// paused one (§11.5: at night one drifting cloud cost a calm query five times a calm channel).
+		// While the stove burns (scene.ts marks the room with the smoke's gate), that one leaves too, and the
+		// back window shows its still drawing, as calm did before (§11.5: with the fire, one drifting cloud
+		// cost a calm query five times a calm channel; without it, less than one).
+		expect(calmCloudRules, "while the fire burns, the back window's too").to.satisfy(
+			(l: string[]) => l.some((sel) => sel.includes(".ps-indoor.ps-ym-burn .ps-ym-cloud"))
+		);
+		expect(calmCloudRules.length, "nothing else leaves calm").to.equal(3);
 		expect(
-			rules.some(
-				([sel, b]) =>
-					sel.includes(".psng-calm") &&
-					sel.includes(".ps-ym-stars:not(.ps-off) ~ .ps-ym-cloud") &&
-					/animation:\s*none/.test(b)
-			),
-			"at night, still"
+			rule(".psng-calm .ps-indoor.ps-ym-burn ", "ps-yt-still-clouds", /display:\s*inline/),
+			"its still drawing back"
 		).to.equal(true);
+		expect(ROOM_MOTION_CSS, "nothing paused or stopped in place").to.not.match(
+			/animation:\s*none/
+		);
+		expect(ROOM_MOTION_CSS, "not keyed to the stars").to.not.contain(
+			".ps-ym-stars:not(.ps-off) ~"
+		);
 		expect(
 			rule(".psng-calm ", "ps-yt-still-side", /display:\s*inline/),
 			"the side windows' still ones back"
@@ -255,8 +260,7 @@ describe("the yurt's motion stylesheet (psng/room-motion.ts)", function () {
 		]);
 
 		for (const m of strip(ROOM_MOTION_CSS).matchAll(/animation:\s*([\w-]+)/g)) {
-			// "none" stops one (calm's night rest), naming nothing.
-			expect(m[1] === "none" || known.has(m[1]), m[1]).to.equal(true);
+			expect(known.has(m[1]), m[1]).to.equal(true);
 		}
 
 		for (const m of strip(ROOM_MOTION_CSS).matchAll(KEYFRAMES)) {
@@ -271,8 +275,7 @@ describe("the yurt's motion stylesheet (psng/room-motion.ts)", function () {
 			.split(",")
 			.map((x) => x.trim());
 		const animated = rules
-			// A rule that stops one (animation: none, calm's night rest) animates nothing.
-			.filter(([, body]) => /animation:/.test(body) && !/animation:\s*none/.test(body))
+			.filter(([, body]) => /animation:/.test(body))
 			.flatMap(([sel]) =>
 				sel
 					.split(",")

@@ -517,6 +517,23 @@ describe("ps NG scene: mount (psng/scene.ts, on a stand-in page)", function () {
 			}
 		});
 
+		it("marks the room burning while the chimney smokes, as the fire wakes: calm rests the window cloud then (ps-yurt.md §11.5)", function () {
+			for (const [hour, burning] of [
+				[12, false],
+				[23, true],
+			] as const) {
+				withPage(new Date(2026, 5, 21, hour, 0), (page) => {
+					const scene = mountOn(page, {view: "query"});
+					const smoke = Number(page.root.style.props.get("--ps-smoke-op") ?? 0);
+					expect(smoke > 0, `smoke at ${hour}:00`).to.equal(burning);
+					expect(room(page).classList.contains("ps-ym-burn"), `${hour}:00`).to.equal(
+						burning
+					);
+					scene.destroy();
+				});
+			}
+		});
+
 		it("a query publishes the roof as the canvas, light words and the room's tints; a channel publishes as before, at once both ways", function () {
 			withPage(new Date(2026, 5, 21, 12, 30), (page) => {
 				const meta = page.plantMeta(THEME_COLOR);
