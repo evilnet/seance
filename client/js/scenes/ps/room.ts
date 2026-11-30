@@ -600,28 +600,25 @@ function bottleSide(
 		...[...upper].reverse().map(([u, t]): [number, number] => [u, 2 * t0 - t]),
 	];
 	const [l0, l1] = span(0.02, body - 0.02);
-	const [b0, b1] = span(0.004, body);
 	const [f0, f1] = span(tip - 0.035, tip);
 	const [g0, g1] = span(0.03, body - 0.012);
+	// Rounded (2026-11-30: "can you make the wine bottles more 3d?"): the label and the foil, then a shade
+	// across the whole bottle from a highlight along its top to shadow beneath (ps-yt-bottle-round, its
+	// stops in the hour's light), over them so they wrap round it; a glint; its base's round end.
 	return (
 		`<g class="ps-yt-winebottle">` +
 		P.poly(outline, behind ? fill(glass, "side") : cls(glass)) +
-		P.rect(
-			b0,
-			t0 - r + 0.003,
-			b1,
-			t0 - 0.004,
-			`${fill(glass, "side")} opacity="${behind ? 0.5 : 0.85}"`
-		) +
 		P.rect(l0 + 0.02, t0 - 0.022, l1 - 0.03, t0 + 0.022, cls(behind ? "rugB" : "cream")) +
 		P.rect(f0, t0 - neckR - 0.002, f1, t0 + neckR + 0.002, cls(foil)) +
+		P.poly(outline, `fill="url(#ps-yt-bottle-round)" opacity="${behind ? 0.7 : 1}"`) +
 		P.rect(
 			g0,
-			t0 + r * 0.42,
+			t0 + r * 0.5,
 			g1,
-			t0 + r * 0.68,
-			`${cls("white")} opacity="${behind ? 0.12 : 0.3}"`
+			t0 + r * 0.66,
+			`${cls("white")} opacity="${behind ? 0.12 : 0.34}"`
 		) +
+		P.ellipse(at(0.004), t0, 0.006, r * 0.86, fill(glass, "side"), 16) +
 		`</g>`
 	);
 }
@@ -2567,6 +2564,18 @@ export function roomMarkup(): string {
 			undefined,
 			"ps-yt-stop"
 		)}/><stop offset="1" ${cls("brassD", undefined, "ps-yt-stop")}/></linearGradient>` +
+		// Across a bottle lying on its side (2026-11-30): a highlight along its top, its glass's own colour,
+		// then shadow beneath, in the hour's light.
+		`<linearGradient id="ps-yt-bottle-round" x1="0" y1="0" x2="0" y2="1">` +
+		`<stop offset="0" stop-opacity=".34" ${cls("white", undefined, "ps-yt-stop")}/>` +
+		`<stop offset=".3" stop-opacity=".08" ${cls("white", undefined, "ps-yt-stop")}/>` +
+		`<stop offset=".5" stop-opacity="0" ${cls("black", undefined, "ps-yt-stop")}/>` +
+		`<stop offset=".82" stop-opacity=".32" ${cls("black", undefined, "ps-yt-stop")}/>` +
+		`<stop offset="1" stop-opacity=".5" ${cls(
+			"black",
+			undefined,
+			"ps-yt-stop"
+		)}/></linearGradient>` +
 		`<linearGradient id="ps-yt-wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" ${cls(
 			"woodRed",
 			undefined,
