@@ -969,6 +969,24 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			).to.be.at.least(STOVE.plate);
 		});
 
+		it('draws the wood basket in the round like the rest: a wicker body with its weave and rim, logs standing in it, their ends up (the user, 2026-11-30: "it looks unusually 2D")', function () {
+			const at = markup.indexOf('<g class="ps-yt-p-basket">');
+			const basket = markup.slice(at, markup.indexOf('<g class="ps-yt-p-', at + 10));
+			expect(at).to.be.above(-1);
+			// No flat picture: the old sprite was a translated, scaled group.
+			expect(basket).to.not.include('<g transform="translate');
+			const round = (c: string) =>
+				[
+					...basket.matchAll(
+						new RegExp(`<polygon points="([^"]*)" class="ps-yt-c-${c}"`, "g")
+					),
+				].filter((m) => m[1].trim().split(/\s+/).length >= 12).length;
+			expect(round("wicker"), "its round body").to.be.at.least(1);
+			expect(round("wickerD"), "its rim and weave").to.be.at.least(2);
+			expect(round("log"), "the logs' sides").to.be.at.least(3);
+			expect(round("logEnd"), "their ends").to.be.at.least(3);
+		});
+
 		it("paints the washstand's cupboard with the medallion and a pull, not the plain blue disc", function () {
 			const at = markup.indexOf('<g class="ps-yt-p-washstand">');
 			const wash = markup.slice(at, markup.indexOf('<g class="ps-yt-p-', at + 10));
