@@ -241,7 +241,8 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 				markup.indexOf('class="ps-yt-p-', curtainsAt + 20)
 			)
 		);
-		expect(markup.split('class="ps-yt-rod"').length - 1).to.equal(1);
+		// One at each window: the side windows have theirs since 2026-11-30.
+		expect(markup.split('class="ps-yt-rod"').length - 1, "a rod at each window").to.equal(3);
 		const rod = markup.slice(rodAt, markup.indexOf('class="ps-yt-p-', rodAt));
 		expect(rod.split("ps-yt-c-gold").length - 1, "a finial at each end").to.equal(2);
 		const windowBack = markup.slice(
@@ -1432,5 +1433,39 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			// The stove's fire is `ps-ym-flames`; the lamp's moving flame was `ps-ym-flame`.
 			expect(markup, "no lamp flame left").to.not.match(/ps-ym-flame(?!s)/);
 		});
+	});
+
+	describe('curtains at every window (the user, 2026-11-30: "why aren\'t there curtains on all the windows? there should be")', function () {
+		for (const side of ["window-left", "window-right"]) {
+			it(`hangs a pair of curtains at the ${side.slice(
+				7
+			)} window, tied back, on a rod with finials`, function () {
+				const at = markup.indexOf(`<g class="ps-yt-p-${side}">`);
+				expect(at, side).to.be.above(-1);
+				let depth = 0;
+				let i = at;
+
+				for (; i < markup.length; i++) {
+					if (markup.startsWith("<g", i)) {
+						depth++;
+					}
+
+					if (markup.startsWith("</g>", i) && --depth === 0) {
+						break;
+					}
+				}
+
+				const win = markup.slice(at, i + 4);
+				const panels = [
+					...win.matchAll(/<polygon points="([^"]*)" class="ps-yt-c-curtain"/g),
+				].filter((m) => m[1].trim().split(/\s+/).length >= 12);
+				expect(panels.length, "two gathered panels").to.equal(2);
+				const golds = [
+					...win.matchAll(/<polygon points="([^"]*)" class="ps-yt-c-gold"/g),
+				].filter((m) => m[1].trim().split(/\s+/).length >= 8);
+				expect(golds.length, "two tiebacks and two finials").to.be.at.least(4);
+				expect(win, "the rod").to.include('class="ps-yt-rod"');
+			});
+		}
 	});
 });

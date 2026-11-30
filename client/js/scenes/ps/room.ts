@@ -1593,6 +1593,101 @@ function curtainOutline(m: number): Array<[number, number]> {
 	return l.map(([s, t]) => [s * m, t]);
 }
 
+/**
+ * A side window's curtain, left of it, on a plane just before its sill (metres along the wall, height);
+ * the right one is its mirror (2026-11-30: "why aren't there curtains on all the windows?"). Gathered at
+ * a tieback, falling to just below the sill.
+ */
+function sideCurtainOutline(m: number): Array<[number, number]> {
+	const P0: [number, number] = [-0.8, 1.95];
+	const P1: [number, number] = [-0.46, 1.95];
+	const tieIn: [number, number] = [-0.6, 1.4];
+	const botIn: [number, number] = [-0.56, 0.9];
+	const botOut: [number, number] = [-0.82, 0.9];
+	const tieOut: [number, number] = [-0.74, 1.4];
+	const l: Array<[number, number]> = [
+		P0,
+		P1,
+		...quadratic(P1, [-0.48, 1.66], tieIn),
+		...quadratic(tieIn, [-0.62, 1.12], botIn),
+		botOut,
+		...quadratic(botOut, [-0.8, 1.12], tieOut),
+		...quadratic(tieOut, [-0.82, 1.66], P0),
+	];
+	return l.map(([s, t]) => [s * m, t]);
+}
+
+/**
+ * A side window's curtains and their rod, as the back window has: two panels with their folds and gold
+ * tiebacks, before the sill; the rod over them with gold finials, on brackets back to the round wall.
+ */
+function sideCurtains(fr: Frame): string {
+	const C = surface((a, c) => fr.pt(a, 0.14, c));
+	const wallAt = (a: number) => R - Math.sqrt(R * R - a * a);
+	let s = "";
+
+	for (const m of [1, -1]) {
+		s += C.poly(sideCurtainOutline(m), cls("curtain"));
+		s += (
+			[
+				[
+					[-0.7, 1.93],
+					[-0.69, 1.66],
+					[-0.67, 1.42],
+				],
+				[
+					[-0.55, 1.93],
+					[-0.57, 1.66],
+					[-0.64, 1.42],
+				],
+				[
+					[-0.66, 1.38],
+					[-0.7, 1.12],
+					[-0.72, 0.94],
+				],
+			] as const
+		)
+			.map(([a, c, b]) =>
+				C.line(
+					[a, ...quadratic(a, c, b)].map(([x, y]) => [x * m, y] as [number, number]),
+					`${cls(undefined, "cream")} stroke-width="${strokeAt(
+						C,
+						-0.66 * m,
+						1.4,
+						0.01
+					)}" opacity=".55"`
+				)
+			)
+			.join("");
+		s += C.ellipse(-0.67 * m, 1.4, 0.075, 0.03, cls("gold"));
+	}
+
+	const Rd = surface((a, c) => fr.pt(a, 0.15, c));
+	return (
+		s +
+		`<g class="ps-yt-rod">` +
+		[-1, 1]
+			.map((m) =>
+				box(
+					fr,
+					[m * 0.8 - 0.012, m * 0.8 + 0.012],
+					[wallAt(0.8), 0.15],
+					[1.945, 1.985],
+					"woodD"
+				)
+			)
+			.join("") +
+		line3(
+			fr.pt(-0.88, 0.15, 1.97),
+			fr.pt(0.88, 0.15, 1.97),
+			`${cls(undefined, "woodD")} stroke-linecap="round"`,
+			0.03
+		) +
+		[-1, 1].map((m) => Rd.circle(m * 0.88, 1.97, 0.024, cls("gold"))).join("") +
+		`</g>`
+	);
+}
+
 /** The back window's pane, projected. */
 function backPane(): Quad {
 	return (
@@ -2041,8 +2136,7 @@ export function roomMarkup(): string {
 					"woodD"
 				)} stroke-width="1.2"/>` +
 				box(fr, [-0.68, 0.68], [0, 0.12], [0.94, 1.0], "woodL") +
-				S.rect(-0.72, 1.86, 0.72, 1.93, cls("curtain")) +
-				S.rect(-0.72, 1.86, 0.72, 1.875, cls("rugB"))
+				sideCurtains(fr)
 		);
 	});
 
