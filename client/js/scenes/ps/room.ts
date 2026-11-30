@@ -86,11 +86,16 @@ export const WALL_PIECES: ReadonlyArray<{kind: Piece; th: number; half: number}>
 	] as const
 ).map(([kind, half]) => ({kind, th: ROOM.find(([k]) => k === kind)![1], half}));
 
-/** A piece's frame along the wall, stood off it so its back corners meet the round wall. */
+/** How far clear of the round wall each piece's back corners stand. */
+const WALL_CLEAR = 0.04;
+
+/** A piece's frame along the wall, stood off it so its back corners clear the round wall. */
 export function wallPieceFrame(kind: Piece): Frame {
 	const {th, half} = WALL_PIECES.find((w) => w.kind === kind)!;
 	const fr = wallFrame(th);
-	const off = R - Math.sqrt(R * R - half * half);
+	// And a little more, so it reads clear of the wall (2026-11-30: touching, the desk "is still sitting a
+	// little bit on the wall").
+	const off = R - Math.sqrt(R * R - half * half) + WALL_CLEAR;
 	return {...fr, pt: (a, b, c) => fr.pt(a, b + off, c)};
 }
 
@@ -907,14 +912,23 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 			);
 		};
 		/** A corner post to the floor with a brass finial: four of them, at the wall and at the front; they are its legs. */
+		const wood = 'fill="url(#ps-yt-wood)"';
+		/** A ring round a post: its band, and its top ledge. */
+		const ring = (px: number, pz: number, y0: number, y1: number, r: number) =>
+			cylinderSide(px, pz, r, y0, y1, cls("furnD")) +
+			poly3(circle3(px, y1, pz, r, 18), fill("furnD", "top"));
 		const post = (a0: number, a1: number, b0: number, h: number) => {
 			// Turned round (the user, 2026-11-27: the square posts read as flat slabs), with two rings.
 			const [px, , pz] = fr.pt((a0 + a1) / 2, b0 + 0.05, 0);
 			return (
 				`<g class="ps-yt-bedpost">` +
-				cylinderSide(px, pz, 0.048, 0, h, 'fill="url(#ps-yt-wood)"') +
-				cylinderSide(px, pz, 0.062, h * 0.32, h * 0.32 + 0.05, cls("furnD")) +
-				cylinderSide(px, pz, 0.06, h - 0.1, h - 0.06, cls("furnD")) +
+				// In three lengths with two rings between, each ring with its top ledge, so the length above
+				// a ring covers its far side and it goes round (2026-11-30: "no apparent backside to them").
+				cylinderSide(px, pz, 0.048, 0, h * 0.32, wood) +
+				ring(px, pz, h * 0.32, h * 0.32 + 0.05, 0.062) +
+				cylinderSide(px, pz, 0.048, h * 0.32 + 0.05, h - 0.1, wood) +
+				ring(px, pz, h - 0.1, h - 0.06, 0.06) +
+				cylinderSide(px, pz, 0.048, h - 0.06, h, wood) +
 				// Its top, where the ball sits (2026-11-30: open, the post "seemed hollow").
 				poly3(circle3(px, h, pz, 0.048, 16), cls("furnL")) +
 				sprite(fr.pt((a0 + a1) / 2, b0 + 0.05, h), SPR.finial, 0.008) +
@@ -1212,19 +1226,11 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 		s += box(fr, [-0.55, 0.55], [0.02, 0.56], [0, 0.06], "furnD");
 		// Two doors: a wine cooler's, dark glass with bottles lying in its racks and a long steel bar; a
 		// cupboard's, a raised panel in its frame with a brass pull.
-		const ENDS: readonly RoomColour[] = ["green", "thermos", "jarAmber", "green"];
 		s += box(fr, [-0.575, 0.575], [0, 0.58], [0.06, 0.86], "furn", {
 			front(S) {
-				let cooler =
+				const cooler =
 					S.rect(-0.53, 0.12, -0.03, 0.8, cls("furnL")) +
 					S.rect(-0.48, 0.17, -0.1, 0.75, cls("monitor"));
-
-				for (const c of [0.27, 0.43, 0.59]) {
-					cooler += S.rect(-0.48, c - 0.05, -0.1, c - 0.04, cls("woodL"));
-					cooler += ENDS.map((k, i) =>
-						S.circle(-0.43 + i * 0.095, c, 0.032, cls(k))
-					).join("");
-				}
 
 				return (
 					cooler +
@@ -1235,6 +1241,59 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 				);
 			},
 		});
+		// The wine cooler's inside, behind its dark glass (2026-11-30: its bottles "just appear as circles"):
+		// three wire racks of bottles lying neck out, each its shoulder deep in the cooler, in its glass's
+		// shade, a glint on it, its neck nearer and its foil at the glass; then the glass over them, dark.
+		const At = (b: number) => surface((a, c) => fr.pt(a, b, c));
+		const deep = At(0.46);
+		const mid = At(0.53);
+		const glass = At(0.572);
+		const BOTTLE_GLASS: readonly RoomColour[] = ["green", "woodD", "green", "woodRed"];
+		const FOIL: readonly RoomColour[] = ["rug", "gold", "cream", "rug"];
+		let inside = "";
+
+		for (const [row, c] of [0.27, 0.43, 0.59].entries()) {
+			inside += deep.rect(-0.46, c - 0.046, -0.12, c - 0.04, cls("tin"));
+
+			// Set left of the glass's middle: the shoulders, deeper, show shifted toward its right edge.
+			for (const [i, a] of [-0.44, -0.37, -0.3, -0.23].entries()) {
+				const k = (i + row) % BOTTLE_GLASS.length;
+				inside +=
+					`<g class="ps-yt-winebottle">` +
+					deep.circle(a, c, 0.032, fill(BOTTLE_GLASS[k], "side")) +
+					deep.circle(a - 0.011, c + 0.011, 0.009, `${cls("white")} opacity=".22"`) +
+					mid.circle(a, c, 0.016, cls(BOTTLE_GLASS[k])) +
+					glass.circle(a, c, 0.0135, cls(FOIL[k])) +
+					`</g>`;
+			}
+		}
+
+		// Clipped to the glass: the inside shows only through it, never on the door's frame.
+		const pane = [
+			[-0.48, 0.17],
+			[-0.1, 0.17],
+			[-0.1, 0.75],
+			[-0.48, 0.75],
+		].map(([a, c]) => project(fr.pt(a, 0.58, c)));
+		s +=
+			`<clipPath id="ps-yt-cooler"><polygon points="${pts(pane)}"/></clipPath>` +
+			`<g clip-path="url(#ps-yt-cooler)">${inside}</g>` +
+			glass.rect(
+				-0.48,
+				0.17,
+				-0.1,
+				0.75,
+				'class="ps-yt-c-monitor ps-yt-coolerglass" opacity=".38"'
+			) +
+			glass.poly(
+				[
+					[-0.44, 0.75],
+					[-0.36, 0.75],
+					[-0.46, 0.4],
+					[-0.48, 0.4],
+				],
+				`${cls("white")} opacity=".05"`
+			);
 		// The counter, its top thick and overhanging the doors, the basin set into it, its tap behind it.
 		s += box(fr, [-0.6, 0.6], [0, 0.63], [0.86, 0.91], "woodL");
 		const Top = surface((a, b) => fr.pt(a, b, 0.911));
@@ -2370,16 +2429,21 @@ export function roomMarkup(): string {
 
 	// The glows light the walls, the floor and everything standing: layers of their own that ps.css
 	// screen-blends over the room (the mockup's order); the fire's sits in a box that can flicker.
+	// The fire's glow is thrown forward from the door, in the air and on the floor, never behind the stove
+	// (2026-11-30: "the glow should face one direction from the stove ... light can't project through the
+	// back of the stove"): the air's centred before the door, the floor's an ellipse along the way it faces.
+	const airGlow = project(onStove(0, 0.45, 1.15));
+	const ahead = freeFrame(STOVE.x, STOVE.z, Math.cos(STOVE_FACE), Math.sin(STOVE_FACE));
 	const fireGlow =
-		`<circle class="ps-yt-glow-fire" cx="${n(door[0])}" cy="${n(door[1])}" r="${n(
-			(FOCAL * 2.4) / door[2]
+		`<circle class="ps-yt-glow-fire" cx="${n(airGlow[0])}" cy="${n(airGlow[1])}" r="${n(
+			(FOCAL * 1.15) / airGlow[2]
 		)}" fill="url(#ps-yt-g-fire)"/>` +
-		`<g class="ps-yt-glow-fire">${Fl.ellipse(
-			onStove(0, 0, 0.5)[0],
-			onStove(0, 0, 0.5)[2],
+		`<g class="ps-yt-glow-fire">${surface((a, b) => ahead.pt(a, b, 0.005)).ellipse(
+			0,
 			1.3,
-			1.0,
-			'fill="url(#ps-yt-g-fire)"'
+			1.15,
+			0.95,
+			'fill="url(#ps-yt-g-fire)" class="ps-yt-firefan"'
 		)}</g>`;
 	const otherGlows =
 		(lamp

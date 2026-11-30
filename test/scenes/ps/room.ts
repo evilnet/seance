@@ -631,7 +631,7 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			}
 		});
 
-		it("stands the fire, its glow and the steam on the stove", function () {
+		it("stands the fire and the steam on the stove, its glow before its door", function () {
 			const at = project([STOVE.x, 0.44, STOVE.z]);
 			const reach = (STOVE.r * ROOM_GEOMETRY.focal) / at[2] + 4;
 			const fire =
@@ -643,7 +643,15 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			const glow = /<circle class="ps-yt-glow-fire" cx="([\d.-]+)" cy="([\d.-]+)"/.exec(
 				markup
 			)!;
-			expect(Math.abs(Number(glow[1]) - at[0]), "the glow on the stove").to.be.below(reach);
+			// The glow stands before the door, thrown the way the stove faces (2026-11-30), not round it.
+			const ahead = project([
+				STOVE.x + Math.cos(STOVE_FACE),
+				0.44,
+				STOVE.z + Math.sin(STOVE_FACE),
+			]);
+			const [gx, gy] = [Number(glow[1]) - at[0], Number(glow[2]) - at[1]];
+			const [ax, ay] = [ahead[0] - at[0], ahead[1] - at[1]];
+			expect(gx * ax + gy * ay, "the glow before the stove's door").to.be.above(0);
 			const steam = /<div class="ps-ym-steam" style="--x:([\d.-]+);--y:([\d.-]+)/.exec(
 				markup
 			)!;
@@ -725,17 +733,23 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 				BAR.hanging.length + BAR.tumblers.length
 			);
 			expect(kitchen).to.match(/<polygon points="[^"]*" class="ps-yt-c-monitor"/);
-			const ends = ["green", "thermos", "jarAmber"]
-				.map(
-					(c) =>
-						[
-							...kitchen.matchAll(
-								new RegExp(`<polygon points="([^"]*)" class="ps-yt-c-${c}"`, "g")
-							),
-						].filter((m) => m[1].trim().split(/\s+/).length >= 12).length
-				)
-				.reduce((p, q) => p + q, 0);
-			expect(ends, "bottle ends in the cooler").to.be.at.least(8);
+			// Bottles lying neck out, in depth (2026-11-30: "just appear as circles"): each its shoulder deep in
+			// the cooler, its neck nearer, its foil at the glass, a glint; the dark glass over them all.
+			const bottles = [...kitchen.matchAll(/<g class="ps-yt-winebottle">(.*?)<\/g>/g)].map(
+				(m) => m[1]
+			);
+			expect(bottles.length, "bottles in the cooler").to.be.at.least(8);
+			for (const b of bottles) {
+				const round = [...b.matchAll(/<polygon points="([^"]*)"/g)].filter(
+					(m) => m[1].trim().split(/\s+/).length >= 12
+				);
+				expect(round.length, "shoulder, neck, foil").to.be.at.least(3);
+			}
+			const lastBottle = kitchen.lastIndexOf('<g class="ps-yt-winebottle">');
+			expect(
+				kitchen.indexOf('class="ps-yt-c-monitor ps-yt-coolerglass"', lastBottle),
+				"the dark glass over them"
+			).to.be.above(lastBottle);
 		});
 
 		it("gives the sink its tap", function () {
@@ -1142,6 +1156,28 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			expect(BED.boardFoot, "at the frame's foot").to.equal(BED.railFoot);
 		});
 
+		it('rings every post all round: each ring\'s top ledge drawn, and the post above it over its far side (the user, 2026-11-30: "no apparent backside to them")', function () {
+			const posts = [...bed.matchAll(/<g class="ps-yt-bedpost">(.*?)<\/g>/g)].map(
+				(m) => m[1]
+			);
+			for (const p of posts) {
+				expect(
+					p.split('class="ps-yt-c-furnD ps-yt-f-top"').length - 1,
+					"two ring tops"
+				).to.equal(2);
+				expect(
+					p.split('fill="url(#ps-yt-wood)"').length - 1,
+					"the post in three lengths"
+				).to.equal(3);
+				// The ring's ledge comes before the length of post that rises from it.
+				const ledge = p.indexOf("ps-yt-f-top");
+				expect(
+					p.indexOf('fill="url(#ps-yt-wood)"', ledge),
+					"the post above the ledge"
+				).to.be.above(ledge);
+			}
+		});
+
 		it('caps every post, where its ball sits (the user, 2026-11-30: "the bed posts also seem hollow")', function () {
 			const posts = [...bed.matchAll(/<g class="ps-yt-bedpost">(.*?)<\/g>/g)].map(
 				(m) => m[1]
@@ -1217,6 +1253,40 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			expect(bands, "only the top plate's rim").to.equal(1);
 		});
 
+		it("throws the fire's glow forward from the door, not round the stove: none behind it (the user, 2026-11-30: \"light can't project through the back of the stove\")", function () {
+			const top = markup.slice(markup.indexOf('<div class="ps-ym-fireglow">'));
+			const glow = top.slice(0, top.indexOf("</div>"));
+			const behind = (d: number, y: number, turn = 0) =>
+				project([
+					STOVE.x - d * Math.cos(STOVE_FACE + turn),
+					y,
+					STOVE.z - d * Math.sin(STOVE_FACE + turn),
+				]);
+			const c =
+				/<circle class="ps-yt-glow-fire" cx="([\d.-]+)" cy="([\d.-]+)" r="([\d.-]+)"/.exec(
+					glow
+				)!;
+			const [cx, cy, r] = [Number(c[1]), Number(c[2]), Number(c[3])];
+			for (const turn of [0, 0.6, -0.6]) {
+				const [x, y] = behind(STOVE.r + 0.15, 0.9, turn);
+				expect(Math.hypot(x - cx, y - cy), "the air's glow, behind the stove").to.be.above(
+					r
+				);
+			}
+			const fan = (/<polygon points="([^"]*)"[^>]*class="[^"]*ps-yt-firefan/.exec(glow) ?? [
+				"",
+				"",
+			])[1]
+				.trim()
+				.split(/\s+/)
+				.map((q) => q.split(",").map(Number));
+			expect(fan.length, "the floor's glow, a fan from the door").to.be.at.least(12);
+			for (const turn of [0, 0.6, -0.6]) {
+				const [x, y] = behind(STOVE.r + 0.2, 0.005, turn);
+				expect(inPolygon(fan, [x, y]), "the floor behind the stove").to.equal(false);
+			}
+		});
+
 		it("turns the stove's door to the room's middle, well away from the eye (the user, 2026-11-30: \"faces the viewer too much\")", function () {
 			const eye = ROOM_GEOMETRY.eye;
 			const toward = (x: number, z: number) => {
@@ -1288,9 +1358,10 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 
 				for (const a of [-half, half]) {
 					const [x, , z] = fr.pt(a, 0, 0);
+					// A little clear of the wall (2026-11-30: touching, the desk still read as riding up it).
 					expect(Math.hypot(x, z), `${kind}'s back corner at ${a}`).to.be.within(
-						R - 0.005,
-						R + 1e-6
+						R - 0.07,
+						R - 0.025
 					);
 				}
 			}
