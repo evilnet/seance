@@ -1010,6 +1010,25 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 	});
 
 	describe("the final review's fixes (2026-11-27)", function () {
+		it("stands the wood basket beside the stove on its side toward the eye, out of its door's way, on the rug (the user, 2026-11-30)", function () {
+			let d = Math.atan2(BASKET[1] - STOVE.z, BASKET[0] - STOVE.x) - STOVE_FACE;
+			while (d > Math.PI) {
+				d -= 2 * Math.PI;
+			}
+
+			while (d < -Math.PI) {
+				d += 2 * Math.PI;
+			}
+
+			expect(Math.abs(d), "beside the stove, not before its door").to.be.at.least(
+				(75 * Math.PI) / 180
+			);
+			expect(project([BASKET[0], 0, BASKET[1]])[2], "on its side toward the eye").to.be.below(
+				project([STOVE.x, 0, STOVE.z])[2]
+			);
+			expect(Math.hypot(BASKET[0], BASKET[1] - 0.1) + 0.2, "on the rug").to.be.at.most(2.5);
+		});
+
 		it("keeps the wood basket off the stove on screen: the stove is drawn again over its glow, and would cover it", function () {
 			const xs = (pts: ReadonlyArray<readonly number[]>) =>
 				pts.map((q) => project(q as [number, number, number])[0]);

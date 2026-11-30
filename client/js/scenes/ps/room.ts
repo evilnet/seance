@@ -157,11 +157,6 @@ export const STEREO = {
 	nz: Math.sin(STEREO_FACE),
 } as const;
 /**
- * The wood basket, beside the stove toward the middle, on the rug, off the hearth plate; left of the
- * stove on screen as well, since the stove is drawn again over its glow and would cover it.
- */
-export const BASKET = [0.95, 0.5] as const;
-/**
  * The kitchen made a kitchenette and a wet bar (the user, 2026-11-28: "I rather like the idea of both"),
  * along the wall (a, from the kitchen's middle; + toward the door, where a window crops it first) and out
  * from it (b): the bar's bottles on the upper shelf, its glasses hanging under it and tumblers below, a
@@ -201,6 +196,16 @@ export const STOVE = {x: 1.75, z: 0.5, r: 0.38, plate: 0.6} as const;
  * so its door and fire show on its side toward the room.
  */
 export const STOVE_FACE = Math.atan2(0 - STOVE.z, 0 - STOVE.x);
+/**
+ * The wood basket, beside the stove on its side toward the eye (the user, 2026-11-30: before the stove
+ * turned, it stood in its door's way), square to the way the door faces, off the hearth plate and on
+ * the rug; clear of the stove on screen as well, since the stove is drawn again over its glow and would
+ * cover it.
+ */
+export const BASKET = (() => {
+	const t = STOVE_FACE + Math.PI / 2;
+	return [STOVE.x + 0.92 * Math.cos(t), STOVE.z + 0.92 * Math.sin(t)] as const;
+})();
 /** The way to the eye from the stove: what of it is nearest the eye, for its place among what stands. */
 const STOVE_TO_EYE = Math.atan2(ROOM_GEOMETRY.eye[2] - STOVE.z, ROOM_GEOMETRY.eye[0] - STOVE.x);
 /** A point on the stove: `a` to its right as the eye sees it, `b` toward the eye, at height `y`. */
