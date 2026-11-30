@@ -132,7 +132,7 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 		expect(markup.indexOf('class="ps-yt-still-hearth ps-yt-burn"')).to.be.above(over);
 	});
 
-	it("draws the fire, the lamp's flame and the steam over the over layer (plan 2, task 4)", function () {
+	it("draws the fire and the steam over the over layer (plan 2, task 4); the lamp is electric, no flame (2026-11-30)", function () {
 		const topAt = markup.indexOf('<div class="ps-ym-top">');
 		const top = markup.slice(topAt);
 		const over = markup.slice(markup.indexOf('<svg class="ps-yt ps-yt-over"'), topAt);
@@ -142,10 +142,8 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			"",
 		])[1];
 		expect(still, "the still fire: one frame of the moving one").to.contain("<feGaussianBlur");
-		expect(top).to.match(
-			/<div class="ps-ym-lamp" style="--x:[^"]+"><div class="ps-ym-flame"><svg /
-		);
-		expect(top.split('class="ps-ym-flame"').length - 1).to.equal(1);
+		expect(top, "no moving lamp flame").to.not.include("ps-ym-lamp");
+		expect(top).to.not.include('class="ps-ym-flame"');
 		const steam = (/<div class="ps-ym-steam" style="[^"]+">(.*?)<\/div>/.exec(top) ?? [
 			"",
 			"",
@@ -153,8 +151,8 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 		expect(steam.split("<i ").length - 1).to.equal(3);
 		expect(
 			markup.split("ps-yt-still-hearth").length - 1,
-			"the fire and the lamp's flame"
-		).to.equal(2);
+			"the still fire, once (the lamp has no flame since 2026-11-30)"
+		).to.equal(1);
 		expect(markup.split("ps-yt-still-steam").length - 1, "the still steam, once").to.equal(1);
 	});
 
@@ -1400,6 +1398,39 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			for (const m of shade) {
 				expect(m.index, "under the desk").to.be.below(first);
 			}
+		});
+	});
+
+	describe('a table lamp on the chests (the user, 2026-11-30: "either make it a lamp, or if it\'s a candle it needs to animate like fire")', function () {
+		const chests = (() => {
+			const at = markup.indexOf('<g class="ps-yt-p-chests">');
+			return markup.slice(at, markup.indexOf('<g class="ps-yt-p-', at + 10));
+		})();
+		const lamp = (/<g class="ps-yt-tablelamp">(.*?)<\/g>/.exec(chests) ?? ["", ""])[1];
+		const round = (svg: string, c: string) =>
+			[
+				...svg.matchAll(new RegExp(`<polygon points="([^"]*)" class="ps-yt-c-${c}"`, "g")),
+			].filter((m) => m[1].trim().split(/\s+/).length >= 16).length;
+
+		it("stands a lamp of solids: a foot, a ceramic body, a stem and a fabric shade open at its top", function () {
+			expect(lamp, "the lamp").to.not.equal("");
+			expect(round(lamp, "cream"), "its shade").to.be.at.least(1);
+			expect(lamp, "the shade's opening, its inside in shade").to.include(
+				"ps-yt-c-cream ps-yt-f-side"
+			);
+			expect(round(lamp, "blue"), "its body").to.be.at.least(1);
+			expect(lamp, "its brass foot and stem").to.include("ps-yt-c-gold");
+		});
+
+		it("lights its shade from within at night, at the lamp's level, with nothing moving", function () {
+			const glow = markup.slice(markup.indexOf('<svg class="ps-yt ps-yt-glow"'));
+			const lit = (/<g class="ps-yt-glow-lamp">(.*?)<\/g>/.exec(glow) ?? ["", ""])[1];
+			const shade = [
+				...lit.matchAll(/<polygon points="([^"]*)" fill="#[0-9a-f]+" class="ps-yt-lit"/g),
+			].filter((m) => m[1].trim().split(/\s+/).length >= 16);
+			expect(shade.length, "the lit shade").to.be.at.least(1);
+			// The stove's fire is `ps-ym-flames`; the lamp's moving flame was `ps-ym-flame`.
+			expect(markup, "no lamp flame left").to.not.match(/ps-ym-flame(?!s)/);
 		});
 	});
 });

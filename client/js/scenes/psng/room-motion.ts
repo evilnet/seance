@@ -67,9 +67,8 @@ export const ROOM_MOTION_CSS = `/* One design unit on screen: the svg's xMidYMid
 	background: #fff;
 }
 
-/* The fire's flames and the lamp's flame fill their boxes; the lamp burns at its level. */
-#theme-scene .ps-ym-fire > div,
-#theme-scene .ps-ym-lamp > div {
+/* The fire's flames fill their box. */
+#theme-scene .ps-ym-fire > div {
 	position: absolute;
 	inset: 0;
 }
@@ -135,15 +134,10 @@ export const ROOM_MOTION_CSS = `/* One design unit on screen: the svg's xMidYMid
 	mix-blend-mode: screen;
 }
 
-#theme-scene .ps-ym-fire svg,
-#theme-scene .ps-ym-lamp svg {
+#theme-scene .ps-ym-fire svg {
 	display: block;
 	inline-size: 100%;
 	block-size: 100%;
-}
-
-#theme-scene .ps-ym-lamp {
-	opacity: var(--ps-in-lamp);
 }
 
 /* The pot's steam: puffs from its rim, on the smoke's keyframes (ps.css ps-smoke-rise). */
@@ -159,17 +153,12 @@ export const ROOM_MOTION_CSS = `/* One design unit on screen: the svg's xMidYMid
 }
 
 /* ---- the groups: each moves with its class, in phase ---- */
-/* The hearth: the approved mockup's flicker — the stove's glow on its flick, the lamp's flame on its
+/* The hearth: the approved mockup's flicker — the stove's glow on its flick, the white-hot core on its
  * flick-b (1 written 0.999, as a pose's: never exactly 1 or 0) — and the fire's flow (§16), the same at
  * full and in calm: each pose fades in over a sixth of its layer's beat, holds a sixth and fades out over
  * a sixth while its neighbours fade, so one is always at full and the flames morph without a break. */
 #theme-scene.psng.psng-m-hearth .ps-ym-fireglow {
 	animation: psng-yt-flick 2.4s ease-in-out infinite;
-	animation-delay: calc(0s - var(--psng-t));
-}
-
-#theme-scene.psng.psng-m-hearth .ps-ym-flame {
-	animation: psng-yt-flick-b 1.7s ease-in-out infinite;
 	animation-delay: calc(0s - var(--psng-t));
 }
 
@@ -288,7 +277,6 @@ export const ROOM_MOTION_CSS = `/* One design unit on screen: the svg's xMidYMid
 #theme-scene.psng:not(.psng-m-clouds) .ps-ym-cloud,
 #theme-scene.psng:not(.psng-m-stars) .ps-ym-stars,
 #theme-scene.psng:not(.psng-m-hearth) .ps-ym-fire,
-#theme-scene.psng:not(.psng-m-hearth) .ps-ym-lamp,
 #theme-scene.psng:not(.psng-m-steam) .ps-ym-steam {
 	display: none;
 }

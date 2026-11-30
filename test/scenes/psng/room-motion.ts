@@ -89,11 +89,13 @@ describe("the yurt's motion stylesheet (psng/room-motion.ts)", function () {
 		expect(rule(".psng-m-weather ", "ps-yt-still-weather", NONE)).to.equal(true);
 	});
 
-	it("hearth: the stove's glow and the lamp's flame flicker with psng-m-hearth, in phase; the fire and the lamp out of the page without it; the still fire out while they move", function () {
+	it("hearth: the stove's glow flickers with psng-m-hearth, in phase; the fire out of the page without it; the still fire out while it moves; the lamp is electric, no flame (2026-11-30)", function () {
 		expect(rule(":not(.psng-m-hearth)", "ps-ym-fire", NONE), "the fire hidden").to.equal(true);
-		expect(rule(":not(.psng-m-hearth)", "ps-ym-lamp", NONE), "the lamp hidden").to.equal(true);
+		expect(rule(":not(.psng-m-hearth)", "ps-ym-lamp", NONE), "no lamp flame to hide").to.equal(
+			false
+		);
 
-		for (const c of ["ps-ym-fireglow", "ps-ym-flame"]) {
+		for (const c of ["ps-ym-fireglow"]) {
 			expect(rule(".psng-m-hearth ", c, PHASED), c).to.equal(true);
 		}
 

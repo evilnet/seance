@@ -22,6 +22,7 @@ import {
 	arc,
 	box,
 	circle3,
+	hull,
 	cylinderSide,
 	DESIGN_FRAME,
 	depthOf,
@@ -304,12 +305,6 @@ const PLANT = {
 	leaves: "M0,-12 C-12,-20 -14,-30 -6,-34 C-2,-26 0,-20 0,-12 C2,-24 8,-32 14,-30 C12,-22 6,-16 0,-12",
 };
 const SPR = {
-	lamp: `<rect x="-9" y="-6" width="18" height="6" rx="2" ${cls(
-		"gold"
-	)}/><path d="M-6,-6 C-10,-16 -8,-26 0,-32 C8,-26 10,-16 6,-6 Z" ${cls(
-		"chimney"
-	)} opacity=".55"/>`,
-	flame: `<path d="M0,-26 C-5,-18 -5,-12 0,-9 C5,-12 5,-18 0,-26 Z" fill="#ffe7a0" ${LIT}/>`,
 	bowl: `<path d="M-8,-5 a8,5 0 0 0 16,0 Z" ${cls("china")}/>`,
 	mug: `<rect x="-7" y="-14" width="14" height="14" rx="2" ${cls(
 		"cream"
@@ -452,9 +447,8 @@ const SPR = {
 interface Lights {
 	lamp?: P3;
 	screen?: P3;
-	flame?: string;
-	/** Where the lamp's flame sprite stands (plan 2: its moving copy is placed there). */
-	flameAt?: P3;
+	/** The table lamp's shade lit from within, for the night (in the lamp's glow, at its level). */
+	lampLit?: string;
 	screenFace?: string;
 }
 
@@ -533,6 +527,36 @@ function stoveFoot(x: number, z: number): string {
 		cylinderSide(x, z, 0.05, 0.13, 0.15, iron) +
 		`</g>`
 	);
+}
+
+/**
+ * The table lamp on the chests (2026-11-30: the oil lamp's flame, flickering only, read as a candle that
+ * did not burn): a brass foot, a blue ceramic body, a brass stem and a cream fabric shade, a truncated cone
+ * open at its top, its inside in shade, as solids drawn from the foot up; and, for the night, its shade
+ * lit from within and its opening brighter, drawn in the lamp's glow at its level. Nothing of it moves.
+ */
+function tableLamp(fr: Frame, a: number, b: number, c0: number): {svg: string; lit: string} {
+	const [x, , z] = fr.pt(a, b, 0);
+	const ring = (y: number, r: number) => circle3(x, y, z, r, 24).map(project);
+	const low = c0 + 0.17;
+	const high = c0 + 0.31;
+	const shade = pts(hull([...ring(low, 0.105), ...ring(high, 0.068)]));
+	const opening = poly3(circle3(x, high, z, 0.068, 24), fill("cream", "side"));
+	return {
+		svg:
+			`<g class="ps-yt-tablelamp">` +
+			cylinderSide(x, z, 0.06, c0, c0 + 0.018, cls("gold")) +
+			poly3(circle3(x, c0 + 0.018, z, 0.06, 20), fill("gold", "top")) +
+			cylinderSide(x, z, 0.05, c0 + 0.018, c0 + 0.12, cls("blue")) +
+			poly3(circle3(x, c0 + 0.12, z, 0.05, 20), fill("blue", "top")) +
+			cylinderSide(x, z, 0.009, c0 + 0.12, low + 0.02, cls("gold")) +
+			`<polygon points="${shade}" class="ps-yt-c-cream"/>` +
+			opening +
+			`</g>`,
+		lit:
+			`<polygon points="${shade}" fill="#ffd894" class="ps-yt-lit" opacity=".88"/>` +
+			poly3(circle3(x, high, z, 0.068, 24), 'fill="#fff3d0" class="ps-yt-lit"'),
+	};
 }
 
 /** The logs standing in the wood basket: [x, z] from its middle, radius, height of the top. */
@@ -1138,11 +1162,10 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 				) +
 				S.rect(0.1, 1.08, 0.3, 1.11, cls("photoGrass")),
 		});
-		const lampAt = fr.pt(-0.25, 0.24, 1.05);
-		s += sprite(lampAt, SPR.lamp) + sprite(fr.pt(0.36, 0.3, 1.05), SPR.bowl);
-		lights.lamp = fr.pt(-0.25, 0.24, 1.25);
-		lights.flame = sprite(lampAt, SPR.flame);
-		lights.flameAt = lampAt;
+		const lamp = tableLamp(fr, -0.25, 0.24, 1.05);
+		s += lamp.svg + sprite(fr.pt(0.36, 0.3, 1.05), SPR.bowl);
+		lights.lamp = fr.pt(-0.25, 0.24, 1.29);
+		lights.lampLit = lamp.lit;
 		return {d: 0.52, svg: s};
 	},
 
@@ -2469,7 +2492,7 @@ export function roomMarkup(): string {
 		`<g class="ps-yt-stove-over">${stoveBody}${potSteam}</g>` +
 		`<g class="ps-yt-embers">${embers}</g>` +
 		`<g class="ps-yt-still-hearth ps-yt-burn">${fire}</g>` +
-		(lights.flame ? `<g class="ps-yt-glow-lamp ps-yt-still-hearth">${lights.flame}</g>` : "") +
+		(lights.lampLit ? `<g class="ps-yt-glow-lamp">${lights.lampLit}</g>` : "") +
 		(lights.screenFace ? `<g class="ps-yt-glow-screen">${lights.screenFace}</g>` : "");
 
 	// What moves over it all (plan 2, task 4; plan 3): the fire's flames in the door, the lamp's flame, and
@@ -2547,18 +2570,6 @@ export function roomMarkup(): string {
 		`<div class="ps-ym-fire" style="${place(fireBox)};clip-path:polygon(${clip})">` +
 		`<div class="ps-ym-flames">${flames}</div>` +
 		`</div>`;
-
-	if (lights.flame && lights.flameAt && depthOf(lights.flameAt) > NEAR) {
-		// SPR.flame spans x ±5 and y -26 to -9 at the sprite's unit (0.0115), a margin round it.
-		const [fx, fy, fz] = project(lights.flameAt);
-		const k = (FOCAL * 0.0115) / fz;
-		const flameBox = {x: fx - 6 * k, y: fy - 27 * k, w: 12 * k, h: 19 * k};
-		moving += `<div class="ps-ym-lamp" style="${place(
-			flameBox
-		)}"><div class="ps-ym-flame"><svg viewBox="${viewBox(flameBox)}">${
-			lights.flame
-		}</svg></div></div>`;
-	}
 
 	const potRim = project(onStove(-0.17, 0.84, 0.1));
 	moving +=
