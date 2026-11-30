@@ -68,13 +68,36 @@ describe("the yurt's motion stylesheet (psng/room-motion.ts)", function () {
 	});
 
 	it("calm: the back window's clouds drift, the side windows' rest on their still drawing (the user, 2026-11-30: \"make them cheaper, then let a few drift\")", function () {
-		const calmCloudRules = rules.filter(
-			([sel, b]) => sel.includes(".psng-calm") && sel.includes(".ps-ym-cloud") && NONE.test(b)
+		const calmCloudRules = rules
+			.filter(
+				([sel, b]) =>
+					sel.includes(".psng-calm") && sel.includes(".ps-ym-cloud") && NONE.test(b)
+			)
+			.flatMap(([sel]) => sel.split(",").map((one) => one.trim()))
+			.filter((one) => one.includes(".psng-calm") && one.includes(".ps-ym-cloud"));
+		expect(calmCloudRules, "the side windows' rest").to.satisfy((l: string[]) =>
+			l.some((sel) => sel.includes('.ps-ym-pane:not([data-pane="back"]) .ps-ym-cloud'))
 		);
-		expect(calmCloudRules.length, "one rule rests moving clouds in calm").to.equal(1);
-		expect(calmCloudRules[0][0], "only the side windows'").to.contain(
-			'.ps-ym-pane:not([data-pane="back"]) .ps-ym-cloud'
+		// One cloud drifts, whatever the weather or the device (§11.5: one costs a calm query less than a
+		// calm channel by day; two would cost more).
+		expect(calmCloudRules, "the back window's beyond its first rest").to.satisfy(
+			(l: string[]) =>
+				l.some((sel) =>
+					sel.includes('.ps-ym-pane[data-pane="back"] .ps-ym-cloud ~ .ps-ym-cloud')
+				)
 		);
+		expect(calmCloudRules.length, "nothing else leaves calm").to.equal(2);
+		// By night, with the stars out, that one stands still where it rests: no animation object, not a
+		// paused one (§11.5: at night one drifting cloud cost a calm query five times a calm channel).
+		expect(
+			rules.some(
+				([sel, b]) =>
+					sel.includes(".psng-calm") &&
+					sel.includes(".ps-ym-stars:not(.ps-off) ~ .ps-ym-cloud") &&
+					/animation:\s*none/.test(b)
+			),
+			"at night, still"
+		).to.equal(true);
 		expect(
 			rule(".psng-calm ", "ps-yt-still-side", /display:\s*inline/),
 			"the side windows' still ones back"
@@ -232,7 +255,8 @@ describe("the yurt's motion stylesheet (psng/room-motion.ts)", function () {
 		]);
 
 		for (const m of strip(ROOM_MOTION_CSS).matchAll(/animation:\s*([\w-]+)/g)) {
-			expect(known.has(m[1]), m[1]).to.equal(true);
+			// "none" stops one (calm's night rest), naming nothing.
+			expect(m[1] === "none" || known.has(m[1]), m[1]).to.equal(true);
 		}
 
 		for (const m of strip(ROOM_MOTION_CSS).matchAll(KEYFRAMES)) {
@@ -247,7 +271,8 @@ describe("the yurt's motion stylesheet (psng/room-motion.ts)", function () {
 			.split(",")
 			.map((x) => x.trim());
 		const animated = rules
-			.filter(([, body]) => /animation:/.test(body))
+			// A rule that stops one (animation: none, calm's night rest) animates nothing.
+			.filter(([, body]) => /animation:/.test(body) && !/animation:\s*none/.test(body))
 			.flatMap(([sel]) =>
 				sel
 					.split(",")
