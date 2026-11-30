@@ -14,6 +14,9 @@ import {
 	BED,
 	STEREO,
 	BAR,
+	PIPE,
+	WALL_PIECES,
+	wallPieceFrame,
 	CHAIR_PARTS,
 	CHAIRS,
 	CURTAIN_ROD,
@@ -544,23 +547,30 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 					.map((p) => p.split(",").map(Number))
 			);
 
-		it("closes the roof collar underneath, behind the pipe: no see-through crescent either side of it (the user, 2026-11-30)", function () {
-			// Seen from below, the collar's open foot showed the roof through it, either side of the pipe.
-			const under = stoveGroup.indexOf('class="ps-yt-c-collar ps-yt-f-bottom"');
-			expect(under, "the collar's underside").to.be.above(-1);
-			const pipe = stoveGroup.indexOf('class="ps-yt-c-pipe"');
-			expect(under, "drawn behind the pipe").to.be.below(pipe);
-			const disc = (/<polygon points="([^"]*)" class="ps-yt-c-collar ps-yt-f-bottom"/.exec(
+		it('meets the roof with a trim plate in the roof\'s slope, behind the pipe, which never pokes through the roof (the user, 2026-11-30: "still looks hollow")', function () {
+			// A collar hanging below the roof read as a hollow tube seen from below, its foot open, then dark.
+			expect(stoveGroup).to.not.include("ps-yt-f-bottom");
+			const plate = (/<polygon points="([^"]*)" class="[^"]*\bps-yt-roofplate\b[^"]*"/.exec(
 				stoveGroup
 			) ?? ["", ""])[1];
-			expect(disc.trim().split(/\s+/).length, "a disc").to.be.at.least(16);
+			expect(plate.trim().split(/\s+/).length, "the plate, round").to.be.at.least(16);
+			expect(stoveGroup.indexOf("ps-yt-roofplate"), "behind the pipe").to.be.below(
+				stoveGroup.indexOf('class="ps-yt-c-pipe"')
+			);
+			// The pipe ends at the roof's lowest point round it: the roof slopes down away from the crown.
+			const r = Math.hypot(PIPE.x, PIPE.z);
+			expect(PIPE.top).to.be.at.most(roofHeightAt(r + 0.075) + 1e-6);
 		});
 
 		it("stands on the right, its plate wholly on the big rug, clear of the bed's foot post", function () {
 			expect(STOVE.x).to.be.within(1.7, 1.9);
 			expect(STOVE.z).to.be.within(0.3, 0.8);
 			expect(Math.hypot(STOVE.x, STOVE.z - 0.1) + STOVE.plate).to.be.at.most(2.5);
-			expect(Math.hypot(STOVE.x - 2.65, STOVE.z - 1.07)).to.be.at.least(STOVE.plate + 0.1);
+			// Clear of the bed's near foot post, wherever the bed stands off the wall.
+			const foot = wallPieceFrame("bed").pt(1.115, 1.37, 0);
+			expect(Math.hypot(STOVE.x - foot[0], STOVE.z - foot[2])).to.be.at.least(
+				STOVE.plate + 0.1
+			);
 		});
 
 		it("lays the hearth plate under the stove, and nothing of it at the room's middle", function () {
@@ -766,6 +776,20 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			}
 
 			expect(Math.abs(d)).to.be.below(Math.PI / 4);
+		});
+
+		it("rolls on four casters, each a mount and a thick wheel, not on legs (the user, 2026-11-30)", function () {
+			const wheels = [
+				...stereo.matchAll(
+					/<polygon points="([^"]*)" class="ps-yt-c-iron(?: ps-yt-f-side)?"/g
+				),
+			].filter((m) => m[1].trim().split(/\s+/).length >= 12);
+			// Each wheel's two faces, its far one in shade.
+			expect(wheels.length, "four wheels, two faces each").to.be.at.least(8);
+			const hubs = [
+				...stereo.matchAll(/<polygon points="([^"]*)" class="ps-yt-c-tinL"/g),
+			].filter((m) => m[1].trim().split(/\s+/).length >= 8);
+			expect(hubs.length, "a hub on each wheel").to.be.at.least(4);
 		});
 
 		it('raises the tone arm over the record on a pivot post, the record on a platter, all as solids (the user, 2026-11-30: "the record player needle arm looks unusually flat")', function () {
@@ -1112,6 +1136,25 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			expect(total, "dark at its heart, not black").to.be.within(0.3, 0.5);
 		});
 
+		it('starts the head- and footboards at the frame\'s foot, so the posts stand free below as legs (the user, 2026-11-30: "strange connector shape between the bed feet")', function () {
+			expect(BED.boardFoot, "clear of the floor").to.be.at.least(0.1);
+			expect(BED.boardFoot, "at the frame's foot").to.equal(BED.railFoot);
+		});
+
+		it('caps every post, where its ball sits (the user, 2026-11-30: "the bed posts also seem hollow")', function () {
+			const posts = [...bed.matchAll(/<g class="ps-yt-bedpost">(.*?)<\/g>/g)].map(
+				(m) => m[1]
+			);
+			expect(posts.length).to.equal(4);
+			for (const p of posts) {
+				const cap = (/<polygon points="([^"]*)" class="ps-yt-c-furnL"/.exec(p) ?? [
+					"",
+					"",
+				])[1];
+				expect(cap.trim().split(/\s+/).length, "a round top").to.be.at.least(12);
+			}
+		});
+
 		it("keeps every top and pattern of the bedding inside its own rounded outline: no plate overhanging it (2026-11-28)", function () {
 			const polys = [...bed.matchAll(/<polygon points="([^"]*)" class="([^"]*)"/g)].map(
 				(m) => ({
@@ -1192,6 +1235,46 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			expect(Math.abs(Math.abs(f1) - Math.abs(f2)), "mirror images").to.be.below(
 				(1 * Math.PI) / 180
 			);
+		});
+	});
+
+	describe("the pieces along the wall stand on the floor, inside the round wall (the user, 2026-11-30)", function () {
+		it("stands each off the wall just so far that its back corners meet the curved wall, not pass through it", function () {
+			const R = ROOM_GEOMETRY.radius;
+			expect(WALL_PIECES.map((w) => w.kind)).to.include.members([
+				"desk",
+				"bed",
+				"kitchen",
+				"closet",
+			]);
+
+			for (const {kind, half} of WALL_PIECES) {
+				const fr = wallPieceFrame(kind);
+
+				for (const a of [-half, half]) {
+					const [x, , z] = fr.pt(a, 0, 0);
+					expect(Math.hypot(x, z), `${kind}'s back corner at ${a}`).to.be.within(
+						R - 0.005,
+						R + 1e-6
+					);
+				}
+			}
+		});
+
+		it('shades the floor under the desk, drawn before the desk (the user: "the desk needs shadow")', function () {
+			const at = markup.indexOf('<g class="ps-yt-p-desk">');
+			const desk = markup.slice(at, markup.indexOf('<g class="ps-yt-p-', at + 10));
+			// The shade's ellipses (the monitor's screen lines are black too, but flat strips).
+			const shade = [
+				...desk.matchAll(
+					/<polygon points="([^"]*)" class="ps-yt-c-black" opacity="([\d.]+)"/g
+				),
+			].filter((m) => m[1].trim().split(/\s+/).length >= 16);
+			expect(shade.length, "soft, in steps").to.be.at.least(3);
+			const first = desk.indexOf('class="ps-yt-c-wood');
+			for (const m of shade) {
+				expect(m.index, "under the desk").to.be.below(first);
+			}
 		});
 	});
 });
