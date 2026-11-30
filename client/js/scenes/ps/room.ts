@@ -190,8 +190,14 @@ export const CURTAIN_ROD = {height: 1.95, end: 1.95, depth: 3.45} as const;
  * the table, 2026-11-14), so as far right as that allows. Its pipe rises through the roof, not the crown.
  */
 export const STOVE = {x: 1.75, z: 0.5, r: 0.38, plate: 0.6} as const;
-/** The way the stove faces: toward the eye, so its door and fire show. */
-const STOVE_FACE = Math.atan2(ROOM_GEOMETRY.eye[2] - STOVE.z, ROOM_GEOMETRY.eye[0] - STOVE.x);
+/**
+ * The way the stove faces: its door to the room's middle (the user, 2026-11-30: turned to the eye, it
+ * "faces the viewer too much - it's the wrong angle for the front of the stove"), about 50° from the eye,
+ * so its door and fire show on its side toward the room.
+ */
+export const STOVE_FACE = Math.atan2(0 - STOVE.z, 0 - STOVE.x);
+/** The way to the eye from the stove: what of it is nearest the eye, for its place among what stands. */
+const STOVE_TO_EYE = Math.atan2(ROOM_GEOMETRY.eye[2] - STOVE.z, ROOM_GEOMETRY.eye[0] - STOVE.x);
 /** A point on the stove: `a` to its right as the eye sees it, `b` toward the eye, at height `y`. */
 const onStove = (a: number, y: number, b: number): P3 => [
 	STOVE.x - a * Math.sin(STOVE_FACE) + b * Math.cos(STOVE_FACE),
@@ -499,6 +505,24 @@ export const CHAIR_PARTS: readonly Part[] = [
 
 function chair(fr: Frame): string {
 	return piece("chair", partsInFrame(fr, CHAIR_PARTS));
+}
+
+/**
+ * A turned cast-iron foot of the stove (2026-11-30: "work on the look of the stove feet", square blocks
+ * standing square to the room however the stove turned): a bun pad on the floor, a slim shaft with a
+ * brass ring like the body's bands, and a flange meeting the body; round, so right from every side.
+ */
+function stoveFoot(x: number, z: number): string {
+	const iron = 'fill="url(#ps-yt-iron)"';
+	return (
+		`<g class="ps-yt-stovefoot">` +
+		cylinderSide(x, z, 0.046, 0, 0.035, iron) +
+		poly3(circle3(x, 0.035, z, 0.046, 16), cls("ironTopL")) +
+		cylinderSide(x, z, 0.026, 0.035, 0.13, iron) +
+		cylinderSide(x, z, 0.033, 0.075, 0.092, 'fill="url(#ps-yt-brass)"') +
+		cylinderSide(x, z, 0.05, 0.13, 0.15, iron) +
+		`</g>`
+	);
 }
 
 /** The logs standing in the wood basket: [x, z] from its middle, radius, height of the top. */
@@ -1957,9 +1981,10 @@ export function roomMarkup(): string {
 		});
 	// The stove, drawn twice: once in its place among what stands, once over the glows (body, below).
 	const stoveBody =
-		STOVE_FEET.map(([fx, fz]) =>
-			abox([fx - 0.03, fx + 0.03], [0, 0.16], [fz - 0.03, fz + 0.03], "ironD")
-		).join("") +
+		[...STOVE_FEET]
+			.sort((p, q) => depthOf([q[0], 0.08, q[1]]) - depthOf([p[0], 0.08, p[1]]))
+			.map(([fx, fz]) => stoveFoot(fx, fz))
+			.join("") +
 		// The body stands on its feet (2026-11-28: a skirt a little wider than it, uncapped, showed the
 		// hearth between them and read as a loose ring).
 		cylinderSide(STOVE.x, STOVE.z, STOVE.r, 0.15, 0.72, 'fill="url(#ps-yt-iron)"') +
@@ -2137,7 +2162,14 @@ export function roomMarkup(): string {
 		footprints.push({fr, d: p.d});
 		return {z: depthOf(fr.pt(0, p.d, 0.6)), svg: piece(kind, p.svg)};
 	});
-	things.push({z: depthOf(onStove(0, 0.4, STOVE.r)), svg: stove});
+	things.push({
+		z: depthOf([
+			STOVE.x + STOVE.r * Math.cos(STOVE_TO_EYE),
+			0.4,
+			STOVE.z + STOVE.r * Math.sin(STOVE_TO_EYE),
+		]),
+		svg: stove,
+	});
 	things.push({z: depthOf([TABLE[0], 0.4, TABLE[1]]), svg: table()});
 
 	for (const c of CHAIRS) {

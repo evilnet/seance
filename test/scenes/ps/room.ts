@@ -23,6 +23,7 @@ import {
 	ROOM_PIECES,
 	STOVE,
 	STOVE_FEET,
+	STOVE_FACE,
 	TABLE,
 	roomMarkup,
 	WINDOW_CLIPS,
@@ -1216,9 +1217,43 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			expect(bands, "only the top plate's rim").to.equal(1);
 		});
 
-		it("stands the stove's front feet either side of its door, mirror images about the way it faces", function () {
+		it("turns the stove's door to the room's middle, well away from the eye (the user, 2026-11-30: \"faces the viewer too much\")", function () {
 			const eye = ROOM_GEOMETRY.eye;
-			const face = Math.atan2(eye[2] - STOVE.z, eye[0] - STOVE.x);
+			const toward = (x: number, z: number) => {
+				let d = Math.atan2(z - STOVE.z, x - STOVE.x) - STOVE_FACE;
+				while (d > Math.PI) {
+					d -= 2 * Math.PI;
+				}
+
+				while (d < -Math.PI) {
+					d += 2 * Math.PI;
+				}
+
+				return Math.abs(d);
+			};
+			expect(toward(0, 0), "to the room's middle").to.be.below((3 * Math.PI) / 180);
+			expect(toward(eye[0], eye[2]), "away from the eye").to.be.above((30 * Math.PI) / 180);
+		});
+
+		it('stands the stove on four turned cast feet, round from every side: a pad, a shaft with its ring, a flange (the user: "work on the look of the stove feet")', function () {
+			const at = markup.indexOf('<g class="ps-yt-p-stove">');
+			const stove = markup.slice(at, markup.indexOf('<g class="ps-yt-p-', at + 10));
+			const feet = [...stove.matchAll(/<g class="ps-yt-stovefoot">(.*?)<\/g>/g)].map(
+				(m) => m[1]
+			);
+			expect(feet.length).to.equal(4);
+			for (const f of feet) {
+				const round = [...f.matchAll(/<polygon points="([^"]*)"/g)].filter(
+					(m) => m[1].trim().split(/\s+/).length >= 12
+				);
+				expect(round.length, "a pad, its top, a shaft, a ring, a flange").to.be.at.least(4);
+			}
+			// The square blocks they were, standing square to the room whichever way the stove turned.
+			expect(stove).to.not.match(/ps-yt-c-ironD ps-yt-f-(left|right|back)/);
+		});
+
+		it("stands the stove's front feet either side of its door, mirror images about the way it faces", function () {
+			const face = STOVE_FACE;
 			const off = STOVE_FEET.map(([x, z]) => {
 				let d = Math.atan2(z - STOVE.z, x - STOVE.x) - face;
 				while (d > Math.PI) {
