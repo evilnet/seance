@@ -21,6 +21,7 @@ import {checkServices, servicesBan} from "./services";
 import type {ConnectOptions} from "./types";
 import type {NetworkMode} from "../helpers/dnd";
 import {replyTags} from "./wire";
+import {MARKREAD_CONFIRM_MS} from "./handlers/markread";
 
 export interface ClientRegistry {
 	clientForChannel(chanId: number): IrcClient | undefined;
@@ -88,12 +89,28 @@ export function registerBusHandlers(bus: EventBus, registry: ClientRegistry): vo
 
 	// The same road for a notification's Mark read: the account's marker
 	// for a target the worker names, at the notification's newest message.
-	bus.handle("markread", ({network, target, time}) => {
+	// The worker's relay carries an `id` and is answered once by
+	// `markread:sent`, ok only on the server's echo (markReadConfirmed); the
+	// outbox drain carries none and is sent as before.
+	bus.handle("markread", ({network, target, time, id, timeoutMs}) => {
 		const client = registry.clientForNetwork(network);
 
-		if (client && client.isConnected) {
-			client.markRead(target, time);
+		if (id === undefined) {
+			if (client && client.isConnected) {
+				client.markRead(target, time);
+			}
+
+			return;
 		}
+
+		const answer = (ok: boolean) => bus.dispatch("markread:sent", {network, id, ok});
+
+		if (!client) {
+			answer(false);
+			return;
+		}
+
+		client.markReadConfirmed(target, time, timeoutMs ?? MARKREAD_CONFIRM_MS, answer);
 	});
 
 	bus.handle("msg:react", ({target, msgid, text, remove}) => {

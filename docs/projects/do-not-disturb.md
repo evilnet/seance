@@ -272,6 +272,40 @@ old build got wrong was the close: the star never got out, and the held
 session showed `WHO … G` with no 301 and no `AWAY` to `away-notify` clients.
 With the worker, one `AWAY :Away` reaches them about 5.3 s after the close.
 
+### The worker's other logins
+
+The worker also logs in as the account by itself for a notification's Reply
+and Mark read when no window of the app answers, and for a renewed push
+subscription. Each of those logins is a connection of the account, and one
+that declares nothing counts as present: nefarious2 decides a session's away
+over all of its connections with a present one winning
+(`bouncer_wire.c` `bounce_away_aggregate`), and an attach decides at once
+(`bouncer_session.c`, "A present device attaching to an away session makes
+it present"). Beside another connected device, a Mark read therefore showed
+the whole account back to every channel (`AWAY` to `away-notify` clients),
+and away again at its QUIT, in Away mode and do not disturb too.
+
+So each of them declares, before `CAP END` and only once `draft/pre-away`
+was ACKed (`service-worker.js` `awayDeclaration`), the away state this
+device leaves behind: `presence.ts` `workerAway`, carried in the presence
+snapshot (`network:presence`) and stashed per network as `away` by
+`webpush.ts` `writeStash`, which rewrites the stash whenever it changes.
+It is the `/away` text while one is in force, nothing on Online without do
+not disturb (a closed page there leaves the session present as well), and
+`*` otherwise: Auto, Away, do not disturb, and a stash written before the
+field existed. Nothing is said after 001: a held session the login resumes
+takes the declaration (nefarious2 `d9f806d0`), and beside another device
+`*` loses to every other state, so nobody sees anything.
+
+Accepted limits: resuming a held session that another device left with a
+different `/away` text replaces it with this device's state, as the page's
+own reconnect does (`registrationAwayLine`). On a server older than
+`d9f806d0`, the alias path still resets the declaration to present after
+registration. A do not disturb schedule that starts or ends while no page
+is open is not seen until a page writes the stash again. Tests:
+`test/tests/service-worker.ts` "service worker logins declare the away
+state", `test/irc/presence.ts` "what the service worker's logins declare".
+
 ### On a server without `draft/pre-away`
 
 Audited 2026-10-17 against InspIRCd 3.15 behind a WebSocket→TCP gateway and

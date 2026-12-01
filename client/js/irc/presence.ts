@@ -202,6 +202,36 @@ export function wantsStar(client: IrcClient): boolean {
 	);
 }
 
+/**
+ * The away state this device's service worker declares before `CAP END`
+ * when it logs in for the user with no page open — a notification's Reply
+ * or Mark read, a renewed push subscription (service-worker.js
+ * `awayDeclaration`): what this device leaves behind, attention aside. A
+ * login that declares nothing is a present connection, and nefarious2
+ * decides a session's away over all of its connections with a present one
+ * winning (bouncer_wire.c `bounce_away_aggregate`): attached beside another
+ * device, it showed the whole account back to every channel until its QUIT.
+ *
+ * The `/away` text while one is in force (a held session this device left
+ * shows it, and must keep showing it); null — declare nothing — on Online
+ * without do not disturb, which a closed page leaves present as well; `*`
+ * otherwise: Away, do not disturb, and Auto, whose closed page is away.
+ * The page stashes it for the worker (webpush.ts `writeStash`).
+ */
+export function workerAway(client: IrcClient): string | null {
+	const p = client.presence;
+
+	if (p.userAway) {
+		return p.userAwayText ?? " ";
+	}
+
+	if (client.effectiveMode === "online" && !effectiveDnd(client)) {
+		return null;
+	}
+
+	return AWAY_STAR;
+}
+
 export function presenceSnapshot(client: IrcClient): SharedNetworkPresence {
 	const p = client.presence;
 
@@ -210,6 +240,7 @@ export function presenceSnapshot(client: IrcClient): SharedNetworkPresence {
 		effective: client.effectiveMode,
 		dnd: effectiveDnd(client),
 		away: p.userAway || p.starSent,
+		workerAway: workerAway(client),
 	};
 }
 

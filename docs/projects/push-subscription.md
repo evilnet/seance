@@ -771,7 +771,12 @@ natural complement of Reply: "seen, no answer needed".
   answers through the new `markread` bus emit → `IrcClient.markRead` →
   `handlers/markread.ts` `markReadAt`, which sends at once and moves the
   channel's own marker forward so the debounced path never follows with an
-  older one — a query with no window still gets its marker), then the
+  older one — a query with no window still gets its marker; since
+  2026-12-01 the emit carries an `id` and the page answers `{ok}` only once
+  the server answers with the target's marker, `markReadConfirmed` /
+  `markread:sent`, since a background page — Android's above all — could
+  read as connected over a socket that died unseen, and the marker written
+  to it was reported sent and lost), then the
   worker's throwaway connection (`swMarkRead`: `draft/read-marker` in its
   `CAP REQ` — `swIrcOpen` now takes the optional caps to ask for,
   `message-tags` for a reply — and `MARKREAD` sent at 001, since no channel

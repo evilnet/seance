@@ -78,6 +78,8 @@ interface Stash {
 		saslAccount: string;
 		saslPassword?: string;
 		bouncerNetId?: string;
+		/** What its logins declare before CAP END (presence.ts workerAway). */
+		away?: string | null;
 	}>;
 }
 
@@ -3138,6 +3140,41 @@ describe("service worker mark read", function () {
 		expect(rec.closed).to.equal(true);
 	});
 
+	it("goes on to its own connection when the page answers that the marker did not reach the server", async function () {
+		// The page answers ok only on the server's echo (webpush.ts
+		// confirmMarkRead): a background page whose socket died unseen says no.
+		const page = makeClient(() => false);
+		const sw = makeSW({clients: [page]});
+		const rec = await pushed(sw);
+
+		await fireClick(sw, rec, "markread");
+
+		expect(page.posted).to.have.lengthOf(1);
+		expect(sw.socketsOpened(), "its own login").to.equal(1);
+		expect(sw.lastSent()).to.include(`MARKREAD alice timestamp=${T}`);
+		expect(rec.closed).to.equal(true);
+	});
+
+	it("records in the push log which road each Mark read took", async function () {
+		const roads = (sw: SWHarness): string[] =>
+			(((sw.kv.get("pushlog") as string[]) ?? []) as string[])
+				.filter((l) => / markread /.test(l))
+				.map((l) => l.slice(l.indexOf(" markread ") + 1));
+		// No settling wait: the line is written inside the click's event
+		// (Android ends the process with it), so it is there once the event is.
+		const byPage = makeSW({clients: [makeClient(() => true)]});
+		await fireClick(byPage, await pushed(byPage), "markread");
+		expect(roads(byPage)).to.deep.equal(["markread sent by a page"]);
+
+		const byLogin = makeSW({clients: [makeClient(() => false)]});
+		await fireClick(byLogin, await pushed(byLogin), "markread");
+		expect(roads(byLogin)).to.deep.equal(["markread sent by own login"]);
+
+		const queued = makeSW({script: {noReadMarker: true}});
+		await fireClick(queued, await pushed(queued), "markread");
+		expect(roads(queued)).to.deep.equal(["markread queued (outbox)"]);
+	});
+
 	it("queues the marker for the page when nothing can send it, and does not open the app", async function () {
 		const sw = makeSW();
 		// Password not remembered: the stash knows the network, not the login.
@@ -4021,6 +4058,111 @@ describe("service worker away on close", function () {
 		const [first, second] = sw.socketTimeline();
 		expect(first.quitAt).to.not.equal(null);
 		expect(second.bornAt).to.be.greaterThan(first.quitAt as number);
+	});
+});
+
+describe("service worker logins declare the away state (awayDeclaration)", function () {
+	// A login that declares nothing is a present connection, and nefarious2
+	// decides a session's away over all its connections with a present one
+	// winning: attached beside another device, a Mark read showed the whole
+	// account back to every channel until its QUIT.
+	this.timeout(8000);
+
+	/** The lines between the SASL payload and CAP END, registration aside. */
+	const beforeCapEnd = (sent: string[]): string[] =>
+		sent
+			.slice(
+				sent.findIndex((l) => l.startsWith("AUTHENTICATE ") && l.length > 20) + 1,
+				sent.indexOf("CAP END")
+			)
+			.filter((l) => !l.startsWith("NICK ") && !l.startsWith("USER "));
+
+	const aways = (sent: string[]): string[] => sent.filter((l) => l.startsWith("AWAY"));
+
+	const stashWith = (away?: string | null): Stash => ({
+		...STASH,
+		networks: [{...STASH.networks[0], ...(away === undefined ? {} : {away})}],
+	});
+
+	async function markRead(away?: string | null, script: ServerScript = {preAway: true}) {
+		const sw = makeSW({script, stash: stashWith(away)});
+		const rec = await pushed(sw);
+		await fireClick(sw, rec, "markread");
+		return sw.lastSent();
+	}
+
+	it("a Mark read says AWAY * before CAP END, and no AWAY after 001", async function () {
+		const sent = await markRead("*");
+		expect(sent).to.include("CAP REQ :sasl draft/read-marker draft/pre-away");
+		expect(beforeCapEnd(sent)).to.deep.equal(["AWAY *"]);
+		expect(aways(sent), "nothing said again: a held session keeps it").to.deep.equal([
+			"AWAY *",
+		]);
+		expect(sent).to.include("MARKREAD alice timestamp=2026-09-02T19:59:00.000Z");
+	});
+
+	it("a Reply says it too", async function () {
+		const sw = makeSW({script: {preAway: true}, stash: stashWith("*")});
+		const rec = await pushed(sw);
+		await fireClick(sw, rec, "reply", {reply: "on my way"});
+		const sent = sw.lastSent();
+		expect(sent).to.include("CAP REQ :sasl message-tags draft/pre-away");
+		expect(beforeCapEnd(sent)).to.deep.equal(["AWAY *"]);
+		expect(sent.join("\n")).to.contain("PRIVMSG alice :on my way");
+	});
+
+	it("a renewed subscription says it too, with its WEBPUSH lines after 001", async function () {
+		const sw = makeSW({
+			scope: `${SCOPE}push/net-1/`,
+			script: {preAway: true},
+			stash: stashWith("*"),
+		});
+		const promises: Promise<unknown>[] = [];
+
+		for (const h of sw.handlers.pushsubscriptionchange) {
+			h({
+				oldSubscription: null,
+				newSubscription: pushSubscription("https://push.example/e1"),
+				waitUntil: (p: Promise<unknown>) => promises.push(p),
+			});
+		}
+
+		await Promise.all(promises).catch(() => {});
+		const sent = sw.lastSent();
+		expect(sent).to.include("CAP REQ :sasl draft/pre-away");
+		expect(beforeCapEnd(sent)).to.deep.equal(["AWAY *"]);
+		expect(
+			sent.indexOf("WEBPUSH REGISTER https://push.example/e1 p256dh=P;auth=A")
+		).to.be.greaterThan(sent.indexOf("CAP END"));
+	});
+
+	it("declares this device's /away text, so a held session it resumes keeps showing it", async function () {
+		expect(beforeCapEnd(await markRead("gone fishing"))).to.deep.equal(["AWAY :gone fishing"]);
+	});
+
+	it("declares a bare /away as the page does (a space, never an empty text that means present)", async function () {
+		expect(beforeCapEnd(await markRead(" "))).to.deep.equal(["AWAY : "]);
+		expect(beforeCapEnd(await markRead(""))).to.deep.equal(["AWAY *"]);
+	});
+
+	it("keeps a text on one line", async function () {
+		expect(beforeCapEnd(await markRead("a\r\nQUIT :x"))).to.deep.equal(["AWAY :a  QUIT :x"]);
+	});
+
+	it("declares nothing on Online (null), as a closed page there leaves the session present", async function () {
+		const sent = await markRead(null);
+		expect(beforeCapEnd(sent)).to.deep.equal([]);
+		expect(aways(sent)).to.deep.equal([]);
+	});
+
+	it("declares the star for a stash from before the field", async function () {
+		expect(beforeCapEnd(await markRead(undefined))).to.deep.equal(["AWAY *"]);
+	});
+
+	it("declares nothing without draft/pre-away, and asks for no such cap", async function () {
+		const sent = await markRead("*", {});
+		expect(sent).to.include("CAP REQ :sasl draft/read-marker");
+		expect(aways(sent)).to.deep.equal([]);
 	});
 });
 

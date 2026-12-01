@@ -859,6 +859,8 @@ function randomNick() {
  * timeout.
  */
 const SW_BOUNCER_CAP = "soju.im/bouncer-networks";
+/** Mirrors PRE_AWAY_CAP in client/js/irc/presence.ts: an away state declared before CAP END. */
+const PRE_AWAY_CAP = "draft/pre-away";
 
 function swIrcOpen(net, pre, onReady, optional = []) {
 	return new Promise((resolve) => {
@@ -1047,15 +1049,54 @@ function swIrcOpen(net, pre, onReady, optional = []) {
 
 /** Run one batch of lines over a throwaway IRC connection: `pre` before
  * CAP END, `post` after 001.  Resolves true when both were sent. */
-function swIrcAct(net, pre, post) {
-	return swIrcOpen(net, pre, (ws, done) => {
-		for (const line of post) {
-			ws.send(line);
-		}
+function swIrcAct(net, pre, post, optional = []) {
+	return swIrcOpen(
+		net,
+		pre,
+		(ws, done) => {
+			for (const line of post) {
+				ws.send(line);
+			}
 
-		ws.send("QUIT :done");
-		done(true);
-	});
+			ws.send("QUIT :done");
+			done(true);
+		},
+		optional
+	);
+}
+
+/**
+ * The away state a throwaway login declares before CAP END (a Reply, a
+ * Mark read, a renewed subscription): the one this device leaves behind,
+ * which the page stashes as `net.away` (presence.ts `workerAway`) — `*`,
+ * the `/away` text, or null for nothing (Online). A login that declares
+ * nothing is a present connection, and nefarious2 decides a session's away
+ * over all of its connections with a present one winning
+ * (`bounce_away_aggregate`): attached beside another device, it showed the
+ * whole account back to every channel until its QUIT. Declared: beside
+ * another device `*` loses to every other state, so nobody sees a thing;
+ * resuming a held session it restates what this device leaves, as the
+ * page's own reconnect does (registrationAwayLine) — the same state when
+ * this device left it, this device's over another one's otherwise. A
+ * stash from before the field says `*`. Only with
+ * `draft/pre-away`: without it no AWAY may precede registration, and after
+ * 001 is too late.
+ */
+function awayDeclaration(net, ctx) {
+	if (!ctx.caps.has(PRE_AWAY_CAP)) {
+		return [];
+	}
+
+	const away = typeof net.away === "string" || net.away === null ? net.away : "*";
+
+	if (away === null) {
+		return [];
+	}
+
+	// The text the page's own `/away` sent (`" "` for a bare one); an empty
+	// one would declare the connection present.
+	const text = away.replace(/[\r\n\0]/g, " ");
+	return [text === "" || text === "*" ? "AWAY *" : "AWAY :" + text];
 }
 
 // --- sending a reply over a throwaway connection ---------------------------
@@ -1146,7 +1187,7 @@ function swIrcSend(net, target, text, replyTo) {
 
 	return swIrcOpen(
 		net,
-		[],
+		(ctx) => awayDeclaration(net, ctx),
 		(ws, done, ctx) => {
 			const channel = isChannelName(target);
 			const reply = replyTo && ctx.tags ? escapeTagValue(replyTo) : "";
@@ -1213,7 +1254,7 @@ function swIrcSend(net, target, text, replyTo) {
 				fire();
 			}
 		},
-		["message-tags"]
+		["message-tags", PRE_AWAY_CAP]
 	);
 }
 
@@ -1236,7 +1277,7 @@ const MARKREAD_GRACE_MS = 600; // after sending: time for the server to refuse b
 function swMarkRead(net, target, time) {
 	return swIrcOpen(
 		net,
-		[],
+		(ctx) => awayDeclaration(net, ctx),
 		(ws, done, ctx) => {
 			let grace = null;
 
@@ -1280,7 +1321,7 @@ function swMarkRead(net, target, time) {
 			ws.send("MARKREAD " + target + " timestamp=" + time);
 			grace = setTimeout(() => finish(true), MARKREAD_GRACE_MS);
 		},
-		[READMARKER_CAP]
+		[READMARKER_CAP, PRE_AWAY_CAP]
 	);
 }
 
@@ -1298,8 +1339,6 @@ function swMarkRead(net, target, time) {
 const AWAY_ON_CLOSE_DELAY_MS = 5000;
 /** After the post-001 AWAY: how long to wait for its 306 before QUIT. */
 const AWAY_REPLY_MS = 2000;
-/** Mirrors PRE_AWAY_CAP in client/js/irc/presence.ts. */
-const PRE_AWAY_CAP = "draft/pre-away";
 
 /** Windows of this deploy: `includeUncontrolled` reports every window on the
  * origin, and a github.io origin holds other projects' pages too, as well as
@@ -2948,8 +2987,9 @@ async function handleResubscribe(oldSub, newSub) {
 	post.push("WEBPUSH REGISTER " + sub.endpoint + " p256dh=" + keys.p256dh + ";auth=" + keys.auth);
 
 	// After 001: nefarious2 silently drops a WEBPUSH REGISTER sent between
-	// SASL and CAP END (docs/projects/push-subscription.md).
-	await swIrcAct(networks[0], [], post);
+	// SASL and CAP END (docs/projects/push-subscription.md). The away state
+	// goes before it, so a renewal never shows the account back.
+	await swIrcAct(networks[0], (ctx) => awayDeclaration(networks[0], ctx), post, [PRE_AWAY_CAP]);
 }
 
 async function resubscribeWithVapid(vapid) {
@@ -3138,13 +3178,21 @@ async function handleMarkRead(data) {
 			time: typeof data.time === "string" ? data.time : new Date().toISOString(),
 		};
 
-		const sent =
-			(await viaPage(mark)) ||
-			(canLogin(net) && (await swMarkRead(net, mark.target, mark.time)));
+		// Which road took it, for Diagnostics: a page answers only once the
+		// server echoed the marker, so "page" means it reached the server.
+		const page = await viaPage(mark);
+		const login = !page && canLogin(net) && (await swMarkRead(net, mark.target, mark.time));
 
-		if (!sent) {
+		if (!page && !login) {
 			await enqueueOutbox(mark);
 		}
+
+		// Awaited: the click's event keeps the worker alive only until this
+		// settles, and Android ends the process with it.
+		await logPush(
+			"markread " +
+				(page ? "sent by a page" : login ? "sent by own login" : "queued (outbox)")
+		);
 	}
 }
 

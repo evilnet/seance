@@ -91,6 +91,12 @@ export type SharedNetworkPresence = {
 	dnd: boolean;
 	/** The server shows the user away from this connection (`AWAY *` or `/away`). */
 	away: boolean;
+	/**
+	 * What this device's service worker declares before `CAP END` when it
+	 * logs in for the user with no page open (presence.ts `workerAway`): the
+	 * `/away` text, `*`, or null for nothing. Stashed for it by webpush.ts.
+	 */
+	workerAway: string | null;
 };
 
 /** One of a bouncer's networks, as `soju.im/bouncer-networks` lists it (irc/bouncer.ts). */
