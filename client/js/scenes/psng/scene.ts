@@ -330,9 +330,6 @@ export function mount(root: HTMLElement, initial: SceneHostState): SceneHandle {
 		room?.querySelectorAll(".ps-ym-fire, .ps-ym-fireglow, .ps-ym-steam").forEach((el) =>
 			el.classList.toggle("ps-off", !live.smoke)
 		);
-		// While it burns, calm rests the one window cloud it lets drift: the two together cost a calm query
-		// several times a calm channel (ps-yurt.md §11.5; room-motion.ts).
-		room?.classList.toggle("ps-ym-burn", live.smoke);
 
 		sunLive = live.sun;
 

@@ -7,9 +7,8 @@
 //   night the fire overlay stands in its door;
 // - the back window's peaks carry their caps exactly as the plains do (on in
 //   January, off in July), pale on a snowy day;
-// - in calm, one of the back window's clouds drifts, and while the stove burns the back window shows its
-//   still drawing as the side windows always do;
-// - screenshots of a winter and a summer noon, a snowy noon, a winter night and a calm noon.
+// - in calm, the first cloud of every window drifts, at noon and at night, and no still cloud shows;
+// - screenshots of a winter and a summer noon, a snowy noon, a winter night, a calm noon and a calm night.
 //
 //   node tools/browser-drive.mjs tools/scenarios/ps-room.mjs
 //   node tools/browser-drive.mjs tools/scenarios/ps-room.mjs --mobile --width=390 --height=844
@@ -167,61 +166,57 @@ export default async function run(page) {
 		);
 		await page.screenshot(tag("room-winter-night"));
 
-		// Calm (2026-11-30: "make them cheaper, then let a few drift"): one of the back window's clouds
-		// drifts, and while the stove burns the back window shows its still drawing, as the side windows do.
+		// Calm (2026-12-01: "the clouds are only moving in one of the windows inside. not all"): every
+		// window's first cloud drifts, day and night, beside the stove's fire too, and no window shows a
+		// still cloud beside it.
 		await page.evaluate(update("psAnimation", "calm"));
-		await at(AT.summerNoon);
 		const CALM_CLOUDS = `JSON.stringify((() => {
 				const shown = (el) => getComputedStyle(el).display !== "none";
-				const back = [...document.querySelectorAll('.ps-ym-pane[data-pane="back"] .ps-ym-cloud')];
-				const side = [...document.querySelectorAll('.ps-ym-pane:not([data-pane="back"]) .ps-ym-cloud')];
-				const still = [...document.querySelectorAll(".ps-yt-still-side")];
-				const backStill = [...document.querySelectorAll(".ps-yt-still-clouds:not(.ps-yt-still-side)")];
+				const windows = [...document.querySelectorAll(".ps-ym-pane")].filter((p) => p.querySelector(".ps-ym-cloud"));
 				return {
 					calm: document.getElementById("theme-scene").classList.contains("psng-calm"),
-					backMoving: back.filter((el) => shown(el) && el.getAnimations().some((a) => a.playState === "running")).length,
-					sideShown: side.filter(shown).length,
-					backShown: back.filter(shown).length,
-					backAnimated: back.filter((el) => el.getAnimations().length > 0).length,
-					sideStill: still.filter(shown).length,
-					backStill: backStill.filter(shown).length,
-					burn: document.querySelector(".ps-indoor").classList.contains("ps-ym-burn"),
+					windows: windows.map((p) => {
+						const clouds = [...p.querySelectorAll(".ps-ym-cloud")];
+						return [
+							p.dataset.pane,
+							clouds.filter(shown).length,
+							clouds.filter((el) => shown(el) && el.getAnimations().some((a) => a.playState === "running")).length,
+						];
+					}),
+					still: [...document.querySelectorAll(".ps-yt-still-clouds")].filter(shown).length,
 				};
 			})())`;
+		const everyWindowDrifts = (c) =>
+			c.calm &&
+			c.windows.length >= 3 &&
+			c.windows.every(([, shown, moving]) => shown === 1 && moving === 1) &&
+			c.still === 0;
+		await at(AT.summerNoon);
 		const calm = JSON.parse(await page.evaluate(CALM_CLOUDS));
 		page.check(
-			`calm: one of the back window's clouds drifts, the side windows' rest on their still drawing (${JSON.stringify(
+			`calm at noon: one cloud drifts in every window, no still cloud beside it (${JSON.stringify(
 				calm
 			)})`,
-			calm.calm &&
-				!calm.burn &&
-				calm.backMoving === 1 &&
-				calm.backShown === 1 &&
-				calm.sideShown === 0 &&
-				calm.sideStill > 0 &&
-				calm.backStill === 0
+			everyWindowDrifts(calm)
 		);
 		await page.screenshot(tag("room-calm-noon"));
 		await at(AT.winterNight);
 		const calmNight = JSON.parse(await page.evaluate(CALM_CLOUDS));
 		page.check(
-			`calm with the stove lit (a winter night): the back window shows its still drawing, no cloud moving (${JSON.stringify(
+			`calm at night, the stove lit: one cloud drifts in every window too (${JSON.stringify(
 				calmNight
 			)})`,
-			calmNight.calm &&
-				calmNight.burn &&
-				calmNight.backShown === 0 &&
-				calmNight.backAnimated === 0 &&
-				calmNight.backStill > 0 &&
-				calmNight.sideShown === 0 &&
-				calmNight.sideStill > 0
+			everyWindowDrifts(calmNight)
 		);
+		await page.screenshot(tag("room-calm-night"));
 
 		page.check(
 			`no console errors (${JSON.stringify(page.consoleErrors)})`,
 			page.consoleErrors.length === 0
 		);
 	} finally {
+		// Closing the stand-in ircd sends the page reconnecting; that refused dial is ours, not a defect.
+		page.expectWsErrors = true;
 		await ircd.close();
 	}
 }

@@ -1601,20 +1601,10 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			}
 		});
 
-		it("marks the side windows' still clouds, which calm shows while the back window's drift", function () {
+		it("marks no window's still clouds apart: in calm every window's first cloud drifts (2026-12-01)", function () {
 			const still = windowWeather("clear", false);
-			const groups = [
-				...still.matchAll(/<g class="ps-yt-cloud ps-yt-still-clouds([^"]*)"/g),
-			].map((m) => m[1]);
-			expect(groups.length).to.be.at.least(3);
-			expect(
-				groups.filter((g) => g.includes("ps-yt-still-side")).length,
-				"the side windows'"
-			).to.be.at.least(1);
-			expect(
-				groups.filter((g) => !g.includes("ps-yt-still-side")).length,
-				"the back window's"
-			).to.be.at.least(1);
+			expect([...still.matchAll(/ps-yt-still-clouds/g)].length).to.be.at.least(3);
+			expect(still).to.not.contain("ps-yt-still-side");
 		});
 	});
 });

@@ -2027,8 +2027,7 @@ export function windowWeather(weather: Weather, phone: boolean): string {
 					iy + ih * (0.1 + 0.25 * r()),
 					(0.55 + 0.35 * r()) * (iw / backWidth) ** 0.3,
 					undefined,
-					// The side windows' still clouds show in calm, while the back window's drift.
-					i === 0 ? "ps-yt-still-clouds" : "ps-yt-still-clouds ps-yt-still-side"
+					"ps-yt-still-clouds"
 				);
 			}
 		} else {

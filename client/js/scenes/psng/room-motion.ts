@@ -283,20 +283,12 @@ export const ROOM_MOTION_CSS = `/* One design unit on screen: the svg's xMidYMid
 	display: none;
 }
 
-/* Calm keeps the hearth, and of the window clouds lets the back window's first drift (one, whatever the
- * weather or the device) and the side windows' rest on their still drawing (2026-11-30: "make them
- * cheaper, then let a few drift"; blobs now, not an svg each). While the stove burns (scene.ts marks the
- * room .ps-ym-burn with the smoke's gate, as it wakes the fire), that one leaves too and the back window
- * shows its still drawing, as calm did before: one drifting cloud cost a calm query less than a calm
- * channel alone, five times one with the fire (ps-yurt.md §11.2 and §11.5 hold the measures). */
-#theme-scene.psng.psng-calm .ps-ym-pane:not([data-pane="back"]) .ps-ym-cloud,
-#theme-scene.psng.psng-calm .ps-ym-pane[data-pane="back"] .ps-ym-cloud ~ .ps-ym-cloud,
-#theme-scene.psng.psng-calm .ps-indoor.ps-ym-burn .ps-ym-cloud {
+/* Calm keeps the hearth, and lets the first cloud of every window drift, day and night, the rest hidden
+ * (2026-12-01: "the clouds are only moving in one of the windows inside. not all"). Blobs, not an svg
+ * each. What a drift costs Chrome comes from the page's intersection observers (the chat's history
+ * observer): while one is live, a frame with a transform animation is a main-thread one that restyles
+ * every running animation (ps-yurt.md §11.5). */
+#theme-scene.psng.psng-calm .ps-ym-cloud ~ .ps-ym-cloud {
 	display: none;
-}
-
-#theme-scene.psng.psng-calm .ps-indoor.ps-ym-burn .ps-yt-still-clouds,
-#theme-scene.psng.psng-calm .ps-yt-still-side {
-	display: inline;
 }
 `;
