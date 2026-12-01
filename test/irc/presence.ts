@@ -402,6 +402,9 @@ describe("presence modes and do not disturb (presence.ts)", function () {
 						effective: mode,
 						dnd: dnd || mode === "dnd",
 						away: star,
+						// The worker's logins: present only on Online without DND,
+						// attention aside (a closed page is not attending).
+						workerAway: mode === "online" && !dnd ? null : AWAY_STAR,
 					});
 				});
 			}
@@ -532,13 +535,14 @@ describe("presence modes and do not disturb (presence.ts)", function () {
 		const call = h.dispatch.getCalls().find((c) => c.args[0] === "network:presence");
 		expect(call?.args[1]).to.deep.equal({
 			network: "presence-net",
-			presence: {mode: "dnd", effective: "dnd", dnd: true, away: true},
+			presence: {mode: "dnd", effective: "dnd", dnd: true, away: true, workerAway: AWAY_STAR},
 		});
 		expect(h.client.network.presence).to.deep.equal({
 			mode: "dnd",
 			effective: "dnd",
 			dnd: true,
 			away: true,
+			workerAway: AWAY_STAR,
 		});
 	});
 
@@ -599,6 +603,71 @@ describe("presence modes and do not disturb (presence.ts)", function () {
 		expect(h.client.presence.starSent).to.equal(false);
 		const call = h.dispatch.getCalls().find((c) => c.args[0] === "network:presence");
 		expect(call?.args[1].presence.away).to.equal(false);
+	});
+
+	describe("what the service worker's logins declare (workerAway)", function () {
+		const workerAway = (h: Harness) => h.client.presenceSnapshot().workerAway;
+		const reported = (h: Harness): (string | null)[] =>
+			h.dispatch
+				.getCalls()
+				.filter((c) => c.args[0] === "network:presence")
+				.map(
+					(c) =>
+						(c.args[1] as {presence: {workerAway: string | null}}).presence.workerAway
+				);
+
+		it("is the star on Auto, Away and do not disturb, attended or not", function () {
+			for (const mode of ["auto", "away", "dnd"] as const) {
+				const h = connect();
+				h.client.setPresenceMode(mode);
+				expect(workerAway(h), `${mode}, attended`).to.equal(AWAY_STAR);
+				h.client.setAttended(false);
+				expect(workerAway(h), `${mode}, unattended`).to.equal(AWAY_STAR);
+			}
+		});
+
+		it("is nothing on Online, and the star once do not disturb is on", function () {
+			const h = connect();
+			h.client.setPresenceMode("online");
+			expect(workerAway(h)).to.equal(null);
+			h.client.setGlobalDnd(true, null);
+			expect(workerAway(h)).to.equal(AWAY_STAR);
+		});
+
+		it("follows a network on Same as global", function () {
+			const h = connect();
+			h.client.setPresenceMode("global");
+			h.client.setGlobalMode({value: "online", at: 1});
+			expect(workerAway(h)).to.equal(null);
+			h.client.setGlobalMode({value: "away", at: 2});
+			expect(workerAway(h)).to.equal(AWAY_STAR);
+		});
+
+		it("is the /away text while one is in force, whatever the mode", function () {
+			const h = connect();
+			h.client.setPresenceMode("online");
+			dispatchInput(h.client, h.client.lobby, "/away gone fishing");
+			expect(workerAway(h)).to.equal("gone fishing");
+			dispatchInput(h.client, h.client.lobby, "/back");
+			expect(workerAway(h)).to.equal(null);
+		});
+
+		it("is reported on a new /away text, though the user was away already", function () {
+			const h = connect();
+			dispatchInput(h.client, h.client.lobby, "/away lunch");
+			h.dispatch.resetHistory();
+			dispatchInput(h.client, h.client.lobby, "/away dinner");
+			expect(reported(h)).to.deep.equal(["dinner"]);
+		});
+
+		it("is not reported again when only attention changes", function () {
+			const h = connect();
+			h.client.setPresenceMode("auto");
+			h.dispatch.resetHistory();
+			h.client.setAttended(false);
+			h.client.setAttended(true);
+			expect(new Set(reported(h))).to.deep.equal(new Set([AWAY_STAR]));
+		});
 	});
 
 	describe("/back", function () {

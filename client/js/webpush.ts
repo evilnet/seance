@@ -1550,6 +1550,27 @@ if (typeof indexedDB !== "undefined") {
 		.catch(() => undefined);
 }
 
+/** Per stashed network, the away state its worker logins declare, as last
+ * written ({@link writeStash}): a change rewrites the stash. */
+const stashedAway = new Map<string, string | null | undefined>();
+
+/** The away state the worker declares when it logs in for `uuid`
+ * (presence.ts `workerAway`), from the network's last reported presence. */
+function workerAwayOf(uuid: string): string | null | undefined {
+	return store.getters.findNetwork(uuid)?.presence?.workerAway;
+}
+
+// What a worker login declares follows the mode, do not disturb and
+// `/away` (presence.ts workerAway): a change goes to the stash at once,
+// since the page may be closed before its next connect rewrites it.
+// Queued: writeStash reads the store, which socket-events/network.ts
+// updates from this same event.
+socket.on("network:presence", ({network, presence}) => {
+	if (stashedAway.has(network) && stashedAway.get(network) !== presence.workerAway) {
+		queueMicrotask(() => void writeStash());
+	}
+});
+
 /** Stash what the service workers need: for every push-enabled network
  * that announced a key or holds an entry, its uuid, connection details and
  * the key its subscription was made against — that is how a worker
@@ -1557,8 +1578,10 @@ if (typeof indexedDB !== "undefined") {
  * subscription. The SASL password rides along ONLY for networks that
  * remember it (it never hits IndexedDB otherwise); that is what lets a
  * worker send a reply, mute, or renew over its own connection when no page
- * is alive. Rewritten on every connect so a password remembered later, or
- * changed, reaches the worker without re-subscribing. */
+ * is alive, declaring the away state this device leaves (`away`,
+ * presence.ts `workerAway`). Rewritten on every connect so a password
+ * remembered later, or changed, reaches the worker without re-subscribing,
+ * and whenever that away state changes. */
 async function writeStash(): Promise<void> {
 	const networks = saved
 		.list()
@@ -1577,12 +1600,21 @@ async function writeStash(): Promise<void> {
 			// One of a soju account's networks: the worker binds to it (irc/bouncer.ts).
 			bouncerNetId: net.bouncerNetId,
 			vapid: subs[net.uuid]?.vapid ?? announcedKey(net.uuid) ?? null,
+			// What its logins declare before CAP END (service-worker.js
+			// awayDeclaration): undefined before the network reported a
+			// presence, which the worker reads as `*`.
+			away: workerAwayOf(net.uuid),
 		}));
 
 	try {
 		await idbSet("stash", {vapid: anyVapid() ?? null, networks});
 		stashWritten = true;
 		noteStashedLogins(networks);
+		stashedAway.clear();
+
+		for (const net of networks) {
+			stashedAway.set(net.uuid, net.away);
+		}
 	} catch (error) {
 		// eslint-disable-next-line no-console
 		console.warn("[webpush] could not write the service worker stash", error);
