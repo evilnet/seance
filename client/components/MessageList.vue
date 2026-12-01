@@ -125,6 +125,7 @@ import socket from "../js/socket";
 import {translationOn} from "../js/translate";
 import {onScreen} from "../js/translate/reader";
 import {watchLines} from "../js/helpers/lineVisibility";
+import {watchInView, type InViewWatch} from "../js/helpers/inView";
 import {setReadHold} from "../js/helpers/readHold";
 import {cancelPastRequests, closePast, openPast, pastPage} from "../js/pastView";
 import {jumpStep, revealMessage, type JumpTarget} from "../js/helpers/jumpToMessage";
@@ -178,7 +179,8 @@ export default defineComponent({
 
 		const chat = ref<HTMLDivElement | null>(null);
 		const loadMoreButton = ref<HTMLButtonElement | null>(null);
-		const historyObserver = ref<IntersectionObserver | null>(null);
+		// Whether the button is in view, told without an IntersectionObserver (helpers/inView.ts).
+		let loadButtonWatch: InViewWatch | null = null;
 		const messageRows = ref<HTMLDivElement | null>(null);
 
 		// Translation reads the lines in view (translate/onScreen.ts): while
@@ -353,27 +355,25 @@ export default defineComponent({
 			});
 		};
 
-		const onLoadButtonObserved = (entries: IntersectionObserverEntry[]) => {
-			entries.forEach((entry) => {
-				if (!entry.isIntersecting) {
-					return;
-				}
+		const onLoadButtonSeen = (inView: boolean) => {
+			if (!inView) {
+				return;
+			}
 
-				if (!autoLoadArmed) {
-					return; // the button stays for a tap; see autoLoadArmed
-				}
+			if (!autoLoadArmed) {
+				return; // the button stays for a tap; see autoLoadArmed
+			}
 
-				// Not connected and nothing older on the device: nothing can
-				// be asked, so the scroll that brought the button here is not
-				// spent. The page goes out when the channel is back (the
-				// readiness watch below re-observes).
-				if (!canAskOlder.value) {
-					return;
-				}
+			// Not connected and nothing older on the device: nothing can
+			// be asked, so the scroll that brought the button here is not
+			// spent. The page goes out when the channel is back (the
+			// readiness watch below looks again).
+			if (!canAskOlder.value) {
+				return;
+			}
 
-				autoLoadArmed = false;
-				onShowMoreClick();
-			});
+			autoLoadArmed = false;
+			onShowMoreClick();
 		};
 
 		const isAtBottom = () => {
@@ -567,16 +567,10 @@ export default defineComponent({
 				return;
 			}
 
-			if (window.IntersectionObserver) {
-				historyObserver.value = new window.IntersectionObserver(onLoadButtonObserved, {
-					root: chat.value,
-				});
-			}
-
 			jumpToBottom();
 		}).catch((e) => {
 			// eslint-disable-next-line no-console
-			console.error("Error in new IntersectionObserver", e);
+			console.error("Error after the list's first render", e);
 		});
 
 		// Messages replaced by an edit (`msg:edit`) stay in the store, keyed by
@@ -1057,8 +1051,12 @@ export default defineComponent({
 			}
 
 			void nextTick(() => {
-				if (historyObserver.value && loadMoreButton.value) {
-					historyObserver.value.observe(loadMoreButton.value);
+				if (loadMoreButton.value && chat.value) {
+					loadButtonWatch = watchInView(
+						loadMoreButton.value,
+						onLoadButtonSeen,
+						chat.value
+					);
 				}
 			});
 		});
@@ -1098,12 +1096,12 @@ export default defineComponent({
 					store.commit("jumpTarget", null);
 				}
 
-				// Re-add the intersection observer to trigger the check again on channel switch
-				// Otherwise if last channel had the button visible, switching to a new channel won't trigger the history
-				if (historyObserver.value && loadMoreButton.value) {
+				// A fresh look at the button on a channel switch: otherwise, had the last
+				// channel's been in view, the new one's would not be told and its history
+				// would not come.
+				if (loadButtonWatch) {
 					autoLoadArmed = true; // a fresh channel gets its first page unasked
-					historyObserver.value.unobserve(loadMoreButton.value);
-					historyObserver.value.observe(loadMoreButton.value);
+					loadButtonWatch.recheck();
 				}
 			}
 		);
@@ -1114,9 +1112,8 @@ export default defineComponent({
 		// without this the page the user asked for during the reconnect
 		// never comes.
 		watch(canLoadMore, (ready) => {
-			if (ready && historyObserver.value && loadMoreButton.value) {
-				historyObserver.value.unobserve(loadMoreButton.value);
-				historyObserver.value.observe(loadMoreButton.value);
+			if (ready) {
+				loadButtonWatch?.recheck();
 			}
 		});
 
@@ -1202,9 +1199,8 @@ export default defineComponent({
 			chat.value?.removeEventListener("touchcancel", touchUp);
 			noteTouch(false);
 
-			if (historyObserver.value) {
-				historyObserver.value.disconnect();
-			}
+			loadButtonWatch?.disconnect();
+			loadButtonWatch = null;
 		});
 
 		return {

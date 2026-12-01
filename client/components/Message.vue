@@ -317,6 +317,7 @@ import {useI18n} from "../js/i18n";
 import {selectionActive} from "../js/helpers/touchSelection";
 import {nudge} from "../js/helpers/haptics";
 import {revealMessage} from "../js/helpers/jumpToMessage";
+import {watchInView} from "../js/helpers/inView";
 import {setReadHold} from "../js/helpers/readHold";
 
 /**
@@ -769,12 +770,16 @@ export default defineComponent({
 					return;
 				}
 
-				const observer = new window.IntersectionObserver((entries) => {
-					quoteOnScreen.value = entries[entries.length - 1].isIntersecting;
-				});
-
-				observer.observe(button);
-				onCleanup(() => observer.disconnect());
+				// In view within the chat's scroller, told without an IntersectionObserver
+				// (helpers/inView.ts).
+				const seen = watchInView(
+					button,
+					(inView) => {
+						quoteOnScreen.value = inView;
+					},
+					button.closest(".chat")
+				);
+				onCleanup(() => seen.disconnect());
 			},
 			{flush: "post", immediate: true}
 		);

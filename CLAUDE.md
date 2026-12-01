@@ -63,6 +63,7 @@ The dev soju (for `soju.im/bouncer-networks`) is `tools/soju-dev/` (`docker buil
 - **Every `<input type="checkbox">` carries `v-switch`** (a test enforces it).
 - **History is one deep**: every `router.push` is a `replace`; "back" is `leavePage()`.
 - **Overlays**: whatever covers the screen carries `.screen-overlay`, and a backdrop closes through `v-backdrop`, never `@click.self` (tests enforce both).
+- **No `IntersectionObserver` and no `content-visibility: auto`** in the page: either makes Chromium restyle every running animation on the main thread each frame something slides (measured headless). Whether an element is in view comes from `helpers/inView.ts` (a test enforces it; `docs/resources/client-features.md` § In view without an IntersectionObserver).
 - **No Node built-ins in `client/`**; new code has explicit types (`strict: true`). Modules that run under mocha (`irc/*`, `saved-networks.ts`, `sts.ts`) stay free of store and DOM imports.
 - **The connect path is expensive**: each command costs ~2 s of server fake lag and the socket is ignored past 10 s. Pipeline registration (`CAP END` in the same flush as `CAP REQ`), autojoin is one `JOIN a,b,c`, per-channel work goes through `catchup.ts`, and anything automatic nobody is waiting for goes through `IrcClient.background`, not `send`. Nothing but registration before 001 (`client.isWelcomed`). Details: `docs/resources/irc-layer.md`.
 - **`MAX_LINE_BYTES = 500`** caps every outbound line, tags included. Do not raise it.
