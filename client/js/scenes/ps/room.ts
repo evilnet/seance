@@ -134,6 +134,17 @@ const RUG_R = 2.5;
 /** The dining table (the user, 2026-11-27): at the middle of the big rug, a little behind the posts. */
 export const TABLE = [0, 0.8] as const;
 /**
+ * Its four legs' angles in the room's xz, from +x (2026-12-01: its four boxes in a cross "just look like
+ * cheap cross beam wood"): curved legs splayed from a turned plinth, turned 45° off the eye's line so
+ * each shows its curve.
+ */
+export const TABLE_LEGS: readonly number[] = [0, 1, 2, 3].map(
+	(k) =>
+		Math.atan2(ROOM_GEOMETRY.eye[2] - TABLE[1], ROOM_GEOMETRY.eye[0] - TABLE[0]) +
+		Math.PI / 4 +
+		(k * Math.PI) / 2
+);
+/**
  * Its two chairs, on the table's far side either way, facing it, so the eye sees their seats and backs
  * between the posts (beside them, the posts hid the chairs).
  */
@@ -526,6 +537,107 @@ function stoveFoot(x: number, z: number): string {
 		cylinderSide(x, z, 0.033, 0.075, 0.092, 'fill="url(#ps-yt-brass)"') +
 		cylinderSide(x, z, 0.05, 0.13, 0.15, iron) +
 		`</g>`
+	);
+}
+
+/**
+ * One of the dining table's legs at angle `a` (TABLE_LEGS): from the plinth it sweeps out and down to a
+ * toe that turns up a little, thinning as it goes, on a turned pad; a carved bead runs along its top. Its
+ * faces are drawn far to near: the far side, the toe's end when it faces the eye, the top, the near side.
+ */
+function tableLeg(a: number): string {
+	const [tx, tz] = TABLE;
+	const [dx, dz] = [Math.cos(a), Math.sin(a)];
+	const K = 14;
+	const ts = Array.from({length: K + 1}, (_, i) => i / K);
+	const smooth = (e0: number, e1: number, t: number) => {
+		const k = Math.min(1, Math.max(0, (t - e0) / (e1 - e0)));
+		return k * k * (3 - 2 * k);
+	};
+	const r = (t: number) => 0.075 + 0.255 * t;
+	const top = (t: number) => 0.05 + 0.2 * (1 - t) ** 1.5 + 0.012 * smooth(0.8, 1, t);
+	const bottom = (t: number) => 0.024 + 0.106 * (1 - t) ** 2.2;
+	const w = (t: number) => 0.056 - 0.02 * t;
+	const at = (t: number, y: number, side: number): P3 => [
+		tx + dx * r(t) - dz * side * (w(t) / 2),
+		y,
+		tz + dz * r(t) + dx * side * (w(t) / 2),
+	];
+	const sideFace = (side: number) =>
+		poly3(
+			[
+				...ts.map((t) => at(t, top(t), side)),
+				...[...ts].reverse().map((t) => at(t, bottom(t), side)),
+			],
+			fill("furnD", "side")
+		);
+	const [far, near] = [-1, 1].sort(
+		(p, q) => depthOf(at(0.5, top(0.5), q)) - depthOf(at(0.5, top(0.5), p))
+	);
+	const toe = at(1, top(1), 0);
+	const eye = ROOM_GEOMETRY.eye;
+	const endFaces = dx * (eye[0] - toe[0]) + dz * (eye[2] - toe[2]) > 0;
+	const [px, pz] = [tx + dx * r(0.94), tz + dz * r(0.94)];
+	const pad = hull([
+		...circle3(px, 0, pz, 0.026, 20).map(project),
+		...circle3(px, 0.026, pz, 0.03, 20).map(project),
+	]);
+	return (
+		'<g class="ps-yt-tableleg">' +
+		`<polygon points="${pts(pad)}" class="ps-yt-c-furnD ps-yt-f-side ps-yt-toe"/>` +
+		sideFace(far) +
+		(endFaces
+			? poly3(
+					[
+						at(1, top(1), -1),
+						at(1, top(1), 1),
+						at(1, bottom(1), 1),
+						at(1, bottom(1), -1),
+					],
+					fill("furnD")
+			  )
+			: "") +
+		poly3(
+			[
+				...ts.map((t) => at(t, top(t), -1)),
+				...[...ts].reverse().map((t) => at(t, top(t), 1)),
+			],
+			fill("furnD", "top")
+		) +
+		sideFace(near) +
+		polyRuns(
+			ts.filter((t) => t > 0.08 && t < 0.92).map((t) => at(t, top(t) + 0.002, 0)),
+			`fill="none" ${cls(undefined, "furnL")} opacity=".55"`,
+			0.007
+		) +
+		"</g>"
+	);
+}
+
+/** The turned plinth at the foot of the table's column, where its legs meet: a solid, its top shaded. */
+function tablePlinth(): string {
+	const [tx, tz] = TABLE;
+	const rings: Array<[number, number]> = [
+		[0.0, 0.1],
+		[0.12, 0.104],
+		[0.18, 0.096],
+		[0.24, 0.082],
+		[0.27, 0.074],
+	];
+	const body = hull(rings.flatMap(([y, rr]) => circle3(tx, y, tz, rr, 28).map(project)));
+	// Its bead runs round the half that faces the eye; the solid hides the rest.
+	const toEye = Math.atan2(ROOM_GEOMETRY.eye[2] - tz, ROOM_GEOMETRY.eye[0] - tx);
+	return (
+		`<polygon points="${pts(body)}" class="ps-yt-c-furnD ps-yt-f-side ps-yt-plinth"/>` +
+		poly3(circle3(tx, 0.27, tz, 0.074, 28), fill("furnD", "top")) +
+		polyRuns(
+			Array.from({length: 17}, (_, i): P3 => {
+				const ph = toEye - Math.PI / 2 + (Math.PI * i) / 16;
+				return [tx + 0.097 * Math.cos(ph), 0.18, tz + 0.097 * Math.sin(ph)];
+			}),
+			`fill="none" ${cls(undefined, "furnL")} opacity=".5"`,
+			0.006
+		)
 	);
 }
 
@@ -2410,27 +2522,25 @@ export function roomMarkup(): string {
 	// The dining table on its pedestal and four feet, all of it on the rug: its top with a thick edge.
 	const table = () => {
 		const [tx, tz] = TABLE;
-		const foot = (dx: number, dz: number) =>
-			abox(
-				dx === 0
-					? [tx - 0.04, tx + 0.04]
-					: dx > 0
-					? [tx + 0.05, tx + 0.32]
-					: [tx - 0.32, tx - 0.05],
-				[0, 0.06],
-				dz === 0
-					? [tz - 0.04, tz + 0.04]
-					: dz > 0
-					? [tz + 0.05, tz + 0.32]
-					: [tz - 0.32, tz - 0.05],
-				"furnD"
-			);
-		let s = foot(0, 1) + foot(-1, 0) + foot(1, 0);
+		// The legs behind the column first, those in front after it (2026-12-01: no collar round the
+		// column, which showed no back; curved legs from a turned plinth in place of a cross of boxes).
+		const mid = depthOf([tx, 0.05, tz]);
+		const legs = TABLE_LEGS.map((a) => ({
+			a,
+			d: depthOf([tx + 0.3 * Math.cos(a), 0.05, tz + 0.3 * Math.sin(a)]),
+		})).sort((p, q) => q.d - p.d);
+		let s = legs
+			.filter((l) => l.d > mid)
+			.map((l) => tableLeg(l.a))
+			.join("");
 		s +=
-			cylinderSide(tx, tz, 0.065, 0.06, 0.71, 'fill="url(#ps-yt-wood)"') +
-			cylinderSide(tx, tz, 0.1, 0.22, 0.36, 'fill="url(#ps-yt-wood)"') +
+			tablePlinth() +
+			cylinderSide(tx, tz, 0.065, 0.27, 0.71, 'fill="url(#ps-yt-wood)"') +
 			cylinderSide(tx, tz, 0.12, 0.66, 0.7, cls("furnD"));
-		s += foot(0, -1);
+		s += legs
+			.filter((l) => l.d <= mid)
+			.map((l) => tableLeg(l.a))
+			.join("");
 		s +=
 			cylinderSide(tx, tz, 0.52, 0.7, 0.755, cls("furnD")) +
 			poly3(circle3(tx, 0.755, tz, 0.52), cls("furn"));

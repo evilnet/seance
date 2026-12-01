@@ -25,6 +25,7 @@ import {
 	STOVE_FEET,
 	STOVE_FACE,
 	TABLE,
+	TABLE_LEGS,
 	roomMarkup,
 	WINDOW_CLIPS,
 	windowMotion,
@@ -701,6 +702,68 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			expect(markup.slice(at, end)).to.not.match(
 				/<polygon points="[^"]*" class="ps-yt-c-blue"/
 			);
+		});
+	});
+
+	describe('the dining table on its own legs (the user, 2026-12-01: "the ring around the dining table base has no back end and doesn\'t make sense - just remove it", and its feet "just look like cheap cross beam wood")', function () {
+		const table = (() => {
+			const at = markup.indexOf('<g class="ps-yt-p-table">');
+			return markup.slice(at, markup.indexOf('<g class="ps-yt-p-', at + 10));
+		})();
+		const legs = [...table.matchAll(/<g class="ps-yt-tableleg">([\s\S]*?)<\/g>/g)].map(
+			(m) => m[1]
+		);
+		const longest = (svg: string) =>
+			Math.max(
+				...[...svg.matchAll(/<polygon points="([^"]*)"/g)].map(
+					(m) => m[1].trim().split(/\s+/).length
+				)
+			);
+
+		it("has no collar round its pedestal: one turned column, from a plinth to its apron", function () {
+			expect(
+				table.split('fill="url(#ps-yt-wood)"').length - 1,
+				"the column, and nothing else in the wood's grain"
+			).to.equal(1);
+			expect(table, "the plinth its legs meet").to.contain("ps-yt-plinth");
+		});
+
+		it("stands on four curved legs, each on a toe pad, not four boxes in a cross", function () {
+			expect(legs).to.have.length(4);
+
+			for (const leg of legs) {
+				expect(longest(leg), "a curved side, more than a box's corners").to.be.at.least(16);
+				expect(leg, "its toe pad").to.contain("ps-yt-toe");
+			}
+		});
+
+		it("turns its legs off the eye's line, so each shows its curve", function () {
+			const [ex, , ez] = ROOM_GEOMETRY.eye;
+			const toEye = Math.atan2(ez - TABLE[1], ex - TABLE[0]);
+			expect(TABLE_LEGS).to.have.length(4);
+
+			for (const a of TABLE_LEGS) {
+				// The leg's angle from the eye's line, folded into a quarter turn: 45° is square to neither.
+				const off = Math.abs(
+					((((a - toEye) % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2)) - Math.PI / 4
+				);
+				expect(off, "within 15° of the diagonal").to.be.below((15 * Math.PI) / 180);
+			}
+		});
+
+		it("draws the legs behind its column before it and the legs in front after it", function () {
+			const column = table.indexOf('fill="url(#ps-yt-wood)"');
+			const starts = [...table.matchAll(/<g class="ps-yt-tableleg">/g)].map(
+				(m) => m.index ?? 0
+			);
+			expect(
+				starts.filter((i) => i < column),
+				"behind"
+			).to.have.length(2);
+			expect(
+				starts.filter((i) => i > column),
+				"in front"
+			).to.have.length(2);
 		});
 	});
 
