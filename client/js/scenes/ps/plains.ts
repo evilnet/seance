@@ -68,28 +68,97 @@ function tuft(x: number, y: number, h: number, cls: string): string {
 }
 
 /**
- * The land: mountains, the far plain with its shrubs, the river (or its dry
- * bed), two hills with their rims, tufts and trees, and the grass band, back
- * to front on the mockup's 1200 × 400 box, stretched to whatever box ps.css
- * gives it, with the river's sky gradient in its defs. The hills stretch
- * with the window; the round things on them (the shrubs, the bed's stones,
- * the two groves) are widened back about their own middles by the stretch's
- * squash (`--ps-land-unsquash`, watchers.ts watchLand), so a narrow window does
- * not draw them as tall ellipses. (The heat haze that
+ * The land: the far plain with its pines, the river (or its dry bed), two
+ * hills with their rims, tufts and the stands of pines at both edges, and the
+ * grass band, back to front on the mockup's 1200 × 400 box, stretched to
+ * whatever box ps.css gives it, with the river's sky gradient in its defs (the
+ * mountains are their own layer behind it, peaks.ts). The hills stretch with
+ * the window; the shapes on them (the bed's stones about their middles, each
+ * pine about its foot) are put back in proportion by the stretch's squash
+ * (`--ps-land-unsquash`, watchers.ts watchLand), so a narrow window does not
+ * draw them tall and thin. (The heat haze that
  * bends the ground on hot days is the weather layer's: `weatherLayers`.)
  */
-export function landSvg(): string {
-	// One stream, as the mockup's: the shrubs, then the far tufts, then the near.
-	const r = rng(777);
-	let shrubs = "";
+/**
+ * One pine (the avatar's, 2026-11-26): three stacked tiers on a short trunk,
+ * the left half lit and the right half shaded, standing on `(x, foot)` and
+ * `h` tall in the land's units. Absolute coordinates, no transform attribute:
+ * ps.css scales the group about its own foot to undo the land's stretch.
+ */
+function pine(x: number, foot: number, h: number): string {
+	const w = h * 0.5;
+	const trunk = h * 0.12;
+	const p = (dx: number, dy: number) => `${(x + dx).toFixed(1)},${(foot - dy).toFixed(1)}`;
+	// Its trunk, brown, from the ground up into its lowest tier, under the needles (2026-11-30: it stopped
+	// at the tier's corners, short of the notch in its middle, and floated, in the needles' green).
+	const trunkPath = `M${p(-h * 0.04, 0)} L${p(h * 0.04, 0)} L${p(h * 0.03, trunk + h * 0.1)} L${p(
+		-h * 0.03,
+		trunk + h * 0.1
+	)} Z`;
+	let lit = "";
+	let shade = "";
 
-	for (let i = 0; i < 40; i++) {
-		const x = r() * 1200;
-		const y = 130 + r() * 10;
-		const w = 3 + r() * 6;
-		shrubs += `<ellipse class="ps-l-shrub" cx="${x.toFixed(0)}" cy="${y.toFixed(
-			1
-		)}" rx="${w.toFixed(1)}" ry="${(w * 0.45).toFixed(1)}"/>`;
+	for (let k = 0; k < 3; k++) {
+		const base = trunk + k * h * 0.24;
+		const apex = k === 2 ? h : base + h * 0.42;
+		const half = (w / 2) * (1 - k * 0.24);
+		lit += `M${p(0, apex)} L${p(-half, base)} L${p(0, base + h * 0.04)} Z`;
+		shade += ` M${p(0, apex)} L${p(0, base + h * 0.04)} L${p(half, base)} Z`;
+	}
+
+	return `<g class="ps-l-pine"><path class="ps-l-pine-trunk" d="${trunkPath}"/><path class="ps-l-pine-lit" d="${lit}"/><path class="ps-l-pine-sh" d="${shade.trim()}"/></g>`;
+}
+
+/** Small pines scattered on the far plain, clear of the river's head, back to front. */
+function farPines(): string {
+	const r = rng(4242);
+	const out: Array<[number, number, number]> = [];
+
+	while (out.length < 16) {
+		const x = 10 + r() * 1180;
+		const foot = 130 + r() * 18;
+		const h = 12 + r() * 14;
+
+		if (x < 300 || x > 460) {
+			out.push([x, foot, h]);
+		}
+	}
+
+	return out
+		.sort((a, b) => a[1] - b[1])
+		.map(([x, foot, h]) => pine(x, foot, h))
+		.join("");
+}
+
+/** The stands at both edges, rooted on the back hill, denser toward the edge, back to front. */
+function edgePines(): string {
+	const r = rng(5151);
+	const out: Array<[number, number, number]> = [];
+
+	for (const side of [0, 1]) {
+		for (let i = 0; i < 12; i++) {
+			const d = 300 * r() ** 1.7;
+			const x = side === 0 ? 4 + d : 1196 - d;
+			const foot = 200 + r() * 42;
+			const h = (foot > 225 ? 70 : 52) + r() * 34;
+			out.push([x, foot, h]);
+		}
+	}
+
+	return out
+		.sort((a, b) => a[1] - b[1])
+		.map(([x, foot, h]) => pine(x, foot, h))
+		.join("");
+}
+
+export function landSvg(): string {
+	// One stream, as the mockup's: the far tufts, then the near. The shrubs it
+	// began with are gone (the pines took their place), but their numbers are
+	// still drawn, so every tuft stands where it did.
+	const r = rng(777);
+
+	for (let i = 0; i < 40 * 3; i++) {
+		r();
 	}
 
 	let far = "";
@@ -117,10 +186,8 @@ export function landSvg(): string {
 		`<stop offset="0" style="stop-color: var(--ps-river-sky-top)"/><stop offset="1" style="stop-color: var(--ps-river-sky-bottom)"/>` +
 		`</linearGradient>` +
 		`</defs>` +
-		`<path class="ps-l-mount2" d="M0,86 C60,70 110,54 170,62 C230,70 260,40 330,44 C400,48 430,76 500,70 C580,62 620,30 700,36 C780,42 820,70 900,64 C980,58 1030,34 1100,42 C1150,48 1180,60 1200,62${TO_FOOT}"/>` +
-		`<path class="ps-l-mount" d="M0,112 C80,96 140,84 220,92 C300,100 340,76 420,80 C500,84 560,104 640,98 C720,92 780,72 860,78 C940,84 1000,102 1080,96 C1140,92 1180,98 1200,100${TO_FOOT}"/>` +
 		`<path class="ps-l-far" d="M0,128 C200,120 400,132 600,126 C800,120 1000,132 1200,126${TO_FOOT}"/>` +
-		shrubs +
+		farPines() +
 		`<path class="ps-l-riverbed" d="${RIVER}"/>` +
 		`<g class="ps-l-bedstone"><ellipse cx="352" cy="150" rx="4" ry="1.6"/><ellipse cx="330" cy="167" rx="5" ry="2"/>` +
 		`<ellipse cx="402" cy="186" rx="4.5" ry="1.8"/><ellipse cx="468" cy="199" rx="6" ry="2.2"/><ellipse cx="520" cy="222" rx="5" ry="2"/>` +
@@ -130,9 +197,7 @@ export function landSvg(): string {
 		`<path class="ps-l-hill2" d="${HILL2_EDGE}${TO_FOOT}"/>` +
 		`<path class="ps-l-rim" d="${HILL2_EDGE}"/>` +
 		far +
-		`<g class="ps-l-grove"><ellipse class="ps-l-tree" cx="448" cy="160" rx="16" ry="12"/><ellipse class="ps-l-tree" cx="466" cy="163" rx="12" ry="10"/>` +
-		`<ellipse class="ps-l-tree" cx="432" cy="166" rx="10" ry="8"/><rect class="ps-l-trunk" x="447" y="168" width="3" height="8"/></g>` +
-		`<g class="ps-l-grove"><ellipse class="ps-l-tree" cx="1008" cy="168" rx="9" ry="7"/><rect class="ps-l-trunk" x="1007" y="173" width="2" height="6"/></g>` +
+		edgePines() +
 		`<path class="ps-l-hill1" d="${HILL1_EDGE}${TO_FOOT}"/>` +
 		`<path class="ps-l-rim" d="${HILL1_EDGE}"/>` +
 		near +
@@ -251,10 +316,84 @@ function bandMarks(): string {
 /** The wall's outline: the felt, and over it the inner glow at night. */
 const WALL = "M38,150 L38,98 Q120,90 202,98 L202,150 Q120,158 38,150 Z";
 
+/** Where a point on the wall's front stands: the cylinder seen from the front, so marks crowd toward the sides. */
+const wallX = (deg: number) =>
+	120 + 82 * Math.sin((Math.max(-90, Math.min(90, deg)) * Math.PI) / 180);
+
+/** The lattice (the avatar's, 2026-11-26): crossed diagonals round the cylinder, clipped to the wall. */
+function lattice(): string {
+	let out = "";
+
+	for (let deg = -120; deg <= 90; deg += 12) {
+		out += `<path d="M${n(wallX(deg))},92 L${n(wallX(deg + 30))},156"/>`;
+		out += `<path d="M${n(wallX(deg + 30))},92 L${n(wallX(deg))},156"/>`;
+	}
+
+	return out;
+}
+
+/** The roof's eave (its quadratic from (24, 101) through (120, 86) to (216, 101)) at x. */
+const eaveY = (x: number) => onCurve(101, 86, 101, (x - 24) / 192);
+
+/** A dozen ribs from the crown's ring to the eave, round the cone's front. */
+function ribs(): string {
+	let out = "";
+
+	for (let k = 0; k < 12; k++) {
+		const s = Math.sin(((-82 + (164 * k) / 11) * Math.PI) / 180);
+		const xb = 120 + 92 * s;
+		out += `<path d="M${n(120 + 13 * s)},${n(49.5)} L${n(xb)},${n(eaveY(xb) - 0.8)}"/>`;
+	}
+
+	return out;
+}
+
+/** The crown's wheel: eight spokes on its ring. */
+function spokes(): string {
+	let out = "";
+
+	for (let k = 0; k < 8; k++) {
+		const a = (k * Math.PI) / 4;
+		out += `<path d="M120,48 L${n(120 + 12 * Math.cos(a))},${n(48 + 3.6 * Math.sin(a))}"/>`;
+	}
+
+	return out;
+}
+
+/** The woodpile as log ends, stacked four, three, two, left of the wall; each with its ring. */
+const LOGS: ReadonlyArray<[number, number]> = [
+	[11, 143.5],
+	[18, 143.5],
+	[25, 143.5],
+	[32, 143.5],
+	[14.5, 137.6],
+	[21.5, 137.6],
+	[28.5, 137.6],
+	[18, 131.7],
+	[25, 131.7],
+];
+
+/** Stepping stones from the door, unlit, by day and at night (the user's pick: the pool at the door, no lit path). */
+const STONES: ReadonlyArray<[number, number, number, number]> = [
+	[120, 155.2, 4.6, 1.7],
+	[113.5, 159.2, 4.3, 1.6],
+	[121.5, 162.9, 4.8, 1.8],
+	[112.5, 166.4, 4.4, 1.6],
+	[103.5, 168, 3.8, 1.4],
+];
+
+/** A few tufts at the wall's foot. */
+const TUFTS = [44, 61, 178, 195]
+	.map((x) => `<path d="M${x},152.5 l-2.2,-5 l2.2,3 l1,-6.2 l1,6.2 l2,-4.4 l-1,6.4 Z"/>`)
+	.join("");
+
 /**
- * The yurt (docs/projects/ps-theme.md §5.3): felt walls and roof with a rope
- * band and ribs, the patterned band, the carved door, the crown ring and its
- * stove pipe, stones and a woodpile beside it, and the pool at the door. On
+ * The yurt (docs/projects/ps-theme.md §5.3): felt walls with their lattice
+ * and rope bands, the roof with its shaded side and a dozen ribs, the
+ * patterned band, the carved door, the spoked crown, the stove pipe on the
+ * roof's right slope (the avatar's, 2026-11-26), a woodpile of log ends,
+ * stepping stones from the door and tufts at its foot, and the pool at the
+ * door. On
  * the mockup's 240 × 170 box; ps.css sizes it on the ground band and scene.ts
  * decides where it stands. The `ps-y-lit` parts glow at night, and the door's
  * light falls as a soft pool on the ground before it (`ps-y-pool`), only at
@@ -274,12 +413,21 @@ export function yurtSvg(): string {
 		`<radialGradient id="ps-y-crown-glow"><stop offset="0" stop-color="#ffd08a" stop-opacity=".95"/><stop offset="1" stop-color="#ff9f4a" stop-opacity="0"/></radialGradient>` +
 		`<filter id="ps-y-blur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4"/></filter>` +
 		`<filter id="ps-y-soft" x="-80%" y="-120%" width="260%" height="340%"><feGaussianBlur stdDeviation="5"/></filter>` +
+		`<clipPath id="ps-y-wall-clip"><path d="${WALL}"/></clipPath>` +
 		`</defs>` +
 		`<ellipse cx="120" cy="152" rx="96" ry="7" fill="#000" opacity=".16"/>` +
 		`<ellipse class="ps-y-pool" cx="120" cy="157" rx="58" ry="15" fill="url(#ps-y-pool)" filter="url(#ps-y-soft)"/>` +
-		`<g class="ps-y-wood"><rect x="20" y="136" width="22" height="5" rx="2.5"/><rect x="22" y="131" width="19" height="5" rx="2.5"/><rect x="25" y="126" width="13" height="5" rx="2.5"/></g>` +
-		`<g class="ps-y-stone"><ellipse cx="100" cy="160" rx="5" ry="2.2"/><ellipse cx="140" cy="164" rx="5.5" ry="2.4"/></g>` +
+		`<g class="ps-y-log">${LOGS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.4"/>`).join(
+			""
+		)}</g>` +
+		`<g class="ps-y-log-ring" fill="none" stroke-width=".6">${LOGS.map(
+			([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6"/>`
+		).join("")}</g>` +
+		`<g class="ps-y-stone">${STONES.map(
+			([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"/>`
+		).join("")}</g>` +
 		`<path d="${WALL}" fill="url(#ps-y-wall)"/>` +
+		`<g class="ps-y-lattice" clip-path="url(#ps-y-wall-clip)" fill="none" stroke-width=".7" opacity=".4">${lattice()}</g>` +
 		`<path d="${WALL}" fill="url(#ps-y-inner)" class="ps-y-lit"/>` +
 		`<g class="ps-y-rope" fill="none" stroke-width="1.3" opacity=".6">` +
 		`<path d="M38,114 Q120,121 202,114"/><path d="M38,130 Q120,137 202,130"/><path d="M38,145 Q120,152 202,145"/>` +
@@ -287,20 +435,22 @@ export function yurtSvg(): string {
 		`<path class="ps-y-band" d="M38,98 Q120,90 202,98 L202,107 Q120,99 38,107 Z"/>` +
 		`<g class="ps-y-band-mark">${bandMarks()}</g>` +
 		`<path class="ps-y-roof" d="M24,101 Q120,86 216,101 L133,49 Q120,45 107,49 Z" fill="url(#ps-y-roof)"/>` +
+		`<path class="ps-y-roof-shade" d="M120,46 L133,49 L216,101 Q168,93.5 120,93.5 Z" opacity=".22"/>` +
 		`<path class="ps-y-snow" d="M27,99 Q120,85 213,99 L201,91 Q170,78 132,55 Q120,50 108,55 Q70,78 39,91 Z"/>` +
-		`<g class="ps-y-rib" stroke-width=".8" opacity=".55" fill="none">` +
-		`<path d="M110,50 L44,99"/><path d="M114,49 L70,95"/><path d="M118,48 L97,92"/><path d="M122,48 L143,92"/><path d="M126,49 L170,95"/><path d="M130,50 L196,99"/>` +
-		`</g>` +
+		`<g class="ps-y-rib" stroke-width=".8" opacity=".55" fill="none">${ribs()}</g>` +
 		`<ellipse class="ps-y-crown" cx="120" cy="48" rx="14" ry="4.2"/>` +
+		`<g class="ps-y-crown-spoke" fill="none" stroke-width=".6" opacity=".7">${spokes()}</g>` +
 		`<ellipse cx="120" cy="47" rx="16" ry="9" fill="url(#ps-y-crown-glow)" class="ps-y-lit" filter="url(#ps-y-blur)"/>` +
-		`<rect class="ps-y-pipe" x="116.5" y="24" width="7" height="24" rx="1.2"/>` +
-		`<rect class="ps-y-pipe" x="114.5" y="22" width="11" height="3" rx="1"/>` +
+		// The stove pipe on the roof's right slope (the avatar's, 2026-11-26), its foot in the roof.
+		`<rect class="ps-y-pipe" x="162.5" y="52" width="7" height="20" rx="1.2"/>` +
+		`<rect class="ps-y-pipe" x="160.5" y="50" width="11" height="3" rx="1"/>` +
 		`<path d="M103,151 L103,119 Q120,113 137,119 L137,151 Z" fill="#ffcf7a" class="ps-y-lit" filter="url(#ps-y-blur)"/>` +
 		`<path class="ps-y-door" d="M104,151 L104,120 Q120,114.5 136,120 L136,151 Z"/>` +
 		`<g class="ps-y-door-orn" fill="none" stroke-width="1.1" opacity=".85">` +
 		`<path d="M108,148 L108,123 Q120,118.5 132,123 L132,148 Z"/><path d="M120,122 L120,146"/><path d="M113,134 Q116,130 120,134 Q124,138 127,134"/>` +
 		`</g>` +
 		`<path d="M104,151 L104,120 Q120,114.5 136,120 L136,151" fill="none" stroke="#ffd98f" stroke-width="1.4" class="ps-y-lit"/>` +
+		`<g class="ps-y-tuft">${TUFTS}</g>` +
 		`</svg>`
 	);
 }
@@ -315,9 +465,9 @@ const PUFFS = [
 ];
 
 /**
- * The smoke from the yurt's crown at night: five puffs that rise, drift and
- * spread, each on its own clock (ps.css `ps-smoke-rise`), sized in rem. ps.css
- * stands the group on the pipe.
+ * The smoke from the yurt's stove pipe at night: five puffs that rise, curl
+ * and spread, each on its own clock (ps.css `ps-smoke-curl`), sized in rem.
+ * ps.css stands the group on the pipe.
  */
 export function smoke(): string {
 	return PUFFS.map(

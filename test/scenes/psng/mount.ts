@@ -244,9 +244,9 @@ describe("ps NG scene: mount (psng/scene.ts, on a stand-in page)", function () {
 					"--canvas-bg-color": "#4291e6",
 					"--ps-g-tint-header": "0.44",
 					"--ps-g-tint-composer": "0.40",
-					"--ps-g-tint-side": "0.51",
-					"--ps-g-tint-float": "0.60",
-					"--ps-g-tint-card": "0.44",
+					"--ps-g-tint-side": "0.58",
+					"--ps-g-tint-float": "0.61",
+					"--ps-g-tint-card": "0.47",
 				},
 				htmlClasses: [],
 				rootWeather: "clear",
@@ -272,20 +272,22 @@ describe("ps NG scene: mount (psng/scene.ts, on a stand-in page)", function () {
 					"--ps-moon-y": "66.24%",
 					"--ps-moon-op": "0.000",
 					"--ps-mount": "#aabcd6",
+					"--ps-mount-far": "#bcd2e8",
+					"--ps-mount-far-sh": "#95a8be",
+					"--ps-mount-mid": "#a5bad6",
+					"--ps-mount-mid-sh": "#8395b0",
+					"--ps-mount-near": "#8497b3",
+					"--ps-mount-near-sh": "#6a7a95",
 					"--ps-far": "#d3dd9c",
 					"--ps-hill2": "#aacf73",
 					"--ps-hill1": "#92c15f",
 					"--ps-grass": "#7db44d",
 					"--ps-blade": "#689f3f",
 					"--ps-felt": "#f9f5ed",
-					"--ps-band": "#b5634b",
+					"--ps-band": "#c55939",
 					"--ps-door": "#cc5a2e",
 					"--ps-cloud": "#ffffff",
 					"--ps-cloud-under": "#ebf2fb",
-					"--ps-mount2": "#b5c6c8",
-					"--ps-tree": "#68884e",
-					"--ps-trunk": "#66673d",
-					"--ps-shrub": "#829267",
 					"--ps-tuft2": "#97c165",
 					"--ps-tuft1": "#85b755",
 					"--ps-tuft-lit": "#b3d17f",
@@ -294,18 +296,26 @@ describe("ps NG scene: mount (psng/scene.ts, on a stand-in page)", function () {
 					"--ps-river-hi": "#e5f2fd",
 					"--ps-river-sky-top": "#d3eafb",
 					"--ps-river-sky-bottom": "#8fc3f4",
-					"--ps-felt-shade": "#cfcac8",
+					"--ps-felt-shade": "#b3acae",
 					"--ps-roof-top": "#f9f6ee",
 					"--ps-roof-bottom": "#d0c9c3",
 					"--ps-roof-stroke": "#aea49a",
-					"--ps-band-mark": "#d9a98d",
+					"--ps-band-mark": "#e4a249",
 					"--ps-rope": "#aea296",
 					"--ps-rib": "#cfc7bc",
 					"--ps-door-orn": "#e7a155",
 					"--ps-crown": "#b6ada3",
+					"--ps-peak-snow": "#f4f7fb",
+					"--ps-peak-snow-op": "0.000",
+					"--ps-pine": "#6d9857",
+					"--ps-pine-sh": "#59804a",
+					"--ps-pine-trunk": "#6e5931",
 					"--ps-pipe": "#7d7670",
 					"--ps-stone": "#96ab7b",
-					"--ps-wood": "#847544",
+					"--ps-lattice": "#c1b5a7",
+					"--ps-log-end": "#af9e5b",
+					"--ps-log-ring": "#7e723d",
+					"--ps-roof-shade": "#776f78",
 					"--ps-water": "0.25",
 					"--ps-flowers": "0.75",
 					"--ps-snowcap": "0.00",
@@ -322,6 +332,11 @@ describe("ps NG scene: mount (psng/scene.ts, on a stand-in page)", function () {
 					"--ps-smoke-op": "0.000",
 					"--ps-smoke": "rgb(210 210 212 / 55%)",
 					"--ps-dark": "0.000",
+					"--ps-meteor-count": "0",
+					"--ps-meteor-jx": "10.13%",
+					"--ps-meteor-jy": "5.66%",
+					"--ps-meteor-op": "0.000",
+					"--ps-perseid-count": "0",
 					"--ps-skeins-op": "0.00",
 					"--ps-skein-count": "0",
 					"--ps-bird-ink": "#2c3242",
@@ -339,7 +354,6 @@ describe("ps NG scene: mount (psng/scene.ts, on a stand-in page)", function () {
 					"--ps-in-burn": "0.000",
 					"--ps-in-cavity": "0.000",
 					"--ps-in-lamp": "0.000",
-					"--ps-in-beam": "1.000",
 					"--ps-in-sun": "0.000",
 					"--ps-in-screen": "0.000",
 				},
@@ -501,6 +515,18 @@ describe("ps NG scene: mount (psng/scene.ts, on a stand-in page)", function () {
 					scene.destroy();
 				});
 			}
+		});
+
+		it("leaves the room unmarked by the stove's fire: calm's window clouds drift beside it (2026-12-01)", function () {
+			withPage(new Date(2026, 5, 21, 23, 0), (page) => {
+				const scene = mountOn(page, {view: "query"});
+				expect(
+					Number(page.root.style.props.get("--ps-smoke-op") ?? 0),
+					"smoke"
+				).to.be.above(0);
+				expect(room(page).classList.contains("ps-ym-burn")).to.equal(false);
+				scene.destroy();
+			});
 		});
 
 		it("a query publishes the roof as the canvas, light words and the room's tints; a channel publishes as before, at once both ways", function () {

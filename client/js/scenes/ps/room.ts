@@ -6,7 +6,7 @@
  * (indoor.ts `roomCss` shades them by the minute) and the windows by the
  * plains' own custom properties. What the mockup did with masks, blend-mode
  * rectangles and a brightened copy of the stove is left out: the classes'
- * night mix does it. The light (the beam, the glows, the low sun, the stars,
+ * night mix does it. The light (the glows, the low sun, the stars,
  * the moon) is drawn once and driven by opacity from the minute's levels; the
  * fire, the lamp's flame and the night screen are the only literal colours
  * (`ps-yt-lit`). The windows' weather is a slot (`.ps-yt-weather`) the scene
@@ -16,17 +16,18 @@ import {rainTiles} from "../psng/rain";
 import {WEATHERS, type Weather} from "./engine";
 import {FLAME_CORE, FLAME_LAYERS, FLAME_POSES, FLAME_SPACE, flameShape, flameSvg} from "./flames";
 import {FIREBOX_BURNING, type RoomColour} from "./indoor";
+import {rangesIn} from "./peaks";
 import {
 	abox,
 	arc,
 	box,
 	circle3,
+	hull,
 	cylinderSide,
 	DESIGN_FRAME,
 	depthOf,
 	fill,
 	freeFrame,
-	hull,
 	line3,
 	n,
 	onWall,
@@ -35,7 +36,10 @@ import {
 	project,
 	pts,
 	quadratic,
+	roundedOutline,
+	roofHeightAt,
 	ROOM_GEOMETRY,
+	softBox,
 	sprite,
 	strokeAt,
 	surface,
@@ -65,10 +69,120 @@ const ROOM: ReadonlyArray<readonly [Piece, number]> = [
 	["bed", 45],
 	["kitchen", 86],
 ];
+/**
+ * Each piece along the wall with its half-width, the reach of its widest part from its middle. The
+ * wall is round and a piece straight: set square to the wall at its middle, its back corners passed
+ * through the wall (2026-11-30: the desk "partly placed on the wall and not squarely on the floor", the
+ * bed's far foot post standing in it), so each stands off the wall just so far that they meet it.
+ */
+export const WALL_PIECES: ReadonlyArray<{kind: Piece; th: number; half: number}> = (
+	[
+		["hooks", 0.3],
+		["washstand", 0.35],
+		["closet", 0.48],
+		["desk", 0.65],
+		["chests", 0.5],
+		["bed", 1.17],
+		["kitchen", 0.6],
+	] as const
+).map(([kind, half]) => ({kind, th: ROOM.find(([k]) => k === kind)![1], half}));
+
+/** How far clear of the round wall each piece's back corners stand. */
+const WALL_CLEAR = 0.04;
+
+/** A piece's frame along the wall, stood off it so its back corners clear the round wall. */
+export function wallPieceFrame(kind: Piece): Frame {
+	const {th, half} = WALL_PIECES.find((w) => w.kind === kind)!;
+	const fr = wallFrame(th);
+	// And a little more, so it reads clear of the wall (2026-11-30: touching, the desk "is still sitting a
+	// little bit on the wall").
+	const off = R - Math.sqrt(R * R - half * half) + WALL_CLEAR;
+	return {...fr, pt: (a, b, c) => fr.pt(a, b + off, c)};
+}
+
+/**
+ * A soft shade on the floor under a piece, in a frame: `steps` ellipses of black, each `each` opaque,
+ * from radii (ra, rb) about (a, b) shrinking by (da, db), so it is darkest at its heart and has no edge.
+ */
+function underShade(
+	fr: Frame,
+	[a, b]: readonly [number, number],
+	[ra, rb]: readonly [number, number],
+	[da, db]: readonly [number, number],
+	steps = 4,
+	each = 0.1
+): string {
+	const Under = surface((s, t) => fr.pt(s, t, 0.007));
+	let out = "";
+
+	for (let k = 0; k < steps; k++) {
+		out += Under.ellipse(
+			a,
+			b,
+			ra - k * da,
+			rb - k * db,
+			`${cls("black")} opacity="${each}"`,
+			40
+		);
+	}
+
+	return out;
+}
+
 const SIDE_WINDOWS = [-60, 69] as const;
 const RUG_R = 2.5;
-const TABLE = [-1.35, -0.55] as const;
-const BASKET = [-0.75, 0.35] as const;
+/** The dining table (the user, 2026-11-27): at the middle of the big rug, a little behind the posts. */
+export const TABLE = [0, 0.8] as const;
+/**
+ * Its four legs' angles in the room's xz, from +x (2026-12-01: its four boxes in a cross "just look like
+ * cheap cross beam wood"): curved legs splayed from a turned plinth, turned 45° off the eye's line so
+ * each shows its curve.
+ */
+export const TABLE_LEGS: readonly number[] = [0, 1, 2, 3].map(
+	(k) =>
+		Math.atan2(ROOM_GEOMETRY.eye[2] - TABLE[1], ROOM_GEOMETRY.eye[0] - TABLE[0]) +
+		Math.PI / 4 +
+		(k * Math.PI) / 2
+);
+/**
+ * Its two chairs, on the table's far side either way, facing it, so the eye sees their seats and backs
+ * between the posts (beside them, the posts hid the chairs).
+ */
+export const CHAIRS = [
+	{x: -0.45, z: 1.35, nx: 0.45, nz: -0.55},
+	{x: 0.45, z: 1.35, nx: -0.45, nz: -0.55},
+] as const;
+/**
+ * The stereo where the bench stood (the user, 2026-11-28: "replace it with a cool stereo system"): a low
+ * walnut console on the rug, turned 30° from the eye toward the room's middle, so its face shows (the
+ * footboard and the stove's door both failed seen edge-on).
+ */
+const STEREO_AT = [-1.65, 0] as const;
+const STEREO_FACE =
+	Math.atan2(ROOM_GEOMETRY.eye[2] - STEREO_AT[1], ROOM_GEOMETRY.eye[0] - STEREO_AT[0]) +
+	(30 * Math.PI) / 180;
+export const STEREO = {
+	x: STEREO_AT[0],
+	z: STEREO_AT[1],
+	length: 1.0,
+	nx: Math.cos(STEREO_FACE),
+	nz: Math.sin(STEREO_FACE),
+} as const;
+/**
+ * The kitchen made a kitchenette and a wet bar (the user, 2026-11-28: "I rather like the idea of both"),
+ * along the wall (a, from the kitchen's middle; + toward the door, where a window crops it first) and out
+ * from it (b): the bar's bottles on the upper shelf, its glasses hanging under it and tumblers below, a
+ * shaker on the counter; the basin with its tap behind it, toward the wall. All short of a = 0.2, which a
+ * 1440-wide window still shows; the plates and the cutting board past it.
+ */
+export const BAR = {
+	bottles: [-0.48, -0.385, -0.29, -0.195, -0.1],
+	hanging: [-0.5, -0.42, -0.34, -0.26],
+	tumblers: [-0.5, -0.43, -0.36],
+	shaker: [-0.47, 0.3],
+	basin: [0.06, 0.37],
+	tap: [0.06, 0.08],
+} as const;
 /** The back window: 3.1 m wide, from 0.45 m to 1.9 m, flat in the curved wall. */
 const WX = 1.55;
 const WY0 = 0.45;
@@ -82,7 +196,83 @@ const ZW = Math.sqrt(R * R - WX * WX) - 0.02;
  * forward of the window's plane past the window, so the rod stands forward enough to clear it there.
  */
 export const CURTAIN_ROD = {height: 1.95, end: 1.95, depth: 3.45} as const;
-const STOVE_R = 0.38;
+/**
+ * The stove (the user, 2026-11-27): on the right, between the bed and the kitchen, as the outside yurt's
+ * pipe stands on its roof's right slope; on its hearth plate wholly on the big rug (the user's rule for
+ * the table, 2026-11-14), so as far right as that allows. Its pipe rises through the roof, not the crown.
+ */
+export const STOVE = {x: 1.75, z: 0.5, r: 0.38, plate: 0.6} as const;
+/**
+ * The way the stove faces: its door to the room's middle (the user, 2026-11-30: turned to the eye, it
+ * "faces the viewer too much - it's the wrong angle for the front of the stove"), about 50° from the eye,
+ * so its door and fire show on its side toward the room.
+ */
+export const STOVE_FACE = Math.atan2(0 - STOVE.z, 0 - STOVE.x);
+/**
+ * The wood basket, beside the stove on its side toward the eye (the user, 2026-11-30: before the stove
+ * turned, it stood in its door's way), square to the way the door faces, off the hearth plate and on
+ * the rug; clear of the stove on screen as well, since the stove is drawn again over its glow and would
+ * cover it.
+ */
+export const BASKET = (() => {
+	const t = STOVE_FACE + Math.PI / 2;
+	return [STOVE.x + 0.92 * Math.cos(t), STOVE.z + 0.92 * Math.sin(t)] as const;
+})();
+/** The way to the eye from the stove: what of it is nearest the eye, for its place among what stands. */
+const STOVE_TO_EYE = Math.atan2(ROOM_GEOMETRY.eye[2] - STOVE.z, ROOM_GEOMETRY.eye[0] - STOVE.x);
+/** A point on the stove: `a` to its right as the eye sees it, `b` toward the eye, at height `y`. */
+const onStove = (a: number, y: number, b: number): P3 => [
+	STOVE.x - a * Math.sin(STOVE_FACE) + b * Math.cos(STOVE_FACE),
+	y,
+	STOVE.z + a * Math.cos(STOVE_FACE) + b * Math.sin(STOVE_FACE),
+];
+/** The bed's half-length along the wall. */
+const BED_L = 1.08;
+/** The quilt's top, where the pillows lie. */
+const QUILT_TOP = 0.575;
+/**
+ * The bed's measures (2026-11-27/29): a four-poster's head posts over its headboard; the wall rug centred
+ * over it; a slim mattress (not drawn: the quilt covers it), the quilt over it and the pillows lying on
+ * the quilt; the quilt's pattern centred on the part that shows, between the pillows and the throw.
+ */
+export const BED = {
+	headPost: 1.52,
+	headPeak: 1.42,
+	rugOffset: 0,
+	mattressBottom: 0.36,
+	mattressTop: 0.54,
+	quiltTop: QUILT_TOP,
+	// The frame's foot, where the head- and footboards start too: below it the posts stand free as legs
+	// (2026-11-30: the footboard down to the floor read as "a strange connector shape between the bed feet").
+	railFoot: 0.16,
+	boardFoot: 0.16,
+	// The quilt covers the mattress whole (2026-11-29: "I can see the mattress under the pillows through
+	// the blanket/comforter"): from the headboard, under the pillows, and over its sides to below its foot.
+	quiltHem: 0.33,
+	quiltStart: -BED_L + 0.03,
+	pillowStart: -BED_L + 0.08,
+	pillowEnd: -BED_L + 0.46,
+	pillowBottom: QUILT_TOP,
+	throwStart: BED_L - 0.44,
+	patternCentre: (-BED_L + 0.46 + BED_L - 0.44) / 2,
+} as const;
+/**
+ * The stove's four feet, turned with it: two either side of its door, two behind (they stood at the
+ * angles they had facing the door from the middle, so its base and its door faced different ways).
+ */
+export const STOVE_FEET: ReadonlyArray<readonly [number, number]> = [-2.4, -0.75, 0.9, 2.55].map(
+	(a) => {
+		const t = a + STOVE_FACE + Math.PI / 2;
+		return [STOVE.x + Math.cos(t) * 0.3, STOVE.z + Math.sin(t) * 0.3] as const;
+	}
+);
+/** The stove's pipe: a little behind its middle, rising to the roof above it. */
+export const PIPE = (() => {
+	const [x, , z] = onStove(0, 0, -0.1);
+	// It ends at the roof's lowest point round it (the roof slopes down away from the crown), so it never
+	// pokes through the roof; the trim plate covers the rest (2026-11-30).
+	return {x, z, top: roofHeightAt(Math.hypot(x, z) + 0.075)} as const;
+})();
 
 /** The clips of the three windows' panes, which the windows' weather (task 5) is clipped to. */
 export const WINDOW_CLIPS = ["ps-yt-win-back", "ps-yt-win-left", "ps-yt-win-right"] as const;
@@ -99,9 +289,9 @@ export const ROOM_PIECES: readonly string[] = [
 	"washstand",
 	"hooks",
 	"stove",
-	"post",
 	"table",
 	"chair",
+	"stereo",
 	"rug",
 	"crown",
 	"window-back",
@@ -126,12 +316,6 @@ const PLANT = {
 	leaves: "M0,-12 C-12,-20 -14,-30 -6,-34 C-2,-26 0,-20 0,-12 C2,-24 8,-32 14,-30 C12,-22 6,-16 0,-12",
 };
 const SPR = {
-	lamp: `<rect x="-9" y="-6" width="18" height="6" rx="2" ${cls(
-		"gold"
-	)}/><path d="M-6,-6 C-10,-16 -8,-26 0,-32 C8,-26 10,-16 6,-6 Z" ${cls(
-		"chimney"
-	)} opacity=".55"/>`,
-	flame: `<path d="M0,-26 C-5,-18 -5,-12 0,-9 C5,-12 5,-18 0,-26 Z" fill="#ffe7a0" ${LIT}/>`,
 	bowl: `<path d="M-8,-5 a8,5 0 0 0 16,0 Z" ${cls("china")}/>`,
 	mug: `<rect x="-7" y="-14" width="14" height="14" rx="2" ${cls(
 		"cream"
@@ -140,13 +324,56 @@ const SPR = {
 		"cream"
 	)} stroke-width="2.4"/>`,
 	plant: `<path d="${PLANT.pot}" ${cls("clay")}/><path d="${PLANT.leaves}" ${cls("leaf")}/>`,
-	plate: `<ellipse cx="0" cy="-11" rx="5" ry="11" ${cls("plate", "blue")} stroke-width="1.5"/>`,
-	jarA: `<rect x="-7" y="-22" width="14" height="22" rx="3" ${cls(
+	// The bar's bottles (2026-11-28): a wine, a whisky, a gin, a liqueur and a rum, each with its label.
+	wine: `<path d="M-3.4,0 L-3.4,-11 C-3.4,-14 -1.3,-14.5 -1.3,-17 L-1.3,-21 L1.3,-21 L1.3,-17 C1.3,-14.5 3.4,-14 3.4,-11 L3.4,0 Z" ${cls(
+		"green"
+	)}/><rect x="-3.4" y="-8.5" width="6.8" height="4.5" ${cls(
+		"cream"
+	)}/><rect x="-1.5" y="-21.5" width="3" height="3" ${cls("rug")}/>`,
+	whisky: `<path d="M-4.2,0 L-4.2,-11 L-2.6,-13 L-1.2,-13 L-1.2,-17 L1.2,-17 L1.2,-13 L2.6,-13 L4.2,-11 L4.2,0 Z" ${cls(
 		"jarAmber"
-	)}/><rect x="-8" y="-25" width="16" height="4" rx="1" ${cls("woodD")}/>`,
-	jarB: `<rect x="-6" y="-16" width="12" height="16" rx="3" ${cls(
-		"jarGreen"
-	)}/><rect x="-7" y="-19" width="14" height="4" rx="1" ${cls("woodD")}/>`,
+	)}/><rect x="-3.2" y="-8.5" width="6.4" height="4.5" ${cls(
+		"cream"
+	)}/><rect x="-1.6" y="-19.5" width="3.2" height="2.6" ${cls("woodD")}/>`,
+	gin: `<path d="M-3.6,0 L-3.6,-12 C-3.6,-14.5 -1.2,-15 -1.2,-17.5 L-1.2,-20 L1.2,-20 L1.2,-17.5 C1.2,-15 3.6,-14.5 3.6,-12 L3.6,0 Z" ${cls(
+		"mirror"
+	)}/><rect x="-2.6" y="-8" width="5.2" height="4" ${cls(
+		"blue"
+	)}/><rect x="-1.4" y="-21" width="2.8" height="1.6" ${cls("tin")}/>`,
+	liqueur: `<path d="M-4,0 C-5,-4.5 -4.6,-9 -1.3,-11 L-1.3,-16 L1.3,-16 L1.3,-11 C4.6,-9 5,-4.5 4,0 Z" ${cls(
+		"thermos"
+	)}/><rect x="-1.5" y="-17.5" width="3" height="2" ${cls("gold")}/>`,
+	rum: `<path d="M-3.8,0 L-3.8,-10 L-1.4,-12.5 L-1.4,-16 L1.4,-16 L1.4,-12.5 L3.8,-10 L3.8,0 Z" ${cls(
+		"woodRed"
+	)}/><rect x="-3.8" y="-7.5" width="7.6" height="3.5" ${cls(
+		"gold"
+	)}/><rect x="-1.6" y="-17.5" width="3.2" height="2" ${cls("woodD")}/>`,
+	// A wine glass hanging upside down from the rack, its foot at the anchor; a tumbler; one with a drink.
+	glassHang: `<path d="M-2.6,0 L2.6,0 L0.4,0.7 L0.4,5 C2.8,5.6 3.4,8 3.2,12 L-3.2,12 C-3.4,8 -2.8,5.6 -0.4,5 L-0.4,0.7 Z" ${cls(
+		"mirror"
+	)} opacity=".8"/>`,
+	tumbler: `<rect x="-2.6" y="-7" width="5.2" height="7" rx=".6" ${cls(
+		"mirror"
+	)} opacity=".85"/>`,
+	drink: `<rect x="-2.8" y="-7.5" width="5.6" height="7.5" rx=".7" ${cls(
+		"mirror"
+	)} opacity=".8"/><rect x="-2.3" y="-4.6" width="4.6" height="4.2" ${cls("jarAmber")}/>`,
+	shaker: `<path d="M-3.2,0 L-4,-11 L4,-11 L3.2,0 Z" ${cls(
+		"tin"
+	)}/><path d="M-3.4,-11 L-2.4,-15 L2.4,-15 L3.4,-11 Z" ${cls(
+		"tinL"
+	)}/><rect x="-1.2" y="-17" width="2.4" height="2" rx=".6" ${cls("tin")}/>`,
+	lemon: `<ellipse cx="0" cy="-2.2" rx="3.2" ry="2.4" ${cls("gold")}/>`,
+	// The sink's tap: a gooseneck, its spout over the basin (toward the room), a lever on its side.
+	tap: `<path d="M0,0 L0,-17 C0,-23 -7,-23 -7,-17 L-7,-15" fill="none" ${cls(
+		undefined,
+		"tin"
+	)} stroke-width="1.6" stroke-linecap="round"/><path d="M0,-9 L3.5,-11" fill="none" ${cls(
+		undefined,
+		"tin"
+	)} stroke-width="1.2" stroke-linecap="round"/><rect x="-2" y="-1.5" width="4" height="1.5" ${cls(
+		"tin"
+	)}/>`,
 	bowls: `<path d="M-12,-10 h24 l-3,10 h-18 Z" ${cls(
 		"china"
 	)}/><path d="M-9,-18 h18 l-2,8 h-14 Z" ${cls("chinaB")}/>`,
@@ -155,12 +382,6 @@ const SPR = {
 	)}/><rect x="10" y="-14" width="16" height="14" rx="3" ${cls(
 		"cream"
 	)}/><rect x="28" y="-14" width="14" height="14" rx="3" ${cls("green")}/>`,
-	thermos: `<rect x="-8" y="-38" width="16" height="38" rx="5" ${cls(
-		"thermos"
-	)}/><path d="M-8,-24 h16 M-8,-14 h16" ${cls(
-		undefined,
-		"gold"
-	)} stroke-width="2"/><rect x="-5" y="-44" width="10" height="7" rx="2" ${cls("iron")}/>`,
 	basin: `<path d="M-22,-12 h44 l-6,12 h-32 Z" ${cls(
 		"tin"
 	)}/><ellipse cx="0" cy="-12" rx="22" ry="4" ${cls("tinL")}/>`,
@@ -231,74 +452,582 @@ const SPR = {
 	tbowl: `<g transform="translate(0,-3)"><path d="M-10,-4 a10,7 0 0 0 20,0 Z" ${cls(
 		"china"
 	)}/><path d="M-10,-4 h20" ${cls(undefined, "blue")} stroke-width="2"/></g>`,
-	basket:
-		`<g transform="rotate(-18)"><rect x="-8" y="-74" width="13" height="66" rx="5" ${cls(
-			"log"
-		)}/></g>` +
-		[
-			[-18, -42, 10, 6],
-			[2, -48, 11, 7],
-			[20, -42, 9, 5.5],
-		]
-			.map(
-				([x, y, r, e]) =>
-					`<circle cx="${x}" cy="${y}" r="${r}" ${cls(
-						"log"
-					)}/><circle cx="${x}" cy="${y}" r="${e}" ${cls("logEnd")}/>`
-			)
-			.join("") +
-		`<path d="M-36,-40 L36,-40 L30,0 L-30,0 Z" ${cls("wicker")}/>` +
-		`<path d="M-35,-31 Q0,-27 35,-31 M-33,-20 Q0,-16 33,-20 M-31,-9 Q0,-5 31,-9" ${cls(
-			undefined,
-			"wickerD"
-		)} stroke-width="2" fill="none"/>` +
-		`<path d="M-20,-40 L-18,0 M0,-40 L0,0 M20,-40 L18,0" ${cls(
-			undefined,
-			"wickerD"
-		)} stroke-width="1.6"/>`,
 };
 
 /** Where the lit things stand, found while the pieces are drawn. */
 interface Lights {
 	lamp?: P3;
 	screen?: P3;
-	flame?: string;
-	/** Where the lamp's flame sprite stands (plan 2: its moving copy is placed there). */
-	flameAt?: P3;
+	/** The table lamp's shade lit from within, for the night (in the lamp's glow, at its level). */
+	lampLit?: string;
 	screenFace?: string;
 }
 
 /** A chair in a frame turned toward what it serves (b toward it): legs, seat, and a back away from it. */
-function chair(fr: Frame): string {
-	let s = "";
+type Span = readonly [number, number];
 
-	for (const [a, b] of [
-		[-0.19, -0.19],
-		[0.14, -0.19],
-		[-0.19, 0.14],
-		[0.14, 0.14],
-	]) {
-		s += box(fr, [a, a + 0.05], [b, b + 0.05], [0, 0.45], "wood");
+/** A part of a piece built of boxes in its own frame: along it (a), toward where it faces (b), up (c). */
+interface Part {
+	part: string;
+	a: Span;
+	b: Span;
+	c: Span;
+	colour: RoomColour;
+}
+
+/**
+ * The parts drawn from the ground up, by the height each starts at (the legs, then the seat, then what
+ * stands on it), and far to near among those that start alike, so the nearer covers the farther and
+ * nothing that stands on a part is hidden under it.
+ */
+function partsInFrame(fr: Frame, parts: readonly Part[]): string {
+	const mid = (q: Span) => (q[0] + q[1]) / 2;
+	const depth = (p: Part) => depthOf(fr.pt(mid(p.a), mid(p.b), mid(p.c)));
+	return [...parts]
+		.sort((p, q) => p.c[0] - q.c[0] || depth(q) - depth(p))
+		.map((p) => box(fr, p.a, p.b, p.c, p.colour))
+		.join("");
+}
+
+/**
+ * A chair, whole (the user, 2026-11-27: "the backs of chairs missing"): four legs, a seat with its
+ * thickness, a back of two posts, a top rail and two slats, its back away from where it faces.
+ */
+export const CHAIR_PARTS: readonly Part[] = [
+	...(
+		[
+			[-0.19, -0.19],
+			[0.15, -0.19],
+			[-0.19, 0.15],
+			[0.15, 0.15],
+		] as const
+	).map(
+		([a, b]): Part => ({
+			part: "leg",
+			a: [a, a + 0.04],
+			b: [b, b + 0.04],
+			c: [0, 0.45],
+			colour: "wood",
+		})
+	),
+	{part: "seat", a: [-0.21, 0.21], b: [-0.21, 0.21], c: [0.45, 0.495], colour: "woodL"},
+	{part: "post", a: [-0.2, -0.16], b: [-0.21, -0.17], c: [0.495, 0.97], colour: "wood"},
+	{part: "post", a: [0.16, 0.2], b: [-0.21, -0.17], c: [0.495, 0.97], colour: "wood"},
+	{part: "rail", a: [-0.16, 0.16], b: [-0.205, -0.175], c: [0.86, 0.95], colour: "woodL"},
+	{part: "slat", a: [-0.09, -0.05], b: [-0.2, -0.18], c: [0.495, 0.86], colour: "wood"},
+	{part: "slat", a: [0.05, 0.09], b: [-0.2, -0.18], c: [0.495, 0.86], colour: "wood"},
+];
+
+function chair(fr: Frame): string {
+	return piece("chair", partsInFrame(fr, CHAIR_PARTS));
+}
+
+/**
+ * A turned cast-iron foot of the stove (2026-11-30: "work on the look of the stove feet", square blocks
+ * standing square to the room however the stove turned): a bun pad on the floor, a slim shaft with a
+ * brass ring like the body's bands, and a flange meeting the body; round, so right from every side.
+ */
+function stoveFoot(x: number, z: number): string {
+	const iron = 'fill="url(#ps-yt-iron)"';
+	return (
+		`<g class="ps-yt-stovefoot">` +
+		cylinderSide(x, z, 0.046, 0, 0.035, iron) +
+		poly3(circle3(x, 0.035, z, 0.046, 16), cls("ironTopL")) +
+		cylinderSide(x, z, 0.026, 0.035, 0.13, iron) +
+		cylinderSide(x, z, 0.033, 0.075, 0.092, 'fill="url(#ps-yt-brass)"') +
+		cylinderSide(x, z, 0.05, 0.13, 0.15, iron) +
+		`</g>`
+	);
+}
+
+/**
+ * One of the dining table's legs at angle `a` (TABLE_LEGS): from the plinth it sweeps out and down to a
+ * toe that turns up a little, thinning as it goes, on a turned pad; a carved bead runs along its top. Its
+ * faces are drawn far to near: the far side, the toe's end when it faces the eye, the top, the near side.
+ */
+function tableLeg(a: number): string {
+	const [tx, tz] = TABLE;
+	const [dx, dz] = [Math.cos(a), Math.sin(a)];
+	const K = 14;
+	const ts = Array.from({length: K + 1}, (_, i) => i / K);
+	const smooth = (e0: number, e1: number, t: number) => {
+		const k = Math.min(1, Math.max(0, (t - e0) / (e1 - e0)));
+		return k * k * (3 - 2 * k);
+	};
+	const r = (t: number) => 0.075 + 0.255 * t;
+	const top = (t: number) => 0.05 + 0.2 * (1 - t) ** 1.5 + 0.012 * smooth(0.8, 1, t);
+	const bottom = (t: number) => 0.024 + 0.106 * (1 - t) ** 2.2;
+	const w = (t: number) => 0.056 - 0.02 * t;
+	const at = (t: number, y: number, side: number): P3 => [
+		tx + dx * r(t) - dz * side * (w(t) / 2),
+		y,
+		tz + dz * r(t) + dx * side * (w(t) / 2),
+	];
+	const sideFace = (side: number) =>
+		poly3(
+			[
+				...ts.map((t) => at(t, top(t), side)),
+				...[...ts].reverse().map((t) => at(t, bottom(t), side)),
+			],
+			fill("furnD", "side")
+		);
+	const [far, near] = [-1, 1].sort(
+		(p, q) => depthOf(at(0.5, top(0.5), q)) - depthOf(at(0.5, top(0.5), p))
+	);
+	const toe = at(1, top(1), 0);
+	const eye = ROOM_GEOMETRY.eye;
+	const endFaces = dx * (eye[0] - toe[0]) + dz * (eye[2] - toe[2]) > 0;
+	const [px, pz] = [tx + dx * r(0.94), tz + dz * r(0.94)];
+	const pad = hull([
+		...circle3(px, 0, pz, 0.026, 20).map(project),
+		...circle3(px, 0.026, pz, 0.03, 20).map(project),
+	]);
+	return (
+		'<g class="ps-yt-tableleg">' +
+		`<polygon points="${pts(pad)}" class="ps-yt-c-furnD ps-yt-f-side ps-yt-toe"/>` +
+		sideFace(far) +
+		(endFaces
+			? poly3(
+					[
+						at(1, top(1), -1),
+						at(1, top(1), 1),
+						at(1, bottom(1), 1),
+						at(1, bottom(1), -1),
+					],
+					fill("furnD")
+			  )
+			: "") +
+		poly3(
+			[
+				...ts.map((t) => at(t, top(t), -1)),
+				...[...ts].reverse().map((t) => at(t, top(t), 1)),
+			],
+			fill("furnD", "top")
+		) +
+		sideFace(near) +
+		polyRuns(
+			ts.filter((t) => t > 0.08 && t < 0.92).map((t) => at(t, top(t) + 0.002, 0)),
+			`fill="none" ${cls(undefined, "furnL")} opacity=".55"`,
+			0.007
+		) +
+		"</g>"
+	);
+}
+
+/** The turned plinth at the foot of the table's column, where its legs meet: a solid, its top shaded. */
+function tablePlinth(): string {
+	const [tx, tz] = TABLE;
+	const rings: Array<[number, number]> = [
+		[0.0, 0.1],
+		[0.12, 0.104],
+		[0.18, 0.096],
+		[0.24, 0.082],
+		[0.27, 0.074],
+	];
+	const body = hull(rings.flatMap(([y, rr]) => circle3(tx, y, tz, rr, 28).map(project)));
+	// Its bead runs round the half that faces the eye; the solid hides the rest.
+	const toEye = Math.atan2(ROOM_GEOMETRY.eye[2] - tz, ROOM_GEOMETRY.eye[0] - tx);
+	return (
+		`<polygon points="${pts(body)}" class="ps-yt-c-furnD ps-yt-f-side ps-yt-plinth"/>` +
+		poly3(circle3(tx, 0.27, tz, 0.074, 28), fill("furnD", "top")) +
+		polyRuns(
+			Array.from({length: 17}, (_, i): P3 => {
+				const ph = toEye - Math.PI / 2 + (Math.PI * i) / 16;
+				return [tx + 0.097 * Math.cos(ph), 0.18, tz + 0.097 * Math.sin(ph)];
+			}),
+			`fill="none" ${cls(undefined, "furnL")} opacity=".5"`,
+			0.006
+		)
+	);
+}
+
+/**
+ * The table lamp on the chests (2026-11-30: the oil lamp's flame, flickering only, read as a candle that
+ * did not burn): a brass foot, a blue ceramic body, a brass stem and a cream fabric shade, a truncated cone
+ * open at its top, its inside in shade, as solids drawn from the foot up; and, for the night, its shade
+ * lit from within and its opening brighter, drawn in the lamp's glow at its level. Nothing of it moves.
+ */
+function tableLamp(fr: Frame, a: number, b: number, c0: number): {svg: string; lit: string} {
+	const [x, , z] = fr.pt(a, b, 0);
+	const ring = (y: number, r: number) => circle3(x, y, z, r, 24).map(project);
+	const low = c0 + 0.17;
+	const high = c0 + 0.31;
+	const shade = pts(hull([...ring(low, 0.105), ...ring(high, 0.068)]));
+	const opening = poly3(circle3(x, high, z, 0.068, 24), fill("cream", "side"));
+	return {
+		svg:
+			`<g class="ps-yt-tablelamp">` +
+			cylinderSide(x, z, 0.06, c0, c0 + 0.018, cls("gold")) +
+			poly3(circle3(x, c0 + 0.018, z, 0.06, 20), fill("gold", "top")) +
+			cylinderSide(x, z, 0.05, c0 + 0.018, c0 + 0.12, cls("blue")) +
+			poly3(circle3(x, c0 + 0.12, z, 0.05, 20), fill("blue", "top")) +
+			cylinderSide(x, z, 0.009, c0 + 0.12, low + 0.02, cls("gold")) +
+			`<polygon points="${shade}" class="ps-yt-c-cream"/>` +
+			opening +
+			`</g>`,
+		lit:
+			`<polygon points="${shade}" fill="#ffd894" class="ps-yt-lit" opacity=".88"/>` +
+			poly3(circle3(x, high, z, 0.068, 24), 'fill="#fff3d0" class="ps-yt-lit"'),
+	};
+}
+
+/**
+ * A wine bottle lying on its side on a plane square to the eye's view of the cooler (metres along it,
+ * height), its base at s0, its neck toward `dir` (2026-11-30): its outline whole (a body with a rounded
+ * base, a shoulder, a neck), its lower half in its glass's shade, a label, its foil and a glint along it;
+ * one further back is shaded whole.
+ */
+function bottleSide(
+	P: Painter,
+	s0: number,
+	t0: number,
+	dir: 1 | -1,
+	glass: RoomColour,
+	foil: RoomColour,
+	behind = false
+): string {
+	const r = 0.034;
+	const body = 0.17;
+	const neckR = 0.012;
+	const tip = body + 0.045 + 0.07;
+	const at = (u: number) => s0 + dir * u;
+	const span = (u0: number, u1: number): [number, number] => [
+		Math.min(at(u0), at(u1)),
+		Math.max(at(u0), at(u1)),
+	];
+	const upper: Array<[number, number]> = [
+		[at(0), t0 + r * 0.6],
+		[at(0.006), t0 + r * 0.92],
+		[at(0.016), t0 + r],
+		[at(body), t0 + r],
+		...quadratic(
+			[at(body), t0 + r],
+			[at(body + 0.036), t0 + r],
+			[at(body + 0.045), t0 + neckR]
+		),
+		[at(tip), t0 + neckR],
+	];
+	const outline = [
+		...upper,
+		...[...upper].reverse().map(([u, t]): [number, number] => [u, 2 * t0 - t]),
+	];
+	const [l0, l1] = span(0.02, body - 0.02);
+	const [f0, f1] = span(tip - 0.035, tip);
+	const [g0, g1] = span(0.03, body - 0.012);
+	// Rounded (2026-11-30: "can you make the wine bottles more 3d?"): the label and the foil, then a shade
+	// across the whole bottle from a highlight along its top to shadow beneath (ps-yt-bottle-round, its
+	// stops in the hour's light), over them so they wrap round it; a glint; its base's round end.
+	return (
+		`<g class="ps-yt-winebottle">` +
+		P.poly(outline, behind ? fill(glass, "side") : cls(glass)) +
+		P.rect(l0 + 0.02, t0 - 0.022, l1 - 0.03, t0 + 0.022, cls(behind ? "rugB" : "cream")) +
+		P.rect(f0, t0 - neckR - 0.002, f1, t0 + neckR + 0.002, cls(foil)) +
+		P.poly(outline, `fill="url(#ps-yt-bottle-round)" opacity="${behind ? 0.7 : 1}"`) +
+		P.rect(
+			g0,
+			t0 + r * 0.5,
+			g1,
+			t0 + r * 0.66,
+			`${cls("white")} opacity="${behind ? 0.12 : 0.34}"`
+		) +
+		P.ellipse(at(0.004), t0, 0.006, r * 0.86, fill(glass, "side"), 16) +
+		`</g>`
+	);
+}
+
+/**
+ * A clay vase of dried feather grass, the steppe's (2026-11-30: in place of a picture of the mountains the
+ * window already shows): its round body, shoulder and neck, its mouth dark, and five stalks rising from it,
+ * fanned, each with its plume.
+ */
+function featherVase(fr: Frame, a: number, b: number, c0: number): string {
+	const [x, , z] = fr.pt(a, b, 0);
+	const P = surface((s, t) => fr.pt(a + s, b, t));
+	const mouth = c0 + 0.15;
+	let grass = "";
+
+	for (const [dx, h, lean] of [
+		[-0.02, 0.34, -0.11],
+		[-0.01, 0.41, -0.05],
+		[0, 0.45, 0.01],
+		[0.01, 0.39, 0.07],
+		[0.02, 0.32, 0.13],
+	] as const) {
+		const top: [number, number] = [dx + lean, mouth + h];
+		grass += P.line(
+			[[dx, mouth], ...quadratic([dx, mouth], [dx + lean * 0.2, mouth + h * 0.6], top)],
+			`fill="none" ${cls(undefined, "gold")} stroke-width="${strokeAt(
+				P,
+				0,
+				mouth + 0.2,
+				0.004
+			)}"`
+		);
+		grass += P.ellipse(top[0] - lean * 0.12, top[1] - 0.045, 0.012, 0.05, cls("rugB"));
 	}
 
-	s += box(fr, [-0.21, 0.21], [-0.21, 0.21], [0.45, 0.5], "woodL");
-	s +=
-		box(fr, [-0.2, -0.15], [-0.21, -0.16], [0.5, 0.98], "wood") +
-		box(fr, [0.15, 0.2], [-0.21, -0.16], [0.5, 0.98], "wood");
-	s += box(fr, [-0.2, 0.2], [-0.21, -0.16], [0.74, 0.95], "woodL", {
-		front: (S) => S.circle(0, 0.845, 0.05, cls("furn")),
+	return (
+		`<g class="ps-yt-vase">` +
+		cylinderSide(x, z, 0.042, c0, c0 + 0.1, cls("clay")) +
+		poly3(circle3(x, c0 + 0.1, z, 0.042, 18), fill("clay", "top")) +
+		cylinderSide(x, z, 0.02, c0 + 0.1, mouth, cls("clay")) +
+		poly3(circle3(x, mouth, z, 0.02, 14), fill("clay", "side")) +
+		grass +
+		`</g>`
+	);
+}
+
+/** The logs standing in the wood basket: [x, z] from its middle, radius, height of the top. */
+const BASKET_LOGS: ReadonlyArray<readonly [number, number, number, number]> = [
+	[-0.065, 0.06, 0.044, 0.4],
+	[0.06, 0.065, 0.04, 0.43],
+	[0, -0.01, 0.05, 0.37],
+	[-0.06, -0.07, 0.042, 0.34],
+	[0.07, -0.05, 0.044, 0.41],
+];
+
+/**
+ * The wood basket in the round (2026-11-30: the flat picture "looks unusually 2D"): a wicker body
+ * 0.18 m in radius and 0.26 m high, its stakes and three woven bands, a rim, its inside dark through
+ * the opening; five logs standing in it, their pale ends up, drawn far to near, the body's front over
+ * their feet.
+ */
+function woodBasket(): string {
+	const [bx, bz] = BASKET;
+	const BR = 0.18;
+	const H = 0.26;
+	const eye = ROOM_GEOMETRY.eye;
+	const face = Math.atan2(eye[2] - bz, eye[0] - bx);
+	// The body's surface, s along it from the side facing the eye, at height t.
+	const Side = surface((sa, t): P3 => {
+		const ph = face + sa / BR;
+		return [bx + (BR + 0.002) * Math.cos(ph), t, bz + (BR + 0.002) * Math.sin(ph)];
 	});
-	return piece("chair", s);
+	const logs = BASKET_LOGS.map(([dx, dz, r, h]) => ({x: bx + dx, z: bz + dz, r, h}))
+		.sort((p, q) => depthOf([q.x, q.h, q.z]) - depthOf([p.x, p.h, p.z]))
+		.map(
+			(l) =>
+				cylinderSide(l.x, l.z, l.r, 0.05, l.h, cls("log")) +
+				poly3(circle3(l.x, l.h, l.z, l.r, 16), cls("logEnd")) +
+				poly3(
+					circle3(l.x, l.h + 0.001, l.z, l.r * 0.55, 12),
+					`fill="none" ${cls(undefined, "log")} stroke-width="0.8"`
+				)
+		)
+		.join("");
+	let weave = "";
+
+	for (let sa = -0.21; sa <= 0.215; sa += 0.06) {
+		weave += Side.rect(sa - 0.006, 0, sa + 0.006, H - 0.02, cls("wickerD"));
+	}
+
+	for (const t of [0.06, 0.13, 0.2]) {
+		weave += cylinderSide(bx, bz, BR + 0.003, t, t + 0.016, cls("wickerD"));
+	}
+
+	return (
+		poly3(circle3(bx, H + 0.015, bz, BR + 0.01, 24), cls("wicker")) +
+		poly3(circle3(bx, H + 0.016, bz, BR - 0.01, 24), cls("wickerD")) +
+		logs +
+		cylinderSide(bx, bz, BR, 0, H, cls("wicker")) +
+		weave +
+		cylinderSide(bx, bz, BR + 0.01, H - 0.015, H + 0.015, cls("wickerD"))
+	);
+}
+
+/** The sleeves' spines on the stereo's shelves, in turn. */
+const SPINES: readonly RoomColour[] = [
+	"rug",
+	"cream",
+	"blue",
+	"gold",
+	"green",
+	"curtain",
+	"rugB",
+	"woodL",
+];
+
+/**
+ * The stereo (2026-11-28): a walnut console, its front a shelf of records either side
+ * of a receiver (a brushed face, two amber meters with their needles, a row of knobs) over a tape deck;
+ * on its top a turntable, a record on its platter and its arm across it, between two speakers, each a
+ * cone in its surround and a tweeter on a dark grille; it rolls on four casters. What stands on the top
+ * is drawn far to near.
+ * Drawn at four fifths of the measures below (a whole size, it outweighed the stove).
+ */
+function stereo(at: Frame): string {
+	const SCALE = 0.8;
+	const fr: Frame = {...at, pt: (a, b, c) => at.pt(SCALE * a, SCALE * b, SCALE * c)};
+	const thin = (S: Painter, a: number, t: number, w: number) =>
+		`stroke-width="${strokeAt(S, a, t, w)}"`;
+	const shelf = (S: Painter, a0: number, a1: number) => {
+		let out = S.rect(a0, 0.14, a1, 0.48, cls("woodD"));
+		let k = 0;
+
+		for (let a = a0 + 0.012; a + 0.02 <= a1 - 0.008; a += 0.024) {
+			const h = 0.26 + ((k * 7) % 5) * 0.013;
+			out += S.rect(a, 0.15, a + 0.02, 0.15 + h, cls(SPINES[(k * 3) % SPINES.length]));
+			k++;
+		}
+
+		return out;
+	};
+	const front = (S: Painter) =>
+		shelf(S, -0.56, -0.22) +
+		shelf(S, 0.22, 0.56) +
+		S.rect(-0.19, 0.3, 0.19, 0.48, cls("tin")) +
+		[-0.09, 0.09]
+			.map(
+				(m) =>
+					S.rect(m - 0.065, 0.39, m + 0.065, 0.455, cls("jarAmber")) +
+					S.line(
+						[
+							[m, 0.395],
+							[m + 0.03, 0.447],
+						],
+						`${cls(undefined, "ironD")} ${thin(S, m, 0.42, 0.006)}`
+					)
+			)
+			.join("") +
+		[-0.14, -0.07, 0, 0.07, 0.14].map((a) => S.circle(a, 0.34, 0.016, cls("ironD"))).join("") +
+		S.rect(-0.19, 0.15, 0.19, 0.28, cls("ironD")) +
+		S.rect(-0.12, 0.18, 0.12, 0.25, cls("ironMid")) +
+		S.circle(-0.05, 0.215, 0.018, cls("tin")) +
+		S.circle(0.05, 0.215, 0.018, cls("tin"));
+	const speaker = (a0: number, a1: number) => {
+		const m = (a0 + a1) / 2;
+		return box(fr, [a0, a1], [-0.17, 0.17], [0.55, 0.93], "woodD", {
+			front: (S) =>
+				S.rect(a0 + 0.02, 0.57, a1 - 0.02, 0.91, cls("monitor")) +
+				S.circle(m, 0.69, 0.105, cls("ironRing")) +
+				S.circle(m, 0.69, 0.092, cls("ironMid")) +
+				S.circle(m, 0.69, 0.032, cls("ironRing")) +
+				S.circle(m, 0.84, 0.036, cls("ironMid")) +
+				S.circle(m, 0.84, 0.013, cls("tin")),
+		});
+	};
+	// The turntable (2026-11-30: its arm "looks unusually flat", a line painted on the deck): a plinth;
+	// the platter a low cylinder with the record and its label on it; the arm raised over the record on
+	// a pivot post, a counterweight behind it and the headshell at its tip, its shadow on the record.
+	const plinth = box(fr, [-0.22, 0.22], [-0.16, 0.16], [0.55, 0.6], "woodL");
+	const y = (c: number) => c * SCALE;
+	const [px, , pz] = fr.pt(-0.04, 0, 0);
+	const pr = 0.125 * SCALE;
+	const platter =
+		cylinderSide(px, pz, pr, y(0.6), y(0.615), cls("ironD")) +
+		poly3(circle3(px, y(0.615), pz, pr, 32), cls("monitor")) +
+		poly3(
+			circle3(px, y(0.6155), pz, 0.09 * SCALE, 28),
+			`fill="none" ${cls(undefined, "ironMid")} stroke-width="0.6"`
+		) +
+		poly3(circle3(px, y(0.616), pz, 0.04 * SCALE, 16), cls("rug")) +
+		poly3(circle3(px, y(0.6165), pz, 0.007 * SCALE, 8), cls("tinL"));
+	// The arm runs across the eye's view, from a pivot right of the platter: running toward the eye it
+	// foreshortened to a stub.
+	const pivot = fr.pt(0.185, 0.02, 0);
+	const tip = fr.pt(0.06, -0.02, 0);
+	const len = Math.hypot(tip[0] - pivot[0], tip[2] - pivot[2]);
+	// A frame whose `a` runs from the pivot to the tip.
+	const along = freeFrame(
+		pivot[0],
+		pivot[2],
+		(tip[2] - pivot[2]) / len,
+		-(tip[0] - pivot[0]) / len
+	);
+	const Deck = surface((a, b) => fr.pt(a, b, 0.6165));
+	const arm =
+		Deck.line(
+			[
+				[0.185, 0.02],
+				[0.06, -0.02],
+			],
+			`${cls(undefined, "black")} opacity=".3" ${thin(Deck, 0.12, 0, 0.012)}`
+		) +
+		box(along, [-0.035, -0.008], [-0.011, 0.011], [y(0.627), y(0.649)], "ironD") +
+		cylinderSide(pivot[0], pivot[2], 0.016, y(0.6), y(0.645), cls("tin")) +
+		poly3(circle3(pivot[0], y(0.645), pivot[2], 0.016, 16), cls("tinL")) +
+		box(along, [len - 0.008, len + 0.02], [-0.009, 0.009], [y(0.622), y(0.637)], "tin") +
+		box(along, [0, len], [-0.005, 0.005], [y(0.636), y(0.646)], "tinL");
+	const deck = plinth + platter + arm;
+	const onTop = [
+		{at: -0.46, svg: speaker(-0.6, -0.32)},
+		{at: 0, svg: deck},
+		{at: 0.46, svg: speaker(0.32, 0.6)},
+	]
+		.sort((p, q) => depthOf(fr.pt(q.at, 0, 0.7)) - depthOf(fr.pt(p.at, 0, 0.7)))
+		.map((t) => t.svg)
+		.join("");
+	// Four casters (2026-11-30: "should be on casters, not just legs"): under each corner a mount plate, and
+	// a thick wheel on an axle along the cabinet, its far face in shade and a hub on its near, held by the
+	// fork's near arm; drawn far to near.
+	const eye = ROOM_GEOMETRY.eye;
+	const gap = (q: P3) => Math.hypot(q[0] - eye[0], q[1] - eye[1], q[2] - eye[2]);
+	const caster = (a: number, b: number): string => {
+		const r = 0.04;
+		const half = 0.014;
+		const sign = gap(fr.pt(a + half, b, r)) < gap(fr.pt(a - half, b, r)) ? 1 : -1;
+		const face = (fa: number) => surface((bb, cc) => fr.pt(fa, bb, cc));
+		const near = a + sign * half;
+		return (
+			box(fr, [a - 0.035, a + 0.035], [b - 0.035, b + 0.035], [0.085, 0.1], "tin") +
+			face(a - sign * half).circle(b, r, r, 'class="ps-yt-c-iron ps-yt-f-side"') +
+			face(near).circle(b, r, r, cls("iron")) +
+			face(near + sign * 0.001).circle(b, r, 0.013, cls("tinL")) +
+			box(
+				fr,
+				sign > 0 ? [near, near + 0.006] : [near - 0.006, near],
+				[b - 0.009, b + 0.009],
+				[r, 0.085],
+				"tin"
+			)
+		);
+	};
+	const casters = (
+		[
+			[-0.5, -0.14],
+			[0.5, -0.14],
+			[-0.5, 0.14],
+			[0.5, 0.14],
+		] as const
+	)
+		.map(([a, b]) => ({at: fr.pt(a, b, 0.05), svg: caster(a, b)}))
+		.sort((p, q) => depthOf(q.at) - depthOf(p.at))
+		.map((c) => c.svg)
+		.join("");
+	return piece(
+		"stereo",
+		casters +
+			box(fr, [-0.6, 0.6], [-0.21, 0.21], [0.1, 0.52], "wood", {front}) +
+			box(fr, [-0.62, 0.62], [-0.22, 0.22], [0.52, 0.55], "woodL") +
+			onTop
+	);
+}
+
+/**
+ * The painted furniture's medallion (the user, 2026-11-27: the plain blue discs read as nonsense): a blue
+ * lozenge edged in cream, a cream lozenge inside it with a gold heart, and a cream dot past each side tip.
+ */
+function paintedMedallion(S: Painter, s0: number, t0: number, r: number): string {
+	return (
+		S.diamond(
+			s0,
+			t0,
+			r * 0.95,
+			r * 1.3,
+			`${cls("blue", "cream")} stroke-width="${strokeAt(S, s0, t0, 0.012)}"`
+		) +
+		S.diamond(s0, t0, r * 0.42, r * 0.6, cls("cream")) +
+		S.circle(s0, t0, r * 0.14, cls("gold")) +
+		S.circle(s0 - r * 1.35, t0, r * 0.16, cls("cream")) +
+		S.circle(s0 + r * 1.35, t0, r * 0.16, cls("cream"))
+	);
 }
 
 /* ---------- the furniture along the round wall: each gives how far it stands out, and its markup ---------- */
 const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: string}> = {
 	closet(fr) {
 		const front = (S: Painter) => {
-			const k = S.px(0, 1);
-			const orn = (s: number) =>
-				S.circle(s, 1.08, 0.11, `${cls("blue", "cream")} stroke-width="${n(0.014 * k)}"`) +
-				S.diamond(s, 1.08, 0.03, 0.08, cls("cream"));
+			const orn = (s: number) => paintedMedallion(S, s, 1.08, 0.1);
 			return (
 				S.rect(-0.4, 0.42, -0.02, 1.74, cls("furnL")) +
 				S.rect(0.02, 0.42, 0.4, 1.74, cls("furnL")) +
@@ -329,35 +1058,38 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 		};
 	},
 
-	/* A painted four-poster: shaped head- and footboards with thickness, posts with brass finials,
-	 * an orange frame with cream line-work; soft bedding in its own colours — a blue quilt turned
-	 * down at the head and draped over the side, puffy pillows, a red cushion, and a mustard throw
-	 * folded across the foot; the rug on the wall above it below the roof line. */
+	/* A painted four-poster: shaped head- and footboards with thickness, turned posts with brass
+	 * finials, the head posts over the headboard, an orange frame with cream line-work; the bedding as
+	 * solids in its own colours (2026-11-28/29) — a blue quilt over the mattress whole, its pattern
+	 * centred, two pillows lying on it at the head, and a mustard throw across the foot; the rug on the
+	 * wall above it, centred, below the roof line. */
 	bed(fr) {
 		const Wl = surface((s, t) => onWall(fr, s, t));
 		const kw = Wl.px(0, 1.4);
+		// The wall rug, centred over the bed (hung toward its head it read as an offset pattern, 2026-11-28).
+		const RA = BED.rugOffset;
 		let s =
-			Wl.rect(-0.7, 0.98, 0.7, 1.8, cls("rug"), 8) +
+			Wl.rect(RA - 0.7, 0.98, RA + 0.7, 1.8, cls("rug"), 8) +
 			Wl.rect(
-				-0.63,
+				RA - 0.63,
 				1.05,
-				0.63,
+				RA + 0.63,
 				1.73,
 				`fill="none" ${cls(undefined, "rugB")} stroke-width="${n(0.028 * kw)}"`,
 				8
 			) +
-			Wl.diamond(0, 1.39, 0.18, 0.26, cls("rugP")) +
-			Wl.diamond(0, 1.39, 0.1, 0.15, cls("rugB")) +
+			Wl.diamond(RA, 1.39, 0.18, 0.26, cls("rugP")) +
+			Wl.diamond(RA, 1.39, 0.1, 0.15, cls("rugB")) +
 			[
 				[-0.48, 1.18],
 				[0.48, 1.18],
 				[-0.48, 1.6],
 				[0.48, 1.6],
 			]
-				.map(([a, c]) => Wl.diamond(a, c, 0.06, 0.09, cls("rugB")))
+				.map(([a, c]) => Wl.diamond(RA + a, c, 0.06, 0.09, cls("rugB")))
 				.join("");
 
-		for (let a = -0.65; a <= 0.66; a += 0.1) {
+		for (let a = RA - 0.65; a <= RA + 0.66; a += 0.1) {
 			s += Wl.line(
 				[
 					[a, 0.98],
@@ -367,40 +1099,20 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 			);
 		}
 
-		const L = 1.08;
+		const L = BED_L;
 		const D = 1.42;
 		const HEAD = -L;
 		const FOOT = L;
 		const T = 0.07;
+		// The floor under the bed in its shade (2026-11-30: its boards, seen under the frame, read as rails
+		// joining the legs): four soft steps, darkest under its front half, fading just past its front.
+		s += underShade(fr, [0, D - 0.32], [L + 0.04, 0.4], [0.08, 0.07], 4, 0.12);
+
 		const eye = ROOM_GEOMETRY.eye;
 		const across = (A: number) => surface((b, c) => fr.pt(A, b, c));
 		const seesPlus = (A: number) => {
 			const p = fr.pt(A, D / 2, 0.6);
 			return fr.u[0] * (eye[0] - p[0]) + fr.u[2] * (eye[2] - p[2]) > 0;
-		};
-		const roundRect = (
-			s0: number,
-			t0: number,
-			s1: number,
-			t1: number,
-			rs: number,
-			rt: number,
-			k = 5
-		) => {
-			const l: Array<[number, number]> = [];
-			const corner = (cs: number, ct: number, a0: number) => {
-				for (let i = 0; i <= k; i++) {
-					l.push([
-						cs + rs * Math.cos(a0 + (Math.PI / 2) * (i / k)),
-						ct + rt * Math.sin(a0 + (Math.PI / 2) * (i / k)),
-					]);
-				}
-			};
-			corner(s1 - rs, t0 + rt, -Math.PI / 2);
-			corner(s1 - rs, t1 - rt, 0);
-			corner(s0 + rs, t1 - rt, Math.PI / 2);
-			corner(s0 + rs, t0 + rt, Math.PI);
-			return l;
 		};
 		const archOutline = (
 			s0: number,
@@ -426,24 +1138,6 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 			l.push([s0, tSide]);
 			return l;
 		};
-		const medallion = (S: Painter, b: number, c: number, r: number) =>
-			S.circle(
-				b,
-				c,
-				r,
-				`${cls("green", "cream")} stroke-width="${strokeAt(S, b, c, 0.014)}"`
-			) +
-			S.circle(b, c, r * 0.42, cls("gold")) +
-			[-1, 1]
-				.map((m) =>
-					S.circle(
-						b + m * r * 2.2,
-						c,
-						r * 0.48,
-						`${cls("blue", "cream")} stroke-width="${strokeAt(S, b, c, 0.01)}"`
-					)
-				)
-				.join("");
 		/** A shaped board across the bed: its far face as a rim, then the near face painted. */
 		const board = (
 			A0: number,
@@ -465,31 +1159,62 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 			);
 		};
 		/** A corner post to the floor with a brass finial: four of them, at the wall and at the front; they are its legs. */
-		const post = (a0: number, a1: number, b0: number, h: number) =>
-			`<g class="ps-yt-bedpost">` +
-			box(fr, [a0, a1], [b0, b0 + 0.1], [0, h], "furnD") +
-			sprite(fr.pt((a0 + a1) / 2, b0 + 0.05, h), SPR.finial, 0.008) +
-			`</g>`;
+		const wood = 'fill="url(#ps-yt-wood)"';
+		/** A ring round a post: its band, and its top ledge. */
+		const ring = (px: number, pz: number, y0: number, y1: number, r: number) =>
+			cylinderSide(px, pz, r, y0, y1, cls("furnD")) +
+			poly3(circle3(px, y1, pz, r, 18), fill("furnD", "top"));
+		const post = (a0: number, a1: number, b0: number, h: number) => {
+			// Turned round (the user, 2026-11-27: the square posts read as flat slabs), with two rings.
+			const [px, , pz] = fr.pt((a0 + a1) / 2, b0 + 0.05, 0);
+			return (
+				`<g class="ps-yt-bedpost">` +
+				// In three lengths with two rings between, each ring with its top ledge, so the length above
+				// a ring covers its far side and it goes round (2026-11-30: "no apparent backside to them").
+				cylinderSide(px, pz, 0.048, 0, h * 0.32, wood) +
+				ring(px, pz, h * 0.32, h * 0.32 + 0.05, 0.062) +
+				cylinderSide(px, pz, 0.048, h * 0.32 + 0.05, h - 0.1, wood) +
+				ring(px, pz, h - 0.1, h - 0.06, 0.06) +
+				cylinderSide(px, pz, 0.048, h - 0.06, h, wood) +
+				// Its top, where the ball sits (2026-11-30: open, the post "seemed hollow").
+				poly3(circle3(px, h, pz, 0.048, 16), cls("furnL")) +
+				sprite(fr.pt((a0 + a1) / 2, b0 + 0.05, h), SPR.finial, 0.008) +
+				`</g>`
+			);
+		};
 		const headboard =
 			board(
 				HEAD - T,
 				HEAD,
-				archOutline(0, D, 0, 1.12, 1.42),
+				archOutline(0, D, BED.boardFoot, 1.12, BED.headPeak),
 				archOutline(0.12, D - 0.12, 0.64, 1.04, 1.28),
-				(S) => medallion(S, D / 2, 0.9, 0.085)
+				// Above the pillows' tops (0.96), where it shows whole (it sat behind them, its discs peeking out).
+				(S) => paintedMedallion(S, D / 2, 1.12, 0.085)
 			) +
-			post(HEAD - 0.09, HEAD + 0.02, 0, 1.34) +
-			post(HEAD - 0.09, HEAD + 0.02, D - 0.1, 1.34);
+			post(HEAD - 0.09, HEAD + 0.02, 0, BED.headPost) +
+			post(HEAD - 0.09, HEAD + 0.02, D - 0.1, BED.headPost);
 		const footboard =
+			// A plain panel with a straight top (2026-11-28): seen nearly edge-on from here, the arch and its
+			// medallion read lopsided.
 			board(
 				FOOT,
 				FOOT + T,
-				archOutline(0, D, 0, 0.66, 0.8),
-				archOutline(0.12, D - 0.12, 0.2, 0.58, 0.7),
-				(S) => medallion(S, D / 2, 0.42, 0.065)
+				[
+					[0, BED.boardFoot],
+					[D, BED.boardFoot],
+					[D, 0.7],
+					[0, 0.7],
+				],
+				[
+					[0.12, BED.boardFoot + 0.1],
+					[D - 0.12, BED.boardFoot + 0.1],
+					[D - 0.12, 0.6],
+					[0.12, 0.6],
+				],
+				() => ""
 			) +
-			post(FOOT - 0.02, FOOT + 0.09, 0, 0.9) +
-			post(FOOT - 0.02, FOOT + 0.09, D - 0.1, 0.9);
+			post(FOOT - 0.02, FOOT + 0.09, 0, 0.86) +
+			post(FOOT - 0.02, FOOT + 0.09, D - 0.1, 0.86);
 		// Seen from the side the bed faces, a board is behind the bedding; seen from beyond it, in front.
 		const headBehind = seesPlus(HEAD);
 		const footBehind = !seesPlus(FOOT + T);
@@ -503,131 +1228,100 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 		}
 
 		// The frame between the posts, which are its legs (two leg boxes beside the posts stood out as stubs).
-		s += box(fr, [HEAD, FOOT], [0.02, D], [0.14, 0.4], "furn", {
+		s += box(fr, [HEAD, FOOT], [0.02, D], [BED.railFoot, BED.mattressBottom], "furn", {
 			front: (S) =>
 				S.rect(
 					HEAD + 0.07,
-					0.17,
+					0.19,
 					FOOT - 0.07,
-					0.27,
+					0.33,
 					`fill="none" ${cls(undefined, "cream")} stroke-width="${strokeAt(
 						S,
 						0,
-						0.22,
+						0.26,
 						0.012
 					)}"`
-				) + [-0.6, 0.1, 0.8].map((a) => S.circle(a, 0.22, 0.022, cls("cream"))).join(""),
+				),
 		});
-		s += box(fr, [HEAD + 0.02, FOOT - 0.02], [0.04, D - 0.02], [0.4, 0.58], "mattress");
-		const lean = (aBot: number, aTop: number, cBot: number, cTop: number) =>
-			surface((b, t) => fr.pt(aBot + (aTop - aBot) * t, b, cBot + (cTop - cBot) * t));
+		// The bedding, as solids that rest on one another (2026-11-28: the tilted cards read in a perspective
+		// of their own): the quilt over the mattress whole, from the headboard to the foot and down its sides
+		// over the frame's rail (2026-11-29: the mattress showing under the pillows and under the quilt's hem
+		// read as seen through the quilt), so the mattress is not drawn; two pillows lying on the quilt at
+		// the head; the throw across the foot.
+		const QA = BED.quiltStart;
+		const QF = FOOT - 0.03;
+		const QB = D + 0.03;
+		const QT = BED.quiltTop;
+		const HEM = BED.quiltHem;
+		const PC = BED.patternCentre;
+		const MB = (0.02 + QB) / 2;
+		const QR = 0.04;
+		s += softBox(fr, [QA, QF], [0.02, QB], [HEM, QT], "blue", QR, {
+			topColour: "quiltTop",
+			top: (S) =>
+				S.poly(
+					roundedOutline(PC - 0.42, 0.18, PC + 0.42, QB - 0.16, 0.05),
+					`fill="none" ${cls(undefined, "cream")} stroke-width="${strokeAt(
+						S,
+						PC,
+						MB,
+						0.016
+					)}"`
+				) +
+				S.diamond(PC, MB, 0.1, 0.18, cls("gold")) +
+				[
+					[-0.26, -0.32],
+					[0.26, -0.32],
+					[-0.26, 0.32],
+					[0.26, 0.32],
+				]
+					.map(([da, db]) => S.circle(PC + da, MB + db, 0.035, cls("gold")))
+					.join(""),
+		});
 
 		for (const [b0, b1] of [
-			[0.08, 0.68],
-			[0.74, 1.34],
+			[0.1, 0.68],
+			[0.74, 1.32],
 		]) {
-			const P = lean(HEAD + 0.27, HEAD + 0.06, 0.58, 0.96);
-			s +=
-				P.poly(roundRect(b0, 0, b1, 1, 0.09, 0.24), cls("pillow")) +
-				P.poly(roundRect(b0 + 0.03, 0, b1 - 0.03, 0.36, 0.07, 0.14), cls("pillowShade")) +
-				P.line(
-					[
-						[b0 + 0.1, 0.62],
-						[(b0 + b1) / 2, 0.56],
-						[b1 - 0.1, 0.62],
-					],
-					`${cls(undefined, "crease")} stroke-width="${strokeAt(
-						P,
-						(b0 + b1) / 2,
-						0.5,
-						0.01
-					)}"`
-				);
-		}
-
-		const Cu = lean(HEAD + 0.42, HEAD + 0.29, 0.58, 0.84);
-		s +=
-			Cu.poly(roundRect(0.46, 0, 0.96, 1, 0.07, 0.26), cls("rug")) +
-			Cu.poly(
-				roundRect(0.5, 0.12, 0.92, 0.88, 0.05, 0.2),
-				`fill="none" ${cls(undefined, "gold")} stroke-width="${strokeAt(
-					Cu,
-					0.7,
-					0.5,
-					0.012
-				)}"`
-			) +
-			Cu.diamond(0.71, 0.5, 0.06, 0.2, cls("gold"));
-		const QA = HEAD + 0.5;
-		const QT = 0.66;
-		const QB = D + 0.03;
-		const QF = FOOT - 0.01;
-		const Qtop = surface((a, b) => fr.pt(a, b, QT));
-		s += Qtop.poly(roundRect(QA, 0.02, QF, QB, 0.07, 0.07), cls("quiltTop"));
-		s += Qtop.poly(
-			roundRect(QA + 0.24, 0.16, QF - 0.14, QB - 0.14, 0.05, 0.05),
-			`fill="none" ${cls(undefined, "cream")} stroke-width="${strokeAt(Qtop, 0, 0.7, 0.018)}"`
-		);
-
-		for (const [a, b] of [
-			[QA + 0.55, 0.45],
-			[QA + 0.55, 0.98],
-			[QA + 1.05, 0.45],
-			[QA + 1.05, 0.98],
-			[QA + 0.8, 0.71],
-		]) {
-			s += Qtop.circle(a, b, 0.04, cls("gold"));
-		}
-
-		s += Qtop.poly(roundRect(QA, 0.02, QA + 0.16, QB, 0.04, 0.05), cls("sheet"));
-		const Qf = surface((a, c) => fr.pt(a, QB, c));
-		const hemAt = (a: number) => 0.3 + 0.016 * Math.sin(a * 6.5);
-		const hem: Array<[number, number]> = [];
-
-		for (let i = 0; i <= 48; i++) {
-			const a = QF - ((QF - QA) * i) / 48;
-			hem.push([a, hemAt(a)]);
-		}
-
-		s += Qf.poly([[QA, QT], [QF, QT], ...hem], cls("blue"));
-		s += Qf.line(
-			hem.filter(([a]) => a > QA + 0.18).map(([a, c]) => [a, c + 0.07] as [number, number]),
-			`${cls(undefined, "cream")} stroke-width="${strokeAt(Qf, 0, 0.4, 0.016)}"`
-		);
-		// The turned-down fold hangs down the side with the quilt, its lining showing to the hem (it was a
-		// short block at the top, the user, 2026-11-20).
-		s += Qf.poly(
-			[
-				[QA, QT],
-				[QA + 0.16, QT],
-				[QA + 0.16, hemAt(QA + 0.16)],
-				...hem.filter(([a]) => a < QA + 0.16),
-			],
-			cls("sheetSide")
-		);
-		const TA = FOOT - 0.44;
-		const TB = FOOT - 0.12;
-		const TT = QT + 0.025;
-		const Ttop = surface((a, b) => fr.pt(a, b, TT));
-		s +=
-			Ttop.rect(TA, 0, TB, QB + 0.02, cls("gold")) +
-			Ttop.rect(TA + 0.05, 0, TA + 0.09, QB + 0.02, cls("rug")) +
-			Ttop.rect(TB - 0.09, 0, TB - 0.05, QB + 0.02, cls("rug"));
-		const Tf = surface((a, c) => fr.pt(a, QB + 0.02, c));
-		s +=
-			Tf.rect(TA, 0.36, TB, TT, fill("gold", "side")) +
-			Tf.rect(TA + 0.05, 0.36, TA + 0.09, TT, cls("rug")) +
-			Tf.rect(TB - 0.09, 0.36, TB - 0.05, TT, cls("rug"));
-
-		for (let a = TA + 0.02; a < TB; a += 0.035) {
-			s += Tf.line(
-				[
-					[a, 0.36],
-					[a, 0.32],
-				],
-				`${cls(undefined, "gold")} stroke-width="${strokeAt(Tf, a, 0.34, 0.008)}"`
+			s += softBox(
+				fr,
+				[BED.pillowStart, BED.pillowEnd],
+				[b0, b1],
+				[BED.pillowBottom, BED.pillowBottom + 0.14],
+				"pillow",
+				0.065
 			);
 		}
+
+		const TA = BED.throwStart;
+		const TB = FOOT - 0.12;
+		const stripes = (S: Painter, t0: number, t1: number) =>
+			S.rect(TA + 0.06, t0, TA + 0.1, t1, cls("rug")) +
+			S.rect(TB - 0.1, t0, TB - 0.06, t1, cls("rug"));
+		const TR = 0.015;
+		s += softBox(fr, [TA, TB], [0, QB + 0.02], [HEM + 0.04, QT + 0.02], "gold", TR, {
+			top: (S) => stripes(S, TR, QB + 0.02 - TR),
+			front(S) {
+				let fringe = stripes(S, HEM + 0.04 + TR, QT + 0.02 - TR);
+
+				for (let a = TA + 0.02; a < TB; a += 0.035) {
+					fringe += S.line(
+						[
+							[a, HEM + 0.04],
+							[a, HEM],
+						],
+						`${cls(undefined, "gold")} stroke-width="${strokeAt(
+							S,
+							a,
+							HEM + 0.02,
+							0.008
+						)}"`
+					);
+				}
+
+				return fringe;
+			},
+		});
 
 		if (!headBehind) {
 			s += headboard;
@@ -663,7 +1357,7 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 					c0 + h - 0.05,
 					`fill="none" ${cls(undefined, "cream")} stroke-width="${n(0.012 * k)}"`
 				) +
-				S.circle(0, m, h * 0.26, `${cls("blue", "cream")} stroke-width="${n(0.012 * k)}"`) +
+				paintedMedallion(S, 0, m, h * 0.24) +
 				scroll(-w + 0.1) +
 				scroll(w - 0.26)
 			);
@@ -671,32 +1365,30 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 		let s = box(fr, [-0.48, 0.48], [0.02, 0.5], [0, 0.06], "furnD");
 		s += box(fr, [-0.5, 0.5], [0, 0.52], [0.06, 0.6], "furn", {front: deco(0.5, 0.06, 0.54)});
 		s += box(fr, [-0.45, 0.45], [0, 0.46], [0.6, 1.05], "furn", {front: deco(0.45, 0.6, 0.45)});
-		s += box(fr, [0.08, 0.32], [0.05, 0.08], [1.05, 1.34], "woodD", {
-			front: (S) =>
-				S.rect(0.1, 1.08, 0.3, 1.31, cls("photoSky")) +
-				S.poly(
-					[
-						[0.1, 1.11],
-						[0.16, 1.21],
-						[0.2, 1.16],
-						[0.24, 1.2],
-						[0.3, 1.11],
-					],
-					cls("photoHill")
-				) +
-				S.rect(0.1, 1.08, 0.3, 1.11, cls("photoGrass")),
-		});
-		const lampAt = fr.pt(-0.25, 0.24, 1.05);
-		s += sprite(lampAt, SPR.lamp) + sprite(fr.pt(0.36, 0.3, 1.05), SPR.bowl);
-		lights.lamp = fr.pt(-0.25, 0.24, 1.25);
-		lights.flame = sprite(lampAt, SPR.flame);
-		lights.flameAt = lampAt;
+		// In the picture's place (2026-11-30: a picture of the mountains the window shows): a stack of two
+		// books lying flat, their pages' edges toward the room, and on them a clay vase of dried feather grass.
+		s +=
+			`<g class="ps-yt-books">` +
+			box(fr, [0.04, 0.3], [0.06, 0.27], [1.05, 1.085], "rug", {
+				front: (S) => S.rect(0.055, 1.057, 0.285, 1.078, cls("cream")),
+			}) +
+			box(fr, [0.07, 0.28], [0.08, 0.25], [1.085, 1.115], "green", {
+				front: (S) => S.rect(0.085, 1.092, 0.265, 1.108, cls("cream")),
+			}) +
+			`</g>`;
+		s += featherVase(fr, 0.17, 0.165, 1.115);
+		const lamp = tableLamp(fr, -0.25, 0.24, 1.05);
+		s += lamp.svg + sprite(fr.pt(0.36, 0.3, 1.05), SPR.bowl);
+		lights.lamp = fr.pt(-0.25, 0.24, 1.29);
+		lights.lampLit = lamp.lit;
 		return {d: 0.52, svg: s};
 	},
 
 	desk(fr, lights) {
 		const screen = (S: Painter, attrs: string) => S.rect(-0.29, 0.95, 0.29, 1.27, attrs);
-		let s = box(fr, [0.56, 0.62], [0.04, 0.1], [0, 0.71], "wood");
+		// The floor under the desk in its shade (2026-11-30: "the desk needs shadow").
+		let s = underShade(fr, [0, 0.32], [0.7, 0.38], [0.09, 0.07], 4, 0.1);
+		s += box(fr, [0.56, 0.62], [0.04, 0.1], [0, 0.71], "wood");
 		s += box(fr, [-0.62, -0.22], [0.02, 0.6], [0.02, 0.71], "woodL", {
 			front: (S) =>
 				S.rect(-0.58, 0.4, -0.26, 0.66, cls("wood")) +
@@ -750,37 +1442,138 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 
 		s += box(fr, [-0.575, 0.575], [0, 0.34], [1.87, 1.9], "woodD");
 
-		for (let i = 0; i < 4; i++) {
-			s += sprite(fr.pt(-0.4 + i * 0.12, 0.12, 1.59), SPR.plate);
+		// The bar's glass rack under the upper shelf, the glasses hanging from it upside down.
+		s += box(fr, [-0.55, -0.21], [0.12, 0.18], [1.54, 1.56], "woodD");
+		// Three plates stood on the upper shelf against the wall, facing the room: china discs with a rim and
+		// a well, past the bar's bottles.
+		const Rack = surface((a, c) => fr.pt(a, 0.05, c));
+
+		for (let i = 0; i < 3; i++) {
+			const a = 0.12 + i * 0.16;
+			s +=
+				Rack.circle(
+					a,
+					1.665,
+					0.075,
+					`${cls("china", "chinaB")} stroke-width="${strokeAt(Rack, a, 1.665, 0.008)}"`
+				) + Rack.circle(a, 1.665, 0.042, cls("chinaB"));
 		}
 
-		s += sprite(fr.pt(0.22, 0.14, 1.59), SPR.jarA) + sprite(fr.pt(0.4, 0.14, 1.59), SPR.jarB);
-		s +=
-			sprite(fr.pt(-0.32, 0.15, 1.27), SPR.bowls) + sprite(fr.pt(0.05, 0.15, 1.27), SPR.cups);
+		const BOTTLES = [SPR.wine, SPR.whisky, SPR.gin, SPR.liqueur, SPR.rum];
+		s += BAR.bottles
+			.map((a, k) => sprite(fr.pt(a, 0.17, 1.59), BOTTLES[k % BOTTLES.length]))
+			.join("");
+		s += BAR.hanging.map((a) => sprite(fr.pt(a, 0.15, 1.54), SPR.glassHang)).join("");
+		s += BAR.tumblers.map((a) => sprite(fr.pt(a, 0.15, 1.27), SPR.tumbler)).join("");
+		s += sprite(fr.pt(0.02, 0.15, 1.27), SPR.bowls) + sprite(fr.pt(0.2, 0.15, 1.27), SPR.cups);
 		s += box(fr, [-0.55, 0.55], [0.02, 0.56], [0, 0.06], "furnD");
+		// Two doors: a wine cooler's, dark glass with bottles lying in its racks and a long steel bar; a
+		// cupboard's, a raised panel in its frame with a brass pull.
 		s += box(fr, [-0.575, 0.575], [0, 0.58], [0.06, 0.86], "furn", {
 			front(S) {
-				const k = S.px(0, 0.45);
-				return (
+				const cooler =
 					S.rect(-0.53, 0.12, -0.03, 0.8, cls("furnL")) +
+					S.rect(-0.48, 0.17, -0.1, 0.75, cls("monitor"));
+
+				return (
+					cooler +
+					S.rect(-0.075, 0.3, -0.058, 0.62, cls("handle")) +
 					S.rect(0.03, 0.12, 0.53, 0.8, cls("furnL")) +
-					S.circle(
-						-0.28,
-						0.46,
-						0.1,
-						`${cls("blue", "cream")} stroke-width="${n(0.014 * k)}"`
-					) +
-					S.circle(
-						0.28,
-						0.46,
-						0.1,
-						`${cls("blue", "cream")} stroke-width="${n(0.014 * k)}"`
-					)
+					S.rect(0.09, 0.18, 0.47, 0.74, cls("furn")) +
+					S.rect(0.055, 0.4, 0.075, 0.54, cls("handle"))
 				);
 			},
 		});
-		s += box(fr, [-0.6, 0.6], [0, 0.62], [0.86, 0.9], "woodL");
-		s += sprite(fr.pt(-0.3, 0.3, 0.9), SPR.thermos) + sprite(fr.pt(0.2, 0.32, 0.9), SPR.basin);
+		// The wine cooler's inside, behind its dark glass (2026-11-30: its bottles "just appear as circles",
+		// then, as discs at three depths that slid apart, "look super weird"): four wire racks, each with a
+		// bottle lying on its side square to the glass and another behind it, their necks turned alternately;
+		// then the glass over them, dark.
+		const glass = surface((a, c) => fr.pt(a, 0.572, c));
+		const BOTTLE_GLASS: readonly RoomColour[] = ["green", "woodD", "woodRed", "green"];
+		const FOIL: readonly RoomColour[] = ["rug", "gold", "curtain", "gold"];
+		let inside = "";
+
+		for (const [row, c] of [0.25, 0.38, 0.51, 0.64].entries()) {
+			const dir = row % 2 === 0 ? 1 : -1;
+			const k = row % BOTTLE_GLASS.length;
+			const back = surface((a, cc) => fr.pt(a, 0.46, cc));
+			const front = surface((a, cc) => fr.pt(a, 0.52, cc));
+			inside += back.rect(-0.47, c - 0.044, -0.13, c - 0.038, cls("tin"));
+			inside += bottleSide(
+				back,
+				dir > 0 ? -0.2 : -0.45,
+				c + 0.012,
+				-dir as 1 | -1,
+				BOTTLE_GLASS[(k + 1) % 4],
+				FOIL[(k + 1) % 4],
+				true
+			);
+			inside += bottleSide(
+				front,
+				dir > 0 ? -0.465 : -0.18,
+				c,
+				dir as 1 | -1,
+				BOTTLE_GLASS[k],
+				FOIL[k]
+			);
+		}
+
+		// Clipped to the glass: the inside shows only through it, never on the door's frame.
+		const pane = [
+			[-0.48, 0.17],
+			[-0.1, 0.17],
+			[-0.1, 0.75],
+			[-0.48, 0.75],
+		].map(([a, c]) => project(fr.pt(a, 0.58, c)));
+		s +=
+			`<clipPath id="ps-yt-cooler"><polygon points="${pts(pane)}"/></clipPath>` +
+			`<g clip-path="url(#ps-yt-cooler)">${inside}</g>` +
+			glass.rect(
+				-0.48,
+				0.17,
+				-0.1,
+				0.75,
+				'class="ps-yt-c-monitor ps-yt-coolerglass" opacity=".38"'
+			) +
+			glass.poly(
+				[
+					[-0.44, 0.75],
+					[-0.36, 0.75],
+					[-0.46, 0.4],
+					[-0.48, 0.4],
+				],
+				`${cls("white")} opacity=".05"`
+			);
+		// The counter, its top thick and overhanging the doors, the basin set into it, its tap behind it.
+		s += box(fr, [-0.6, 0.6], [0, 0.63], [0.86, 0.91], "woodL");
+		const Top = surface((a, b) => fr.pt(a, b, 0.911));
+		const [ba, bb] = BAR.basin;
+		s +=
+			Top.ellipse(
+				ba,
+				bb,
+				0.18,
+				0.14,
+				`${cls("china", "chinaB")} stroke-width="${strokeAt(Top, ba, bb, 0.01)}"`
+			) + Top.ellipse(ba, bb, 0.14, 0.1, cls("chinaB"));
+		s += sprite(fr.pt(BAR.tap[0], BAR.tap[1], 0.91), SPR.tap);
+		// A cutting board past the sink, its knife on it.
+		s += box(fr, [0.3, 0.52], [0.2, 0.44], [0.91, 0.93], "woodL", {
+			top: (S) =>
+				S.line(
+					[
+						[0.34, 0.26],
+						[0.47, 0.38],
+					],
+					`${cls(undefined, "tin")} stroke-width="${strokeAt(S, 0.4, 0.32, 0.012)}"`
+				),
+		});
+		// The bar's end of the counter: the shaker, two drinks poured, a lemon.
+		s +=
+			sprite(fr.pt(BAR.shaker[0], BAR.shaker[1], 0.91), SPR.shaker) +
+			sprite(fr.pt(-0.36, 0.42, 0.91), SPR.drink) +
+			sprite(fr.pt(-0.28, 0.3, 0.91), SPR.drink) +
+			sprite(fr.pt(-0.42, 0.5, 0.91), SPR.lemon);
 		return {d: 0.62, svg: s};
 	},
 
@@ -802,12 +1595,8 @@ const PIECES: Record<Piece, (fr: Frame, lights: Lights) => {d: number; svg: stri
 		s += box(fr, [-0.32, 0.32], [0, 0.45], [0.06, 0.78], "furn", {
 			front: (S) =>
 				S.rect(-0.26, 0.14, 0.26, 0.72, cls("furnL")) +
-				S.circle(
-					0,
-					0.43,
-					0.1,
-					`${cls("blue", "cream")} stroke-width="${strokeAt(S, 0, 0.43, 0.014)}"`
-				),
+				paintedMedallion(S, 0, 0.43, 0.09) +
+				S.rect(0.19, 0.38, 0.21, 0.5, cls("handle")),
 		});
 		s += box(fr, [-0.35, 0.35], [0, 0.48], [0.78, 0.82], "woodL");
 		s +=
@@ -904,6 +1693,31 @@ function windowMoon(cx: number, cy: number, r: number): string {
 	);
 }
 
+/**
+ * A small pine in a window's view, in the plains' pine colours: a lit and a shaded half, on a brown trunk
+ * that rises into its lowest tier, as the plains' pines (2026-11-30).
+ */
+function viewPine(x: number, foot: number, h: number): string {
+	const w = h * 0.5;
+	const p = (dx: number, dy: number) => `${n(x + dx)},${n(foot - dy)}`;
+	const trunk = `M${p(-h * 0.04, 0)} L${p(h * 0.04, 0)} L${p(h * 0.03, h * 0.22)} L${p(
+		-h * 0.03,
+		h * 0.22
+	)} Z`;
+	let lit = "";
+	let shade = "";
+
+	for (let k = 0; k < 3; k++) {
+		const base = h * 0.12 + k * h * 0.24;
+		const apex = k === 2 ? h : base + h * 0.42;
+		const half = (w / 2) * (1 - k * 0.24);
+		lit += `M${p(0, apex)} L${p(-half, base)} L${p(0, base + h * 0.04)} Z`;
+		shade += ` M${p(0, apex)} L${p(0, base + h * 0.04)} L${p(half, base)} Z`;
+	}
+
+	return `<path class="ps-l-pine-trunk" d="${trunk}"/><path class="ps-l-pine-lit" d="${lit}"/><path class="ps-l-pine-sh" d="${shade.trim()}"/>`;
+}
+
 /** The view out of one window: the sky and the land in the plains' own colours, the stars, and (the back window) the moon and the low sun. */
 function windowView(q: Quad, clip: string, side: boolean, seed: number): string {
 	const {x: ix, y: iy, w: iw, h: ih} = bbox(q);
@@ -921,22 +1735,49 @@ function windowView(q: Quad, clip: string, side: boolean, seed: number): string 
 
 	s += `<g class="ps-yt-star">${stars}</g>`;
 
+	// The land outside, as the plains draw it (2026-11-27): low hills on the horizon to the sides and the
+	// outside's own three ranges out the back, the far plain with its pines, the near hill.
+	const plain = iy + ih * 0.64;
+	const hill = `<path style="fill: var(--ps-hill2)" d="M${n(ix)},${n(iy + ih * 0.86)} Q${n(
+		ix + iw * 0.5
+	)},${n(iy + ih * 0.76)} ${n(ix + iw)},${n(iy + ih * 0.84)} V${n(iy + ih)} H${n(ix)} Z"/>`;
+	const far = `<rect x="${n(ix)}" y="${n(plain)}" width="${n(iw)}" height="${n(
+		ih - (plain - iy)
+	)}" style="fill: var(--ps-far)"/>`;
+	const stand = (xs: readonly number[], sizes: readonly number[]) =>
+		xs
+			.map((fx, k) =>
+				viewPine(
+					ix + iw * fx,
+					plain + ih * (0.05 + 0.04 * (k % 2)),
+					ih * sizes[k % sizes.length]
+				)
+			)
+			.join("");
+
 	if (side) {
-		// To the side the plains run flat to low hills.
+		const left = clip === WINDOW_CLIPS[1];
 		s +=
-			`<path style="fill: color-mix(in oklab, var(--ps-mount), var(--ps-sky-hor) 50%)" d="M${n(
-				ix
-			)},${n(iy + ih * 0.6)} Q${n(ix + iw * 0.3)},${n(iy + ih * 0.5)} ${n(ix + iw * 0.6)},${n(
-				iy + ih * 0.58
-			)} T${n(ix + iw)},${n(iy + ih * 0.55)} V${n(iy + ih)} H${n(ix)} Z"/>` +
-			`<rect x="${n(ix)}" y="${n(iy + ih * 0.66)}" width="${n(iw)}" height="${n(
-				ih * 0.34
-			)}" style="fill: var(--ps-far)"/>` +
-			`<path style="fill: var(--ps-hill2)" d="M${n(ix)},${n(iy + ih * 0.84)} Q${n(
-				ix + iw * 0.5
-			)},${n(iy + ih * 0.74)} ${n(ix + iw)},${n(iy + ih * 0.82)} V${n(iy + ih)} H${n(
-				ix
-			)} Z"/>`;
+			`<path class="ps-m-far" d="M${n(ix)},${n(iy + ih * 0.6)} Q${n(ix + iw * 0.3)},${n(
+				iy + ih * 0.5
+			)} ${n(ix + iw * 0.6)},${n(iy + ih * 0.58)} T${n(ix + iw)},${n(iy + ih * 0.55)} V${n(
+				iy + ih
+			)} H${n(ix)} Z"/>` +
+			far +
+			(left
+				? // The river, carrying the sky, out to the left as on the plains.
+				  `<path class="ps-yt-view-river" fill="url(#ps-yt-sky)" d="M${n(
+						ix + iw * 0.55
+				  )},${n(plain)} C${n(ix + iw * 0.4)},${n(plain + ih * 0.06)} ${n(
+						ix + iw * 0.75
+				  )},${n(plain + ih * 0.12)} ${n(ix + iw * 0.45)},${n(iy + ih)} L${n(
+						ix + iw * 0.7
+				  )},${n(iy + ih)} C${n(ix + iw * 0.95)},${n(plain + ih * 0.12)} ${n(
+						ix + iw * 0.55
+				  )},${n(plain + ih * 0.06)} ${n(ix + iw * 0.62)},${n(plain)} Z"/>` +
+				  stand([0.08, 0.2, 0.3, 0.86], [0.22, 0.3, 0.18])
+				: stand([0.12, 0.62, 0.74, 0.88], [0.2, 0.3, 0.24])) +
+			hill;
 	} else {
 		s += windowMoon(ix + iw * 0.24, iy + ih * 0.2, 8);
 		s += `<g class="ps-yt-window-sun"><circle cx="${n(ix + iw * 0.78)}" cy="${n(
@@ -944,16 +1785,11 @@ function windowView(q: Quad, clip: string, side: boolean, seed: number): string 
 		)}" r="36" fill="url(#ps-yt-sun-glow)"/><circle cx="${n(ix + iw * 0.78)}" cy="${n(
 			iy + ih * 0.5
 		)}" r="9" fill="#fff3cf" ${LIT}/></g>`;
-		const sx = Math.round((iw / 400) * 1000) / 1000;
-		const sy = Math.round((ih / 161) * 1000) / 1000;
 		s +=
-			`<g transform="translate(${n(ix - 470 * sx)},${n(iy)}) scale(${sx},${sy})">` +
-			`<path style="fill: color-mix(in oklab, var(--ps-mount), var(--ps-sky-hor) 45%)" d="M0,86 C60,70 110,54 170,62 C230,70 260,40 330,44 C400,48 430,76 500,70 C580,62 620,30 700,36 C780,42 820,70 900,64 C980,58 1030,34 1100,42 C1150,48 1180,60 1200,62 L1200,400 L0,400 Z"/>` +
-			`<path style="fill: color-mix(in oklab, var(--ps-mount), #fff 55%)" opacity=".7" d="M580,62 C600,46 620,30 700,36 C730,38 752,46 770,54 C740,52 720,50 700,52 C670,48 640,58 600,64 Z"/>` +
-			`<path style="fill: var(--ps-mount)" d="M0,112 C80,96 140,84 220,92 C300,100 340,76 420,80 C500,84 560,104 640,98 C720,92 780,72 860,78 C940,84 1000,102 1080,96 C1140,92 1180,98 1200,100 L1200,400 L0,400 Z"/>` +
-			`<path style="fill: var(--ps-far)" d="M0,128 C200,120 400,132 600,126 C800,120 1000,132 1200,126 L1200,400 L0,400 Z"/>` +
-			`<path style="fill: var(--ps-hill2)" transform="translate(0,-58)" d="M0,190 C120,170 260,160 400,172 C520,182 600,200 740,188 C880,176 1000,160 1200,176 L1200,400 L0,400 Z"/>` +
-			`</g>`;
+			rangesIn(ix, plain + ih * 0.02, iw, {from: 200, to: 1400}) +
+			far +
+			stand([0.1, 0.26, 0.47, 0.66, 0.9], [0.06, 0.09, 0.07]) +
+			hill;
 	}
 
 	s += `<polygon points="${n(ix + iw * 0.1)},${n(iy)} ${n(ix + iw * 0.32)},${n(iy)} ${n(
@@ -981,6 +1817,101 @@ function curtainOutline(m: number): Array<[number, number]> {
 		...quadratic(tieOut, [-1.5 - o, 1.6], P0),
 	];
 	return l.map(([s, t]) => [s * m, t]);
+}
+
+/**
+ * A side window's curtain, left of it, on a plane just before its sill (metres along the wall, height);
+ * the right one is its mirror (2026-11-30: "why aren't there curtains on all the windows?"). Gathered at
+ * a tieback, falling to just below the sill.
+ */
+function sideCurtainOutline(m: number): Array<[number, number]> {
+	const P0: [number, number] = [-0.8, 1.95];
+	const P1: [number, number] = [-0.46, 1.95];
+	const tieIn: [number, number] = [-0.6, 1.4];
+	const botIn: [number, number] = [-0.56, 0.9];
+	const botOut: [number, number] = [-0.82, 0.9];
+	const tieOut: [number, number] = [-0.74, 1.4];
+	const l: Array<[number, number]> = [
+		P0,
+		P1,
+		...quadratic(P1, [-0.48, 1.66], tieIn),
+		...quadratic(tieIn, [-0.62, 1.12], botIn),
+		botOut,
+		...quadratic(botOut, [-0.8, 1.12], tieOut),
+		...quadratic(tieOut, [-0.82, 1.66], P0),
+	];
+	return l.map(([s, t]) => [s * m, t]);
+}
+
+/**
+ * A side window's curtains and their rod, as the back window has: two panels with their folds and gold
+ * tiebacks, before the sill; the rod over them with gold finials, on brackets back to the round wall.
+ */
+function sideCurtains(fr: Frame): string {
+	const C = surface((a, c) => fr.pt(a, 0.14, c));
+	const wallAt = (a: number) => R - Math.sqrt(R * R - a * a);
+	let s = "";
+
+	for (const m of [1, -1]) {
+		s += C.poly(sideCurtainOutline(m), cls("curtain"));
+		s += (
+			[
+				[
+					[-0.7, 1.93],
+					[-0.69, 1.66],
+					[-0.67, 1.42],
+				],
+				[
+					[-0.55, 1.93],
+					[-0.57, 1.66],
+					[-0.64, 1.42],
+				],
+				[
+					[-0.66, 1.38],
+					[-0.7, 1.12],
+					[-0.72, 0.94],
+				],
+			] as const
+		)
+			.map(([a, c, b]) =>
+				C.line(
+					[a, ...quadratic(a, c, b)].map(([x, y]) => [x * m, y] as [number, number]),
+					`${cls(undefined, "cream")} stroke-width="${strokeAt(
+						C,
+						-0.66 * m,
+						1.4,
+						0.01
+					)}" opacity=".55"`
+				)
+			)
+			.join("");
+		s += C.ellipse(-0.67 * m, 1.4, 0.075, 0.03, cls("gold"));
+	}
+
+	const Rd = surface((a, c) => fr.pt(a, 0.15, c));
+	return (
+		s +
+		`<g class="ps-yt-rod">` +
+		[-1, 1]
+			.map((m) =>
+				box(
+					fr,
+					[m * 0.8 - 0.012, m * 0.8 + 0.012],
+					[wallAt(0.8), 0.15],
+					[1.945, 1.985],
+					"woodD"
+				)
+			)
+			.join("") +
+		line3(
+			fr.pt(-0.88, 0.15, 1.97),
+			fr.pt(0.88, 0.15, 1.97),
+			`${cls(undefined, "woodD")} stroke-linecap="round"`,
+			0.03
+		) +
+		[-1, 1].map((m) => Rd.circle(m * 0.88, 1.97, 0.024, cls("gold"))).join("") +
+		`</g>`
+	);
 }
 
 /** The back window's pane, projected. */
@@ -1042,6 +1973,20 @@ function cloud(
 		Math.round(k * 100) / 100
 	})">${CLOUD_SHAPE}</g>`;
 }
+
+/**
+ * A moving window cloud's blobs (2026-11-30: an svg each cost more to move than the plains' blob clouds,
+ * so calm rested them): CLOUD_SHAPE's four ellipses as boxes of its 47 × 23 box, left, top, width and
+ * height in %, each a rounded `<i>` (room-motion.ts).
+ */
+const WINDOW_CLOUD_BLOBS = [
+	[3.2, 41.3, 93.6, 52.2],
+	[13.8, 19.6, 38.3, 60.9],
+	[37.2, 2.2, 46.8, 78.3],
+	[64.9, 32.6, 34, 52.2],
+]
+	.map(([l, t, w, h]) => `<i style="left:${l}%;top:${t}%;width:${w}%;height:${h}%"></i>`)
+	.join("");
 
 /** How many of a pane's `k` (the back window's count) it draws: by its width, halved on a phone. */
 const paneCount = (k: number, width: number, backWidth: number, phone: boolean) =>
@@ -1196,7 +2141,7 @@ export function windowMotion(weather: Weather, phone: boolean): string {
 						(47 * kk) / w
 					)};--cd:${d}s;--cdl:${dl}s;--cp:${Number(
 						(-dl / d).toFixed(4)
-					)}"><svg viewBox="-23 -12 47 23" style="fill: var(--ps-cloud)">${CLOUD_SHAPE}</svg></div>`;
+					)}">${WINDOW_CLOUD_BLOBS}</div>`;
 				}
 			}
 
@@ -1431,43 +2376,41 @@ export function roomMarkup(): string {
 					"woodD"
 				)} stroke-width="1.2"/>` +
 				box(fr, [-0.68, 0.68], [0, 0.12], [0.94, 1.0], "woodL") +
-				S.rect(-0.72, 1.86, 0.72, 1.93, cls("curtain")) +
-				S.rect(-0.72, 1.86, 0.72, 1.875, cls("rugB"))
+				sideCurtains(fr)
 		);
 	});
 
-	// The round stove and its pipe through the crown.
+	// The round stove and its pipe through the roof.
 	const doorMap = (s: number, t: number): P3 => {
-		const ph = -Math.PI / 2 + s / STOVE_R;
-		return [(STOVE_R + 0.003) * Math.cos(ph), t, (STOVE_R + 0.003) * Math.sin(ph)];
+		const ph = STOVE_FACE + s / STOVE.r;
+		return [
+			STOVE.x + (STOVE.r + 0.003) * Math.cos(ph),
+			t,
+			STOVE.z + (STOVE.r + 0.003) * Math.sin(ph),
+		];
 	};
 	const Dr = surface(doorMap);
-	const across = (y0: number, y1: number, half: number, z: number, attrs: string) =>
-		poly3(
-			[
-				[-half, y0, z],
-				[half, y0, z],
-				[half, y1, z],
-				[-half, y1, z],
-			],
-			attrs
-		);
+	// The pipe stands a little behind the stove's middle and rises to the roof above it.
+	const {x: pipeX, z: pipeZ, top: pipeTop} = PIPE;
+	/** A ring round the pipe lying on the roof, `out` from its axis. */
+	const onRoof = (out: number): P3[] =>
+		Array.from({length: 28}, (_, i) => {
+			const t = (i / 28) * 2 * Math.PI;
+			const x = pipeX + out * Math.cos(t);
+			const z = pipeZ + out * Math.sin(t);
+			return [x, roofHeightAt(Math.hypot(x, z)), z];
+		});
 	// The stove, drawn twice: once in its place among what stands, once over the glows (body, below).
 	const stoveBody =
-		[-2.4, -0.75, 0.9, 2.55]
-			.map((a) =>
-				abox(
-					[Math.cos(a) * 0.3 - 0.03, Math.cos(a) * 0.3 + 0.03],
-					[0, 0.16],
-					[Math.sin(a) * 0.3 - 0.03, Math.sin(a) * 0.3 + 0.03],
-					"ironD"
-				)
-			)
+		[...STOVE_FEET]
+			.sort((p, q) => depthOf([q[0], 0.08, q[1]]) - depthOf([p[0], 0.08, p[1]]))
+			.map(([fx, fz]) => stoveFoot(fx, fz))
 			.join("") +
-		cylinderSide(0, 0, STOVE_R + 0.02, 0.14, 0.18, cls("ironTop")) +
-		cylinderSide(0, 0, STOVE_R, 0.18, 0.72, 'fill="url(#ps-yt-iron)"') +
-		cylinderSide(0, 0, STOVE_R + 0.008, 0.22, 0.25, 'fill="url(#ps-yt-brass)"') +
-		cylinderSide(0, 0, STOVE_R + 0.008, 0.64, 0.67, 'fill="url(#ps-yt-brass)"') +
+		// The body stands on its feet (2026-11-28: a skirt a little wider than it, uncapped, showed the
+		// hearth between them and read as a loose ring).
+		cylinderSide(STOVE.x, STOVE.z, STOVE.r, 0.15, 0.72, 'fill="url(#ps-yt-iron)"') +
+		cylinderSide(STOVE.x, STOVE.z, STOVE.r + 0.008, 0.22, 0.25, 'fill="url(#ps-yt-brass)"') +
+		cylinderSide(STOVE.x, STOVE.z, STOVE.r + 0.008, 0.64, 0.67, 'fill="url(#ps-yt-brass)"') +
 		Dr.arched(
 			-0.17,
 			0.17,
@@ -1478,23 +2421,30 @@ export function roomMarkup(): string {
 		) +
 		Dr.rect(-0.11, 0.26, 0.11, 0.28, cls("ironD")) +
 		Dr.circle(0.148, 0.42, 0.017, cls("gold")) +
-		cylinderSide(0, 0, STOVE_R + 0.04, 0.72, 0.76, cls("ironTop")) +
-		poly3(circle3(0, 0.76, 0, STOVE_R + 0.04), cls("ironTopL")) +
+		cylinderSide(STOVE.x, STOVE.z, STOVE.r + 0.04, 0.72, 0.76, cls("ironTop")) +
+		poly3(circle3(STOVE.x, 0.76, STOVE.z, STOVE.r + 0.04), cls("ironTopL")) +
 		poly3(
-			circle3(0, 0.762, 0, STOVE_R - 0.06),
+			circle3(STOVE.x, 0.762, STOVE.z, STOVE.r - 0.06),
 			`fill="none" ${cls(undefined, "ironRing")} stroke-width="1.2"`
 		) +
-		cylinderSide(0, 0.1, 0.11, 0.76, 0.84, cls("collar")) +
-		poly3(circle3(0, 0.84, 0.1, 0.11, 24), cls("collarTop")) +
-		across(0.84, CROWN_H + 0.3, 0.075, 0.1, cls("pipe")) +
-		[1.1, 1.6, 2.1, 2.6].map((h) => across(h, h + 0.04, 0.088, 0.1, cls("pipeBand"))).join("") +
-		sprite([-0.17, 0.76, -0.1], SPR.pot, 0.0055) +
-		sprite([0.18, 0.76, -0.12], SPR.kettle, 0.0055);
+		cylinderSide(pipeX, pipeZ, 0.11, 0.76, 0.84, cls("collar")) +
+		poly3(circle3(pipeX, 0.84, pipeZ, 0.11, 24), cls("collarTop")) +
+		// Where it passes through the roof's felt, a trim plate lying in the roof's slope, in the metal of the
+		// pipe's bands, behind the pipe that rises into it (2026-11-30: a collar hanging below the roof read
+		// as a hollow tube seen from below; a darker ring round the pipe, as a hole).
+		poly3(onRoof(0.15), cls("pipeBand", undefined, "ps-yt-roofplate")) +
+		cylinderSide(pipeX, pipeZ, 0.075, 0.84, pipeTop, cls("pipe")) +
+		[1.1, 1.6, 2.1]
+			.filter((h) => h + 0.04 < pipeTop - 0.1)
+			.map((h) => cylinderSide(pipeX, pipeZ, 0.088, h, h + 0.04, cls("pipeBand")))
+			.join("") +
+		sprite(onStove(-0.17, 0.76, 0.1), SPR.pot, 0.0055) +
+		sprite(onStove(0.18, 0.76, 0.12), SPR.kettle, 0.0055);
 	const stove = piece("stove", stoveBody);
 	// The pot's still steam, drawn once, over the stove's second drawing: the first is covered by the
 	// second, and two .45 strokes read as 0.70 (the red team's D3).
 	const potSteam = sprite(
-		[-0.17, 0.76, -0.1],
+		onStove(-0.17, 0.76, 0.1),
 		`<g class="ps-yt-still-steam ps-yt-burn">${SPR.steam}</g>`,
 		0.0055
 	);
@@ -1568,58 +2518,32 @@ export function roomMarkup(): string {
 		Dr.circle(0.09, 0.343, 0.014, `fill="#c04a20" opacity=".7" ${LIT}`);
 	const door = project(doorMap(0, 0.42));
 
-	// The posts that hold the crown.
-	const post = (x: number) => {
-		const bands = (S: Painter, s0: number, s1: number) =>
-			[0.55, 1.45, 2.35]
-				.map(
-					(h) =>
-						S.rect(s0, h, s1, h + 0.13, cls("blue")) +
-						S.line(
-							[
-								[s0, h + 0.13],
-								[s1, h + 0.13],
-							],
-							`${cls(undefined, "cream")} stroke-width="${strokeAt(
-								S,
-								(s0 + s1) / 2,
-								h,
-								0.012
-							)}"`
-						)
-				)
-				.join("");
-		// The base, below the eye, before the pole that stands on it; the cap, above the eye, before the pole
-		// too, so the pole covers its underside (the user, 2026-11-19).
-		return piece(
-			"post",
-			abox([x - 0.09, x + 0.09], [0, 0.15], [-0.09, 0.09], "furnD") +
-				abox(
-					[x - 0.09, x + 0.09],
-					[CROWN_H - 0.2, CROWN_H - 0.08],
-					[-0.09, 0.09],
-					"furnD"
-				) +
-				abox([x - 0.06, x + 0.06], [0.15, CROWN_H - 0.2], [-0.06, 0.06], "pole", {
-					front: (S) => bands(S, x - 0.06, x + 0.06),
-					left: (S) => bands(S, -0.06, 0.06),
-					right: (S) => bands(S, -0.06, 0.06),
-				})
-		);
-	};
-
-	// The dining table on its pedestal, all of it on the rug.
+	// The dining table on its pedestal and four feet, all of it on the rug: its top with a thick edge.
 	const table = () => {
 		const [tx, tz] = TABLE;
-		let s =
-			cylinderSide(tx, tz, 0.28, 0, 0.05, cls("furnD")) +
-			poly3(circle3(tx, 0.05, tz, 0.28, 32), fill("furnD", "top"));
-		s += cylinderSide(tx, tz, 0.07, 0.05, 0.71, 'fill="url(#ps-yt-wood)"');
-		s += cylinderSide(tx, tz, 0.11, 0.3, 0.36, cls("blue"));
+		// The legs behind the column first, those in front after it (2026-12-01: no collar round the
+		// column, which showed no back; curved legs from a turned plinth in place of a cross of boxes).
+		const mid = depthOf([tx, 0.05, tz]);
+		const legs = TABLE_LEGS.map((a) => ({
+			a,
+			d: depthOf([tx + 0.3 * Math.cos(a), 0.05, tz + 0.3 * Math.sin(a)]),
+		})).sort((p, q) => q.d - p.d);
+		let s = legs
+			.filter((l) => l.d > mid)
+			.map((l) => tableLeg(l.a))
+			.join("");
 		s +=
-			cylinderSide(tx, tz, 0.52, 0.71, 0.75, cls("furnD")) +
-			poly3(circle3(tx, 0.75, tz, 0.52), cls("furn"));
-		const T = surface((a, b) => [tx + a, 0.751, tz + b]);
+			tablePlinth() +
+			cylinderSide(tx, tz, 0.065, 0.27, 0.71, 'fill="url(#ps-yt-wood)"') +
+			cylinderSide(tx, tz, 0.12, 0.66, 0.7, cls("furnD"));
+		s += legs
+			.filter((l) => l.d <= mid)
+			.map((l) => tableLeg(l.a))
+			.join("");
+		s +=
+			cylinderSide(tx, tz, 0.52, 0.7, 0.755, cls("furnD")) +
+			poly3(circle3(tx, 0.755, tz, 0.52), cls("furn"));
+		const T = surface((a, b) => [tx + a, 0.756, tz + b]);
 		s +=
 			T.ellipse(
 				0,
@@ -1641,38 +2565,44 @@ export function roomMarkup(): string {
 				)}" stroke-dasharray="${strokeAt(T, 0, 0, 0.05)} ${strokeAt(T, 0, 0, 0.05)}"`
 			);
 		s +=
-			sprite([tx + 0.08, 0.75, tz + 0.2], SPR.teapot, 0.006) +
-			sprite([tx - 0.1, 0.75, tz - 0.05], SPR.dumplings, 0.006) +
-			sprite([tx + 0.24, 0.75, tz - 0.14], SPR.tbowl, 0.006);
+			sprite([tx + 0.08, 0.755, tz + 0.2], SPR.teapot, 0.006) +
+			sprite([tx - 0.1, 0.755, tz - 0.05], SPR.dumplings, 0.006) +
+			sprite([tx + 0.24, 0.755, tz - 0.14], SPR.tbowl, 0.006);
 		return piece("table", s);
 	};
 
 	// The pieces along the wall, then everything standing, far to near.
 	const lights: Lights = {};
-	const things: Array<{z: number; svg: string}> = ROOM.map(([kind, th]) => {
-		const fr = wallFrame(th);
+	/** Each piece along the wall: its frame and how far it stands out, for its shadow on the floor. */
+	const footprints: Array<{fr: Frame; d: number}> = [];
+	const things: Array<{z: number; svg: string}> = ROOM.map(([kind]) => {
+		const fr = wallPieceFrame(kind);
 		const p = PIECES[kind](fr, lights);
+		footprints.push({fr, d: p.d});
 		return {z: depthOf(fr.pt(0, p.d, 0.6)), svg: piece(kind, p.svg)};
 	});
-	things.push(
-		{z: depthOf([-0.63, 1, 0]), svg: post(-0.63)},
-		{z: depthOf([0.63, 1, 0]), svg: post(0.63)}
-	);
-	things.push({z: depthOf([0, 0.4, -STOVE_R]), svg: stove});
+	things.push({
+		z: depthOf([
+			STOVE.x + STOVE.r * Math.cos(STOVE_TO_EYE),
+			0.4,
+			STOVE.z + STOVE.r * Math.sin(STOVE_TO_EYE),
+		]),
+		svg: stove,
+	});
 	things.push({z: depthOf([TABLE[0], 0.4, TABLE[1]]), svg: table()});
 
-	for (const [dx, dz] of [
-		[-0.66, 0.0],
-		[0.06, 0.66],
-	]) {
-		const cx = TABLE[0] + dx;
-		const cz = TABLE[1] + dz;
-		things.push({z: depthOf([cx, 0.5, cz]), svg: chair(freeFrame(cx, cz, -dx, -dz))});
+	for (const c of CHAIRS) {
+		things.push({z: depthOf([c.x, 0.5, c.z]), svg: chair(freeFrame(c.x, c.z, c.nx, c.nz))});
 	}
 
 	things.push({
+		z: depthOf([STEREO.x, 0.4, STEREO.z]),
+		svg: stereo(freeFrame(STEREO.x, STEREO.z, STEREO.nx, STEREO.nz)),
+	});
+
+	things.push({
 		z: depthOf([BASKET[0], 0.3, BASKET[1]]),
-		svg: piece("basket", sprite([BASKET[0], 0, BASKET[1]], SPR.basket, 0.0062)),
+		svg: piece("basket", woodBasket()),
 	});
 	const standing = things
 		.filter((t) => t.z > NEAR)
@@ -1682,6 +2612,25 @@ export function roomMarkup(): string {
 
 	// The floor's things: the rug, the hearth, the light that falls there.
 	const Fl = surface((a, b) => [a, 0.005, b]);
+	// Soft contact shadows under what stands on the floor (2026-11-27): each a soft-edged ellipse on its
+	// footprint, the whole set light (a fifth black at most), drawn under the standing pieces.
+	const SH = 'fill="url(#ps-yt-shadow)"';
+	const Fs = surface((a, b) => [a, 0.006, b]);
+	const shadows =
+		`<g class="ps-yt-shadows" opacity=".18">` +
+		Fs.ellipse(STOVE.x, STOVE.z, STOVE.r + 0.12, STOVE.r + 0.12, SH) +
+		Fs.ellipse(TABLE[0], TABLE[1], 0.5, 0.5, SH) +
+		CHAIRS.map((c) => Fs.ellipse(c.x, c.z, 0.28, 0.28, SH)).join("") +
+		surface((a, b) =>
+			freeFrame(STEREO.x, STEREO.z, STEREO.nx, STEREO.nz).pt(a, b, 0.006)
+		).ellipse(0, 0, 0.56, 0.22, SH) +
+		Fs.ellipse(BASKET[0], BASKET[1], 0.2, 0.2, SH) +
+		footprints
+			.map(({fr, d}) =>
+				surface((a, b) => fr.pt(a, b, 0.006)).ellipse(0, d / 2, 0.62, d / 2 + 0.08, SH)
+			)
+			.join("") +
+		`</g>`;
 	const rug =
 		Fl.ellipse(0, 0.1, RUG_R, RUG_R, cls("rug"), 72) +
 		Fl.ellipse(
@@ -1695,31 +2644,11 @@ export function roomMarkup(): string {
 		Fl.ellipse(
 			0,
 			0.1,
-			RUG_R - 0.38,
-			RUG_R - 0.38,
-			`fill="none" ${cls(undefined, "rugP")} stroke-width="${strokeAt(
-				Fl,
-				0,
-				0.1,
-				0.045
-			)}" stroke-dasharray="${strokeAt(Fl, 0, 0.1, 0.12)} ${strokeAt(Fl, 0, 0.1, 0.08)}"`,
-			72
-		) +
-		Fl.ellipse(
-			0,
-			0.1,
 			RUG_R - 0.64,
 			RUG_R - 0.64,
 			`fill="none" ${cls(undefined, "rugB")} stroke-width="${strokeAt(Fl, 0, 0.1, 0.015)}"`,
 			72
 		);
-	const patch: [number, number] = [-0.95, 0.85];
-	const beam = hull(
-		[
-			...circle3(0, CROWN_H, 0, CROWN_R - 0.06, 24),
-			...circle3(patch[0], 0.005, patch[1], 0.8, 24),
-		].map(project)
-	);
 	const lamp = lights.lamp && depthOf(lights.lamp) > NEAR ? project(lights.lamp) : null;
 	const screenAt = lights.screen && depthOf(lights.screen) > NEAR ? project(lights.screen) : null;
 	const backBox = bbox(backInner);
@@ -1759,6 +2688,18 @@ export function roomMarkup(): string {
 			undefined,
 			"ps-yt-stop"
 		)}/><stop offset="1" ${cls("brassD", undefined, "ps-yt-stop")}/></linearGradient>` +
+		// Across a bottle lying on its side (2026-11-30): a highlight along its top, its glass's own colour,
+		// then shadow beneath, in the hour's light.
+		`<linearGradient id="ps-yt-bottle-round" x1="0" y1="0" x2="0" y2="1">` +
+		`<stop offset="0" stop-opacity=".34" ${cls("white", undefined, "ps-yt-stop")}/>` +
+		`<stop offset=".3" stop-opacity=".08" ${cls("white", undefined, "ps-yt-stop")}/>` +
+		`<stop offset=".5" stop-opacity="0" ${cls("black", undefined, "ps-yt-stop")}/>` +
+		`<stop offset=".82" stop-opacity=".32" ${cls("black", undefined, "ps-yt-stop")}/>` +
+		`<stop offset="1" stop-opacity=".5" ${cls(
+			"black",
+			undefined,
+			"ps-yt-stop"
+		)}/></linearGradient>` +
 		`<linearGradient id="ps-yt-wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" ${cls(
 			"woodRed",
 			undefined,
@@ -1773,8 +2714,8 @@ export function roomMarkup(): string {
 		`<radialGradient id="ps-yt-g-fire"><stop offset="0" stop-color="#ffa040" stop-opacity=".85"/><stop offset=".45" stop-color="#ff7a2a" stop-opacity=".32"/><stop offset="1" stop-color="#ff6a20" stop-opacity="0"/></radialGradient>` +
 		`<radialGradient id="ps-yt-g-lamp"><stop offset="0" stop-color="#ffd08a" stop-opacity=".8"/><stop offset="1" stop-color="#ffb060" stop-opacity="0"/></radialGradient>` +
 		`<radialGradient id="ps-yt-g-screen"><stop offset="0" stop-color="#9fbaff" stop-opacity=".55"/><stop offset="1" stop-color="#7f9fff" stop-opacity="0"/></radialGradient>` +
+		`<radialGradient id="ps-yt-shadow"><stop offset="0" stop-color="#000"/><stop offset=".6" stop-color="#000" stop-opacity=".7"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>` +
 		`<radialGradient id="ps-yt-g-golden"><stop offset="0" stop-color="#ffb070" stop-opacity=".9"/><stop offset="1" stop-color="#ffb070" stop-opacity="0"/></radialGradient>` +
-		`<linearGradient id="ps-yt-beam-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbe8" stop-opacity=".34"/><stop offset="1" stop-color="#fff3cc" stop-opacity=".07"/></linearGradient>` +
 		`<clipPath id="ps-yt-roof-clip"><polygon points="${roofPoly}"/></clipPath>` +
 		`<clipPath id="ps-yt-wall-clip"><polygon points="${wallPoly}"/></clipPath>` +
 		// The views out and their weather overdraw their openings by 2 units (the frames cover it).
@@ -1825,6 +2766,8 @@ export function roomMarkup(): string {
 		`<g clip-path="url(#ps-yt-wall-clip)" opacity=".9">${lattice}</g>` +
 		ribbon(WALL_H - 0.09, WALL_H, R - 0.04, cls("band")) +
 		ribbon(0, 0.1, R - 0.04, cls("skirt")) +
+		// The wall's foot a little darker above its skirt, where the floor and the wall meet (2026-11-27).
+		ribbon(0.1, 0.32, R - 0.045, `${cls("woodD", undefined, "ps-yt-wallfoot")} opacity=".12"`) +
 		`</g>` +
 		// The crown's bent ribs and its rim, over its sky.
 		`<g class="ps-yt-ribs"><g clip-path="url(#ps-yt-crown)">${ribs}</g>` +
@@ -1839,15 +2782,9 @@ export function roomMarkup(): string {
 		sideWindows +
 		// On the floor: the rug, the hearth, the light that falls there.
 		piece("rug", rug) +
-		Fl.ellipse(0, 0, 0.66, 0.66, cls("hearth")) +
-		Fl.ellipse(0, 0, 0.58, 0.58, cls("hearthL")) +
-		`<g class="ps-yt-pool-sun">${Fl.ellipse(
-			patch[0],
-			patch[1],
-			0.8,
-			0.8,
-			`fill="#fff6dc" opacity=".45" ${LIT}`
-		)}</g>` +
+		Fl.ellipse(STOVE.x, STOVE.z, STOVE.plate, STOVE.plate, cls("hearth")) +
+		Fl.ellipse(STOVE.x, STOVE.z, STOVE.plate - 0.08, STOVE.plate - 0.08, cls("hearthL")) +
+		shadows +
 		`<g class="ps-yt-golden">${Fl.ellipse(
 			0.15,
 			2.4,
@@ -1864,16 +2801,21 @@ export function roomMarkup(): string {
 
 	// The glows light the walls, the floor and everything standing: layers of their own that ps.css
 	// screen-blends over the room (the mockup's order); the fire's sits in a box that can flicker.
+	// The fire's glow is thrown forward from the door, in the air and on the floor, never behind the stove
+	// (2026-11-30: "the glow should face one direction from the stove ... light can't project through the
+	// back of the stove"): the air's centred before the door, the floor's an ellipse along the way it faces.
+	const airGlow = project(onStove(0, 0.45, 1.15));
+	const ahead = freeFrame(STOVE.x, STOVE.z, Math.cos(STOVE_FACE), Math.sin(STOVE_FACE));
 	const fireGlow =
-		`<circle class="ps-yt-glow-fire" cx="${n(door[0])}" cy="${n(door[1])}" r="${n(
-			(FOCAL * 2.4) / door[2]
+		`<circle class="ps-yt-glow-fire" cx="${n(airGlow[0])}" cy="${n(airGlow[1])}" r="${n(
+			(FOCAL * 1.15) / airGlow[2]
 		)}" fill="url(#ps-yt-g-fire)"/>` +
-		`<g class="ps-yt-glow-fire">${Fl.ellipse(
+		`<g class="ps-yt-glow-fire">${surface((a, b) => ahead.pt(a, b, 0.005)).ellipse(
 			0,
-			-0.5,
 			1.3,
-			1.0,
-			'fill="url(#ps-yt-g-fire)"'
+			1.15,
+			0.95,
+			'fill="url(#ps-yt-g-fire)" class="ps-yt-firefan"'
 		)}</g>`;
 	const otherGlows =
 		(lamp
@@ -1887,14 +2829,14 @@ export function roomMarkup(): string {
 			  )}" r="${n((FOCAL * 0.45) / screenAt[2])}" fill="url(#ps-yt-g-screen)"/>`
 			: "");
 
-	// Over the glows: the stove drawn again, so its iron stays dark against its own glow; the sun's
-	// beam through the crown, over everything it falls across; and what stays bright in the dark.
+	// Over the glows: the stove drawn again, so its iron stays dark against its own glow; and what
+	// stays bright in the dark. (The sun's beam through the crown, drawn over everything it crossed,
+	// washed the furniture out; it went, with its pool on the floor, 2026-11-27.)
 	const over =
 		`<g class="ps-yt-stove-over">${stoveBody}${potSteam}</g>` +
-		`<polygon class="ps-yt-beam" points="${pts(beam)}" fill="url(#ps-yt-beam-fill)"/>` +
 		`<g class="ps-yt-embers">${embers}</g>` +
 		`<g class="ps-yt-still-hearth ps-yt-burn">${fire}</g>` +
-		(lights.flame ? `<g class="ps-yt-glow-lamp ps-yt-still-hearth">${lights.flame}</g>` : "") +
+		(lights.lampLit ? `<g class="ps-yt-glow-lamp">${lights.lampLit}</g>` : "") +
 		(lights.screenFace ? `<g class="ps-yt-glow-screen">${lights.screenFace}</g>` : "");
 
 	// What moves over it all (plan 2, task 4; plan 3): the fire's flames in the door, the lamp's flame, and
@@ -1973,19 +2915,7 @@ export function roomMarkup(): string {
 		`<div class="ps-ym-flames">${flames}</div>` +
 		`</div>`;
 
-	if (lights.flame && lights.flameAt && depthOf(lights.flameAt) > NEAR) {
-		// SPR.flame spans x ±5 and y -26 to -9 at the sprite's unit (0.0115), a margin round it.
-		const [fx, fy, fz] = project(lights.flameAt);
-		const k = (FOCAL * 0.0115) / fz;
-		const flameBox = {x: fx - 6 * k, y: fy - 27 * k, w: 12 * k, h: 19 * k};
-		moving += `<div class="ps-ym-lamp" style="${place(
-			flameBox
-		)}"><div class="ps-ym-flame"><svg viewBox="${viewBox(flameBox)}">${
-			lights.flame
-		}</svg></div></div>`;
-	}
-
-	const potRim = project([-0.17, 0.84, -0.1]);
+	const potRim = project(onStove(-0.17, 0.84, 0.1));
 	moving +=
 		`<div class="ps-ym-steam" style="--x:${n(potRim[0])};--y:${n(potRim[1])};--w:0;--h:0">` +
 		[0, -1.2, -2.4].map((d) => `<i style="--sd:3.6s;--sdl:${d}s"></i>`).join("") +

@@ -48,10 +48,12 @@ export const ROOM_MOTION_CSS = `/* One design unit on screen: the svg's xMidYMid
 	transform: translateX(calc((100cqw + 100% + 0.5rem) * var(--cp) - 100% - 0.25rem));
 }
 
-#theme-scene .ps-ym-cloud > svg {
-	display: block;
-	inline-size: 100%;
-	block-size: 100%;
+/* Its blobs (room.ts WINDOW_CLOUD_BLOBS): rounded boxes in the plains' cloud colour, cheaper to move
+ * than an svg each (2026-11-30). */
+#theme-scene .ps-ym-cloud > i {
+	position: absolute;
+	border-radius: 50%;
+	background: var(--ps-cloud);
 }
 
 #theme-scene .ps-ym-stars {
@@ -67,9 +69,8 @@ export const ROOM_MOTION_CSS = `/* One design unit on screen: the svg's xMidYMid
 	background: #fff;
 }
 
-/* The fire's flames and the lamp's flame fill their boxes; the lamp burns at its level. */
-#theme-scene .ps-ym-fire > div,
-#theme-scene .ps-ym-lamp > div {
+/* The fire's flames fill their box. */
+#theme-scene .ps-ym-fire > div {
 	position: absolute;
 	inset: 0;
 }
@@ -135,15 +136,10 @@ export const ROOM_MOTION_CSS = `/* One design unit on screen: the svg's xMidYMid
 	mix-blend-mode: screen;
 }
 
-#theme-scene .ps-ym-fire svg,
-#theme-scene .ps-ym-lamp svg {
+#theme-scene .ps-ym-fire svg {
 	display: block;
 	inline-size: 100%;
 	block-size: 100%;
-}
-
-#theme-scene .ps-ym-lamp {
-	opacity: var(--ps-in-lamp);
 }
 
 /* The pot's steam: puffs from its rim, on the smoke's keyframes (ps.css ps-smoke-rise). */
@@ -159,17 +155,12 @@ export const ROOM_MOTION_CSS = `/* One design unit on screen: the svg's xMidYMid
 }
 
 /* ---- the groups: each moves with its class, in phase ---- */
-/* The hearth: the approved mockup's flicker — the stove's glow on its flick, the lamp's flame on its
+/* The hearth: the approved mockup's flicker — the stove's glow on its flick, the white-hot core on its
  * flick-b (1 written 0.999, as a pose's: never exactly 1 or 0) — and the fire's flow (§16), the same at
  * full and in calm: each pose fades in over a sixth of its layer's beat, holds a sixth and fades out over
  * a sixth while its neighbours fade, so one is always at full and the flames morph without a break. */
 #theme-scene.psng.psng-m-hearth .ps-ym-fireglow {
 	animation: psng-yt-flick 2.4s ease-in-out infinite;
-	animation-delay: calc(0s - var(--psng-t));
-}
-
-#theme-scene.psng.psng-m-hearth .ps-ym-flame {
-	animation: psng-yt-flick-b 1.7s ease-in-out infinite;
 	animation-delay: calc(0s - var(--psng-t));
 }
 
@@ -288,18 +279,42 @@ export const ROOM_MOTION_CSS = `/* One design unit on screen: the svg's xMidYMid
 #theme-scene.psng:not(.psng-m-clouds) .ps-ym-cloud,
 #theme-scene.psng:not(.psng-m-stars) .ps-ym-stars,
 #theme-scene.psng:not(.psng-m-hearth) .ps-ym-fire,
-#theme-scene.psng:not(.psng-m-hearth) .ps-ym-lamp,
 #theme-scene.psng:not(.psng-m-steam) .ps-ym-steam {
 	display: none;
 }
 
-/* Calm keeps the hearth and lets the window clouds rest (spec §11: measured over the plains' calm, the
- * window clouds leave calm before the stove's fire does; ps-yurt.md §11.2): the still clouds show. */
-#theme-scene.psng.psng-calm .ps-ym-cloud {
+/* Calm keeps the hearth, and lets the first cloud of every window drift, day and night, the rest hidden
+ * (2026-12-01: "the clouds are only moving in one of the windows inside. not all"). Blobs, not an svg
+ * each. What a drift costs Chrome comes from the page's intersection observers (the chat's history
+ * observer): while one is live, a frame with a transform animation is a main-thread one that restyles
+ * every running animation (ps-yurt.md §11.5). */
+#theme-scene.psng.psng-calm .ps-ym-cloud ~ .ps-ym-cloud {
 	display: none;
 }
 
-#theme-scene.psng.psng-calm .ps-yt-still-clouds {
-	display: inline;
+/* Calm lets rain and snow fall in the windows too, a little, though the plains' wet weather is still in
+ * calm (2026-12-01: "let rain and snow fall in the windows in calm"): one of a window's three rain
+ * sheets and its first twelve flakes, the plains' own fall in phase, their still drawing gone. Their
+ * group's absence stills them with !important (styles.ts), so these restart them so, in the windows only
+ * and never while frozen. No lightning. */
+#theme-scene.psng.psng-calm:not(.psng-frozen) .ps-ym-pane .ps-rain,
+#theme-scene.psng.psng-calm:not(.psng-frozen) .ps-ym-pane .ps-snow {
+	display: block;
+}
+
+#theme-scene.psng.psng-calm:not(.psng-frozen) .ps-ym-pane .psng-rain-tile {
+	animation: psng-rain-fall var(--rd) linear infinite !important;
+	animation-delay: calc(0s - var(--psng-t)) !important;
+}
+
+#theme-scene.psng.psng-calm:not(.psng-frozen) .ps-ym-pane .ps-snow i {
+	animation: ps-flake var(--fd) linear infinite !important;
+	animation-delay: calc(var(--fdl) - var(--psng-t)) !important;
+}
+
+#theme-scene.psng.psng-calm .ps-ym-pane .psng-rain-sheet ~ .psng-rain-sheet,
+#theme-scene.psng.psng-calm .ps-ym-pane .ps-snow i:nth-child(n + 13),
+#theme-scene.psng.psng-calm:not(.psng-frozen) .ps-yt-still-weather {
+	display: none;
 }
 `;

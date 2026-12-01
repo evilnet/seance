@@ -8,11 +8,11 @@
  * done here in numbers, gives the room's grounds for the legibility model and
  * the query's glass tints. Pure and Vue-free: mocha loads it directly.
  */
-import {hexRgb, mixOklab, rgbHex} from "./colour";
+import {hexRgb, mix, mixOklab, rgbHex} from "./colour";
 import {FLAME_CORE, FLAME_LAYERS} from "./flames";
 import type {Moment} from "./engine";
 import type {SceneGround} from "./grounds";
-import {GLASS_NIGHT_AT, WEATHER, type Palette} from "./palette";
+import {GLASS_NIGHT_AT, levelsAt, WEATHER, type Palette} from "./palette";
 
 /**
  * Every colour the room is painted with, by name: the approved mockup's
@@ -177,8 +177,6 @@ export interface IndoorLevels {
 	cavity: number;
 	/** The lamp on the chests: on at night, in a storm and in an overcast golden hour. */
 	lamp: number;
-	/** The sun through the crown, and its pool on the floor. */
-	beam: number;
 	/** The sun's disc low in the back window. */
 	sun: number;
 	/** The computer's screen glowing at night. */
@@ -202,7 +200,6 @@ export function indoorLevels(m: Moment, p: Palette): IndoorLevels {
 			wx.storm,
 			wx.hide > 0 && p.glowOpacity > 0.5 ? 1 : 0
 		),
-		beam: clear && m.sun.up ? clamp01(m.sun.alt * 1.6) : 0,
 		sun: clear && m.sun.up && m.sun.alt >= 0 && m.sun.alt < 0.2 ? 1 - m.sun.alt / 0.2 : 0,
 		screen: p.dark,
 	};
@@ -241,10 +238,9 @@ export function roomCss(): string {
 	return (
 		colours +
 		"\n.ps-yt-stop { stop-color: var(--c); }" +
-		"\n.ps-yt-f-side, .ps-yt-f-left, .ps-yt-f-right { fill: color-mix(in oklab, var(--c), #000 16%); }" +
+		"\n.ps-yt-f-side, .ps-yt-f-left, .ps-yt-f-right, .ps-yt-f-back { fill: color-mix(in oklab, var(--c), #000 16%); }" +
 		"\n.ps-yt-f-top { fill: color-mix(in oklab, var(--c), #fff 14%); }" +
 		"\n.ps-yt-f-bottom { fill: color-mix(in oklab, var(--c), #000 28%); }" +
-		"\n.ps-yt-beam, .ps-yt-pool-sun { opacity: var(--ps-in-beam); }" +
 		"\n.ps-yt-golden { opacity: var(--ps-in-golden); }" +
 		"\n.ps-yt-glow-fire { opacity: var(--ps-in-fire); }" +
 		"\n.ps-yt-burn { opacity: var(--ps-in-burn); }" +
@@ -371,13 +367,27 @@ export function indoorGrounds(m: Moment, p: Palette): SceneGround[] {
 		["skyTop", p.skyTop],
 		["skyMid", p.skyMid],
 		["skyHorizon", p.skyHorizon],
-		["mount2", p.mount2],
-		["mount", p.mount],
+		// The outside's own mountains and pines through the windows (2026-11-27).
+		["mountFar", p.mountFar],
+		["mountFarShade", p.mountFarShade],
+		["mountMid", p.mountMid],
+		["mountMidShade", p.mountMidShade],
+		["mountNear", p.mountNear],
+		["mountNearShade", p.mountNearShade],
+		["pine", p.pine],
+		["pineShade", p.pineShade],
 		["far", p.far],
 		["hill2", p.hill2],
 		["cloud", p.cloud],
 	] as const) {
 		add(`room pane ${name}`, hex, "middle");
+	}
+
+	// The peaks' snow through the back window, while the date gives them some (as outside).
+	const caps = levelsAt(m, p).peakSnow;
+
+	if (caps > 0) {
+		add("room pane peak snow", mix(p.mountNear, p.peakSnow, caps), "middle");
 	}
 
 	add("room crown sky", mixOklab(p.skyTop, p.skyMid, 0.65), "top");
