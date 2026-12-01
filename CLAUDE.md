@@ -70,7 +70,7 @@ The dev soju (for `soju.im/bouncer-networks`) is `tools/soju-dev/` (`docker buil
 - **localStorage keys are still `thelounge.*`.** Do not rename without a migration.
 - **Every UI string goes through `t()`/`tCount()`.** `client/locales/messages.pot` is the only English copy; a key is a whole phrase with `{var}` placeholders, never translated fragments concatenated; user content and server text never pass through `t()`. New keys via `tools/i18n/add.ts`; `pnpm i18n:check` (inside `pnpm test:mocha` too) fails a call site the pot disagrees with. `docs/resources/i18n.md`.
 - **New CSS uses logical properties** (`margin-inline-start`, `inset-inline-start`, `text-align: start`): right to left ships (`ar`); check it with the development build's `qqx` pseudo-locale (`NODE_ENV=development pnpm build`).
-- **A worktree goes when its work is pushed**: `git worktree remove <path>` (a mix: `tools/mix.mjs abort <name>`). One with a build is several GB (`shells/tauri/src-tauri/target/`); `make clean` drops a kept one's build output, and `tools/worktrees.mjs` lists what is left and what is safe to remove.
+- **A worktree goes when its work is pushed**: `tools/worktrees.mjs remove <path>`, which keeps it if anything there is not on GitHub or would be lost, ignored files such as `local.mk` included (plain `git worktree remove` deletes those silently); a mix goes with `tools/mix.mjs abort <name>`. One with a build is several GB (`shells/tauri/src-tauri/target/`): `make clean` drops a kept one's build output, and `tools/worktrees.mjs list` shows what is left and why.
 - **Prettier is enforced**; if `pnpm lint` fails, run `pnpm format:prettier` first.
 
 ## Tests

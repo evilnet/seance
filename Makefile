@@ -154,10 +154,20 @@ android-install: android-build ## debug APK onto ANDROID_DEVICE (adb install -r)
 	adb -s $(ANDROID_DEVICE) install -r $(ANDROID)/app/build/outputs/apk/universal/debug/app-universal-debug.apk
 
 # Rust's target/ alone reaches several GB per checkout. public/ stays: the
-# mocha build test reads it. Other worktrees' output: tools/worktrees.mjs builds.
+# mocha build test reads it. Each directory goes only if it is a real directory
+# here (no symlink on the way), gitignored and holding no tracked file. Other
+# worktrees' output: tools/worktrees.mjs builds.
+CLEAN_DIRS := $(TAURI)/src-tauri/target $(TAURI)/src-tauri/gen/apple/build \
+	$(ANDROID)/app/build $(ANDROID)/.gradle
+
 clean: ## delete this checkout's app build output (Rust, Xcode, Gradle)
-	rm -rf $(TAURI)/src-tauri/target $(TAURI)/src-tauri/gen/apple/build \
-		$(ANDROID)/app/build $(ANDROID)/.gradle
+	@top="$$(pwd -P)"; for d in $(CLEAN_DIRS); do \
+		[ -d "$$d" ] || continue; \
+		if [ -L "$$d" ] || [ "$$(cd "$$d" && pwd -P)" != "$$top/$$d" ]; then echo "clean: $$d is reached through a symlink; leaving it" >&2; continue; fi; \
+		git check-ignore -q "$$d" || { echo "clean: $$d is not gitignored; leaving it" >&2; continue; }; \
+		if [ -n "$$(git ls-files -- "$$d" | head -1)" ]; then echo "clean: $$d holds tracked files; leaving it" >&2; continue; fi; \
+		echo "rm -rf $$d"; rm -rf "$$d"; \
+	done
 
 # Replaces any running nefarious-dev container, whichever checkout started it.
 ircd: ## the dev ircd in Docker

@@ -1,50 +1,72 @@
 #!/usr/bin/env node
 // Lists this repository's worktrees with what each holds, and removes what is
-// safe to remove. Dry run unless --yes; never touches the main checkout or the
-// one it runs in, never a locked worktree (a mix: tools/mix.mjs abort <name>),
-// never pushes or edits a remote.
+// safe to remove. Dry run unless --yes. Never touches the main checkout, the
+// one it runs in, or a locked worktree (a mix: tools/mix.mjs abort <name>),
+// and never pushes or edits a remote. When in doubt it keeps, and says why.
 //
 //   tools/worktrees.mjs [list]
-//       Every worktree: size, build output, uncommitted changes, commits
-//       found nowhere else, and whether `remove` would take it.
+//       Every worktree: size, build output, and what keeps it, if anything.
 //   tools/worktrees.mjs builds [--days <n>] [--yes]
 //       Deletes the gitignored build output (BUILD_DIRS below) of every other
-//       worktree, where nothing in it changed for n days (default 3). It all
-//       comes back with the next build.
+//       unlocked linked worktree, where nothing in it changed for n days
+//       (default 3). It all comes back with the next build.
 //   tools/worktrees.mjs remove [--yes] <path>...
-//       Removes each worktree that has no uncommitted change, no untracked
-//       file, and no commit that is not on a remote or on GitHub (a detached
-//       mix's merges of pull requests count as on GitHub when every parent
-//       is). A branch it had checked out stays.
 //   tools/worktrees.mjs remove --all [--yes]
-//       The same, for every worktree that qualifies.
+//       Removes each worktree (or every one) that holds nothing to lose:
+//       - no uncommitted change and no untracked file;
+//       - no ignored file other than DISPOSABLE and BUILD_DIRS below (so
+//         local.mk, .claude/settings.local.json, notes under tmp/ keep it);
+//       - no other worktree or repository inside it;
+//       - every commit its HEAD and HEAD's reflog reach is on GitHub
+//         (evilnet/seance or a fork of it), checked with gh. A local
+//         remote-tracking ref is not enough: it can outlive the branch.
 //
-// A worktree you made for one piece of work goes when that work is pushed:
-// `git worktree remove <path>`, or this. A build's output in a worktree you
-// keep goes with `make clean`.
+// `git worktree remove` on its own deletes ignored files without asking;
+// prefer `remove` here. A kept worktree's build output goes with `make clean`.
 
-import {execFileSync, spawnSync} from "node:child_process";
+import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 const REPO = "evilnet/seance";
-// Relative to a worktree; each must be gitignored there, or it is left alone.
+// Relative to a worktree; each must be a real directory (no symlink on the
+// way), gitignored and holding no tracked file there, or it is left alone.
 const BUILD_DIRS = [
 	"shells/tauri/src-tauri/target",
 	"shells/tauri/src-tauri/gen/apple/build",
 	"shells/tauri/src-tauri/gen/android/app/build",
 	"shells/tauri/src-tauri/gen/android/.gradle",
 ];
+// Ignored paths that a removal may take: installs and build output.
+const DISPOSABLE = [
+	"node_modules/",
+	"shells/tauri/node_modules/",
+	"public/",
+	"test/public/",
+	"dist/",
+	"coverage/",
+	"test-results/",
+	"playwright-report/",
+	".DS_Store",
+	...BUILD_DIRS.map((d) => `${d}/`),
+];
+const GH_TIMEOUT_MS = 20000;
+const MAX_TIPS = 50;
 
 function die(message) {
 	process.stderr.write(`worktrees: ${message}\n`);
 	process.exit(1);
 }
 
-// git that may fail: {ok, out}
+// git that may fail. Only the final newline is stripped: paths may end in
+// spaces.
 function git(args, cwd) {
 	const r = spawnSync("git", args, {cwd, encoding: "utf8", maxBuffer: 64 << 20});
-	return {ok: r.status === 0, out: `${r.stdout ?? ""}`.trim(), err: `${r.stderr ?? ""}`.trim()};
+	return {
+		ok: r.status === 0,
+		out: `${r.stdout ?? ""}`.replace(/\n$/, ""),
+		err: `${r.stderr ?? ""}`.trim(),
+	};
 }
 
 function mustGit(args, cwd) {
@@ -55,48 +77,77 @@ function mustGit(args, cwd) {
 	return r.out;
 }
 
-const here = mustGit(["rev-parse", "--show-toplevel"]);
+function real(p) {
+	try {
+		return fs.realpathSync(p);
+	} catch {
+		return path.resolve(p);
+	}
+}
 
+const here = real(mustGit(["rev-parse", "--show-toplevel"]));
+
+// NUL-delimited, so no path can be misread.
 function worktrees() {
 	const list = [];
-	let cur = null;
-	for (const line of mustGit(["worktree", "list", "--porcelain"]).split("\n")) {
-		if (line.startsWith("worktree ")) {
-			cur = {path: line.slice(9), locked: false, prunable: false};
-			list.push(cur);
-		} else if (line.startsWith("HEAD ")) {
-			cur.head = line.slice(5);
-		} else if (line.startsWith("branch ")) {
-			cur.branch = line.slice(7).replace(/^refs\/heads\//, "");
-		} else if (line.startsWith("locked")) {
-			cur.locked = true;
-		} else if (line.startsWith("prunable")) {
-			cur.prunable = true;
+	for (const record of mustGit(["worktree", "list", "--porcelain", "-z"]).split("\0\0")) {
+		const w = {locked: false, prunable: false};
+		for (const field of record.split("\0")) {
+			if (field.startsWith("worktree ")) {
+				w.path = field.slice(9);
+			} else if (field.startsWith("HEAD ")) {
+				w.head = field.slice(5);
+			} else if (field.startsWith("branch ")) {
+				w.branch = field.slice(7).replace(/^refs\/heads\//, "");
+			} else if (field === "locked" || field.startsWith("locked ")) {
+				w.locked = true;
+			} else if (field === "prunable" || field.startsWith("prunable ")) {
+				w.prunable = true;
+			}
+		}
+		if (w.path) {
+			list.push(w);
 		}
 	}
 	list.forEach((w, i) => {
 		w.main = i === 0;
-		w.current = path.resolve(w.path) === path.resolve(here);
+		w.current = real(w.path) === here;
 	});
 	return list;
 }
 
 function kib(p) {
 	const r = spawnSync("du", ["-sk", p], {encoding: "utf8"});
-	return Number(`${r.stdout ?? ""}`.split("\t")[0]) || 0;
+	const n = Number(`${r.stdout ?? ""}`.split("\t")[0]);
+	return Number.isFinite(n) && r.stdout ? n : null;
 }
 
 function size(k) {
+	if (k === null) {
+		return "?";
+	}
 	return k >= 1024 * 1024 ? `${(k / 1024 / 1024).toFixed(1)}G` : `${Math.round(k / 1024)}M`;
 }
 
 function buildDirs(w) {
-	return BUILD_DIRS.map((rel) => path.join(w.path, rel)).filter(
-		(p) => fs.existsSync(p) && git(["check-ignore", "-q", p], w.path).ok
-	);
+	const root = real(w.path);
+	return BUILD_DIRS.filter((rel) => {
+		const p = path.join(w.path, rel);
+		try {
+			if (!fs.lstatSync(p).isDirectory() || real(p) !== path.join(root, rel)) {
+				return false;
+			}
+		} catch {
+			return false;
+		}
+		return (
+			git(["check-ignore", "-q", rel], w.path).ok && !git(["ls-files", "--", rel], w.path).out
+		);
+	}).map((rel) => path.join(w.path, rel));
 }
 
-// Newest mtime under dir, stopping early once one is newer than `since`.
+// True if anything under dir changed since `since`, or if any of it could not
+// be read (an incomplete scan proves nothing).
 function touchedSince(dir, since) {
 	const stack = [dir];
 	while (stack.length) {
@@ -108,82 +159,88 @@ function touchedSince(dir, since) {
 			}
 			entries = fs.readdirSync(d, {withFileTypes: true});
 		} catch {
-			continue;
+			return true;
 		}
 		for (const e of entries) {
 			const p = path.join(d, e.name);
 			if (e.isDirectory()) {
 				stack.push(p);
-			} else {
-				try {
-					if (fs.lstatSync(p).mtimeMs > since) {
-						return true;
-					}
-				} catch {
-					// gone meanwhile
+				continue;
+			}
+			try {
+				if (fs.lstatSync(p).mtimeMs > since) {
+					return true;
 				}
+			} catch {
+				return true;
 			}
 		}
 	}
 	return false;
 }
 
+let ghWorks = null;
 const onGitHubCache = new Map();
 function onGitHub(sha) {
+	if (ghWorks === null) {
+		ghWorks =
+			spawnSync("gh", ["auth", "status"], {encoding: "utf8", timeout: GH_TIMEOUT_MS})
+				.status === 0;
+	}
+	if (!ghWorks) {
+		return false;
+	}
 	if (!onGitHubCache.has(sha)) {
 		const r = spawnSync("gh", ["api", `repos/${REPO}/commits/${sha}`, "--jq", ".sha"], {
 			encoding: "utf8",
+			timeout: GH_TIMEOUT_MS,
 		});
 		onGitHubCache.set(sha, r.status === 0 && r.stdout.trim() === sha);
 	}
 	return onGitHubCache.get(sha);
 }
 
-// Commits reachable from the worktree's HEAD that no remote-tracking ref has.
-// A merge whose parents are all safe is safe too (a mix's merges rebuild from
-// their parents); any other commit must be on GitHub.
-function unsafeCommits(w) {
-	const out = git(
-		["rev-list", "--parents", "--topo-order", "--reverse", "HEAD", "--not", "--remotes"],
-		w.path
-	);
-	if (!out.ok) {
-		return {error: out.err || "git rev-list failed"};
+// Every commit HEAD and its reflog reach must be on GitHub. A commit there
+// brings its ancestors, so only the independent tips are looked up.
+function lostCommits(w) {
+	const reflog = git(["log", "-g", "--format=%H", "HEAD"], w.path);
+	const tips = new Set([w.head, ...(reflog.ok ? reflog.out.split("\n") : [])].filter(Boolean));
+	const independent = git(["merge-base", "--independent", ...tips], w.path);
+	if (!independent.ok) {
+		return `cannot read its commits: ${independent.err.split("\n")[0]}`;
 	}
-	const lines = out.out.split("\n").filter(Boolean);
-	if (lines.length > 200) {
-		return {error: `${lines.length} commits on no remote; check by hand`};
+	const list = independent.out.split("\n").filter(Boolean);
+	if (list.length > MAX_TIPS) {
+		return `${list.length} separate lines of history in HEAD's reflog; check by hand`;
 	}
-	const local = new Set(lines.map((l) => l.split(" ")[0]));
-	const safe = new Set();
-	const unsafe = [];
-	for (const line of lines) {
-		const [sha, ...parents] = line.split(" ");
-		const parentsSafe = parents.every((p) => !local.has(p) || safe.has(p));
-		if ((parents.length > 1 && parentsSafe) || onGitHub(sha)) {
-			safe.add(sha);
-		} else {
-			unsafe.push(sha);
-		}
+	const missing = list.filter((sha) => !onGitHub(sha));
+	if (!missing.length) {
+		return "";
 	}
-	return {unsafe};
+	if (!ghWorks) {
+		return "gh is unavailable, so its commits cannot be checked against GitHub";
+	}
+	return `${missing.length} commit line(s) not on GitHub: ${missing
+		.slice(0, 3)
+		.map((s) => s.slice(0, 9))
+		.join(" ")}`;
 }
 
-function inspect(w) {
-	const info = {...w, kib: 0, buildKib: 0, dirty: [], reasons: []};
+function isDisposable(rel) {
+	return DISPOSABLE.some((d) =>
+		d.endsWith("/") ? rel === d || rel.startsWith(d) : rel === d || rel.endsWith(`/${d}`)
+	);
+}
+
+function inspect(w, all) {
+	const info = {...w, kib: null, buildKib: 0, reasons: []};
 	if (w.prunable || !fs.existsSync(w.path)) {
-		info.reasons.push("missing (git worktree prune)");
+		info.reasons.push("its folder is missing (see git worktree prune)");
 		return info;
 	}
 	info.kib = kib(w.path);
 	info.builds = buildDirs(w);
-	info.buildKib = info.builds.reduce((n, p) => n + kib(p), 0);
-	const status = git(["status", "--porcelain"], w.path);
-	if (!status.ok) {
-		info.reasons.push(`git status fails: ${status.err.split("\n")[0]}`);
-		return info;
-	}
-	info.dirty = status.out.split("\n").filter(Boolean);
+	info.buildKib = info.builds.reduce((n, p) => n + (kib(p) ?? 0), 0);
 	if (w.main) {
 		info.reasons.push("main checkout");
 	}
@@ -193,21 +250,36 @@ function inspect(w) {
 	if (w.locked) {
 		info.reasons.push("locked (a mix: tools/mix.mjs abort)");
 	}
-	if (info.dirty.length) {
-		info.reasons.push(`${info.dirty.length} uncommitted or untracked`);
+	if (info.reasons.length) {
+		return info;
 	}
-	if (!w.branch) {
-		const c = unsafeCommits(w);
-		if (c.error) {
-			info.reasons.push(c.error);
-		} else if (c.unsafe.length) {
-			info.reasons.push(
-				`${c.unsafe.length} commit(s) found nowhere else: ${c.unsafe
-					.slice(0, 3)
-					.map((s) => s.slice(0, 9))
-					.join(" ")}`
-			);
-		}
+	const root = real(w.path);
+	const nested = all.filter((o) => o !== w && real(o.path).startsWith(`${root}${path.sep}`));
+	if (nested.length) {
+		info.reasons.push(`holds other worktrees: ${nested.map((o) => o.path).join(", ")}`);
+	}
+	const status = git(
+		["status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"],
+		w.path
+	);
+	if (!status.ok) {
+		info.reasons.push(`git status fails: ${status.err.split("\n")[0]}`);
+		return info;
+	}
+	const dirty = status.out.split("\n").filter(Boolean);
+	if (dirty.length) {
+		info.reasons.push(`${dirty.length} uncommitted or untracked`);
+	}
+	const ignored = git(["ls-files", "-o", "-i", "--exclude-standard", "--directory"], w.path);
+	const kept = ignored.ok ? ignored.out.split("\n").filter((p) => p && !isDisposable(p)) : null;
+	if (kept === null) {
+		info.reasons.push("cannot list its ignored files");
+	} else if (kept.length) {
+		info.reasons.push(`ignored files a removal would delete: ${kept.slice(0, 4).join(" ")}`);
+	}
+	const lost = lostCommits(w);
+	if (lost) {
+		info.reasons.push(lost);
 	}
 	return info;
 }
@@ -228,15 +300,16 @@ function flags(args) {
 		} else if (a.startsWith("--")) {
 			die(`unknown option ${a}`);
 		} else {
-			opts.paths.push(path.resolve(a));
+			opts.paths.push(real(a));
 		}
 	}
 	return opts;
 }
 
 function cmdList() {
-	for (const w of worktrees()) {
-		const i = inspect(w);
+	const all = worktrees();
+	for (const w of all) {
+		const i = inspect(w, all);
 		const where = i.branch ? `branch ${i.branch}` : `detached ${(i.head ?? "").slice(0, 9)}`;
 		const verdict = i.reasons.length ? `keep: ${i.reasons.join("; ")}` : "removable";
 		process.stdout.write(
@@ -252,7 +325,7 @@ function cmdBuilds(args) {
 	const since = Date.now() - opts.days * 24 * 3600 * 1000;
 	let total = 0;
 	for (const w of worktrees()) {
-		if (w.current || w.prunable || !fs.existsSync(w.path)) {
+		if (w.main || w.current || w.locked || w.prunable || !fs.existsSync(w.path)) {
 			continue;
 		}
 		for (const dir of buildDirs(w)) {
@@ -260,7 +333,7 @@ function cmdBuilds(args) {
 				process.stdout.write(`skip   ${dir} (changed in the last ${opts.days} days)\n`);
 				continue;
 			}
-			const k = kib(dir);
+			const k = kib(dir) ?? 0;
 			total += k;
 			if (opts.yes) {
 				fs.rmSync(dir, {recursive: true, force: true});
@@ -285,38 +358,47 @@ function cmdRemove(args) {
 		? all
 		: opts.paths.map(
 				(p) =>
-					all.find((w) => path.resolve(w.path) === p) ??
+					all.find((w) => real(w.path) === p) ??
 					die(`${p} is not a worktree of this repository`)
 		  );
 	let total = 0;
+	let failed = 0;
 	for (const w of chosen) {
-		const i = inspect(w);
+		const i = inspect(w, all);
 		if (i.reasons.length) {
 			if (!opts.all || !(w.main || w.current)) {
 				process.stdout.write(`keep   ${i.path}: ${i.reasons.join("; ")}\n`);
 			}
 			continue;
 		}
-		total += i.kib;
 		if (opts.yes) {
-			// The checks above make --force unnecessary; without it git refuses
-			// anything that changed since.
-			mustGit(["worktree", "remove", i.path]);
+			// Something may have committed or written there during the checks.
+			const head = git(["rev-parse", "HEAD"], w.path).out;
+			const status = git(["status", "--porcelain", "--untracked-files=all"], w.path);
+			if (head !== w.head || !status.ok || status.out) {
+				process.stdout.write(`keep   ${i.path}: it changed while being checked\n`);
+				continue;
+			}
+			const r = git(["worktree", "remove", w.path]);
+			if (!r.ok) {
+				failed++;
+				process.stdout.write(`failed ${i.path}: ${r.err.split("\n")[0]}\n`);
+				continue;
+			}
 		}
+		total += i.kib ?? 0;
 		process.stdout.write(
 			`${opts.yes ? "removed" : "would remove"} ${size(i.kib).padStart(6)} ${i.path} (HEAD ${
 				i.head
 			})\n`
 		);
 	}
-	if (opts.yes) {
-		git(["worktree", "prune"]);
-	}
 	process.stdout.write(
 		`${opts.yes ? "freed" : "would free"} about ${size(total)}${
 			opts.yes ? "" : " (--yes to remove)"
 		}\n`
 	);
+	process.exitCode = failed ? 1 : 0;
 }
 
 const commands = {list: cmdList, builds: cmdBuilds, remove: cmdRemove};
