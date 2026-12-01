@@ -33,7 +33,7 @@ IOS_TRACKED := $(TAURI)/src-tauri/gen/apple/seance-tauri.xcodeproj/project.pbxpr
 .PHONY: help deps tauri-deps web-build web-test web-lint web-typecheck web-mocha \
 	web-smoke web-run mac-build mac-test linux-build linux-test android-build android-test android-release \
 	ios-sim-build ios-device-build ios-install ios-run mac-install android-install \
-	ircd e2e
+	ircd e2e clean
 
 help: ## this list
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## /{printf "  %-17s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -152,6 +152,12 @@ mac-install: mac-build ## build, then replace /Applications/Seance.app and open 
 android-install: android-build ## debug APK onto ANDROID_DEVICE (adb install -r)
 	@test -n "$(ANDROID_DEVICE)" || { echo "android-install: set ANDROID_DEVICE in local.mk (adb devices)" >&2; exit 1; }
 	adb -s $(ANDROID_DEVICE) install -r $(ANDROID)/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+
+# Rust's target/ alone reaches several GB per checkout. public/ stays: the
+# mocha build test reads it. Other worktrees' output: tools/worktrees.mjs builds.
+clean: ## delete this checkout's app build output (Rust, Xcode, Gradle)
+	rm -rf $(TAURI)/src-tauri/target $(TAURI)/src-tauri/gen/apple/build \
+		$(ANDROID)/app/build $(ANDROID)/.gradle
 
 # Replaces any running nefarious-dev container, whichever checkout started it.
 ircd: ## the dev ircd in Docker
