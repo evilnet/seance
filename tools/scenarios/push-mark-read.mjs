@@ -2,7 +2,9 @@
 // asks an open page to set the account's read marker (bus-contract §2.2,
 // `{type: "markread", network, target, time, deadline}` with a MessageChannel
 // port), the page answers through the `markread` bus emit and the IRC layer
-// sends `MARKREAD <target> timestamp=<time>` at once. The worker itself is
+// sends `MARKREAD <target> timestamp=<time>` at once; the page's {ok} waits
+// for the server's answer for that target (`markread:sent`), so a socket
+// that died unseen answers not ok and the worker goes on. The worker itself is
 // not involved here — the message is dispatched on `navigator.serviceWorker`
 // exactly as a worker's postMessage arrives — so this checks webpush.ts →
 // bus.ts → handlers/markread.ts against the real ircd, which mocha cannot

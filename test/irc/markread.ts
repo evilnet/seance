@@ -645,6 +645,133 @@ describe("Read markers (handlers/markread.ts)", function () {
 			});
 			expect(h.sent()).to.deep.equal([]);
 		});
+
+		// The worker's relay carries an id: the page tells the worker the
+		// marker reached the server only once the server echoes it. A page
+		// in the background (Android) can hold a socket that died unseen,
+		// and a marker written to it was reported sent and lost.
+		describe("with an id (the worker's relay): answered only by the server's echo", function () {
+			const TIME = "2026-08-25T12:02:00.000Z";
+			const answers = () =>
+				payloads<{network: string; id: number; ok: boolean}>("markread:sent");
+
+			function relay(h: Harness, target = "bob", id = 7, timeoutMs = 2000): void {
+				socket.emit("markread", {
+					network: h.client.uuid,
+					target,
+					time: TIME,
+					id,
+					timeoutMs,
+				});
+			}
+
+			it("answers ok once the server echoes the marker", function () {
+				const h = setup();
+				joined(h);
+				relay(h);
+				expect(h.sent()).to.deep.equal([`MARKREAD bob timestamp=${TIME}`]);
+				expect(answers(), "nothing before the echo").to.deep.equal([]);
+
+				h.transport.line(`:irc.test MARKREAD bob timestamp=${TIME}`);
+				expect(answers()).to.deep.equal([{network: h.client.uuid, id: 7, ok: true}]);
+			});
+
+			it("answers not ok when no echo comes in time (a socket that died unseen), and only once", function () {
+				const h = setup();
+				joined(h);
+				relay(h);
+				clock.tick(1999);
+				expect(answers()).to.deep.equal([]);
+				clock.tick(1);
+				expect(answers()).to.deep.equal([{network: h.client.uuid, id: 7, ok: false}]);
+
+				h.transport.line(`:irc.test MARKREAD bob timestamp=${TIME}`);
+				expect(answers(), "a late echo answers nothing more").to.have.lengthOf(1);
+			});
+
+			it("counts an echo for the same target under the casemapping, never another target's", function () {
+				const h = setup();
+				joined(h);
+				relay(h, "Bob[away]");
+				h.transport.line(`:irc.test MARKREAD carol timestamp=${TIME}`);
+				expect(answers()).to.deep.equal([]);
+
+				h.transport.line(`:irc.test MARKREAD bob{away} timestamp=${TIME}`);
+				expect(answers()).to.deep.equal([{network: h.client.uuid, id: 7, ok: true}]);
+			});
+
+			it("counts an echo older than the time asked for: the server clamps a marker in its future to its own clock", function () {
+				// m_markread.c answers every set with the stored marker; a
+				// timestamp past the server's clock (a phone's clock running
+				// ahead, a click time standing in for a push without one) is
+				// stored and echoed as the server's now, at whole seconds.
+				const h = setup();
+				joined(h);
+				relay(h);
+				h.transport.line(":irc.test MARKREAD bob timestamp=2026-08-25T12:01:59.000Z");
+				expect(answers()).to.deep.equal([{network: h.client.uuid, id: 7, ok: true}]);
+			});
+
+			it("sends even when this device's own marker is already there (it may never have reached the server)", function () {
+				const h = setup();
+				joined(h);
+				live(h, 2);
+				socket.emit("markread", {network: h.client.uuid, target: "#seance", time: TIME});
+				h.sent();
+
+				relay(h, "#seance");
+				expect(h.sent()).to.deep.equal([`MARKREAD #seance timestamp=${TIME}`]);
+				marker(h, `timestamp=${TIME}`);
+				expect(answers()).to.deep.equal([{network: h.client.uuid, id: 7, ok: true}]);
+			});
+
+			it("answers not ok when the connection closes first", function () {
+				const h = setup();
+				joined(h);
+				relay(h);
+				h.transport.drop();
+				expect(answers()).to.deep.equal([{network: h.client.uuid, id: 7, ok: false}]);
+			});
+
+			it("answers not ok at once, sending nothing, while the network is not connected", function () {
+				const h = setup();
+				joined(h);
+				h.transport.drop();
+				dispatch.resetHistory();
+				relay(h);
+				expect(h.sent()).to.deep.equal([]);
+				expect(answers()).to.deep.equal([{network: h.client.uuid, id: 7, ok: false}]);
+			});
+
+			it("answers not ok for a network this page does not have", function () {
+				setup();
+				socket.emit("markread", {
+					network: "elsewhere",
+					target: "bob",
+					time: TIME,
+					id: 9,
+					timeoutMs: 2000,
+				});
+				expect(answers()).to.deep.equal([{network: "elsewhere", id: 9, ok: false}]);
+			});
+
+			it("answers ok at once without the cap: nothing better can be done for it anywhere", function () {
+				const h = setup({readMarker: false});
+				joined(h);
+				relay(h);
+				expect(h.sent()).to.deep.equal([]);
+				expect(answers()).to.deep.equal([{network: h.client.uuid, id: 7, ok: true}]);
+			});
+
+			it("without an id (the outbox) answers nothing, as before", function () {
+				const h = setup();
+				joined(h);
+				socket.emit("markread", {network: h.client.uuid, target: "bob", time: TIME});
+				h.transport.line(`:irc.test MARKREAD bob timestamp=${TIME}`);
+				clock.tick(5000);
+				expect(answers()).to.deep.equal([]);
+			});
+		});
 	});
 });
 

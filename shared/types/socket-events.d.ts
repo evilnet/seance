@@ -118,6 +118,8 @@ interface ServerToClientEvents {
 	open: (id: number) => void;
 
 	markread: EventHandler<{chan: number; firstUnread: number; unread: number; highlight: number}>;
+	/** The answer to a `markread` emit that carried an `id` (the service worker's relay): `ok` once the server answered with the target's marker (any time: it clamps one past its clock to its own now) (or the network lacks `draft/read-marker`, where nothing better can be done anywhere), not ok when the network is not connected, the connection closed first, or no echo came within `timeoutMs`. Exactly one per id. */
+	"markread:sent": EventHandler<{network: string; id: number; ok: boolean}>;
 
 	part: EventHandler<{chan: number}>;
 
@@ -401,8 +403,14 @@ interface ClientToServerEvents {
 	 * nothing; the bus handler drops it when that network is not connected,
 	 * so callers check `network.status.connected` first. */
 	send: EventHandler<{network: string; target: string; text: string; replyTo?: string}>;
-	/** A notification's Mark read relayed by the service worker (and the outbox it drains): the account's read marker for `target` on `network` at `time` (ISO 8601, the notification's newest message). Sent as `MARKREAD` when the network is connected and negotiated `draft/read-marker`; otherwise dropped, so callers check `network.status.connected` first. */
-	markread: EventHandler<{network: string; target: string; time: string}>;
+	/** A notification's Mark read relayed by the service worker (and the outbox it drains): the account's read marker for `target` on `network` at `time` (ISO 8601, the notification's newest message). Sent as `MARKREAD` when the network is connected and negotiated `draft/read-marker`; otherwise dropped, so callers check `network.status.connected` first. With an `id` (the relay) it is sent even when this device's own marker is already there, and answered once by `markread:sent`: ok only once the server answers with the target's marker, within `timeoutMs`. */
+	markread: EventHandler<{
+		network: string;
+		target: string;
+		time: string;
+		id?: number;
+		timeoutMs?: number;
+	}>;
 	"msg:react": EventHandler<{target: number; msgid: string; text: string; remove?: boolean}>;
 	"msg:redact": EventHandler<{target: number; msgid: string; reason?: string}>;
 	/** The user's own input activity; the IRC layer throttles and sends `+typing` TAGMSGs. */

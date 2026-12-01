@@ -3178,13 +3178,21 @@ async function handleMarkRead(data) {
 			time: typeof data.time === "string" ? data.time : new Date().toISOString(),
 		};
 
-		const sent =
-			(await viaPage(mark)) ||
-			(canLogin(net) && (await swMarkRead(net, mark.target, mark.time)));
+		// Which road took it, for Diagnostics: a page answers only once the
+		// server echoed the marker, so "page" means it reached the server.
+		const page = await viaPage(mark);
+		const login = !page && canLogin(net) && (await swMarkRead(net, mark.target, mark.time));
 
-		if (!sent) {
+		if (!page && !login) {
 			await enqueueOutbox(mark);
 		}
+
+		// Awaited: the click's event keeps the worker alive only until this
+		// settles, and Android ends the process with it.
+		await logPush(
+			"markread " +
+				(page ? "sent by a page" : login ? "sent by own login" : "queued (outbox)")
+		);
 	}
 }
 

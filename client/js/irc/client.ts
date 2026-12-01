@@ -99,6 +99,8 @@ import {
 	countPageUnread,
 	flushDeferredMarkRead,
 	markReadAt,
+	markReadConfirmed,
+	markReadsClosed,
 	markable,
 	readNow,
 	scheduleMarkRead,
@@ -2203,6 +2205,8 @@ export class IrcClient {
 		// A tier asked for on this connection is not re-sent on the next.
 		this.payloadPending = null;
 		presenceClosed(this);
+		// No echo comes for a marker the worker's relay is waiting on.
+		markReadsClosed(this);
 		// The wait before the transport's retry, for the UI to count down;
 		// an immediate retry has nothing worth counting. Whether it is the
 		// server's throttle comes with the `reconnecting` that follows.
@@ -3106,6 +3110,22 @@ export class IrcClient {
 	 */
 	markRead(target: string, time: string): void {
 		markReadAt(this, target, new Date(time));
+	}
+
+	/**
+	 * {@link markRead} for the service worker's relay, which must know the
+	 * marker reached the server: `done(true)` on the server's echo (or with
+	 * nothing better to do: no `draft/read-marker`), `done(false)` when not
+	 * connected, on close, or after `timeoutMs` without an echo
+	 * (`handlers/markread.ts` `markReadConfirmed`).
+	 */
+	markReadConfirmed(
+		target: string,
+		time: string,
+		timeoutMs: number,
+		done: (ok: boolean) => void
+	): void {
+		markReadConfirmed(this, target, new Date(time), timeoutMs, done);
 	}
 
 	/**

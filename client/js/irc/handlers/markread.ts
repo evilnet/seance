@@ -326,29 +326,43 @@ function sendMarkRead(client: IrcClient, chan: Channel): void {
  * here. `target` need not be loaded (a query with no window still has a
  * marker); a loaded channel's own marker moves with it so the debounced
  * path does not follow with an older one, and a pending send is dropped.
+ * `always`: send even when the channel's own marker is already that far
+ * ({@link markReadConfirmed}) — it moves here before the send, so it can be
+ * ahead of what the server has. True when the line went out.
  */
-export function markReadAt(client: IrcClient, target: string, time: Date): void {
+export function markReadAt(
+	client: IrcClient,
+	target: string,
+	time: Date,
+	opts: {always?: boolean} = {}
+): boolean {
 	if (Number.isNaN(time.getTime()) || !markReadEnabled(client) || !client.isWelcomed) {
-		return;
+		return false;
 	}
 
 	const chan = client.findChannel(target);
 
 	if (chan) {
 		if (!markable(chan)) {
-			return;
+			return false;
 		}
 
-		if (chan.readMarker && time.getTime() <= chan.readMarker.getTime()) {
-			return; // marked at least this far already
+		const already = Boolean(chan.readMarker && time.getTime() <= chan.readMarker.getTime());
+
+		if (already && !opts.always) {
+			return false; // marked at least this far already
 		}
 
-		cancelMarkRead(chan);
-		client.background.take(`markread:${chan.id}`);
-		chan.markReadDeferred = false;
-		// Moves the badge too: the server's echo of this same marker is
-		// not newer, so applyReadMarker would ignore it.
-		applyReadMarker(client, chan, time);
+		// Only a marker that moves forward touches this channel's own state:
+		// a pending send may carry a newer one, and an older one moves no badge.
+		if (!already) {
+			cancelMarkRead(chan);
+			client.background.take(`markread:${chan.id}`);
+			chan.markReadDeferred = false;
+			// Moves the badge too: the server's echo of this same marker is
+			// not newer, so applyReadMarker would ignore it.
+			applyReadMarker(client, chan, time);
+		}
 	}
 
 	client.send(
@@ -357,6 +371,114 @@ export function markReadAt(client: IrcClient, target: string, time: Date): void 
 			params: [chan ? chan.name : target, `timestamp=${time.toISOString()}`],
 		})
 	);
+	return true;
+}
+
+/** How long a confirmed marker waits for the server's echo by default. */
+export const MARKREAD_CONFIRM_MS = 2000;
+
+/** A marker the page wants confirmed ({@link markReadConfirmed}). */
+interface PendingMarkRead {
+	/** The target, casefolded. */
+	key: string;
+	done: (ok: boolean) => void;
+	timer: ReturnType<typeof setTimeout> | null;
+}
+
+const pendingConfirms = new WeakMap<IrcClient, PendingMarkRead[]>();
+
+function settleConfirm(client: IrcClient, entry: PendingMarkRead, ok: boolean): void {
+	const list = pendingConfirms.get(client);
+	const i = list ? list.indexOf(entry) : -1;
+
+	if (!list || i < 0) {
+		return; // settled already
+	}
+
+	list.splice(i, 1);
+
+	if (entry.timer !== null) {
+		clearTimeout(entry.timer);
+	}
+
+	entry.done(ok);
+}
+
+/**
+ * A notification's Mark read relayed by the service worker, which needs to
+ * know the marker reached the server: a page in the background (Android
+ * above all) can hold a socket that died without the browser noticing, and
+ * a marker written to it was reported sent and lost — the worker then
+ * neither tried its own connection nor queued it. So it is sent (even when
+ * this channel's own marker is already that far, {@link markReadAt}
+ * `always`), and `done(true)` only once the server answers with a marker
+ * for the target; `done(false)` when the network is not up, the
+ * connection closes first, or no echo comes within `timeoutMs`. Without
+ * `draft/read-marker`, or for a target that keeps no marker, `done(true)`
+ * at once: nothing better can be done anywhere. Called exactly once.
+ *
+ * Any answer for the target counts, whatever its time: m_markread.c answers
+ * every set with the stored marker, and clamps one past its clock to its
+ * own now at whole seconds — a phone whose clock runs ahead, or a click
+ * time standing in for a push without one, is echoed OLDER than it asked
+ * (measured on the rig). What is in question is the socket, and a line for
+ * the target arriving after ours on the same in-order connection proves it
+ * carried ours; a dead one carries nothing either way.
+ */
+export function markReadConfirmed(
+	client: IrcClient,
+	target: string,
+	time: Date,
+	timeoutMs: number,
+	done: (ok: boolean) => void
+): void {
+	if (Number.isNaN(time.getTime()) || !client.isWelcomed || client.transport.state !== "open") {
+		done(false);
+		return;
+	}
+
+	if (!markReadEnabled(client)) {
+		done(true);
+		return;
+	}
+
+	const entry: PendingMarkRead = {key: client.casefold(target), done, timer: null};
+	const list = pendingConfirms.get(client) ?? [];
+	pendingConfirms.set(client, list);
+	list.push(entry);
+
+	if (!markReadAt(client, target, time, {always: true})) {
+		settleConfirm(client, entry, true); // a target that keeps no marker
+		return;
+	}
+
+	entry.timer = setTimeout(() => settleConfirm(client, entry, false), Math.max(0, timeoutMs));
+	// Never what keeps a process (mocha) alive.
+	(entry.timer as {unref?: () => void}).unref?.();
+}
+
+/** The server answered with `target`'s marker: confirm what waits on it. */
+function echoConfirms(client: IrcClient, target: string): void {
+	const list = pendingConfirms.get(client);
+
+	if (!list || list.length === 0) {
+		return;
+	}
+
+	const key = client.casefold(target);
+
+	for (const entry of [...list]) {
+		if (entry.key === key) {
+			settleConfirm(client, entry, true);
+		}
+	}
+}
+
+/** The connection closed: no echo is coming for anything still waiting. */
+export function markReadsClosed(client: IrcClient): void {
+	for (const entry of [...(pendingConfirms.get(client) ?? [])]) {
+		settleConfirm(client, entry, false);
+	}
 }
 
 /** Ask the server for the stored marker (`MARKREAD <target>`), e.g. after JOIN. */
@@ -388,6 +510,13 @@ export function cancelMarkRead(chan: Channel): void {
 
 const markread: Handler = (client, msg) => {
 	const [target, param] = msg.params;
+
+	// Before anything else: a confirmed marker may be for a target with no
+	// window here (a query), and an echo is no less one during a replay.
+	if (target) {
+		echoConfirms(client, target);
+	}
+
 	const chan = target ? client.findChannel(target) : undefined;
 
 	if (!chan || client.replaying) {

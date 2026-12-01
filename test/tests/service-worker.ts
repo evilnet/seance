@@ -3140,6 +3140,41 @@ describe("service worker mark read", function () {
 		expect(rec.closed).to.equal(true);
 	});
 
+	it("goes on to its own connection when the page answers that the marker did not reach the server", async function () {
+		// The page answers ok only on the server's echo (webpush.ts
+		// confirmMarkRead): a background page whose socket died unseen says no.
+		const page = makeClient(() => false);
+		const sw = makeSW({clients: [page]});
+		const rec = await pushed(sw);
+
+		await fireClick(sw, rec, "markread");
+
+		expect(page.posted).to.have.lengthOf(1);
+		expect(sw.socketsOpened(), "its own login").to.equal(1);
+		expect(sw.lastSent()).to.include(`MARKREAD alice timestamp=${T}`);
+		expect(rec.closed).to.equal(true);
+	});
+
+	it("records in the push log which road each Mark read took", async function () {
+		const roads = (sw: SWHarness): string[] =>
+			(((sw.kv.get("pushlog") as string[]) ?? []) as string[])
+				.filter((l) => / markread /.test(l))
+				.map((l) => l.slice(l.indexOf(" markread ") + 1));
+		// No settling wait: the line is written inside the click's event
+		// (Android ends the process with it), so it is there once the event is.
+		const byPage = makeSW({clients: [makeClient(() => true)]});
+		await fireClick(byPage, await pushed(byPage), "markread");
+		expect(roads(byPage)).to.deep.equal(["markread sent by a page"]);
+
+		const byLogin = makeSW({clients: [makeClient(() => false)]});
+		await fireClick(byLogin, await pushed(byLogin), "markread");
+		expect(roads(byLogin)).to.deep.equal(["markread sent by own login"]);
+
+		const queued = makeSW({script: {noReadMarker: true}});
+		await fireClick(queued, await pushed(queued), "markread");
+		expect(roads(queued)).to.deep.equal(["markread queued (outbox)"]);
+	});
+
 	it("queues the marker for the page when nothing can send it, and does not open the app", async function () {
 		const sw = makeSW();
 		// Password not remembered: the stash knows the network, not the login.

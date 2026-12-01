@@ -2083,6 +2083,52 @@ function sendEntryNow(entry: OutboxEntry): boolean {
 	return entry.type === "markread" ? markReadNow(entry) : sendReplyNow(entry);
 }
 
+/** How long a relayed Mark read waits for the server's echo when the
+ * worker's message names no deadline (it always does). */
+const MARKREAD_RELAY_WAIT_MS = 2000;
+/** Ids of relayed Mark reads waiting for their `markread:sent`. */
+let markReadSeq = 0;
+const markReadWaiting = new Map<number, (ok: boolean) => void>();
+
+socket.on("markread:sent", ({id, ok}) => {
+	const done = markReadWaiting.get(id);
+
+	if (done) {
+		markReadWaiting.delete(id);
+		done(ok);
+	}
+});
+
+/**
+ * A relayed Mark read, answered `ok` only once the server has the marker:
+ * the IRC layer waits for the server's echo (`markread:sent`). A page in
+ * the background — Android's above all — can still read as connected over a
+ * socket that died unseen; the marker written to it was lost while the
+ * worker, told it was sent, neither used its own connection nor queued it.
+ * Not ok, the worker goes on to its own login or the outbox, and a marker
+ * set twice is harmless. The wait ends at the worker's deadline, after
+ * which its answer no longer counts.
+ */
+function confirmMarkRead(mark: QueuedMarkRead, answer: (ok: boolean) => void): void {
+	const left =
+		typeof mark.deadline === "number" ? mark.deadline - Date.now() : MARKREAD_RELAY_WAIT_MS;
+
+	if (left <= 0 || !networkUp(mark.network)) {
+		answer(false);
+		return;
+	}
+
+	const id = ++markReadSeq;
+	markReadWaiting.set(id, answer);
+	socket.emit("markread", {
+		network: mark.network,
+		target: mark.target,
+		time: mark.time,
+		id,
+		timeoutMs: left,
+	});
+}
+
 /** Serialises outbox rewrites so a burst of connects cannot lose a reply. */
 let outboxChain: Promise<void> = Promise.resolve();
 
@@ -2137,10 +2183,28 @@ if (browserSupported() && "serviceWorker" in navigator) {
 			return;
 		}
 
-		// A reply typed into a notification, or its Mark read: send it over
-		// this page's own connection and tell the worker whether that worked
-		// (it falls back to its own connection, or queues the entry, otherwise).
-		if (event.data.type === "reply" || event.data.type === "markread") {
+		// A notification's Mark read: answered once the server has the marker
+		// (confirmMarkRead), so a socket that died unseen sends the worker on
+		// to its own connection or the outbox.
+		if (event.data.type === "markread") {
+			const port = event.ports[0];
+
+			try {
+				confirmMarkRead(event.data as QueuedMarkRead, (ok) => port?.postMessage({ok}));
+			} catch (error) {
+				// eslint-disable-next-line no-console
+				console.warn("[webpush] relayed message failed", error);
+				port?.postMessage({ok: false});
+			}
+
+			return;
+		}
+
+		// A reply typed into a notification: send it over this page's own
+		// connection and tell the worker whether that worked (it falls back to
+		// its own connection, or queues the entry, otherwise). Not confirmed
+		// like a marker: a reply the worker then sent again would post twice.
+		if (event.data.type === "reply") {
 			const entry = event.data as OutboxEntry;
 			const port = event.ports[0];
 			let ok = false;
