@@ -291,4 +291,30 @@ export const ROOM_MOTION_CSS = `/* One design unit on screen: the svg's xMidYMid
 #theme-scene.psng.psng-calm .ps-ym-cloud ~ .ps-ym-cloud {
 	display: none;
 }
+
+/* Calm lets rain and snow fall in the windows too, a little, though the plains' wet weather is still in
+ * calm (2026-12-01: "let rain and snow fall in the windows in calm"): one of a window's three rain
+ * sheets and its first twelve flakes, the plains' own fall in phase, their still drawing gone. Their
+ * group's absence stills them with !important (styles.ts), so these restart them so, in the windows only
+ * and never while frozen. No lightning. */
+#theme-scene.psng.psng-calm:not(.psng-frozen) .ps-ym-pane .ps-rain,
+#theme-scene.psng.psng-calm:not(.psng-frozen) .ps-ym-pane .ps-snow {
+	display: block;
+}
+
+#theme-scene.psng.psng-calm:not(.psng-frozen) .ps-ym-pane .psng-rain-tile {
+	animation: psng-rain-fall var(--rd) linear infinite !important;
+	animation-delay: calc(0s - var(--psng-t)) !important;
+}
+
+#theme-scene.psng.psng-calm:not(.psng-frozen) .ps-ym-pane .ps-snow i {
+	animation: ps-flake var(--fd) linear infinite !important;
+	animation-delay: calc(var(--fdl) - var(--psng-t)) !important;
+}
+
+#theme-scene.psng.psng-calm .ps-ym-pane .psng-rain-sheet ~ .psng-rain-sheet,
+#theme-scene.psng.psng-calm .ps-ym-pane .ps-snow i:nth-child(n + 13),
+#theme-scene.psng.psng-calm:not(.psng-frozen) .ps-yt-still-weather {
+	display: none;
+}
 `;

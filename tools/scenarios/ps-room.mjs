@@ -8,6 +8,7 @@
 // - the back window's peaks carry their caps exactly as the plains do (on in
 //   January, off in July), pale on a snowy day;
 // - in calm, the first cloud of every window drifts, at noon and at night, and no still cloud shows;
+//   on a rain or a snow day a little falls in every window, and outdoors stays still;
 // - screenshots of a winter and a summer noon, a snowy noon, a winter night, a calm noon and a calm night.
 //
 //   node tools/browser-drive.mjs tools/scenarios/ps-room.mjs
@@ -53,6 +54,7 @@ const AT = {
 	winterNoon: "2027-01-10T12:30", // clear
 	summerNoon: "2026-07-10T12:30", // clear
 	snowNoon: "2027-01-05T12:30", // snow
+	rainNoon: "2026-06-01T12:30", // rain
 	winterNight: "2027-01-10T22:00", // clear
 };
 
@@ -209,6 +211,43 @@ export default async function run(page) {
 			everyWindowDrifts(calmNight)
 		);
 		await page.screenshot(tag("room-calm-night"));
+
+		// Calm on a wet day (2026-12-01: "let rain and snow fall in the windows in calm"): in every window a
+		// little falls, one rain sheet or twelve flakes at most, the still drawing gone; outdoors stays still.
+		const CALM_WET = `JSON.stringify((() => {
+				const shown = (el) => getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0;
+				const running = (el) => el.getAnimations().some((a) => a.playState === "running");
+				const windows = [...document.querySelectorAll(".ps-ym-pane")].filter((p) => p.dataset.pane !== "crown");
+				return {
+					calm: document.getElementById("theme-scene").classList.contains("psng-calm"),
+					windows: windows.map((p) => {
+						const falling = [...p.querySelectorAll(".psng-rain-tile, .ps-snow i")];
+						return [p.dataset.pane, p.querySelectorAll(".psng-rain-sheet").length ? [...p.querySelectorAll(".psng-rain-sheet")].filter(shown).length : -1, falling.filter((el) => shown(el) && running(el)).length];
+					}),
+					still: [...document.querySelectorAll(".ps-yt-still-weather")].filter(shown).length,
+					outdoors: [...document.querySelectorAll("#theme-scene .ps-rain, #theme-scene .ps-snow")].filter((el) => !el.closest(".ps-ym-pane") && getComputedStyle(el).display !== "none").length,
+				};
+			})())`;
+		for (const [name, iso, max] of [
+			["rain", AT.rainNoon, 2],
+			["snow", AT.snowNoon, 12],
+		]) {
+			await at(iso);
+			const wet = JSON.parse(await page.evaluate(CALM_WET));
+			page.check(
+				`calm on a ${name} day: a little falls in every window (at most ${max}), no still ${name} beside it, still outdoors (${JSON.stringify(
+					wet
+				)})`,
+				wet.calm &&
+					wet.windows.length >= 3 &&
+					wet.windows.every(
+						([, sheets, n]) => n > 0 && n <= max && (sheets === -1 || sheets === 1)
+					) &&
+					wet.still === 0 &&
+					wet.outdoors === 0
+			);
+			await page.screenshot(tag(`room-calm-${name}`));
+		}
 
 		page.check(
 			`no console errors (${JSON.stringify(page.consoleErrors)})`,

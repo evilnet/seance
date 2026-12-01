@@ -97,6 +97,68 @@ describe("the yurt's motion stylesheet (psng/room-motion.ts)", function () {
 		).to.equal(false);
 	});
 
+	describe('calm: rain and snow fall in the windows, a little (the user, 2026-12-01: "let rain and snow fall in the windows in calm")', function () {
+		const calmRules = rules.filter(([sel]) => sel.includes(".psng-calm"));
+		const at = (part: string, body: RegExp) =>
+			calmRules.some(([sel, b]) => sel.includes(part) && body.test(b));
+
+		it("runs the plains' own fall in the windows, over NG's still, with its phase", function () {
+			expect(
+				at(
+					".ps-ym-pane .psng-rain-tile",
+					/animation:\s*psng-rain-fall var\(--rd\) linear infinite !important/
+				),
+				"the rain's sheets"
+			).to.equal(true);
+			expect(
+				at(
+					".ps-ym-pane .psng-rain-tile",
+					/animation-delay:[^;]*var\(--psng-t\)[^;]*!important/
+				),
+				"in phase"
+			).to.equal(true);
+			expect(
+				at(
+					".ps-ym-pane .ps-snow i",
+					/animation:\s*ps-flake var\(--fd\) linear infinite !important/
+				),
+				"the flakes"
+			).to.equal(true);
+			expect(
+				at(
+					".ps-ym-pane .ps-snow i",
+					/animation-delay:[^;]*var\(--fdl\)[^;]*var\(--psng-t\)[^;]*!important/
+				),
+				"in phase"
+			).to.equal(true);
+			expect(at(".ps-ym-pane .ps-rain", /display:\s*block/), "the rain shown").to.equal(true);
+			expect(at(".ps-ym-pane .ps-snow", /display:\s*block/), "the snow shown").to.equal(true);
+		});
+
+		it("lets a little fall: one rain sheet and twelve flakes a window; their still drawing goes", function () {
+			expect(
+				at(".ps-ym-pane .psng-rain-sheet ~ .psng-rain-sheet", NONE),
+				"one sheet"
+			).to.equal(true);
+			expect(at(".ps-ym-pane .ps-snow i:nth-child(n + 13)", NONE), "twelve flakes").to.equal(
+				true
+			);
+			expect(at(".ps-yt-still-weather", NONE), "the still rain and flakes").to.equal(true);
+		});
+
+		it("only in the windows, never outdoors, and never while frozen; no lightning", function () {
+			const weatherSels = rules
+				.flatMap(([sel]) => sel.split(",").map((one) => one.trim()))
+				.filter((one) => /psng-rain|ps-rain|ps-snow|ps-flash/.test(one));
+			expect(weatherSels).to.not.be.empty;
+			weatherSels.forEach((one) => expect(one, "in a window").to.contain(".ps-ym-pane"));
+			calmRules
+				.filter(([, b]) => /!important/.test(b))
+				.forEach(([sel]) => expect(sel, "not frozen").to.contain(":not(.psng-frozen)"));
+			expect(ROOM_MOTION_CSS, "no flash").to.not.contain("ps-flash");
+		});
+	});
+
 	it("draws a window cloud as blobs, as the plains' are, not an svg each (cheaper to move)", function () {
 		expect(ROOM_MOTION_CSS).to.not.contain(".ps-ym-cloud > svg");
 		expect(rule("", "ps-ym-cloud", /aspect-ratio/), "its box").to.equal(true);
@@ -260,16 +322,19 @@ describe("the yurt's motion stylesheet (psng/room-motion.ts)", function () {
 		const animated = rules
 			.filter(([, body]) => /animation:/.test(body))
 			.flatMap(([sel]) =>
-				sel
-					.split(",")
-					.map((x) =>
-						x
-							.trim()
-							.replace(
-								/^#theme-scene\.psng\.psng-m-[a-z]+(:not\([^)]*\)|\.psng-calm)? /,
-								""
-							)
-					)
+				sel.split(",").map((x) =>
+					x
+						.trim()
+						.replace(
+							/^#theme-scene\.psng\.psng-m-[a-z]+(:not\([^)]*\)|\.psng-calm)? /,
+							""
+						)
+						// Calm's fall in the windows (2026-12-01): the element after its window.
+						.replace(
+							/^#theme-scene\.psng\.psng-calm:not\(\.psng-frozen\) \.ps-ym-pane /,
+							""
+						)
+				)
 			);
 		expect(animated).to.not.be.empty;
 
