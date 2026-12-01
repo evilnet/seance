@@ -155,7 +155,8 @@ android-install: android-build ## debug APK onto ANDROID_DEVICE (adb install -r)
 
 # Rust's target/ alone reaches several GB per checkout. public/ stays: the
 # mocha build test reads it. Each directory goes only if it is a real directory
-# here (no symlink on the way), gitignored and holding no tracked file. Other
+# here (no symlink on the way), gitignored, holding no tracked file and no
+# repository. Other
 # worktrees' output: tools/worktrees.mjs builds.
 CLEAN_DIRS := $(TAURI)/src-tauri/target $(TAURI)/src-tauri/gen/apple/build \
 	$(ANDROID)/app/build $(ANDROID)/.gradle
@@ -165,7 +166,9 @@ clean: ## delete this checkout's app build output (Rust, Xcode, Gradle)
 		[ -d "$$d" ] || continue; \
 		if [ -L "$$d" ] || [ "$$(cd "$$d" && pwd -P)" != "$$top/$$d" ]; then echo "clean: $$d is reached through a symlink; leaving it" >&2; continue; fi; \
 		git check-ignore -q "$$d" || { echo "clean: $$d is not gitignored; leaving it" >&2; continue; }; \
-		if [ -n "$$(git ls-files -- "$$d" | head -1)" ]; then echo "clean: $$d holds tracked files; leaving it" >&2; continue; fi; \
+		tracked="$$(git ls-files -- "$$d")" || { echo "clean: cannot read the index; leaving $$d" >&2; continue; }; \
+		if [ -n "$$tracked" ]; then echo "clean: $$d holds tracked files; leaving it" >&2; continue; fi; \
+		if [ -n "$$(find "$$d" -name .git -print -quit)" ]; then echo "clean: $$d holds a repository; leaving it" >&2; continue; fi; \
 		echo "rm -rf $$d"; rm -rf "$$d"; \
 	done
 

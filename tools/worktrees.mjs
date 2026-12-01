@@ -140,10 +140,21 @@ function buildDirs(w) {
 		} catch {
 			return false;
 		}
+		const tracked = git(["ls-files", "--", rel], w.path);
 		return (
-			git(["check-ignore", "-q", rel], w.path).ok && !git(["ls-files", "--", rel], w.path).out
+			git(["check-ignore", "-q", rel], w.path).ok &&
+			tracked.ok &&
+			!tracked.out &&
+			!holdsRepo(p)
 		);
 	}).map((rel) => path.join(w.path, rel));
+}
+
+// A repository or worktree (a .git file or directory) anywhere under dir; a
+// failed search counts as one.
+function holdsRepo(dir) {
+	const r = spawnSync("find", [dir, "-name", ".git", "-print", "-quit"], {encoding: "utf8"});
+	return r.status !== 0 || `${r.stdout ?? ""}`.trim() !== "";
 }
 
 // True if anything under dir changed since `since`, or if any of it could not
@@ -204,6 +215,12 @@ function onGitHub(sha) {
 // brings its ancestors, so only the independent tips are looked up.
 function lostCommits(w) {
 	const reflog = git(["log", "-g", "--format=%H", "HEAD"], w.path);
+	if (
+		!reflog.ok &&
+		!/does not have any commits|your current branch .* does not have/i.test(reflog.err)
+	) {
+		return `cannot read HEAD's reflog: ${reflog.err.split("\n")[0]}`;
+	}
 	const tips = new Set([w.head, ...(reflog.ok ? reflog.out.split("\n") : [])].filter(Boolean));
 	const independent = git(["merge-base", "--independent", ...tips], w.path);
 	if (!independent.ok) {
@@ -270,12 +287,28 @@ function inspect(w, all) {
 	if (dirty.length) {
 		info.reasons.push(`${dirty.length} uncommitted or untracked`);
 	}
+	// Edits under assume-unchanged or skip-worktree do not show in status.
+	const flagged = git(["ls-files", "-v"], w.path);
+	if (!flagged.ok) {
+		info.reasons.push("cannot read its index");
+	} else if (flagged.out.split("\n").some((l) => /^([a-z]|S) /.test(l))) {
+		info.reasons.push("files marked assume-unchanged or skip-worktree");
+	}
 	const ignored = git(["ls-files", "-o", "-i", "--exclude-standard", "--directory"], w.path);
-	const kept = ignored.ok ? ignored.out.split("\n").filter((p) => p && !isDisposable(p)) : null;
-	if (kept === null) {
+	const listed = ignored.ok ? ignored.out.split("\n").filter(Boolean) : null;
+	if (listed === null) {
 		info.reasons.push("cannot list its ignored files");
-	} else if (kept.length) {
-		info.reasons.push(`ignored files a removal would delete: ${kept.slice(0, 4).join(" ")}`);
+	} else {
+		const kept = listed.filter((p) => !isDisposable(p));
+		if (kept.length) {
+			info.reasons.push(
+				`ignored files a removal would delete: ${kept.slice(0, 4).join(" ")}`
+			);
+		}
+		const repos = listed.filter((p) => isDisposable(p) && holdsRepo(path.join(w.path, p)));
+		if (repos.length) {
+			info.reasons.push(`a repository inside ${repos.slice(0, 2).join(" ")}`);
+		}
 	}
 	const lost = lostCommits(w);
 	if (lost) {
@@ -372,10 +405,13 @@ function cmdRemove(args) {
 			continue;
 		}
 		if (opts.yes) {
-			// Something may have committed or written there during the checks.
-			const head = git(["rev-parse", "HEAD"], w.path).out;
-			const status = git(["status", "--porcelain", "--untracked-files=all"], w.path);
-			if (head !== w.head || !status.ok || status.out) {
+			// Something may have committed or written there during the checks:
+			// check it all again (GitHub answers are cached, so this is quick).
+			const again = inspect(
+				{...w, head: git(["rev-parse", "HEAD"], w.path).out},
+				worktrees()
+			);
+			if (again.head !== w.head || again.reasons.length) {
 				process.stdout.write(`keep   ${i.path}: it changed while being checked\n`);
 				continue;
 			}
