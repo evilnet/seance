@@ -12,7 +12,7 @@
     "smoke": "pnpm prepare-app && cd src-tauri && cargo run -- --smoke"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.12.4"
+    "@tauri-apps/cli": "2.12.6"
   },
   "packageManager": "pnpm@12.16.1"
 }
