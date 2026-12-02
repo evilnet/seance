@@ -168,59 +168,23 @@ import {
 	trustedScopesOf,
 } from "../js/helpers/mediaTrust";
 import {mediaScopesOf, mediaTrustMenu} from "../js/helpers/mediaTrustMenu";
-import {animationInfo, isAnimatedImageBytes} from "../js/helpers/animatedImage";
+import {imageCache} from "../js/helpers/imageCache";
+import {FALLBACK_PLAY_MS, probePlay} from "../js/helpers/playProbe";
 import {onSystemAccessibility, systemAccessibility} from "../js/helpers/systemAccessibility";
 import {imageViewerKey} from "./App.vue";
 
 /** Extensions an image preview may animate in: GIF and WebP usually do, PNG (APNG) and AVIF rarely. */
 const ANIMATABLE = /\.(gif|webp|png|apng|avif)$/i;
 const USUALLY_ANIMATED = /\.(gif|webp)$/i;
-/** One play when the file cannot be read (its host sends no CORS headers). */
-const FALLBACK_PLAY_MS = 6000;
 /** Bounds on a measured play: a 0-frame oddity, a 10-minute GIF. */
 const MIN_PLAY_MS = 1000;
 const MAX_PLAY_MS = 60000;
-/** Past this the file is not read again for its timing: the fallback applies. */
-const MAX_PROBE_BYTES = 16 * 1024 * 1024;
 
 function pathOf(url: string): string {
 	try {
 		return new URL(url).pathname;
 	} catch {
 		return url.split(/[?#]/)[0];
-	}
-}
-
-/**
- * How long one play of the animation at `url` lasts: read from the file
- * (`animationInfo`) when its host allows a CORS read — mostly a cache hit,
- * the `<img>` has just fetched it — `null` when the file is a still, and
- * undefined when it could not be read.
- */
-async function probePlay(url: string): Promise<number | null | undefined> {
-	try {
-		const response = await fetch(url, {
-			mode: "cors",
-			credentials: "omit",
-			cache: "force-cache",
-		});
-		const length = Number(response.headers.get("content-length") ?? 0);
-
-		if (!response.ok || length > MAX_PROBE_BYTES) {
-			return undefined;
-		}
-
-		const bytes = new Uint8Array(await response.arrayBuffer());
-		const info = animationInfo(bytes);
-
-		if (info) {
-			return info.frames > 1 ? info.durationMs : null;
-		}
-
-		// An AVIF sequence animates, but its timing is not read here.
-		return isAnimatedImageBytes(bytes) ? FALLBACK_PLAY_MS : null;
-	} catch {
-		return undefined;
 	}
 }
 
@@ -377,6 +341,8 @@ export default defineComponent({
 			},
 			{flush: "post"}
 		);
+		/** This mount has shown its media: `onPreviewReady` ran. */
+		let ready = false;
 		/** The file animates (or is presumed to): it has a still to hold. */
 		const animates = ref(false);
 		const playedOnce = ref(false);
@@ -447,9 +413,27 @@ export default defineComponent({
 			playedOnce.value = false;
 			frozen.value = false;
 
-			const path = pathOf(props.link.thumb);
+			if (props.link.type !== "image") {
+				return;
+			}
 
-			if (props.link.type !== "image" || !ANIMATABLE.test(path)) {
+			// Hold on to the picture past this row's unmount, or opening
+			// another conversation and coming back downloads it again
+			// (helpers/imageCache.ts).
+			const url = props.link.thumb;
+			const path = pathOf(url);
+			const size = image.value && {
+				naturalWidth: image.value.naturalWidth,
+				naturalHeight: image.value.naturalHeight,
+			};
+			const keep = () => {
+				if (size && !failed.value) {
+					imageCache.keep(url, size);
+				}
+			};
+
+			if (!ANIMATABLE.test(path)) {
+				keep();
 				return;
 			}
 
@@ -461,8 +445,21 @@ export default defineComponent({
 				freeze();
 			}
 
+			// Read once per picture: a return to this conversation finds the
+			// timing beside the kept picture, also when the read failed,
+			// which a host without CORS always does. The picture is kept
+			// after the read, not before: where the read is the page's own
+			// (helpers/playProbe.ts) it takes the picture out of the
+			// browser's memory, and a copy made before it is lost with it.
 			const started = Date.now();
-			const probed = await probePlay(props.link.thumb);
+			const known = imageCache.playOf(url);
+			const probed = known ? known.timing : await probePlay(url);
+
+			keep();
+
+			if (!known) {
+				imageCache.setPlay(url, probed);
+			}
 
 			if (probed === null) {
 				animates.value = false; // a still after all
@@ -493,6 +490,13 @@ export default defineComponent({
 		};
 
 		const onPreviewReady = () => {
+			// Shown already, from a picture the page kept (below): its load
+			// event still comes.
+			if (ready) {
+				return;
+			}
+
+			ready = true;
 			failed.value = false;
 			props.link.sourceLoaded = true;
 
@@ -503,13 +507,43 @@ export default defineComponent({
 			}
 		};
 
+		// A picture the page kept is complete the moment its <img> exists:
+		// the row is built with it showing, never with "Loading image…" in
+		// its place until the load event arrives.
+		if (props.link.type === "image" && revealed.value && imageCache.has(props.link.thumb)) {
+			props.link.sourceLoaded = true;
+		}
+
+		watch(
+			image,
+			(el) => {
+				if (!el || ready) {
+					return;
+				}
+
+				if (el.complete && el.naturalWidth > 0) {
+					onPreviewReady();
+				} else if (props.link.sourceLoaded) {
+					// The browser let it go all the same: load it as new.
+					props.link.sourceLoaded = false;
+					imageCache.forget(props.link.thumb);
+				}
+			},
+			{flush: "post"}
+		);
+
 		const onPreviewError = () => {
+			ready = false;
 			// The browser could not load or decode the media: fall back to the
 			// veil in its error state (the link itself is still in the text)
 			// and stop a trusted scope from retrying on every re-render.
 			props.link.sourceLoaded = false;
 			props.link.revealed = false;
 			failed.value = true;
+
+			if (props.link.type === "image") {
+				imageCache.forget(props.link.thumb);
+			}
 		};
 
 		const reveal = () => {
@@ -518,6 +552,7 @@ export default defineComponent({
 		};
 
 		const hide = () => {
+			ready = false;
 			clearPlay();
 			animates.value = false;
 			frozen.value = false;
