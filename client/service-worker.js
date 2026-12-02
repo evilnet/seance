@@ -861,6 +861,16 @@ function randomNick() {
 const SW_BOUNCER_CAP = "soju.im/bouncer-networks";
 /** Mirrors PRE_AWAY_CAP in client/js/irc/presence.ts: an away state declared before CAP END. */
 const PRE_AWAY_CAP = "draft/pre-away";
+/**
+ * Asked for on every throwaway login, where offered: a connection without
+ * it is replayed the conversations' backlog when it attaches to the
+ * account's session (nefarious2's auto-replay, soju's backlog), and a
+ * login that declared itself away starts that replay from the last real
+ * activity, so each Mark read or Reply from a closed app downloaded the
+ * same backlog to the phone and threw it away. The page asks for it as
+ * well (irc/caps.ts) and fetches its own history.
+ */
+const CHATHISTORY_CAP = "draft/chathistory";
 
 function swIrcOpen(net, pre, onReady, optional = []) {
 	return new Promise((resolve) => {
@@ -964,7 +974,11 @@ function swIrcOpen(net, pre, onReady, optional = []) {
 				stage = 1;
 				// One of a soju account's networks (irc/bouncer.ts): bound with
 				// BOUNCER BIND before CAP END, or this is the control connection.
-				const wanted = net.bouncerNetId ? optional.concat([SW_BOUNCER_CAP]) : optional;
+				// draft/chathistory on every one: no backlog replayed to a login
+				// that only marks, replies, says away or renews (CHATHISTORY_CAP).
+				const wanted = (
+					net.bouncerNetId ? optional.concat([SW_BOUNCER_CAP]) : optional
+				).concat([CHATHISTORY_CAP]);
 				asked = wanted.filter((cap) => offered.includes(cap));
 				ws.send("CAP REQ :" + ["sasl"].concat(asked).join(" "));
 				return;
