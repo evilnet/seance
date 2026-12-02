@@ -123,6 +123,8 @@ interface ServerScript {
 	failMarkRead?: boolean;
 	/** Offer `draft/pre-away` (the testnet's ircv3.2-upgrade build does). */
 	preAway?: boolean;
+	/** Offer `draft/chathistory`, with a value as nefarious2 does (`=1000`). */
+	chathistory?: boolean;
 	/** Hold the first login's 900/903 until `release` resolves (a slow SASL). */
 	holdLogin?: {release: Promise<void>; used?: boolean};
 	/** soju: offer `soju.im/bouncer-networks`, and refuse `BOUNCER BIND` when `refuseBind`
@@ -143,6 +145,7 @@ function capsOffered(script: ServerScript): string[] {
 		...(script.noMessageTags ? [] : ["message-tags"]),
 		...(script.noReadMarker ? [] : ["draft/read-marker"]),
 		...(script.preAway ? ["draft/pre-away"] : []),
+		...(script.chathistory ? ["draft/chathistory=1000"] : []),
 		...(script.bouncer ? ["soju.im/bouncer-networks"] : []),
 	];
 }
@@ -196,7 +199,8 @@ function serve(ws: any, line: string): void {
 		tryRegister();
 	} else if (line.startsWith("CAP REQ :")) {
 		const wanted = line.slice("CAP REQ :".length).split(" ");
-		const verb = wanted.every((c) => capsOffered(script).includes(c)) ? "ACK" : "NAK";
+		const names = capsOffered(script).map((c) => c.split("=")[0]);
+		const verb = wanted.every((c) => names.includes(c)) ? "ACK" : "NAK";
 		reply(`:irc.testnet.local CAP * ${verb} :${wanted.join(" ")}`);
 	} else if (line === "AUTHENTICATE PLAIN") {
 		reply("AUTHENTICATE +");
@@ -4163,6 +4167,76 @@ describe("service worker logins declare the away state (awayDeclaration)", funct
 		const sent = await markRead("*", {});
 		expect(sent).to.include("CAP REQ :sasl draft/read-marker");
 		expect(aways(sent)).to.deep.equal([]);
+	});
+});
+
+describe("service worker logins ask for draft/chathistory (no backlog replayed to them)", function () {
+	// A connection without the cap is replayed the conversations' backlog when
+	// it attaches to the account's session; a login declared away starts that
+	// from the last real activity, so each Mark read or Reply from a closed app
+	// downloaded the same backlog and threw it away (red team of nefarious2 #312).
+	this.timeout(8000);
+
+	const capReq = (sent: string[]) => sent.find((l) => l.startsWith("CAP REQ :")) ?? "";
+	const asks = (sent: string[]) => capReq(sent).slice("CAP REQ :".length).split(" ");
+
+	it("a Mark read asks for it, beside its other caps", async function () {
+		const sw = makeSW({script: {preAway: true, chathistory: true}});
+		await fireClick(sw, await pushed(sw), "markread");
+		const sent = sw.lastSent();
+		expect(asks(sent)).to.include.members([
+			"sasl",
+			"draft/read-marker",
+			"draft/pre-away",
+			"draft/chathistory",
+		]);
+		expect(sent.join("\n"), "the value is not part of the name").to.not.contain("=1000");
+		expect(sent).to.include("MARKREAD alice timestamp=2026-09-02T19:59:00.000Z");
+	});
+
+	it("a Reply asks for it", async function () {
+		const sw = makeSW({script: {chathistory: true}});
+		await fireClick(sw, await pushed(sw), "reply", {reply: "on my way"});
+		const sent = sw.lastSent();
+		expect(asks(sent)).to.include.members(["message-tags", "draft/chathistory"]);
+		expect(sent.join("\n")).to.contain("PRIVMSG alice :on my way");
+	});
+
+	it("a renewed subscription asks for it", async function () {
+		const sw = makeSW({scope: `${SCOPE}push/net-1/`, script: {chathistory: true}});
+		const promises: Promise<unknown>[] = [];
+
+		for (const h of sw.handlers.pushsubscriptionchange) {
+			h({
+				oldSubscription: null,
+				newSubscription: pushSubscription("https://push.example/e1"),
+				waitUntil: (p: Promise<unknown>) => promises.push(p),
+			});
+		}
+
+		await Promise.all(promises).catch(() => {});
+		expect(asks(sw.lastSent())).to.include("draft/chathistory");
+	});
+
+	it("the away of a closed page asks for it", async function () {
+		const sw = makeSW({fastTimers: true, script: {preAway: true, chathistory: true}});
+		const promises: Promise<unknown>[] = [];
+
+		for (const h of sw.handlers.message) {
+			h({
+				data: {type: "away-on-close", networks: ["net-1"]},
+				waitUntil: (p: Promise<unknown>) => promises.push(p),
+			});
+		}
+
+		await Promise.all(promises);
+		expect(asks(sw.lastSent())).to.include.members(["draft/pre-away", "draft/chathistory"]);
+	});
+
+	it("is not asked for where the server does not offer it", async function () {
+		const sw = makeSW();
+		await fireClick(sw, await pushed(sw), "markread");
+		expect(capReq(sw.lastSent())).to.equal("CAP REQ :sasl draft/read-marker");
 	});
 });
 
