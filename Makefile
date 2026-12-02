@@ -33,7 +33,7 @@ IOS_TRACKED := $(TAURI)/src-tauri/gen/apple/seance-tauri.xcodeproj/project.pbxpr
 .PHONY: help deps tauri-deps web-build web-test web-lint web-typecheck web-mocha \
 	web-smoke web-run mac-build mac-test linux-build linux-test android-build android-test android-release \
 	ios-sim-build ios-device-build ios-install ios-run mac-install android-install \
-	ircd e2e
+	ircd e2e clean
 
 help: ## this list
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## /{printf "  %-17s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -152,6 +152,25 @@ mac-install: mac-build ## build, then replace /Applications/Seance.app and open 
 android-install: android-build ## debug APK onto ANDROID_DEVICE (adb install -r)
 	@test -n "$(ANDROID_DEVICE)" || { echo "android-install: set ANDROID_DEVICE in local.mk (adb devices)" >&2; exit 1; }
 	adb -s $(ANDROID_DEVICE) install -r $(ANDROID)/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+
+# Rust's target/ alone reaches several GB per checkout. public/ stays: the
+# mocha build test reads it. Each directory goes only if it is a real directory
+# here (no symlink on the way), gitignored, holding no tracked file and no
+# repository. Other
+# worktrees' output: tools/worktrees.mjs builds.
+CLEAN_DIRS := $(TAURI)/src-tauri/target $(TAURI)/src-tauri/gen/apple/build \
+	$(ANDROID)/app/build $(ANDROID)/.gradle
+
+clean: ## delete this checkout's app build output (Rust, Xcode, Gradle)
+	@top="$$(pwd -P)"; for d in $(CLEAN_DIRS); do \
+		[ -d "$$d" ] || continue; \
+		if [ -L "$$d" ] || [ "$$(cd "$$d" && pwd -P)" != "$$top/$$d" ]; then echo "clean: $$d is reached through a symlink; leaving it" >&2; continue; fi; \
+		git check-ignore -q "$$d" || { echo "clean: $$d is not gitignored; leaving it" >&2; continue; }; \
+		tracked="$$(git ls-files -- "$$d")" || { echo "clean: cannot read the index; leaving $$d" >&2; continue; }; \
+		if [ -n "$$tracked" ]; then echo "clean: $$d holds tracked files; leaving it" >&2; continue; fi; \
+		if [ -n "$$(find "$$d" -name .git -print -quit)" ]; then echo "clean: $$d holds a repository; leaving it" >&2; continue; fi; \
+		echo "rm -rf $$d"; rm -rf "$$d"; \
+	done
 
 # Replaces any running nefarious-dev container, whichever checkout started it.
 ircd: ## the dev ircd in Docker

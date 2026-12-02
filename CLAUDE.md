@@ -52,7 +52,7 @@ The dev soju (for `soju.im/bouncer-networks`) is `tools/soju-dev/` (`docker buil
 - **`shells/`** — the app shell around `public/`: `tauri/` (iOS, Android, Windows, macOS, Linux). The page reaches it through one bridge, `client/js/helpers/shell.ts`. Plan: `docs/projects/desktop-shells.md`; the shell has a README.
 - **`shared/`** — cross-cutting types and helpers.
 - **`attic/`** — TheLounge's old server. Reference only; never import from it.
-- **`tools/`** — dev ircd, `irc-ws-probe.mjs`, `browser-drive.mjs` + `scenarios/` (real-Chromium checks; `docs/resources/browser-testing.md`), `mix.mjs` (open PRs merged at pinned shas into a worktree of their own, to build and test together; usage at its top).
+- **`tools/`** — dev ircd, `irc-ws-probe.mjs`, `browser-drive.mjs` + `scenarios/` (real-Chromium checks; `docs/resources/browser-testing.md`), `mix.mjs` (open PRs merged at pinned shas into a worktree of their own, to build and test together; usage at its top), `worktrees.mjs` (every worktree's size and whether it is safe to remove; removes them and other worktrees' build output).
 
 ## Rules
 
@@ -70,6 +70,7 @@ The dev soju (for `soju.im/bouncer-networks`) is `tools/soju-dev/` (`docker buil
 - **localStorage keys are still `thelounge.*`.** Do not rename without a migration.
 - **Every UI string goes through `t()`/`tCount()`.** `client/locales/messages.pot` is the only English copy; a key is a whole phrase with `{var}` placeholders, never translated fragments concatenated; user content and server text never pass through `t()`. New keys via `tools/i18n/add.ts`; `pnpm i18n:check` (inside `pnpm test:mocha` too) fails a call site the pot disagrees with. `docs/resources/i18n.md`.
 - **New CSS uses logical properties** (`margin-inline-start`, `inset-inline-start`, `text-align: start`): right to left ships (`ar`); check it with the development build's `qqx` pseudo-locale (`NODE_ENV=development pnpm build`).
+- **A worktree goes when its work is pushed**: `tools/worktrees.mjs remove <path>`, which keeps it if anything there is not on GitHub or would be lost, ignored files such as `local.mk` included (plain `git worktree remove` deletes those silently); a mix goes with `tools/mix.mjs abort <name>`. One with a build is several GB (`shells/tauri/src-tauri/target/`): `make clean` drops a kept one's build output, and `tools/worktrees.mjs list` shows what is left and why.
 - **Prettier is enforced**; if `pnpm lint` fails, run `pnpm format:prettier` first.
 
 ## Tests
