@@ -74,7 +74,6 @@ import {
 	syncAvatarsOfJoinedChannels,
 	expectOwnAvatar,
 } from "./avatars";
-import {avatarsEnabled} from "../avatars/prefs";
 import {bindNetwork} from "../avatars/registry";
 import {resetModeLists} from "./handlers/lists";
 import {resetWho} from "./handlers/who";
@@ -3728,13 +3727,17 @@ export class IrcClient {
 
 		// Without an account only the avatar key is ours to hear (irc/avatars.ts).
 		if (!this.account) {
-			if (!this.metadataSubscribed && avatarsEnabled(this.uuid)) {
+			if (!this.metadataSubscribed && avatarSubKeys(this).length > 0) {
 				this.muteReadTimer = setTimeout(() => {
 					this.muteReadTimer = null;
 
 					// Not metadataSubscribed: that is the shared keys', which a
 					// login later on this connection still has to subscribe.
-					if (this.isWelcomed && !this.metadataSubscribed) {
+					if (
+						this.isWelcomed &&
+						!this.metadataSubscribed &&
+						avatarSubKeys(this).length > 0
+					) {
 						this.send(`METADATA * SUB ${AVATAR_KEY}`);
 						// After the autojoin: those bursts said no one's avatar.
 						syncAvatarsOfJoinedChannels(this);

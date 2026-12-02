@@ -31,6 +31,13 @@
  * our own avatar, which a shared session relays to every connection (each
  * device asks for ours as it connects): its value is taken, and nothing is
  * printed.
+ *
+ * A server may not keep the avatar key at all. soju offers draft/metadata-2
+ * with `max-keys=0` (it keeps only its own keys) and refuses the key with
+ * `FAIL METADATA KEY_INVALID avatar`, naming no target, to every SUB and GET.
+ * Where the cap says `max-keys=0` nothing about the key is sent; where a
+ * server refuses it anyway, the first refusal ends the asking for that
+ * connection, and neither is shown: the user asked for nothing.
  */
 
 import {
@@ -105,6 +112,8 @@ type State = {
 	inFlight: Map<string, InFlight[]>;
 	/** Folded channels asked with a SYNC on this connection: they and their members are covered. */
 	synced: Set<string>;
+	/** The server refused the avatar key itself (KEY_INVALID) on this connection: ask nothing more. */
+	refused: boolean;
 };
 
 const states = new WeakMap<IrcClient, State>();
@@ -113,7 +122,7 @@ function stateOf(client: IrcClient): State {
 	let state = states.get(client);
 
 	if (!state) {
-		state = {asked: new Set(), inFlight: new Map(), synced: new Set()};
+		state = {asked: new Set(), inFlight: new Map(), synced: new Set(), refused: false};
 		states.set(client, state);
 	}
 
@@ -123,14 +132,48 @@ function stateOf(client: IrcClient): State {
 /** How long a SET may go unanswered before it counts as failed. */
 export const SET_TIMEOUT_MS = 15_000;
 
-/** Whether this connection shows avatars and can hear them. */
-export function avatarsWanted(client: IrcClient): boolean {
-	return avatarsEnabled(client.uuid) && client.caps.hasCapability("draft/metadata-2");
+/**
+ * The `max-keys` the server's draft/metadata-2 value names, or undefined
+ * where it names none (no limit said).
+ */
+function metadataMaxKeys(client: IrcClient): number | undefined {
+	for (const token of (client.caps.value("draft/metadata-2") ?? "").split(",")) {
+		const [name, value] = token.split("=", 2);
+
+		if (name === "max-keys" && value !== undefined && /^\d+$/.test(value)) {
+			return Number(value);
+		}
+	}
+
+	return undefined;
 }
 
-/** The keys to add to a `METADATA * SUB` this client sends. */
+/**
+ * Whether the server may keep the avatar key: not where it keeps no keys at
+ * all (`max-keys=0`, soju), nor once it has refused the key on this
+ * connection.
+ */
+function avatarKeyServed(client: IrcClient): boolean {
+	return metadataMaxKeys(client) !== 0 && !stateOf(client).refused;
+}
+
+/** Whether the server has draft/metadata-2 and may keep the avatar key. */
+function avatarKeyAvailable(client: IrcClient): boolean {
+	return client.caps.hasCapability("draft/metadata-2") && avatarKeyServed(client);
+}
+
+/** Whether this connection shows avatars and can hear them. */
+export function avatarsWanted(client: IrcClient): boolean {
+	return avatarsEnabled(client.uuid) && avatarKeyAvailable(client);
+}
+
+/**
+ * The keys to add to a `METADATA * SUB` this client sends. Asked before
+ * registration too, while the cap may still be awaiting its ACK: the
+ * advertised value is known from LS.
+ */
 export function avatarSubKeys(client: IrcClient): string[] {
-	return avatarsEnabled(client.uuid) ? [AVATAR_KEY] : [];
+	return avatarsEnabled(client.uuid) && avatarKeyServed(client) ? [AVATAR_KEY] : [];
 }
 
 /**
@@ -150,6 +193,7 @@ export function avatarsClosed(client: IrcClient): void {
 	const state = stateOf(client);
 	state.asked.clear();
 	state.synced.clear();
+	state.refused = false;
 	const open = [...state.inFlight.values()].flat();
 	state.inFlight.clear();
 
@@ -292,7 +336,11 @@ export function noteTypedLine(client: IrcClient, line: string): void {
  * (`INVALID_TARGET <target>`, `KEY_NO_PERMISSION <target> avatar`) answers
  * our oldest request for that target; one that names none (VALUE_INVALID,
  * RATE_LIMITED, or the key alone) our oldest SET. A refused SET's
- * description goes to the settings that asked. True when it was ours and
+ * description goes to the settings that asked. With no SET waiting, a
+ * refusal naming the key alone answers a SUB or GET: the user's own GET,
+ * shown, if one waits; otherwise ours (soju refuses every SUB and GET of
+ * the key so), and a KEY_INVALID says the server does not keep the key:
+ * nothing more is asked on this connection. True when it was ours and
  * should not be shown.
  */
 export function onAvatarFail(client: IrcClient, msg: IrcMessage): boolean {
@@ -323,11 +371,47 @@ export function onAvatarFail(client: IrcClient, msg: IrcMessage): boolean {
 	const oldest = oldestSet(client);
 
 	if (!oldest) {
-		return false;
+		return target === AVATAR_KEY && onKeyRefused(client, code);
 	}
 
 	untrack(client, oldest.target, oldest.set);
 	fail(oldest.set, description, code);
+	return true;
+}
+
+/**
+ * A refusal naming the avatar key alone, with no SET waiting: it answers a
+ * SUB or a GET. The user's own GET, if one waits, takes it and it is shown.
+ * Otherwise it is ours; KEY_INVALID (the server does not keep the key)
+ * also stops our asking on this connection, and our GETs waiting for an
+ * answer are dropped: theirs is the same refusal. True when not to be shown.
+ */
+function onKeyRefused(client: IrcClient, code: string): boolean {
+	const state = stateOf(client);
+
+	for (const [target, list] of state.inFlight) {
+		const user = list.find((entry) => entry.kind === "user");
+
+		if (user) {
+			untrack(client, target, user);
+			return false;
+		}
+	}
+
+	if (code === "KEY_INVALID") {
+		state.refused = true;
+
+		for (const [target, list] of [...state.inFlight]) {
+			const kept = list.filter((entry) => entry.kind !== "get");
+
+			if (kept.length > 0) {
+				state.inFlight.set(target, kept);
+			} else {
+				state.inFlight.delete(target);
+			}
+		}
+	}
+
 	return true;
 }
 
@@ -349,7 +433,7 @@ let nextOrder = 0;
 
 /** Write `value` to the avatar key of `channel`, or our own (undefined). */
 function setAvatar(client: IrcClient, channel: string | undefined, value: string): Promise<void> {
-	if (!client.isWelcomed || !client.caps.hasCapability("draft/metadata-2")) {
+	if (!client.isWelcomed || !avatarKeyAvailable(client)) {
 		return Promise.reject(new AvatarSetError("unavailable", "unavailable"));
 	}
 
@@ -475,6 +559,12 @@ export function syncChannelAvatars(client: IrcClient, chan: Channel): void {
 			key: `avatar-sync:${key}`,
 			cost: client.fakeLag.cost(line),
 			run() {
+				// The key may have been refused while this waited.
+				if (!avatarsWanted(client)) {
+					state.synced.delete(key);
+					return;
+				}
+
 				client.send(line);
 			},
 		},
@@ -526,6 +616,12 @@ export function askAvatar(client: IrcClient, nick: string): void {
 				return;
 			}
 
+			// The key may have been refused while this waited.
+			if (!avatarsWanted(client)) {
+				state.asked.delete(key);
+				return;
+			}
+
 			const get: InFlight = {kind: "get"};
 			track(client, nick, get);
 
@@ -560,7 +656,7 @@ export function onChannelBurstEnd(client: IrcClient, channel: string, open: bool
  * (a local one, +O, is refused).
  */
 export function canSetChannelAvatar(client: IrcClient, channel: string): boolean {
-	if (!client.isWelcomed || !client.caps.hasCapability("draft/metadata-2")) {
+	if (!client.isWelcomed || !avatarKeyAvailable(client)) {
 		return false;
 	}
 
@@ -665,7 +761,7 @@ export function applyAvatarsEnabled(client: IrcClient, on: boolean): void {
 		state.synced.clear();
 	}
 
-	if (!client.isWelcomed || !client.caps.hasCapability("draft/metadata-2")) {
+	if (!client.isWelcomed || !avatarKeyAvailable(client)) {
 		return;
 	}
 

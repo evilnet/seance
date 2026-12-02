@@ -800,4 +800,116 @@ describe("avatars on the wire (irc/avatars.ts)", function () {
 			expect(h.sent()).to.deep.equal(["METADATA bob GET avatar"]);
 		});
 	});
+
+	describe("a server that does not keep the key (soju)", function () {
+		const SOJU_CAPS = `${ALL_CAPS} draft/metadata-2=before-connect,max-keys=0,max-value-bytes=1 extended-join account-notify account-tag`;
+		// soju's answer to every SUB and GET of a key it does not keep: no target.
+		const REFUSED = ":irc.test FAIL METADATA KEY_INVALID avatar :Invalid key";
+
+		it("keeps quiet the refusal of its GET, and asks nothing more on this connection", function () {
+			h.transport.line(":bob!bob@host.example PRIVMSG #seance :hi");
+			expect(h.sent()).to.deep.equal(["METADATA bob GET avatar"]);
+			const before = h.messages().length;
+			h.transport.line(REFUSED);
+			expect(h.messages().length).to.equal(before);
+			h.transport.line(":carol!carol@host.example PRIVMSG #seance :hi");
+			expect(h.sent()).to.deep.equal([]);
+			applyAvatarsEnabled(h.client, true);
+			expect(h.sent()).to.deep.equal([]);
+		});
+
+		it("keeps quiet a refusal for each GET already out, and asks again on the next connection", function () {
+			h.transport.line(":bob!bob@host.example PRIVMSG #seance :hi");
+			h.transport.line(":carol!carol@host.example PRIVMSG #seance :hi");
+			expect(h.sent()).to.deep.equal([
+				"METADATA bob GET avatar",
+				"METADATA carol GET avatar",
+			]);
+			const before = h.messages().length;
+			h.transport.line(REFUSED);
+			h.transport.line(REFUSED);
+			expect(h.messages().length).to.equal(before);
+			h.transport.closed();
+			register(h, CAPS);
+			h.transport.lines(
+				":alice!alice@host.example JOIN #seance alice :Alice",
+				":irc.test 353 alice = #seance :@alice bob carol",
+				":irc.test 366 alice #seance :End of /NAMES list."
+			);
+			h.sent();
+			h.transport.line(":bob!bob@host.example PRIVMSG #seance :back");
+			expect(h.sent()).to.deep.equal(["METADATA bob GET avatar"]);
+		});
+
+		it("keeps quiet the refusal of the SYNCs queued before it, by not sending them", function () {
+			applyAvatarsEnabled(h.client, false);
+			h.sent();
+			const queued: Array<() => void> = [];
+			const add = sinon
+				.stub(h.client.background, "add")
+				.callsFake((job: {run: () => void}) => {
+					queued.push(() => job.run());
+				});
+
+			try {
+				applyAvatarsEnabled(h.client, true);
+				expect(h.sent()).to.deep.equal(["METADATA * SUB avatar", "METADATA * GET avatar"]);
+				h.transport.line(REFUSED);
+				h.transport.line(REFUSED);
+				queued.forEach((run) => run());
+				expect(h.sent()).to.deep.equal([]);
+			} finally {
+				add.restore();
+			}
+		});
+
+		it("shows the refusal of the user's own /metadata GET", function () {
+			dispatchInput(h.client, "#seance", "/metadata bob get avatar");
+			h.sent();
+			const before = h.messages().length;
+			h.transport.line(REFUSED);
+			expect(h.messages().length).to.equal(before + 1);
+		});
+
+		it("still puts a refusal naming the key alone on a SET that waits", async function () {
+			const set = setOwnAvatar(h.client, URL_A);
+			h.sent();
+			const before = h.messages().length;
+			h.transport.line(REFUSED);
+			const err = await set.then(
+				() => null,
+				(e: unknown) => e
+			);
+			expect(err).to.be.instanceOf(AvatarSetError);
+			expect((err as AvatarSetError).code).to.equal("KEY_INVALID");
+			expect(h.messages().length).to.equal(before);
+		});
+
+		it("sends nothing about the key where the cap says max-keys=0", async function () {
+			const clock = sinon.useFakeTimers({toFake: ["setTimeout", "clearTimeout", "Date"]});
+
+			try {
+				const g = setup();
+				register(g, SOJU_CAPS);
+				g.transport.lines(
+					":alice!alice@host.example JOIN #seance alice :Alice",
+					":irc.test 353 alice = #seance :@alice bob carol",
+					":irc.test 366 alice #seance :End of /NAMES list.",
+					":bob!bob@host.example PRIVMSG #seance :hi"
+				);
+				clock.tick(MUTE_READ_DELAY_MS);
+				clock.tick(10_000);
+				applyAvatarsEnabled(g.client, true);
+				expect(g.transport.sent.filter((l) => / avatar\b|SYNC/.test(l))).to.deep.equal([]);
+				expect(canSetChannelAvatar(g.client, "#seance")).to.equal(false);
+				const err = await setOwnAvatar(g.client, URL_A).then(
+					() => null,
+					(e: unknown) => e
+				);
+				expect((err as AvatarSetError).code).to.equal("unavailable");
+			} finally {
+				clock.restore();
+			}
+		});
+	});
 });
