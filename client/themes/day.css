@@ -4,10 +4,10 @@
  * switches the voices off in the same stylesheet. */
 :root {
 	/* The app speaking: the sidebar, the header, settings, menus. */
-	--font-ui: "Monaspace Neon", var(--font-system-mono);
+	--font-ui: "Monaspace Argon", var(--font-system-mono);
 
 	/* People talking: a message's text, the composer, a channel's topic. */
-	--font-chat: "Monaspace Argon", var(--font-system-mono);
+	--font-chat: "Monaspace Neon", var(--font-system-mono);
 
 	/* Names: nicks, channels, networks. */
 	--font-names: "Monaspace Xenon", var(--font-system-mono);

@@ -99,8 +99,8 @@ The app is set in GitHub Next's [Monaspace](https://monaspace.githubnext.com/) (
 
 | Voice                                                                                                             | Custom property | Face    |
 | ----------------------------------------------------------------------------------------------------------------- | --------------- | ------- |
-| The app speaking: the sidebar, the header, settings, menus                                                        | `--font-ui`     | Neon    |
-| People talking: a message's text, the composer, the topic in the header                                           | `--font-chat`   | Argon   |
+| The app speaking: the sidebar, the header, settings, menus                                                        | `--font-ui`     | Argon   |
+| People talking: a message's text, the composer, the topic in the header                                           | `--font-chat`   | Neon    |
 | Names: a nick wherever it stands (the nick column, a mention, the user list), channel and network names           | `--font-names`  | Xenon   |
 | The server: join, part, quit, mode and nick lines, notices, numerics, the time column                             | `--font-server` | Krypton |
 | A person's own words that are not a message: an action, the reason on a quit, part, kick or away, a changed topic | `--font-aside`  | Radon   |

@@ -1,6 +1,6 @@
 // The app's type (client/css/typefaces.css, docs/resources/themes.md
 // § Typefaces): the five Monaspace faces load and each voice is set in its
-// own — the chrome in Neon, a message in Argon, names in Xenon, the server's
+// own — the chrome in Argon, a message in Neon, names in Xenon, the server's
 // lines and the time column in Krypton, an action and a quit's reason in
 // Radon — with contextual alternates (texture healing) on and the common
 // ligatures off, and colour emoji left to the system. With SEANCE_THEME set
@@ -43,9 +43,9 @@ const FACE = (selector) => `(() => {
 })()`;
 
 const VOICES = [
-	["the chrome", "#sidebar", "Monaspace Neon"],
-	["a message's text", '#chat .msg[data-type="message"] .content', "Monaspace Argon"],
-	["the composer", "#form #input", "Monaspace Argon"],
+	["the chrome", "#sidebar", "Monaspace Argon"],
+	["a message's text", '#chat .msg[data-type="message"] .content', "Monaspace Neon"],
+	["the composer", "#form #input", "Monaspace Neon"],
 	["a sender's nick", '#chat .msg[data-type="message"] .from .user', "Monaspace Xenon"],
 	["a channel's name in the sidebar", ".channel-list-item .name", "Monaspace Xenon"],
 	["the time column", '#chat .msg[data-type="message"] .time', "Monaspace Krypton"],
@@ -160,7 +160,7 @@ export default async function run(page) {
 		await page.evaluate(`(() => {
 			const box = document.createElement("div");
 			box.id = "healing-sample";
-			box.style.cssText = "position:fixed;z-index:99999;inset-inline-start:1rem;top:1rem;padding:1rem;background:#fff;color:#000;font:2.5rem 'Monaspace Argon';line-height:1.3";
+			box.style.cssText = "position:fixed;z-index:99999;inset-inline-start:1rem;top:1rem;padding:1rem;background:#fff;color:#000;font:2.5rem 'Monaspace Neon';line-height:1.3";
 			for (const calt of [1, 0]) {
 				const row = document.createElement("div");
 				row.textContent = "minimum william mimic  " + (calt ? "healed" : "calt off");
