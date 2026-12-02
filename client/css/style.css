@@ -1,5 +1,6 @@
 @import "../../node_modules/normalize.css/normalize.css";
 @import "fontawesome.css";
+@import "typefaces.css";
 @import "../../node_modules/primer-tooltips/build/build.css";
 
 /* Allow tooltips via data-tooltip instead of aria-label to avoid
@@ -654,7 +655,13 @@ body {
 	height: var(--viewport-height, 100%);
 	background: var(--body-bg-color);
 	color: var(--body-color);
-	font: 1rem -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	font: 1rem var(--font-ui);
+
+	/* Monaspace's default ligatures join "!=", "..." and the "//" of a URL
+	 * into one glyph: for source code, not for chat. Contextual alternates,
+	 * which are texture healing, stay on (css/typefaces.css). After the font
+	 * shorthand, which resets it. */
+	font-variant-ligatures: no-common-ligatures;
 	margin: 0;
 	user-select: none;
 	cursor: default;
@@ -718,7 +725,7 @@ pre,
 #chat .msg[data-type="unhandled"] .content,
 .irc-monospace,
 textarea#user-specified-css-input {
-	font-family: Consolas, Menlo, Monaco, "Lucida Console", "DejaVu Sans Mono", "Courier New", monospace;
+	font-family: var(--font-code);
 }
 
 code,
@@ -5006,6 +5013,11 @@ html[data-reduce-motion] #chat .media-veil-main:hover .media-veil-icon {
 }
 
 #loading {
+	/* The splash is set in the device's font: it is on screen while the
+	 * stored theme's stylesheet is still replacing the default one, and text
+	 * in a Monaspace face here would fetch that face for a theme that never
+	 * draws it (css/typefaces.css). */
+	font-family: var(--font-system-ui);
 	display: flex;
 	font-size: 1rem;
 	height: 100%;
@@ -5573,7 +5585,7 @@ html[data-reduce-motion] #chat .media-veil-main:hover .media-veil-icon {
 
 #chat table.who-list .who-prefix {
 	font-weight: 700;
-	font-family: monospace;
+	font-family: var(--font-code);
 	padding: 0 0.4em;
 }
 
@@ -5792,7 +5804,7 @@ html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
 }
 
 .snotice-origin-server {
-	font-family: monospace;
+	font-family: var(--font-code);
 }
 
 .wallops .wallops-from {
@@ -5803,7 +5815,7 @@ html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
  * dashed underline says "this opens something"; a tag never has one. */
 .oper-chip {
 	display: inline;
-	font-family: monospace;
+	font-family: var(--font-code);
 	font-size: 0.875em;
 	color: var(--body-color);
 	background: var(--oper-raised);
@@ -5880,7 +5892,7 @@ html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
 
 .oper-server,
 .oper-mono {
-	font-family: monospace;
+	font-family: var(--font-code);
 	font-size: 0.9375em;
 }
 
@@ -6106,7 +6118,7 @@ html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
 
 .oper-report-lines,
 .oper-report-raw {
-	font-family: monospace;
+	font-family: var(--font-code);
 	font-size: 0.875em;
 	white-space: pre;
 	overflow-x: auto;
@@ -6999,7 +7011,7 @@ html[data-contrast="more"] .oper-tag {
 /* A value chip: a literal you can act on (its menu) or copy. */
 .oper-investigate .oper-value {
 	display: inline;
-	font-family: monospace;
+	font-family: var(--font-code);
 	font-size: 0.875em;
 	color: var(--body-color);
 	background: var(--oper-raised);
@@ -7412,7 +7424,7 @@ html[data-contrast="more"] .oper-tag {
 }
 
 #oper-alert-overlay .oper-mono {
-	font-family: monospace;
+	font-family: var(--font-code);
 }
 
 .oper-alert-rows {
@@ -7512,7 +7524,7 @@ html[data-contrast="more"] .oper-tag {
 	border-radius: 0.3rem;
 	background: var(--oper-sunk);
 	border: 1px solid var(--oper-line);
-	font-family: monospace;
+	font-family: var(--font-code);
 	font-size: 0.875em;
 	line-height: 1.5;
 	white-space: pre-wrap;
@@ -7892,6 +7904,9 @@ html[data-shell="native"] :is(.screen-overlay, .network-form-embedded, .window:h
 	background: transparent;
 	border: none;
 	font: inherit;
+
+	/* What is typed here is what is said (css/typefaces.css). */
+	font-family: var(--font-chat);
 	min-height: 1.4em; /* Required when computing input height at char deletion */
 	height: 1.4em;
 	max-height: 7em; /* min-height/height x number of lines maximum */

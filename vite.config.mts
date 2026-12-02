@@ -81,6 +81,8 @@ const copies: Copy[] = [
 		from: "node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff*",
 		to: (f) => `fonts/${base(f)}`,
 	},
+	// The app's type (client/css/typefaces.css); the licence travels with it.
+	{from: "client/fonts/monaspace/*", to: (f) => `fonts/monaspace/${base(f)}`},
 	{from: "node_modules/katex/dist/katex.min.css", to: () => "css/katex.min.css"},
 	{from: "node_modules/katex/dist/fonts/*.woff2", to: (f) => `css/fonts/${base(f)}`},
 	{

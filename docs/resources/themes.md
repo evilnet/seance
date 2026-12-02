@@ -93,6 +93,31 @@ The layout is written once, in `style.css` § Bubbles, under `html[data-message-
 
 Who offers it is `bubbleThemes` in `messageLayout.ts`: the themes on coffee's tokens. The period themes (bourbaki, gates, mardam, zelenzy, panasync, sandrof, oikarinen) keep the look of the client they copy, and day and morning are TheLounge's originals kept as they were; there the attribute is left off and the setting is not shown. `ps` is always Bubbles, on the same shared shape, and paints its own cards, glass and words over the scene: it gets `data-bubble-paint="theme"` and sets only `--bubble-radius`. A new theme on coffee's tokens goes in `bubbleThemes` unless it copies a period client.
 
+## Typefaces
+
+The app is set in GitHub Next's [Monaspace](https://monaspace.githubnext.com/) (SIL OFL 1.1), five monospaced families drawn on one grid, and each family is one voice:
+
+| Voice                                                                                                             | Custom property | Face    |
+| ----------------------------------------------------------------------------------------------------------------- | --------------- | ------- |
+| The app speaking: the sidebar, the header, settings, menus                                                        | `--font-ui`     | Neon    |
+| People talking: a message's text, the composer, the topic in the header                                           | `--font-chat`   | Argon   |
+| Names: a nick wherever it stands (the nick column, a mention, the user list), channel and network names           | `--font-names`  | Xenon   |
+| The server: join, part, quit, mode and nick lines, notices, numerics, the time column                             | `--font-server` | Krypton |
+| A person's own words that are not a message: an action, the reason on a quit, part, kick or away, a changed topic | `--font-aside`  | Radon   |
+| Code, and what the server formatted for a fixed-width column (`/map`, `/stats`)                                   | `--font-code`   | Krypton |
+
+**Where it lives.** `client/css/typefaces.css` holds the five `@font-face` rules, the device fallbacks (`--font-system-mono`, `--font-system-ui`, `--font-system-code`) and the voice rules; `client/themes/day.css`, which every theme imports, assigns the faces to the custom properties. The assignment is in the theme, not the base stylesheet, because the page starts on the default theme's link and swaps to the stored one (`loading-error-handlers.js`): a theme with type of its own switches the voices off in its own stylesheet, and `#loading` is set in `--font-system-ui`, so such a theme never fetches a face it does not draw. Every voice rule is inside `:where()`, so it has no specificity and any rule that names a `font-family` wins over it. The composer is the one exception, set in `style.css`'s `#form #input` rule after that rule's `font: inherit`.
+
+**A theme with type of its own** (`ps`, `macos`, `gates`, `bourbaki`, `panasync`, `sandrof` and `oikarinen` through it, `mardam` and `zelenzy` through it) sets `--font-chat`, `--font-names`, `--font-server` and `--font-aside` to `initial` in its `:root`. A `var()` of such a property is invalid where it is computed, which for `font-family` means inherit, so the theme's own rules decide as before. It sets `--font-code` to `var(--font-system-code)`, and `macos`, which names no font for `body`, sets `--font-ui` to `var(--font-system-ui)`. `test/themes/typefaces.ts` fails a theme that names a font and does not do this.
+
+**Texture healing** is the fonts' `calt` (contextual alternates) feature, which browsers apply by default: a narrow letter beside a wide one gives up part of its cell, so the `m` of "mimic" is drawn wider and its neighbours shift. It works inside one run of one face and stops at a face change or at an element that restyles its text. `body` carries `font-variant-ligatures: no-common-ligatures`, declared after the `font` shorthand that would reset it: Monaspace's default ligatures join `!=`, `...` and the `//` of a URL into one glyph, which is for source code. A non-zero `letter-spacing` may switch contextual alternates off in Chromium; none of the voices sets one.
+
+**The files** are `client/fonts/monaspace/monaspace-{neon,argon,xenon,radon,krypton}.woff2` and `OFL-Monaspace.txt`, upstream's variable web fonts (v1.400) byte for byte, fetched by `python3 tools/fetch-monaspace.py` and copied to `public/fonts/monaspace/` by the build. Each is 434 to 777 KB and carries weight 200 to 800, width 100 to 125 and a slant of 0 to 11 degrees; the `@font-face` rules declare `font-weight: 200 800` and `font-style: oblique 0deg 11deg`, so bold and italic are drawn from the same file. A browser fetches a face when text first uses it. The service worker does not precache them; they are cached as fetched. They are unmodified because the licence reserves the name "Monaspace" for unmodified copies: pinning the width axis, which nothing sets, would bring each to 280 to 460 KB but the file would need renaming inside.
+
+**Emoji.** Monaspace carries monochrome glyphs for some emoji (U+26A0, U+1F512, the clock faces, squared letters). Each `@font-face` has `unicode-range: U+0000-25FF, U+27C0-2BFF`, which leaves Miscellaneous Symbols, Dingbats and the emoji planes to the system's fonts. Scripts Monaspace does not cover (Arabic, Hebrew, CJK, Thai) fall through `--font-system-mono` to the system's font.
+
+**Checking it**: `tools/scenarios/typefaces.mjs` (each voice's computed face, the five files loaded, one advance width across the faces, ligatures off, a healed and an unhealed sample for the eye); with `SEANCE_THEME=ps` (or any theme above) it checks that no element is set in Monaspace and no Monaspace file is fetched.
+
 ## The theme contract
 
 What a theme may rely on, and what is checked. A theme is plain CSS loaded after `style.css` and before the user's own stylesheet; it changes the app's look through three things only.

@@ -1,0 +1,122 @@
+/* The app's type: GitHub Next's Monaspace, five monospaced families cut to
+ * one grid, each given one voice (docs/resources/themes.md § Typefaces).
+ * The files are upstream's, fetched by tools/fetch-monaspace.py.
+ *
+ * Texture healing is the fonts' `calt` feature, which browsers apply
+ * unasked: a narrow letter beside a wide one (the i in "mimic") hands over
+ * part of its cell. It holds only inside one run of one face, so it stops at
+ * a face change and at an element that restyles its text.
+ *
+ * Each face is one variable file: weight 200 to 800, and a slant of 0 to 11
+ * degrees that `font-style: italic` draws. The unicode-range keeps the
+ * faces out of Miscellaneous Symbols, Dingbats and the emoji planes, where
+ * they carry monochrome glyphs (a lock, a warning sign, clock faces,
+ * squared letters) that would otherwise stand in for the system's colour
+ * emoji. */
+
+@font-face {
+	font-family: "Monaspace Neon";
+	font-style: oblique 0deg 11deg;
+	font-weight: 200 800;
+	font-display: swap;
+	src: url("../fonts/monaspace/monaspace-neon.woff2") format("woff2");
+	unicode-range: U+0000-25FF, U+27C0-2BFF;
+}
+
+@font-face {
+	font-family: "Monaspace Argon";
+	font-style: oblique 0deg 11deg;
+	font-weight: 200 800;
+	font-display: swap;
+	src: url("../fonts/monaspace/monaspace-argon.woff2") format("woff2");
+	unicode-range: U+0000-25FF, U+27C0-2BFF;
+}
+
+@font-face {
+	font-family: "Monaspace Xenon";
+	font-style: oblique 0deg 11deg;
+	font-weight: 200 800;
+	font-display: swap;
+	src: url("../fonts/monaspace/monaspace-xenon.woff2") format("woff2");
+	unicode-range: U+0000-25FF, U+27C0-2BFF;
+}
+
+@font-face {
+	font-family: "Monaspace Radon";
+	font-style: oblique 0deg 11deg;
+	font-weight: 200 800;
+	font-display: swap;
+	src: url("../fonts/monaspace/monaspace-radon.woff2") format("woff2");
+	unicode-range: U+0000-25FF, U+27C0-2BFF;
+}
+
+@font-face {
+	font-family: "Monaspace Krypton";
+	font-style: oblique 0deg 11deg;
+	font-weight: 200 800;
+	font-display: swap;
+	src: url("../fonts/monaspace/monaspace-krypton.woff2") format("woff2");
+	unicode-range: U+0000-25FF, U+27C0-2BFF;
+}
+
+:root {
+	/* What the device has, behind every face: monospaced first, so the page
+	 * keeps its measure while a face loads or where one failed, then the
+	 * system's own font for the scripts neither covers (Arabic, CJK). */
+	--font-system-mono:
+		ui-monospace, "SF Mono", "Menlo", "Consolas", "DejaVu Sans Mono", monospace, system-ui, sans-serif;
+
+	/* The voices, one custom property each: --font-ui (the app speaking),
+	 * --font-chat (people talking), --font-names (nicks, channels, networks),
+	 * --font-server (the server's lines and the time column), --font-aside
+	 * (an action, a quit's reason) and --font-code. The Monaspace faces are
+	 * assigned in themes/day.css, which every theme imports, not here: until
+	 * a theme's stylesheet arrives the page is set in the device's fonts, so
+	 * a theme with type of its own never fetches a face it does not draw.
+	 * Such a theme switches the voices off again by setting --font-chat,
+	 * --font-names, --font-server and --font-aside to `initial`: the rules
+	 * below are then invalid where they are computed, which for font-family
+	 * means inherit, so the theme's own font-family rules decide as if these
+	 * were not here. It sets --font-code to var(--font-system-code) and, if
+	 * it names no font for body, --font-ui to var(--font-system-ui). */
+	--font-system-ui:
+		-apple-system, system-ui, "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial",
+		sans-serif;
+	--font-system-code:
+		"Consolas", "Menlo", "Monaco", "Lucida Console", "DejaVu Sans Mono", "Courier New", monospace;
+	--font-ui: var(--font-system-ui);
+	--font-code: var(--font-system-code);
+}
+
+/* The voices. Every selector is inside :where(), so it weighs nothing: any
+ * rule that names a font-family, here or in a theme, wins over it. */
+
+:where(.msg) {
+	font-family: var(--font-server);
+}
+
+:where(.msg[data-type="message"] .content, .header .topic) {
+	font-family: var(--font-chat);
+}
+
+:where(
+	.msg[data-type="action"] .content,
+	.msg .quit-reason,
+	.msg .part-reason,
+	.msg .away-message,
+	.msg .new-topic
+) {
+	font-family: var(--font-aside);
+}
+
+:where(
+	.user,
+	.msg-reply-nick,
+	.inline-channel,
+	.header .title,
+	.channel-list-item .name,
+	.network .lobby-title .name,
+	#sidebar .lobby-title
+) {
+	font-family: var(--font-names);
+}

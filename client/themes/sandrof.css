@@ -86,6 +86,14 @@
 	--tok-punctuation: #2ed45c;
 	--tok-tag: #6f9;
 	--tok-attr: #b3ff66;
+
+	/* This theme keeps its own type: the Monaspace voices are off
+	 * (css/typefaces.css). */
+	--font-chat: initial;
+	--font-names: initial;
+	--font-server: initial;
+	--font-aside: initial;
+	--font-code: var(--font-system-code);
 }
 
 /* A terminal is monospaced. */

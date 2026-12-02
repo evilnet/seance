@@ -275,6 +275,14 @@
 	--tok-punctuation: #6c6258;
 	--tok-tag: #50782b;
 	--tok-attr: #a25b25;
+
+	/* This theme keeps its own type: the Monaspace voices are off
+	 * (css/typefaces.css). */
+	--font-chat: initial;
+	--font-names: initial;
+	--font-server: initial;
+	--font-aside: initial;
+	--font-code: var(--font-system-code);
 }
 
 /* The night palette: the night glass (§6), a second full palette rather than a
@@ -418,6 +426,7 @@
 /* stylelint-enable max-line-length */
 
 /* ---- type ---- */
+
 
 /* Source Sans 3 500 everywhere text is read (docs/projects/ps-theme.md §8,
  * the user's pick of 2026-09-26); 700 is its bold, the heaviest weight the

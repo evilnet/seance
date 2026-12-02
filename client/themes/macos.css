@@ -81,6 +81,17 @@
 
 	/* Separators between the sidebar, the header and the composer. */
 	--mac-separator: rgb(0 0 0 / 10%);
+
+	/* This theme keeps its own type: the Monaspace voices are off
+	 * (css/typefaces.css). */
+	--font-chat: initial;
+	--font-names: initial;
+	--font-server: initial;
+	--font-aside: initial;
+	--font-code: var(--font-system-code);
+
+	/* A Mac app is set in the system font. */
+	--font-ui: var(--font-system-ui);
 }
 
 @supports (color: AccentColor) {

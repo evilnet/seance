@@ -114,6 +114,14 @@
 	/* The unread marker and the highlight's mark are the bar's blue. */
 	--highlight-border-color: var(--ansi-bright-blue);
 	--unread-marker-color: var(--ansi-cyan);
+
+	/* This theme keeps its own type: the Monaspace voices are off
+	 * (css/typefaces.css). */
+	--font-chat: initial;
+	--font-names: initial;
+	--font-server: initial;
+	--font-aside: initial;
+	--font-code: var(--font-system-code);
 }
 
 /* A terminal is monospaced and square. */

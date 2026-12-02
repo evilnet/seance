@@ -1,3 +1,30 @@
+/* The app's type: Monaspace, one face for each voice (css/typefaces.css,
+ * docs/resources/themes.md § Typefaces). Here rather than in style.css
+ * because every theme imports this file, and one with type of its own
+ * switches the voices off in the same stylesheet. */
+:root {
+	/* The app speaking: the sidebar, the header, settings, menus. */
+	--font-ui: "Monaspace Neon", var(--font-system-mono);
+
+	/* People talking: a message's text, the composer, a channel's topic. */
+	--font-chat: "Monaspace Argon", var(--font-system-mono);
+
+	/* Names: nicks, channels, networks. */
+	--font-names: "Monaspace Xenon", var(--font-system-mono);
+
+	/* The server and its machinery: joins, quits, modes, notices, numerics,
+	 * the time column. */
+	--font-server: "Monaspace Krypton", var(--font-system-mono);
+
+	/* A person's own words where they are not a message: an action, the
+	 * reason on a quit, a part, a kick or an away, the topic in a topic
+	 * change. */
+	--font-aside: "Monaspace Radon", var(--font-system-mono);
+
+	/* Code, and whatever the server formatted for a fixed-width column. */
+	--font-code: "Monaspace Krypton", var(--font-system-mono);
+}
+
 #loading .window {
 	margin: 5px;
 }

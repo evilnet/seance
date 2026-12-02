@@ -107,6 +107,14 @@
 	--tok-punctuation: var(--dos-grey);
 	--tok-tag: var(--dos-green);
 	--tok-attr: var(--dos-cyan);
+
+	/* This theme keeps its own type: the Monaspace voices are off
+	 * (css/typefaces.css). */
+	--font-chat: initial;
+	--font-names: initial;
+	--font-server: initial;
+	--font-aside: initial;
+	--font-code: var(--font-system-code);
 }
 
 /* A DOS screen is monospaced and has no rounded corners. */
