@@ -31,6 +31,15 @@
  * our own avatar, which a shared session relays to every connection (each
  * device asks for ours as it connects): its value is taken, and nothing is
  * printed.
+ *
+ * A server may not keep the avatar key at all. soju (0.9) keeps only its
+ * own keys and relays none from the server behind it: it refuses every SUB
+ * and GET of the key with `FAIL METADATA KEY_INVALID avatar`, naming no
+ * target. The first such refusal ends the asking for that connection, and
+ * none of them is shown: the user asked for nothing. soju also says
+ * `max-keys=0`, which only means a client may set no key on itself: our
+ * own avatar cannot be set there, while others' (and a channel's) are still
+ * asked for until the server refuses the key.
  */
 
 import {
@@ -74,7 +83,7 @@ type PendingSet = {
 	value: string;
 	/** Settled already (it timed out): its late answer is still ours to keep quiet. */
 	done: boolean;
-	/** When it went out, against the other SETs (a FAIL naming no target is the oldest's). */
+	/** When it went out, against our other requests (a FAIL naming no target is the oldest's). */
 	order: number;
 	resolve: () => void;
 	reject: (reason: string, code: string) => void;
@@ -85,7 +94,23 @@ type PendingSet = {
  * A request for the avatar key the server has yet to answer: our GET, our
  * SET, or the user's own (`/metadata`, `/raw`), whose answer is theirs to see.
  */
-type InFlight = {kind: "get"} | {kind: "user"} | PendingSet;
+type InFlight =
+	| {kind: "get"; order: number}
+	| {kind: "sub"; order: number}
+	| {kind: "user"; order: number}
+	| PendingSet;
+
+/**
+ * Where SUBs and UNSUBs of the key are filed: their answer (770/771, or a
+ * refusal) names the key but no target. Not a nick or channel (a NUL).
+ */
+const SUB_TARGET = "\0sub";
+
+let nextOrder = 0;
+
+function request(kind: "get" | "sub" | "user"): InFlight {
+	return {kind, order: nextOrder++};
+}
 
 /** Per-connection state, kept off IrcClient's own fields. */
 type State = {
@@ -105,6 +130,10 @@ type State = {
 	inFlight: Map<string, InFlight[]>;
 	/** Folded channels asked with a SYNC on this connection: they and their members are covered. */
 	synced: Set<string>;
+	/** The server refused the avatar key itself (KEY_INVALID) on this connection: ask nothing more. */
+	refused: boolean;
+	/** Our SYNCs not yet answered: a server without SYNC refuses each (soju: INVALID_PARAMS SYNC). */
+	syncs: number;
 };
 
 const states = new WeakMap<IrcClient, State>();
@@ -113,7 +142,13 @@ function stateOf(client: IrcClient): State {
 	let state = states.get(client);
 
 	if (!state) {
-		state = {asked: new Set(), inFlight: new Map(), synced: new Set()};
+		state = {
+			asked: new Set(),
+			inFlight: new Map(),
+			synced: new Set(),
+			refused: false,
+			syncs: 0,
+		};
 		states.set(client, state);
 	}
 
@@ -123,14 +158,53 @@ function stateOf(client: IrcClient): State {
 /** How long a SET may go unanswered before it counts as failed. */
 export const SET_TIMEOUT_MS = 15_000;
 
-/** Whether this connection shows avatars and can hear them. */
-export function avatarsWanted(client: IrcClient): boolean {
-	return avatarsEnabled(client.uuid) && client.caps.hasCapability("draft/metadata-2");
+/**
+ * The `max-keys` the server's draft/metadata-2 value names, or undefined
+ * where it names none (no limit said).
+ */
+function metadataMaxKeys(client: IrcClient): number | undefined {
+	for (const token of (client.caps.value("draft/metadata-2") ?? "").split(",")) {
+		const [name, value] = token.split("=", 2);
+
+		if (name === "max-keys" && value !== undefined && /^\d+$/.test(value)) {
+			return Number(value);
+		}
+	}
+
+	return undefined;
 }
 
-/** The keys to add to a `METADATA * SUB` this client sends. */
+/** Whether the server has draft/metadata-2 and has not refused the avatar key on this connection. */
+function avatarKeyAvailable(client: IrcClient): boolean {
+	return client.caps.hasCapability("draft/metadata-2") && !stateOf(client).refused;
+}
+
+/**
+ * Whether the avatar key of `channel`, or our own (undefined), may be
+ * written here: the key is available, and for our own the server lets a
+ * client set keys on itself (`max-keys=0` says it does not).
+ */
+export function avatarKeySettable(client: IrcClient, channel?: string): boolean {
+	return avatarKeyAvailable(client) && (channel !== undefined || metadataMaxKeys(client) !== 0);
+}
+
+/** draft/metadata-2 came back (CAP NEW): a refusal heard before it no longer holds. */
+export function avatarsMetadataRenewed(client: IrcClient): void {
+	stateOf(client).refused = false;
+}
+
+/** Whether this connection shows avatars and can hear them. */
+export function avatarsWanted(client: IrcClient): boolean {
+	return avatarsEnabled(client.uuid) && avatarKeyAvailable(client);
+}
+
+/**
+ * The keys to add to a `METADATA * SUB` this client sends. Asked before
+ * registration too, while the cap may still be awaiting its ACK: the
+ * advertised value is known from LS.
+ */
 export function avatarSubKeys(client: IrcClient): string[] {
-	return avatarsEnabled(client.uuid) ? [AVATAR_KEY] : [];
+	return avatarsEnabled(client.uuid) && !stateOf(client).refused ? [AVATAR_KEY] : [];
 }
 
 /**
@@ -150,6 +224,8 @@ export function avatarsClosed(client: IrcClient): void {
 	const state = stateOf(client);
 	state.asked.clear();
 	state.synced.clear();
+	state.refused = false;
+	state.syncs = 0;
 	const open = [...state.inFlight.values()].flat();
 	state.inFlight.clear();
 
@@ -279,21 +355,46 @@ export function noteTypedLine(client: IrcClient, line: string): void {
 		return;
 	}
 
-	const keys =
-		verb.toUpperCase() === "GET" ? rest : verb.toUpperCase() === "SET" ? rest.slice(0, 1) : [];
+	// Keys are case-insensitive, and the last may be a trailing parameter.
+	const key = (word: string) => word.replace(/^:/, "").toLowerCase();
+	const upper = verb.toUpperCase();
+	const keys = (upper === "SET" ? rest.slice(0, 1) : rest).map(key);
 
-	if (keys.includes(AVATAR_KEY)) {
-		track(client, target, {kind: "user"});
+	if (!keys.includes(AVATAR_KEY)) {
+		return;
 	}
+
+	if (upper === "GET" || upper === "SET") {
+		track(client, target, request("user"));
+	} else if (upper === "SUB" || upper === "UNSUB") {
+		track(client, SUB_TARGET, request("user"));
+	}
+}
+
+/** We subscribe (or unsubscribe) the avatar key: its answer is ours. */
+export function expectAvatarSub(client: IrcClient): void {
+	track(client, SUB_TARGET, request("sub"));
+}
+
+/**
+ * 770/771 naming the avatar key: the answer to the oldest SUB or UNSUB of
+ * it. True when it was the user's own, to be shown.
+ */
+export function onAvatarSubAnswered(client: IrcClient): boolean {
+	return untrack(client, SUB_TARGET)?.kind === "user";
 }
 
 /**
  * A FAIL METADATA that concerns the avatar. One that names its target
- * (`INVALID_TARGET <target>`, `KEY_NO_PERMISSION <target> avatar`) answers
- * our oldest request for that target; one that names none (VALUE_INVALID,
- * RATE_LIMITED, or the key alone) our oldest SET. A refused SET's
- * description goes to the settings that asked. True when it was ours and
- * should not be shown.
+ * (`INVALID_TARGET <target>`, `KEY_NO_PERMISSION <target> avatar`; the
+ * target may be a nick spelt `avatar`) answers our oldest request for that
+ * target. `KEY_INVALID avatar`, naming the key alone, is how a server that
+ * does not keep the key (soju) answers each SUB, GET and SET of it in turn:
+ * it answers our oldest request of any kind, and nothing more is asked on
+ * this connection. TOO_MANY_SUBS answers the oldest SUB. One that names no
+ * target otherwise (VALUE_INVALID, RATE_LIMITED, or the key alone) answers
+ * our oldest SET. A refused SET's description goes to the settings that
+ * asked. True when it was ours and should not be shown; the user's own is.
  */
 export function onAvatarFail(client: IrcClient, msg: IrcMessage): boolean {
 	const params = msg.params;
@@ -301,8 +402,17 @@ export function onAvatarFail(client: IrcClient, msg: IrcMessage): boolean {
 	const context = params.slice(2, -1);
 	const description = params[params.length - 1] || code;
 	const target = context[0];
+	const state = stateOf(client);
 
-	if (target && target !== AVATAR_KEY) {
+	// soju has no SYNC: a refusal of ours is nothing the user asked for.
+	if (code === "INVALID_PARAMS" && target?.toUpperCase() === "SYNC" && state.syncs > 0) {
+		state.syncs--;
+		return true;
+	}
+
+	const keyOnly = target === AVATAR_KEY && context.length === 1 && code !== "INVALID_TARGET";
+
+	if (target && !keyOnly) {
 		if (code !== "INVALID_TARGET" && !context.includes(AVATAR_KEY)) {
 			return false;
 		}
@@ -316,28 +426,54 @@ export function onAvatarFail(client: IrcClient, msg: IrcMessage): boolean {
 		return answered !== undefined && answered.kind !== "user";
 	}
 
-	if (target !== AVATAR_KEY && code !== "VALUE_INVALID" && code !== "RATE_LIMITED") {
+	if (keyOnly && code === "KEY_INVALID") {
+		state.refused = true;
+		const oldest = oldestRequest(client, () => true);
+
+		if (!oldest) {
+			return true; // a SUB of ours that was not filed (a race with a reconnect)
+		}
+
+		untrack(client, oldest.target, oldest.entry);
+
+		if (oldest.entry.kind === "set") {
+			fail(oldest.entry, description, code);
+		}
+
+		return oldest.entry.kind !== "user";
+	}
+
+	if (keyOnly && code === "TOO_MANY_SUBS") {
+		// Shown as before, ours too: a full subscription list is news.
+		untrack(client, SUB_TARGET);
 		return false;
 	}
 
-	const oldest = oldestSet(client);
-
-	if (!oldest) {
+	if (!keyOnly && code !== "VALUE_INVALID" && code !== "RATE_LIMITED") {
 		return false;
 	}
 
-	untrack(client, oldest.target, oldest.set);
-	fail(oldest.set, description, code);
+	const oldest = oldestRequest(client, (entry) => entry.kind === "set");
+
+	if (oldest?.entry.kind !== "set") {
+		return false;
+	}
+
+	untrack(client, oldest.target, oldest.entry);
+	fail(oldest.entry, description, code);
 	return true;
 }
 
-function oldestSet(client: IrcClient): {target: string; set: PendingSet} | undefined {
-	let oldest: {target: string; set: PendingSet} | undefined;
+function oldestRequest(
+	client: IrcClient,
+	which: (entry: InFlight) => boolean
+): {target: string; entry: InFlight} | undefined {
+	let oldest: {target: string; entry: InFlight} | undefined;
 
 	for (const [target, list] of stateOf(client).inFlight) {
 		for (const entry of list) {
-			if (entry.kind === "set" && (!oldest || entry.order < oldest.set.order)) {
-				oldest = {target, set: entry};
+			if (which(entry) && (!oldest || entry.order < oldest.entry.order)) {
+				oldest = {target, entry};
 			}
 		}
 	}
@@ -345,11 +481,9 @@ function oldestSet(client: IrcClient): {target: string; set: PendingSet} | undef
 	return oldest;
 }
 
-let nextOrder = 0;
-
 /** Write `value` to the avatar key of `channel`, or our own (undefined). */
 function setAvatar(client: IrcClient, channel: string | undefined, value: string): Promise<void> {
-	if (!client.isWelcomed || !client.caps.hasCapability("draft/metadata-2")) {
+	if (!client.isWelcomed || !avatarKeySettable(client, channel)) {
 		return Promise.reject(new AvatarSetError("unavailable", "unavailable"));
 	}
 
@@ -475,7 +609,15 @@ export function syncChannelAvatars(client: IrcClient, chan: Channel): void {
 			key: `avatar-sync:${key}`,
 			cost: client.fakeLag.cost(line),
 			run() {
-				client.send(line);
+				// The key may have been refused while this waited.
+				if (!avatarsWanted(client)) {
+					state.synced.delete(key);
+					return;
+				}
+
+				if (client.send(line)) {
+					state.syncs++;
+				}
 			},
 		},
 		{front: chan.id === client.activeChannelId}
@@ -526,7 +668,13 @@ export function askAvatar(client: IrcClient, nick: string): void {
 				return;
 			}
 
-			const get: InFlight = {kind: "get"};
+			// The key may have been refused while this waited.
+			if (!avatarsWanted(client)) {
+				state.asked.delete(key);
+				return;
+			}
+
+			const get = request("get");
 			track(client, nick, get);
 
 			if (!client.send(line)) {
@@ -560,7 +708,7 @@ export function onChannelBurstEnd(client: IrcClient, channel: string, open: bool
  * (a local one, +O, is refused).
  */
 export function canSetChannelAvatar(client: IrcClient, channel: string): boolean {
-	if (!client.isWelcomed || !client.caps.hasCapability("draft/metadata-2")) {
+	if (!client.isWelcomed || !avatarKeySettable(client, channel)) {
 		return false;
 	}
 
@@ -652,7 +800,7 @@ export function ownAvatarValue(client: IrcClient): string | undefined {
 
 /** Our own GET of the avatar key is going out: its reply is state, not news. */
 export function expectOwnAvatar(client: IrcClient): void {
-	track(client, "*", {kind: "get"});
+	track(client, "*", request("get"));
 }
 
 /** The reader switched avatars on or off for this network (Settings → Account). */
@@ -665,11 +813,13 @@ export function applyAvatarsEnabled(client: IrcClient, on: boolean): void {
 		state.synced.clear();
 	}
 
-	if (!client.isWelcomed || !client.caps.hasCapability("draft/metadata-2")) {
+	if (!client.isWelcomed || !avatarKeyAvailable(client)) {
 		return;
 	}
 
-	client.send(`METADATA * ${on ? "SUB" : "UNSUB"} ${AVATAR_KEY}`);
+	if (client.send(`METADATA * ${on ? "SUB" : "UNSUB"} ${AVATAR_KEY}`)) {
+		expectAvatarSub(client);
+	}
 
 	if (on) {
 		// A SUB brings no values. Our own is asked at once; each channel's,

@@ -69,12 +69,13 @@ import {
 	AVATAR_KEY,
 	avatarSubKeys,
 	avatarsClosed,
+	avatarsMetadataRenewed,
+	expectAvatarSub,
 	avatarsWelcomed,
 	onChannelOpened,
 	syncAvatarsOfJoinedChannels,
 	expectOwnAvatar,
 } from "./avatars";
-import {avatarsEnabled} from "../avatars/prefs";
 import {bindNetwork} from "../avatars/registry";
 import {resetModeLists} from "./handlers/lists";
 import {resetWho} from "./handlers/who";
@@ -1998,12 +1999,17 @@ export class IrcClient {
 					Math.max(this.syncLineAt ?? -Infinity, lastInSync(this.uuid) ?? -Infinity),
 					Date.now()
 				);
+				const avatar = avatarSubKeys(this);
 				lines.push(
 					[
 						`METADATA * SUB ${MUTE_KEY} ${PRESENCE_KEY} ${MODE_KEY} ${CLOSED_KEY} ${SYNC_KEY}`,
-						...avatarSubKeys(this),
+						...avatar,
 					].join(" ")
 				);
+
+				if (avatar.length > 0) {
+					expectAvatarSub(this);
+				}
 			}
 
 			// Bound to one of a bouncer's networks (bouncer.ts): said before CAP END.
@@ -3728,14 +3734,21 @@ export class IrcClient {
 
 		// Without an account only the avatar key is ours to hear (irc/avatars.ts).
 		if (!this.account) {
-			if (!this.metadataSubscribed && avatarsEnabled(this.uuid)) {
+			if (!this.metadataSubscribed && avatarSubKeys(this).length > 0) {
 				this.muteReadTimer = setTimeout(() => {
 					this.muteReadTimer = null;
 
 					// Not metadataSubscribed: that is the shared keys', which a
 					// login later on this connection still has to subscribe.
-					if (this.isWelcomed && !this.metadataSubscribed) {
-						this.send(`METADATA * SUB ${AVATAR_KEY}`);
+					if (
+						this.isWelcomed &&
+						!this.metadataSubscribed &&
+						avatarSubKeys(this).length > 0
+					) {
+						if (this.send(`METADATA * SUB ${AVATAR_KEY}`)) {
+							expectAvatarSub(this);
+						}
+
 						// After the autojoin: those bursts said no one's avatar.
 						syncAvatarsOfJoinedChannels(this);
 					}
@@ -3756,12 +3769,20 @@ export class IrcClient {
 			) {
 				if (!this.metadataSubscribed) {
 					this.metadataSubscribed = true;
-					this.send(
-						[
-							`METADATA * SUB ${MUTE_KEY} ${PRESENCE_KEY} ${MODE_KEY} ${CLOSED_KEY} ${SYNC_KEY}`,
-							...avatarSubKeys(this),
-						].join(" ")
-					);
+					const avatarSub = avatarSubKeys(this);
+
+					if (
+						this.send(
+							[
+								`METADATA * SUB ${MUTE_KEY} ${PRESENCE_KEY} ${MODE_KEY} ${CLOSED_KEY} ${SYNC_KEY}`,
+								...avatarSub,
+							].join(" ")
+						) &&
+						avatarSub.length > 0
+					) {
+						expectAvatarSub(this);
+					}
+
 					// After the autojoin: those bursts said no one's avatar.
 					syncAvatarsOfJoinedChannels(this);
 				}
@@ -3830,6 +3851,7 @@ export class IrcClient {
 		this.syncSetPending = false;
 		this.syncPointerRead();
 		this.metadataSubscribed = false;
+		avatarsMetadataRenewed(this);
 		this.mutePending.length = 0;
 		// Nor is this connection in sync until that read: the registration
 		// burst no longer counts (noteSyncLine).

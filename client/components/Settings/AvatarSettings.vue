@@ -484,6 +484,7 @@ import {
 import {
 	applyAvatarsEnabled,
 	AvatarSetError,
+	avatarKeySettable,
 	canSetChannelAvatar,
 	setChannelAvatar,
 	setOwnAvatar,
@@ -554,13 +555,19 @@ export default defineComponent({
 			);
 		});
 
-		const supported = computed(
-			() =>
+		const supported = computed(() => {
+			const c = client();
+			return (
 				connected.value &&
-				!!client()?.caps.hasCapability("draft/metadata-2") &&
+				// draft/metadata-2, the key not refused on this connection, and
+				// for our own a server that lets a client set keys (soju says
+				// max-keys=0). The refusal is not reactive: read on each open.
+				!!c &&
+				avatarKeySettable(c, props.channel || undefined) &&
 				// re-read when the network's state changes
 				network.value !== undefined
-		);
+			);
+		});
 		const editable = computed(() => enabled.value && supported.value && mayChange.value);
 		const uploadable = computed(() => editable.value && canUpload(client()));
 

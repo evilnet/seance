@@ -22,7 +22,7 @@ import {sharedBurstRead} from "../presence";
 import {MUTE_KEY, onMuteValue} from "../pushMute";
 import {MODE_KEY, PRESENCE_KEY, onGlobalModeValue, onPresenceValue} from "../presenceShare";
 import {CLOSED_KEY, onClosedValue} from "../closedQueries";
-import {AVATAR_KEY, onAvatarReply, onAvatarValue} from "../avatars";
+import {AVATAR_KEY, onAvatarReply, onAvatarSubAnswered, onAvatarValue} from "../avatars";
 import {SYNC_KEY} from "../../sync/file";
 // index.ts imports this module too; `unhandled` is only called at run time.
 import {unhandled} from "./index";
@@ -172,14 +172,16 @@ const keyNotSet: Handler = (client, msg) => {
 	}
 };
 
-// 770 <me> <key> [<key> ...]: silent when every key it names is ours.
+// 770 <me> <key> [<key> ...]: silent when every key it names is ours (the
+// avatar key's answers a SUB of ours, not one the user typed).
 const subOk: Handler = (client, msg) => {
 	const keys = msg.params
 		.slice(1)
 		.flatMap((p) => p.split(" "))
 		.filter(Boolean);
+	const typed = keys.includes(AVATAR_KEY) && onAvatarSubAnswered(client);
 
-	if (keys.length === 0 || !keys.every((key) => ownKey(key) || key === AVATAR_KEY)) {
+	if (typed || keys.length === 0 || !keys.every((key) => ownKey(key) || key === AVATAR_KEY)) {
 		unhandled(client, msg);
 	}
 };
