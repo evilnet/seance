@@ -217,7 +217,8 @@ export default async function run(page) {
 		const CALM_WET = `JSON.stringify((() => {
 				const shown = (el) => getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0;
 				const running = (el) => el.getAnimations().some((a) => a.playState === "running");
-				const windows = [...document.querySelectorAll(".ps-ym-pane")].filter((p) => p.dataset.pane !== "crown");
+				// Every window and the crown (2026-12-02: the crown has the day's weather too).
+				const windows = [...document.querySelectorAll(".ps-ym-pane")];
 				return {
 					calm: document.getElementById("theme-scene").classList.contains("psng-calm"),
 					windows: windows.map((p) => {
@@ -239,7 +240,7 @@ export default async function run(page) {
 					wet
 				)})`,
 				wet.calm &&
-					wet.windows.length >= 3 &&
+					wet.windows.length >= 4 &&
 					wet.windows.every(
 						([, sheets, n]) => n > 0 && n <= max && (sheets === -1 || sheets === 1)
 					) &&
