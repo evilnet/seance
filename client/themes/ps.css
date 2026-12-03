@@ -676,8 +676,11 @@ strong,
 
 /* A later line's time takes no room (kept in the flow, even hidden, it
  * reserved its width and the words wrapped early): shown, it stands over
- * the card's end on a fill of its own, so the words under it don't show through. */
-#chat .chat .msg.previous-source:is([data-type="message"], [data-type="notice"]):has(> .from .avatar) > .time {
+ * the card's end on a fill of its own, so the words under it don't show through.
+ * Not the first line after the unread line or a day's divider, which starts a
+ * run afresh (below): the night's fill outranked that reset and lay behind its
+ * time as a dark band across the row (2026-12-03). */
+#chat .chat .msg.previous-source:is([data-type="message"], [data-type="notice"]):not(:is(.date-marker-container, .unread-marker) + .msg):has(> .from .avatar) > .time {
 	position: absolute;
 	grid-area: auto;
 	inset-block-start: 0;
@@ -688,7 +691,7 @@ strong,
 	background: rgb(255 251 244 / 94%);
 }
 
-:root[data-ps-light="night"] #chat .chat .msg.previous-source:is([data-type="message"], [data-type="notice"]):has(> .from .avatar) > .time {
+:root[data-ps-light="night"] #chat .chat .msg.previous-source:is([data-type="message"], [data-type="notice"]):not(:is(.date-marker-container, .unread-marker) + .msg):has(> .from .avatar) > .time {
 	background: rgb(12 17 32 / 94%);
 }
 
