@@ -1057,3 +1057,19 @@ describe("saved networks: a bouncer's bookkeeping belongs to its server and logi
 		});
 	}
 });
+
+describe("saved networks: provider sign-in", function () {
+	it("keeps sasl oauthbearer and its account, never a password", function () {
+		const net = saved.normalize({
+			uuid: "11111111-1111-4111-8111-111111111111",
+			host: "irc.test",
+			port: 8443,
+			nick: "bob",
+			sasl: "oauthbearer",
+			saslAccount: "bob",
+			saslPassword: "should-not-stay",
+		});
+		expect(net).to.include({sasl: "oauthbearer", saslAccount: "bob", saslPassword: ""});
+		expect(saved.needsPassword(net!)).to.equal(false);
+	});
+});

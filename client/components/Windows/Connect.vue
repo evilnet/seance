@@ -83,6 +83,18 @@
 				</button>
 			</div>
 
+			<template v-if="passkeyOffered">
+				<p class="sign-in-or">{{ t("connect.signInOr") }}</p>
+				<button
+					type="button"
+					class="btn btn-passkey"
+					:disabled="passkeyBusy"
+					@click="onPasskey"
+				>
+					{{ t("connect.passkeySubmit") }}
+				</button>
+			</template>
+
 			<p v-if="registerLink" class="sign-in-register">
 				<a :href="registerLink" target="_blank" rel="noopener">{{
 					t("connect.register")
@@ -246,6 +258,19 @@
 						<input v-model="showSasl" v-switch type="checkbox" name="sasl" />
 						{{ t("connect.saslToggle") }}
 					</label>
+				</div>
+			</div>
+			<div v-if="passkeyOffered && !showSasl && onDeployServer" class="connect-row">
+				<label></label>
+				<div class="input-wrap">
+					<button
+						type="button"
+						class="btn btn-passkey"
+						:disabled="passkeyBusy"
+						@click="onPasskey"
+					>
+						{{ t("connect.passkeySubmit") }}
+					</button>
 				</div>
 			</div>
 			<template v-if="showSasl">
@@ -471,6 +496,13 @@
 	margin-top: 2rem;
 }
 
+/* "or" between the password form and the passkey button: the same account,
+ * a second way in, so it stays in the account half above the guest rule. */
+#connect .sign-in-or {
+	margin-block: 0.75rem;
+	color: var(--body-color-muted, inherit);
+}
+
 /* The language row: a quiet utility at the bottom of the form, not one of
  * the connect fields. Its copy is long (the label carries a gloss), so it
  * takes the full row width instead of the 25% field-label column, muted. */
@@ -511,6 +543,7 @@ import {router, switchToChannel} from "../../js/router";
 import {useI18n} from "../../js/i18n";
 import type {ConnectOptions} from "../../js/irc/types";
 import {KNOWN_NETWORKS, knownNetworkById} from "../../js/irc/known-networks";
+import {beginProviderSignIn, providerSignInAvailable, takeSignInFailure} from "../../js/signIn";
 import RevealPassword from "../RevealPassword.vue";
 import SidebarToggle from "../SidebarToggle.vue";
 
@@ -914,6 +947,45 @@ export default defineComponent({
 			});
 		};
 
+		/**
+		 * Sign in with the deploy's provider (passkeys): the browser leaves
+		 * for its sign-in page, and the network connects when it comes back
+		 * (signIn.ts). Only for the deploy's own server, whose ircd takes the
+		 * provider's tokens.
+		 */
+		const passkeyOffered = providerSignInAvailable() && !fromLink;
+		const onDeployServer = computed(
+			() => !!server.host && form.host.trim().toLowerCase() === server.host.toLowerCase()
+		);
+		const passkeyBusy = ref(false);
+		const onPasskey = async () => {
+			passkeyBusy.value = true;
+			notice.value = "";
+			const uuid = (signInMode ? signInUuid() : selectedUuid.value) ?? undefined;
+
+			try {
+				await beginProviderSignIn({
+					...form,
+					...(signInMode ? server : {}),
+					// The panel's nick comes from the account once signed in.
+					nick: signInMode ? "" : form.nick,
+					uuid,
+					pushEnabled: pushEnabled.value,
+					notifyEnabled: notifyEnabled.value,
+				});
+			} catch (e) {
+				passkeyBusy.value = false;
+				notice.value = t("connect.passkeyUnavailable");
+			}
+		};
+		const signInFailure = takeSignInFailure();
+
+		if (signInFailure !== undefined) {
+			notice.value = signInFailure
+				? t("connect.passkeyFailedReason", {reason: signInFailure})
+				: t("connect.passkeyFailed");
+		}
+
 		const cancelLink = async () => {
 			autoconnectSavedNetworks();
 
@@ -986,6 +1058,10 @@ export default defineComponent({
 			serverPasswordInput,
 			onSubmit,
 			cancelLink,
+			passkeyOffered,
+			onDeployServer,
+			passkeyBusy,
+			onPasskey,
 		};
 	},
 });

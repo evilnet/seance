@@ -211,6 +211,7 @@ import {noteServiceReply, resetServiceReplies} from "./services";
 import {dropQuietLine, isRepeatedMissingBot} from "./quiet";
 import {BackgroundQueue, FakeLagClock, type FakeLagModel} from "./fakelag";
 import {forgetLogin, loginTrusted, trustLogin} from "./saslTrust";
+import {tokenKeeper, type TokenAnswer} from "./oauth";
 import {
 	isOffline,
 	ReconnectOptions,
@@ -628,6 +629,13 @@ export class IrcClient {
 	private batchRefs = 0;
 	/** The SASL exchange in progress during registration, if any. */
 	sasl: SaslAuth | null = null;
+	/**
+	 * OAUTHBEARER: this connection's token request (oauth.ts), made when the
+	 * socket opens so it runs alongside the CAP exchange, and its answer
+	 * once it has come.
+	 */
+	private oauthRequest: Promise<TokenAnswer> | null = null;
+	private oauthAnswer: TokenAnswer | null = null;
 	/** This connection's SASL exchange ended successfully (903); a configured
 	 * login that was asked for and succeeded. Drives the push-subscribe prompt. */
 	saslOk = false;
@@ -1632,6 +1640,8 @@ export class IrcClient {
 			return;
 		}
 
+		this.requestOAuthToken();
+
 		// SASL was picked for this network but there is nothing to log in
 		// with: say so before registering as a stranger.
 		if (
@@ -1666,6 +1676,10 @@ export class IrcClient {
 				return this.options.saslAccount && this.options.saslPassword ? "PLAIN" : null;
 			case "external":
 				return "EXTERNAL";
+			case "oauthbearer":
+				// The deploy's provider (config.json `auth`); without one there
+				// is nothing to sign in with.
+				return tokenKeeper() ? "OAUTHBEARER" : null;
 			default:
 				return null;
 		}
@@ -2038,12 +2052,80 @@ export class IrcClient {
 			return [];
 		}
 
+		const answer = this.oauthAnswer;
+
+		if (mechanism === "OAUTHBEARER" && answer && "error" in answer) {
+			this.oauthFailed(answer.error);
+			return [];
+		}
+
 		this.sasl = new SaslAuth(mechanism, {
 			account: this.options.saslAccount,
 			password: this.options.saslPassword,
+			token: answer && "token" in answer ? answer.token : undefined,
 		});
 		this.armSaslTimer();
 		return this.sasl.start();
+	}
+
+	/**
+	 * OAUTHBEARER: ask the provider for a token as the socket opens. The
+	 * answer goes to the exchange if it is already waiting for it (sasl.ts
+	 * `supplyToken`), else {@link startSasl} reads it.
+	 */
+	private requestOAuthToken(): void {
+		this.oauthRequest = null;
+		this.oauthAnswer = null;
+		const keeper = this.options.sasl === "oauthbearer" ? tokenKeeper() : null;
+
+		if (!keeper) {
+			return;
+		}
+
+		const asked = keeper.token();
+		this.oauthRequest = asked;
+		void asked.then((answer) => {
+			// A later connection has its own request.
+			if (this.oauthRequest !== asked) {
+				return;
+			}
+
+			this.oauthAnswer = answer;
+
+			if (!this.sasl || this.sasl.done) {
+				return;
+			}
+
+			if ("error" in answer) {
+				this.oauthFailed(answer.error);
+				return;
+			}
+
+			this.saslProgress(this.sasl.supplyToken(answer.token));
+		});
+	}
+
+	/**
+	 * No token to log in with: the provider could not be reached (retried
+	 * like a server that could not check the login), or there is no sign-in
+	 * left and only the user can make one (final). An exchange already open
+	 * is aborted; before one is, it is a failure like a missing `sasl` cap.
+	 */
+	private oauthFailed(error: "signin" | "unavailable"): void {
+		const reason =
+			error === "signin"
+				? t("connect.saslReason.signInAgain")
+				: t("connect.saslReason.providerUnavailable");
+		const cause: SaslFailureCause = error === "signin" ? "refused" : "server";
+
+		if (this.sasl && !this.sasl.done) {
+			this.saslProgress(this.sasl.abort(reason), cause);
+			return;
+		}
+
+		this.clearSaslTimer();
+		this.saslOk = false;
+		this.saslFailed(reason, cause);
 	}
 
 	/** `sasl` did not end up enabled (not offered usably, NAKed or DELed): fail as `unavailable`. */
@@ -2082,6 +2164,12 @@ export class IrcClient {
 
 		if (!result.ok) {
 			this.saslOk = false;
+
+			// A token the server would not take: the next login asks the
+			// provider for a new one rather than offering the same again.
+			if (this.options.sasl === "oauthbearer" && !result.retryable) {
+				tokenKeeper()?.dropAccessToken();
+			}
 
 			const cause: SaslFailureCause =
 				ended ??

@@ -2,6 +2,7 @@ import {expect} from "chai";
 import {
 	base64Encode,
 	chunkAuthenticate,
+	encodeOAuthBearer,
 	encodePlain,
 	isServerSideFailure,
 	mechanismOffered,
@@ -290,5 +291,63 @@ describe("isServerSideFailure (a failure another connection may fix)", function 
 		const tooLong = run(":s 905 n :SASL message too long");
 		expect(tooLong.retryable).to.equal(undefined);
 		expect(tooLong.unexplained).to.equal(undefined);
+	});
+});
+
+describe("SASL OAUTHBEARER", function () {
+	const TOKEN = "eyJhbGciOiJSUzI1NiJ9.eyJwcmVmZXJyZWRfdXNlcm5hbWUiOiJib2IifQ.sig";
+
+	it("encodes the RFC 7628 initial response with no authzid", function () {
+		expect(atob(encodeOAuthBearer(TOKEN))).to.equal(`n,,\x01auth=Bearer ${TOKEN}\x01\x01`);
+	});
+
+	it("sends the token after the server's +, chunked like PLAIN", function () {
+		const long = "x".repeat(1374);
+		const auth = new SaslAuth("OAUTHBEARER", {account: "", password: "", token: long});
+		expect(auth.start()).to.deep.equal(["AUTHENTICATE OAUTHBEARER"]);
+		const sent = auth.handle(msg("AUTHENTICATE +")).send;
+		expect(sent.join("").replace(/AUTHENTICATE /g, "")).to.equal(encodeOAuthBearer(long));
+		expect(sent.every((l) => l.length <= "AUTHENTICATE ".length + SASL_CHUNK_BYTES)).to.equal(
+			true
+		);
+		expect(auth.handle(msg(":s 903 n :SASL authentication successful"))).to.include({
+			done: true,
+			ok: true,
+		});
+	});
+
+	it("waits for a token that comes after the server's +", function () {
+		const auth = new SaslAuth("OAUTHBEARER");
+		auth.start();
+		expect(auth.handle(msg("AUTHENTICATE +")).send).to.deep.equal([]);
+		expect(auth.supplyToken(TOKEN).send).to.deep.equal([
+			`AUTHENTICATE ${encodeOAuthBearer(TOKEN)}`,
+		]);
+	});
+
+	it("keeps a token that comes before the server's +", function () {
+		const auth = new SaslAuth("OAUTHBEARER");
+		auth.start();
+		expect(auth.supplyToken(TOKEN).send).to.deep.equal([]);
+		expect(auth.handle(msg("AUTHENTICATE +")).send).to.deep.equal([
+			`AUTHENTICATE ${encodeOAuthBearer(TOKEN)}`,
+		]);
+	});
+
+	it("ends the exchange on the server's error challenge and marks the token rejected", function () {
+		const auth = new SaslAuth("OAUTHBEARER", {account: "", password: "", token: TOKEN});
+		auth.start();
+		auth.handle(msg("AUTHENTICATE +"));
+		// {"status":"invalid_token"}, as nefarious2 sends it after introspection.
+		const challenge = auth.handle(msg("AUTHENTICATE eyJzdGF0dXMiOiJpbnZhbGlkX3Rva2VuIn0="));
+		expect(challenge).to.include({done: false});
+		expect(challenge.send).to.deep.equal(["AUTHENTICATE *"]);
+		const end = auth.handle(msg(":s 904 n :SASL authentication failed"));
+		expect(end).to.include({done: true, ok: false, tokenRejected: true});
+	});
+
+	it("is offered when the cap lists it", function () {
+		expect(mechanismOffered("OAUTHBEARER", "PLAIN,OAUTHBEARER")).to.equal(true);
+		expect(mechanismOffered("OAUTHBEARER", "PLAIN,EXTERNAL")).to.equal(false);
 	});
 });

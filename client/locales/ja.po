@@ -2205,6 +2205,30 @@ msgctxt "connect.offlineWaiting"
 msgid "You're offline. Will reconnect when the network is back."
 msgstr "オフラインです。ネットワークが戻ると再接続します。"
 
+#. Shown on the connect form when the browser came back from the network's sign-in page without a sign-in (cancelled or refused), and no reason was given.
+#: client/components/Windows/Connect.vue:983
+msgctxt "connect.passkeyFailed"
+msgid "Sign-in did not finish."
+msgstr ""
+
+#. As connect.passkeyFailed, with the provider's or the browser's reason, untranslated, in {reason}.
+#: client/components/Windows/Connect.vue:982
+msgctxt "connect.passkeyFailedReason"
+msgid "Sign-in did not finish: {reason}"
+msgstr ""
+
+#. Button that leaves for the network's sign-in page (its identity provider), where a passkey, security key or password can be used. Shown only when the deploy configures a provider.
+#: client/components/Windows/Connect.vue:91
+msgctxt "connect.passkeySubmit"
+msgid "Sign in with a passkey"
+msgstr ""
+
+#. Shown when the identity provider could not be contacted before leaving for its sign-in page.
+#: client/components/Windows/Connect.vue:975
+msgctxt "connect.passkeyUnavailable"
+msgid "The sign-in page could not be reached. Try again in a moment."
+msgstr ""
+
 #. Label of the account password field on the connect form, sign-in panel and network edit form; the field has a show/hide eye toggle.
 #: client/components/Windows/Connect.vue:46
 #: client/components/Windows/Connect.vue:228
@@ -2314,6 +2338,18 @@ msgctxt "connect.saslReason.numeric"
 msgid "numeric {code}"
 msgstr "応答コード {code}"
 
+#. Why a SASL login failed: the identity provider that issues login tokens did not answer. Lowercase: shown after 'SASL authentication failed:'.
+#: client/js/irc/client.ts:2118
+msgctxt "connect.saslReason.providerUnavailable"
+msgid "the sign-in provider could not be reached"
+msgstr ""
+
+#. Why a SASL login failed: the network's sign-in (identity provider session) expired or was revoked, so there is no token to log in with. Lowercase: shown after 'SASL authentication failed:'.
+#: client/js/irc/client.ts:2117
+msgctxt "connect.saslReason.signInAgain"
+msgid "the sign-in has ended; sign in again"
+msgstr ""
+
 #. Reason fragment of 'SASL authentication failed: {reason}' when the server took too long to answer the login. Lowercase mid-sentence by position.
 #: client/js/irc/client.ts
 msgctxt "connect.saslReason.timeout"
@@ -2397,6 +2433,12 @@ msgstr "サーバーのポート"
 #: client/js/branding.ts
 msgctxt "connect.signInIntro"
 msgid ""
+msgstr ""
+
+#. Sign-in panel: between the account/password Sign in button and the passkey button below it.
+#: client/components/Windows/Connect.vue:85
+msgctxt "connect.signInOr"
+msgid "or"
 msgstr ""
 
 #. Button that submits the sign-in form.
@@ -2973,6 +3015,18 @@ msgctxt "form.noAuth"
 msgid "No authentication"
 msgstr "認証なし"
 
+#. Network settings, under the passkey sign-in choice: the account signed in on this device.
+#: client/components/NetworkForm.vue:230
+msgctxt "form.oauthSignedIn"
+msgid "Signed in as {account}"
+msgstr ""
+
+#. Network settings, under the passkey sign-in choice, when no sign-in is kept on this device; a Sign in with a passkey button follows.
+#: client/components/NetworkForm.vue:232
+msgctxt "form.oauthSignedOut"
+msgid "Not signed in on this device."
+msgstr ""
+
 #. Label of the services account password field on the network edit form, shown when SASL is on.
 #: client/components/NetworkForm.vue:183
 msgctxt "form.password"
@@ -3062,6 +3116,12 @@ msgstr "このサーバーのプッシュ識別情報（キー）が変更され
 msgctxt "form.rememberPassword"
 msgid "Remember password on this device"
 msgstr "このデバイスでパスワードを保存"
+
+#. Network settings, Authentication radio choice: log in with a token from the network's identity provider, whose sign-in page offers passkeys. Compare form.saslPlain.
+#: client/components/NetworkForm.vue:222
+msgctxt "form.saslOAuth"
+msgid "Passkey or the network's sign-in page (SASL OAUTHBEARER)"
+msgstr ""
 
 #. Radio option on the network edit form: authenticate with an account name and password (SASL PLAIN).
 #: client/components/NetworkForm.vue:162

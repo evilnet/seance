@@ -287,6 +287,25 @@ export interface BrandingConfig {
 	translation?: BrandingTranslation;
 	/** Avatars (avatars/policy.ts); absent means defaults. */
 	avatars?: BrandingAvatars;
+	/**
+	 * Sign-in through the network's OpenID Connect provider (Keycloak), for
+	 * SASL OAUTHBEARER: the provider's own page signs the user in, so a
+	 * passkey or security key works there. Absent: no such sign-in is offered.
+	 */
+	auth?: BrandingAuth;
+}
+
+/**
+ * The provider: its issuer URL and the public client registered for this
+ * app (Authorization Code + PKCE, this page's address as a redirect URI).
+ * docs/resources/branding.md § Passkey sign-in.
+ */
+export interface BrandingAuth {
+	/** `https://auth.example.org/realms/example` (no trailing slash needed). */
+	issuer: string;
+	clientId: string;
+	/** Extra scopes, space-separated (`offline_access`); `openid` is always asked for. */
+	scope?: string;
 }
 
 /**
@@ -1085,7 +1104,47 @@ export function normalizeBranding(
 		config.avatars = avatars;
 	}
 
+	const auth = normalizeAuth(source.auth) ?? defaults.auth;
+
+	if (auth !== undefined) {
+		config.auth = auth;
+	}
+
 	return config;
+}
+
+/**
+ * `auth`: an `https:` issuer (plain `http:` only on localhost, for a
+ * development provider) and a client id, or nothing.
+ */
+export function normalizeAuth(raw: unknown): BrandingAuth | undefined {
+	if (!isRecord(raw)) {
+		return undefined;
+	}
+
+	const issuer = optionalString(raw.issuer)?.replace(/\/+$/, "");
+	const clientId = optionalString(raw.clientId);
+
+	if (!issuer || !clientId) {
+		return undefined;
+	}
+
+	let url: URL;
+
+	try {
+		url = new URL(issuer);
+	} catch {
+		return undefined;
+	}
+
+	const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+
+	if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) {
+		return undefined;
+	}
+
+	const scope = optionalString(raw.scope);
+	return scope ? {issuer, clientId, scope} : {issuer, clientId};
 }
 
 /** `config.json` next to the document, so subpath deploys and `<base>` work. */

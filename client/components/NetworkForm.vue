@@ -218,6 +218,32 @@
 					<input v-model="defaults.sasl" type="radio" name="sasl" value="plain" />
 					{{ t("form.saslPlain") }}
 				</label>
+				<label v-if="oauthOffered || defaults.sasl === 'oauthbearer'" class="opt">
+					<input v-model="defaults.sasl" type="radio" name="sasl" value="oauthbearer" />
+					{{ t("form.saslOAuth") }}
+				</label>
+			</div>
+
+			<div v-if="defaults.sasl === 'oauthbearer'" class="connect-row">
+				<label></label>
+				<div class="input-wrap">
+					<input type="hidden" name="saslAccount" :value="oauthAccount" />
+					<p v-if="oauthAccount" class="oauth-status">
+						{{ t("form.oauthSignedIn", {account: oauthAccount}) }}
+					</p>
+					<template v-else>
+						<p class="oauth-status">{{ t("form.oauthSignedOut") }}</p>
+						<button
+							v-if="oauthOffered"
+							type="button"
+							class="btn"
+							:disabled="oauthBusy"
+							@click="onOAuthSignIn"
+						>
+							{{ t("connect.passkeySubmit") }}
+						</button>
+					</template>
+				</div>
 			</div>
 
 			<template v-if="defaults.sasl === 'plain'">
@@ -610,6 +636,8 @@
 
 <script lang="ts">
 import RevealPassword from "./RevealPassword.vue";
+import {beginProviderSignIn, providerAccount, providerSignInAvailable} from "../js/signIn";
+import type {CreateNetworkOptions} from "../js/irc/manager";
 import SidebarToggle from "./SidebarToggle.vue";
 import {
 	computed,
@@ -696,6 +724,23 @@ export default defineComponent({
 	},
 	setup(props) {
 		const {t} = useI18n();
+		// The deploy's sign-in provider (passkeys), and who is signed in
+		// with it on this device: read once, since signing in leaves the page.
+		const oauthOffered = providerSignInAvailable();
+		const oauthAccount = providerAccount();
+		const oauthBusy = ref(false);
+		const onOAuthSignIn = async () => {
+			oauthBusy.value = true;
+
+			try {
+				await beginProviderSignIn({
+					...(props.defaults as unknown as CreateNetworkOptions),
+					sasl: "oauthbearer",
+				});
+			} catch (e) {
+				oauthBusy.value = false;
+			}
+		};
 		// Labels bound to attributes: computeds, so a locale change re-renders.
 		const ariaEditLabel = computed(() => t("form.ariaEdit"));
 		const namePlaceholder = computed(() => t("form.namePlaceholder"));
@@ -1109,6 +1154,10 @@ export default defineComponent({
 			actionLabel,
 			onAction,
 			formEl,
+			oauthOffered,
+			oauthAccount,
+			oauthBusy,
+			onOAuthSignIn,
 		};
 	},
 });

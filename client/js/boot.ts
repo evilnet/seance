@@ -46,6 +46,7 @@ import {MessageType} from "../../shared/types/msg";
 import {takeTestSwitches} from "./translate/testSwitches";
 import {startIsolationMirror} from "./translate";
 import {isShell, nativePlatform} from "./helpers/shell";
+import {connectSignedIn, finishProviderSignIn, initSignIn, noteSignInFailure} from "./signIn";
 // Also registers the IRC layer's bus handlers (input, names, more, network:*).
 import {
 	allClients,
@@ -83,6 +84,12 @@ export async function boot(): Promise<void> {
 	const branding = await loadBranding();
 	store.commit("branding", branding);
 	document.title = branding.appName;
+
+	// The provider sign-in (passkeys): set up, and when this load is the
+	// provider sending the browser back, finished before the query string
+	// below is read as a link. Its network connects once the rest is read.
+	initSignIn(branding);
+	const signedIn = await finishProviderSignIn();
 
 	const deployTheme =
 		branding.theme && configuration.themes.some((t) => t.name === branding.theme)
@@ -264,6 +271,14 @@ export async function boot(): Promise<void> {
 		void handleQueryParams(linkQuery(href), false);
 	});
 	const launchHref = await nativeLaunchUrl();
+
+	if (signedIn?.ok) {
+		connectSignedIn(signedIn);
+	} else if (signedIn) {
+		noteSignInFailure(signedIn.error);
+		await navigate("Connect");
+	}
+
 	const handled = launchHref
 		? await handleQueryParams(linkQuery(launchHref), false)
 		: await handleQueryParams();
