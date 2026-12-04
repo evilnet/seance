@@ -516,6 +516,8 @@ interface SentBatch {
 	label?: string;
 	/** The copy shown while the server has not taken it (with `echo-message`). */
 	pending?: PendingMessage;
+	/** The batch reference it last went out under. */
+	ref?: string;
 }
 
 /**
@@ -710,6 +712,7 @@ function pump(client: IrcClient): void {
 function transmit(client: IrcClient, batch: SentBatch): boolean {
 	const queue = queueOf(client);
 	const ref = client.nextBatchRef();
+	batch.ref = ref;
 	const opener = formatLine({
 		tags: batch.label ? {...batch.tags, label: batch.label} : batch.tags,
 		command: "BATCH",
@@ -874,11 +877,27 @@ function paceAfter(client: IrcClient, batch: SentBatch): void {
 }
 
 /**
- * Whether a batch of ours is on the wire. Seance opens no other kind of
- * batch, so any `FAIL BATCH` (`TIMEOUT`, `RATE_LIMIT_EXCEEDED`, …) is about it.
+ * The target of our batch on the wire when a `FAIL BATCH` (`TIMEOUT`,
+ * `RATE_LIMIT_EXCEEDED`, …) names it: by its opener's label, or without a
+ * label by its reference among the context parameters.
  */
-export function multilineInFlight(client: IrcClient): boolean {
-	return queueOf(client).inFlight !== null;
+export function ownBatchTarget(
+	client: IrcClient,
+	label: string | undefined,
+	context: string[]
+): string | undefined {
+	const inFlight = queueOf(client).inFlight;
+
+	if (!inFlight) {
+		return undefined;
+	}
+
+	const ours =
+		label !== undefined
+			? label === inFlight.label
+			: inFlight.ref !== undefined && context.includes(inFlight.ref);
+
+	return ours ? inFlight.target : undefined;
 }
 
 /**
@@ -907,7 +926,12 @@ export function multilineCooldown(client: IrcClient, seconds: number): string | 
 
 	if (seconds * 1000 > MULTILINE_MAX_COOLDOWN_MS) {
 		// Do not leave the rest of the message queued behind a batch that is
-		// not going out.
+		// not going out. Its own copy is off the queue already, so it comes
+		// down here, or its timer would report it a second time.
+		if (batch.pending) {
+			settlePending(client, batch.pending);
+		}
+
 		dropBatches(client);
 		return undefined;
 	}

@@ -1444,7 +1444,7 @@ describe("multiline cooldown", function () {
 		expect(messages(client.lobby.id)).to.have.length(0);
 		const said = messages(chanId).filter((m) => !m.pending);
 		expect(said.map((m) => m.text)).to.deep.equal([
-			"The server is holding this message back for 300 seconds; it will be sent then.",
+			"The server is holding this message back; Seance will try again in 300 seconds.",
 		]);
 		expect(said[0].type).to.not.equal(MessageType.ERROR);
 
@@ -1452,16 +1452,37 @@ describe("multiline cooldown", function () {
 		expect(transport.sent[0]).to.equal("BATCH +m2 draft/multiline #seance");
 	});
 
-	it("drops a batch the server fails with a code of its own", function () {
+	it("drops a batch the server fails with a code of its own, and says so where it was sent", function () {
 		const {client, transport, chanId} = setup(ONE_PER_BATCH);
 
 		client.input(chanId, "one\ntwo");
 		transport.sent.length = 0;
 		transport.line(":irc.test FAIL BATCH TIMEOUT m1 :Batch timed out");
 
-		expect(messages(client.lobby.id)).to.have.length(1);
+		expect(messages(client.lobby.id)).to.have.length(0);
+		const errors = messages(chanId).filter((m) => m.type === MessageType.ERROR);
+		expect(errors.map((m) => m.text)).to.deep.equal(["Message not sent: Batch timed out"]);
+		// The verdict timer does not then send the next batch as if delivered.
 		clock.tick(120000);
 		expect(transport.sent).to.deep.equal([]);
+	});
+
+	it("leaves our batch alone on a batch failure that names another reference", function () {
+		const {client, transport, chanId} = setup(ONE_PER_BATCH);
+
+		client.input(chanId, "one\ntwo");
+		transport.line(":irc.test FAIL BATCH TIMEOUT x9 :Batch timed out");
+
+		expect(messages(client.lobby.id).map((m) => m.text)).to.deep.equal([
+			"BATCH: Batch timed out (x9) [FAIL TIMEOUT]",
+		]);
+		expect(messages(chanId).filter((m) => m.type === MessageType.ERROR)).to.have.length(0);
+
+		// Still ours to wait on: the cooldown that follows re-sends it.
+		transport.sent.length = 0;
+		cooldown(transport, 1);
+		clock.tick(2000);
+		expect(transport.sent[0]).to.equal("BATCH +m2 draft/multiline #seance");
 	});
 
 	it("shows a batch failure as it is with no batch of ours on the wire", function () {

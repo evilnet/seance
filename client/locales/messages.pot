@@ -16005,11 +16005,11 @@ msgctxt "sr.multiline.rejected"
 msgid "the server rejected the multi-line batch."
 msgstr ""
 
-#. Status line in a channel when the server's rate meter refused a multi-line message and Seance will send it again by itself; {count} is the wait in seconds (10 or more).
+#. Status line in a channel when the server's rate meter refused a multi-line message and Seance will send it again by itself; {count} is the wait in seconds (10 or more). The server may hold it again, so this says when Seance retries, not when it is sent.
 #: client/js/irc/handlers/standard-replies.ts
 msgctxt "sr.multilineCooldown"
-msgid "The server is holding this message back for {count} second; it will be sent then."
-msgid_plural "The server is holding this message back for {count} seconds; it will be sent then."
+msgid "The server is holding this message back; Seance will try again in {count} second."
+msgid_plural "The server is holding this message back; Seance will try again in {count} seconds."
 msgstr[0] ""
 msgstr[1] ""
 

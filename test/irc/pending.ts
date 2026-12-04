@@ -9,7 +9,7 @@ import {expect} from "chai";
 import sinon from "sinon";
 import socket from "../../client/js/socket";
 import {PENDING_TIMEOUT_MS, resetPending, showPending} from "../../client/js/irc/pending";
-import {batchCooldownMs} from "../../client/js/irc/multiline";
+import {batchCooldownMs, MULTILINE_MAX_COOLDOWN_MS} from "../../client/js/irc/multiline";
 import {replyTags} from "../../client/js/irc/wire";
 import {MessageType, SharedMsg} from "../../shared/types/msg";
 import {ALL_CAPS, Harness, joined, setup, stubStorage} from "./support";
@@ -824,6 +824,30 @@ describe("Pending outgoing messages (irc/pending.ts)", function () {
 			expect(errorsIn(h, id).map((m) => m.text)).to.deep.equal([
 				"Not sent (no acknowledgement from the server): one\ntwo",
 			]);
+		});
+
+		it("settles a copy once when its cooldown is longer than Seance waits", function () {
+			const h = setup();
+			const id = joined(h, MULTILINE);
+			h.client.input(id, "one\ntwo");
+			const copy = h.lastMessage(id);
+			h.sent();
+
+			h.transport.line(
+				`:irc.test FAIL BATCH MULTILINE_COOLDOWN ${
+					MULTILINE_MAX_COOLDOWN_MS / 1000 + 1
+				} :Multiline batch refused by the rate meter; retry after the listed seconds`
+			);
+			expect(settled(h)).to.deep.equal([{chan: id, id: copy.id}]);
+			const reported = h.messages().filter((m) => m.type === MessageType.ERROR).length;
+			expect(reported).to.equal(1);
+
+			// Its own timer does not report it a second time.
+			clock.tick(PENDING_TIMEOUT_MS * 2);
+			expect(settled(h)).to.deep.equal([{chan: id, id: copy.id}]);
+			expect(h.messages().filter((m) => m.type === MessageType.ERROR)).to.have.length(
+				reported
+			);
 		});
 
 		it("does not take another device's batch for ours", function () {

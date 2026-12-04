@@ -25,8 +25,8 @@ import {searchContextFailed, searchFailed} from "../historysearch";
 import {
 	MULTILINE_SAY_COOLDOWN_S,
 	multilineCooldown,
-	multilineInFlight,
 	multilineRejected,
+	ownBatchTarget,
 } from "../multiline";
 import {failPendingLabel} from "../pending";
 import {inRestorationWindow, noteRestorationActivity, persistenceFailed} from "../persistence";
@@ -85,17 +85,21 @@ function redactFailed(client: IrcClient, msg: IrcMessage): void {
  * be reported where they typed it: the channel a context names, else the
  * active window.
  */
-function multilineFailed(client: IrcClient, msg: IrcMessage): void {
+function multilineFailed(client: IrcClient, msg: IrcMessage, target?: string): void {
 	const [, code = "", ...rest] = msg.params;
 	const description = rest.length > 0 ? rest[rest.length - 1] : "";
 	const context = rest.slice(0, -1);
 	// A limit is all digits, so it is never mistaken for a target.
 	const limit = context.find((param) => /^\d+$/.test(param));
 	const chan =
+		(target !== undefined
+			? client.findChannel(splitStatusTarget(client, target).target)
+			: undefined) ??
 		context
 			.filter((param) => !/^\d+$/.test(param))
 			.map((param) => client.findChannel(param))
-			.find((found) => found !== undefined) ?? client.lobby;
+			.find((found) => found !== undefined) ??
+		client.lobby;
 	let why: string;
 
 	switch (code.toUpperCase()) {
@@ -261,12 +265,17 @@ function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
 			return;
 		}
 
-		if (kind === "FAIL" && command.toUpperCase() === "BATCH" && multilineInFlight(client)) {
-			// Our batch, the only kind Seance opens, failed with a code of its
-			// own (TIMEOUT, RATE_LIMIT_EXCEEDED, …): dropped whole, so say so
-			// now rather than let the verdict timer take it for delivered.
+		const ownBatch =
+			kind === "FAIL" && command.toUpperCase() === "BATCH"
+				? ownBatchTarget(client, msg.tags.get("label"), rest.slice(0, -1))
+				: undefined;
+
+		if (ownBatch !== undefined) {
+			// Our batch failed with a code of its own (TIMEOUT,
+			// RATE_LIMIT_EXCEEDED, …): dropped whole, so say so now, where it
+			// was sent, rather than let the verdict timer take it for delivered.
 			multilineRejected(client);
-			multilineFailed(client, msg);
+			multilineFailed(client, msg, ownBatch);
 			return;
 		}
 
