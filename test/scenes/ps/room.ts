@@ -109,6 +109,10 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 		const panes = markup.indexOf('class="ps-ym-panes"');
 		const glow = markup.indexOf('class="ps-ym-fireglow"');
 		expect(markup.indexOf('class="ps-yt-weather"')).to.be.within(0, panes);
+		// The weather over the crown's sky and stars, as over the views out (2026-12-02).
+		expect(markup.indexOf('class="ps-yt-weather"'), "after the crown's sky").to.be.above(
+			markup.indexOf('<g class="ps-yt-p-crown">')
+		);
 		[
 			"ps-yt-p-window-back",
 			"ps-yt-p-window-left",
@@ -398,7 +402,7 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 
 		it("clips only to windows the room defines", function () {
 			for (const ref of windowWeather("storm", false).matchAll(/url\(#([^)]+)\)/g)) {
-				expect(WINDOW_CLIPS as readonly string[]).to.include(ref[1]);
+				expect([...WINDOW_CLIPS, "ps-yt-crown-out"]).to.include(ref[1]);
 			}
 		});
 	});
@@ -407,6 +411,8 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 		const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
 		const panesOf = (s: string) => s.split('<div class="ps-ym-pane" ').slice(1);
 		const windowsOf = (s: string) => s.split('<g clip-path="url(#ps-yt-win-').slice(1);
+		// Every opening's still drawing, in the panes' order: the windows, then the crown (2026-12-02).
+		const openingsOf = (s: string) => s.split('<g clip-path="url(#ps-yt-').slice(1);
 		// rain.ts draws each sheet's drops twice, one tile under the other.
 		const drops = (pane: string) => count(pane, /<i style="left:/g) / 2;
 		const clips = new Set(
@@ -462,16 +468,16 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			const storm = windowMotion("storm", false);
 			const snow = windowMotion("snow", false);
 			expect(rain).to.contain("psng-rain-tile");
-			const still = windowsOf(windowWeather("rain", false));
-			panesOf(rain)
-				.slice(0, -1)
-				.forEach((p, i) =>
-					expect(drops(p), `pane ${i}`).to.equal(count(still[i], /class="ps-yt-rain/g))
-				);
+			const still = openingsOf(windowWeather("rain", false));
+			panesOf(rain).forEach((p, i) =>
+				expect(drops(p), `pane ${i}`).to.equal(count(still[i], /class="ps-yt-rain/g))
+			);
 			expect(count(storm, /<i style="left:/g)).to.be.greaterThan(
 				count(rain, /<i style="left:/g)
 			);
-			expect(count(storm, /class="ps-flash"/g)).to.equal(clips.size);
+			expect(count(storm, /class="ps-flash"/g), "every window and the crown").to.equal(
+				clips.size + 1
+			);
 			expect(count(snow, /<i style="left:/g)).to.equal(
 				count(windowWeather("snow", false), /class="ps-yt-flake/g)
 			);
@@ -479,6 +485,49 @@ describe("ps yurt: the room's markup (room.ts, docs/projects/ps-yurt.md §5)", f
 			expect(clear).to.not.contain("psng-rain-tile");
 			expect(clear).to.not.contain("ps-snow");
 			expect(clear).to.not.contain("ps-flash");
+		});
+
+		it("brings the day's weather to the crown too, as much as its still drawing (the user, 2026-12-02: \"why doesn't weather show (like rain or snow or wind) in the top glass skylight\")", function () {
+			const crown = (w: (typeof WEATHERS)[number]) =>
+				panesOf(windowMotion(w, false)).at(-1) ?? "";
+			const stillCrown = (w: (typeof WEATHERS)[number]) =>
+				openingsOf(windowWeather(w, false)).at(-1) ?? "";
+
+			for (const w of ["clear", "wind", "heat"] as const) {
+				expect(crown(w), w).to.match(/^data-pane="crown"/);
+				expect(count(crown(w), /class="ps-ym-cloud"/g), `${w}: drifting`).to.be.at.least(1);
+				expect(count(crown(w), /class="ps-ym-cloud"/g), `${w}: as the still`).to.equal(
+					count(stillCrown(w), /ps-yt-still-clouds/g)
+				);
+			}
+
+			expect(count(crown("wind"), /class="ps-ym-cloud"/g), "more in the wind").to.be.above(
+				count(crown("clear"), /class="ps-ym-cloud"/g) - 1
+			);
+
+			for (const w of ["rain", "storm"] as const) {
+				expect(drops(crown(w)), `${w}: falling`).to.be.above(0);
+				expect(drops(crown(w)), `${w}: as the still`).to.equal(
+					count(stillCrown(w), /class="ps-yt-rain/g)
+				);
+			}
+
+			expect(crown("storm"), "the storm's flash").to.contain('class="ps-flash"');
+			expect(count(crown("snow"), /<i style="left:/g), "snow: as the still").to.equal(
+				count(stillCrown("snow"), /class="ps-yt-flake/g)
+			);
+
+			for (const w of ["rain", "storm", "snow"] as const) {
+				expect(stillCrown(w), `${w}: the deck overhead`).to.contain('class="ps-yt-deck"');
+				expect(stillCrown(w), `${w}: no clouds of a fair day`).to.not.contain(
+					"ps-yt-still-clouds"
+				);
+			}
+
+			expect(stillCrown("snow"), "no sill to drift on").to.not.contain("ps-yt-drift");
+			// Its veil is the crown's own, drawn with its sky: not twice.
+			expect(stillCrown("rain"), "one veil").to.not.contain("--ps-veil");
+			expect(stillCrown("rain")).to.match(/^crown-out\)"/);
 		});
 
 		it("twinkles stars in every pane: six in the back window, four in a side one, five in the crown", function () {

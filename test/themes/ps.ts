@@ -2249,6 +2249,26 @@ describe("the ps theme's stacked message rows (the user's B, 2026-10-06; the tim
 		).to.be.above(0);
 	});
 
+	it("paints a later line's time on its own fill only inside a run: never the first line after the unread line or a day's divider, by day or by night (the user, 2026-12-03: a dark band on an incoming message's time)", function () {
+		// The reset after a marker took the fill off by day, but the night rule outranked it (2026-12-03).
+		const painting = rules.flatMap((r) =>
+			r.selectors.filter(
+				(sel) =>
+					/\.msg\.previous-source.*:has\(> \.from \.avatar\) > \.time$/.test(sel) &&
+					!/^(none|transparent)$/.test(
+						r.decls.find(([k]) => k === "background")?.[1] ?? "none"
+					)
+			)
+		);
+		expect(painting, "the day's and the night's").to.have.length.of.at.least(2);
+
+		for (const sel of painting) {
+			expect(sel, "not after a marker").to.contain(
+				":not(:is(.date-marker-container, .unread-marker) + .msg)"
+			);
+		}
+	});
+
 	it("runs every other row as its time, its icon, then the text; a condensed summary's text stands with the nicks", function () {
 		expect(valueOf(SYS, "display")).to.equal("grid");
 		expect(valueOf(SYS, "grid-template-areas")).to.equal('"time from content"');

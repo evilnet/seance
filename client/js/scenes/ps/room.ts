@@ -2006,8 +2006,15 @@ const FAIR_CLOUDS: Partial<Record<Weather, number>> = {clear: 2, wind: 4, heat: 
  * phone, from fixed seeds so every device draws the same.
  */
 export function windowWeather(weather: Weather, phone: boolean): string {
-	const panes = windowPanes();
-	const backWidth = bbox(panes[0].inner).w;
+	const windows = windowPanes();
+	const backWidth = bbox(windows[0].inner).w;
+	// The crown's opening too (2026-12-02: "why doesn't weather show (like rain or snow or wind) in the top
+	// glass skylight"): the sky overhead, its clouds lower in the opening, a wet day's deck over all of it,
+	// no sill for snow to drift on; its veil is drawn with its sky (roomMarkup).
+	const panes = [
+		...windows.map((w) => ({inner: w.inner, clip: w.clip, crown: false})),
+		{inner: crownOpening() as unknown as Quad, clip: "ps-yt-crown-out", crown: true},
+	];
 	let out = `<g data-weather="${weather}">`;
 
 	panes.forEach((pane, i) => {
@@ -2015,16 +2022,20 @@ export function windowWeather(weather: Weather, phone: boolean): string {
 		const r = rng(211 + i * 17 + WEATHERS.indexOf(weather) * 101);
 		const count = (k: number) => paneCount(k, iw, backWidth, phone);
 		let s = `<g clip-path="url(#${pane.clip})">`;
-		s += `<rect x="${n(ix)}" y="${n(iy)}" width="${n(iw)}" height="${n(
-			ih
-		)}" style="fill: var(--ps-veil-c); opacity: var(--ps-veil)"/>`;
+
+		if (!pane.crown) {
+			s += `<rect x="${n(ix)}" y="${n(iy)}" width="${n(iw)}" height="${n(
+				ih
+			)}" style="fill: var(--ps-veil-c); opacity: var(--ps-veil)"/>`;
+		}
+
 		const fair = FAIR_CLOUDS[weather];
 
 		if (fair !== undefined) {
 			for (let k = 0; k < count(fair); k++) {
 				s += cloud(
 					ix + iw * (0.15 + 0.7 * r()),
-					iy + ih * (0.1 + 0.25 * r()),
+					iy + ih * (pane.crown ? 0.25 + 0.35 * r() : 0.1 + 0.25 * r()),
 					(0.55 + 0.35 * r()) * (iw / backWidth) ** 0.3,
 					undefined,
 					"ps-yt-still-clouds"
@@ -2038,7 +2049,7 @@ export function windowWeather(weather: Weather, phone: boolean): string {
 					? "color-mix(in oklab, var(--ps-cloud), #000 10%)"
 					: "color-mix(in oklab, var(--ps-cloud), #fff 30%)";
 			s += `<rect class="ps-yt-deck" x="${n(ix)}" y="${n(iy)}" width="${n(iw)}" height="${n(
-				ih * 0.4
+				ih * (pane.crown ? 1 : 0.4)
 			)}" style="fill: ${deck}" opacity=".85"/>`;
 			s +=
 				cloud(ix + iw * 0.25, iy + ih * 0.32, 1.3, `fill: ${deck}`) +
@@ -2074,13 +2085,15 @@ export function windowWeather(weather: Weather, phone: boolean): string {
 				)}" style="fill: color-mix(in oklab, var(--ps-cloud), #fff 60%)"/>`;
 			}
 
-			s += `<path class="ps-yt-drift" style="fill: color-mix(in oklab, var(--ps-cloud), #fff 70%)" d="M${n(
-				ix
-			)},${n(iy + ih)} L${n(ix)},${n(iy + ih - 5)} Q${n(ix + iw * 0.2)},${n(iy + ih - 9)} ${n(
-				ix + iw * 0.42
-			)},${n(iy + ih - 6)} Q${n(ix + iw * 0.7)},${n(iy + ih - 3)} ${n(ix + iw)},${n(
-				iy + ih - 8
-			)} L${n(ix + iw)},${n(iy + ih)} Z"/>`;
+			s += pane.crown
+				? ""
+				: `<path class="ps-yt-drift" style="fill: color-mix(in oklab, var(--ps-cloud), #fff 70%)" d="M${n(
+						ix
+				  )},${n(iy + ih)} L${n(ix)},${n(iy + ih - 5)} Q${n(ix + iw * 0.2)},${n(
+						iy + ih - 9
+				  )} ${n(ix + iw * 0.42)},${n(iy + ih - 6)} Q${n(ix + iw * 0.7)},${n(
+						iy + ih - 3
+				  )} ${n(ix + iw)},${n(iy + ih - 8)} L${n(ix + iw)},${n(iy + ih)} Z"/>`;
 		}
 
 		out += s + `</g>`;
@@ -2128,10 +2141,11 @@ export function windowMotion(weather: Weather, phone: boolean): string {
 
 			s += `</div>`;
 
-			if (pane.window && fair !== undefined) {
+			// The crown's pane holds the day's weather too (2026-12-02), its clouds lower in the opening.
+			if (fair !== undefined) {
 				for (let k = 0; k < count(fair); k++) {
 					const kk = (0.55 + 0.35 * r()) * (w / backWidth) ** 0.3;
-					const top = 0.1 + 0.25 * r();
+					const top = pane.window ? 0.1 + 0.25 * r() : 0.25 + 0.35 * r();
 					const cd =
 						(70 + 30 * r()) * Math.sqrt(w / backWidth) * (weather === "wind" ? 0.5 : 1);
 					const d = Number(cd.toFixed(1));
@@ -2145,11 +2159,11 @@ export function windowMotion(weather: Weather, phone: boolean): string {
 				}
 			}
 
-			if (pane.window && (weather === "rain" || weather === "storm")) {
+			if (weather === "rain" || weather === "storm") {
 				s += rainTiles(count(weather === "storm" ? 60 : 34), {width: w, height: h});
 			}
 
-			if (pane.window && weather === "snow") {
+			if (weather === "snow") {
 				let flakes = "";
 
 				for (let k = 0; k < count(44); k++) {
@@ -2166,7 +2180,7 @@ export function windowMotion(weather: Weather, phone: boolean): string {
 				s += `<div class="ps-snow">${flakes}</div>`;
 			}
 
-			if (pane.window && weather === "storm") {
+			if (weather === "storm") {
 				s += `<div class="ps-flash"></div>`;
 			}
 
@@ -2743,13 +2757,14 @@ export function roomMarkup(): string {
 	// it for the day), the crown's sky, its veil and its still stars, each overdrawing its opening.
 	const behind =
 		views.map((v) => windowView(v.inner, v.clip, v.side, v.seed)).join("") +
-		`<g class="ps-yt-weather" data-weather=""></g>` +
 		piece(
 			"crown",
 			`<polygon points="${openingOut}" style="fill: color-mix(in oklab, var(--ps-sky-top), var(--ps-sky-mid) 35%)"/>` +
 				`<polygon points="${openingOut}" style="fill: var(--ps-veil-c); opacity: var(--ps-veil)"/>` +
 				`<g clip-path="url(#ps-yt-crown-out)"><g class="ps-yt-star">${crownStars}</g></g>`
-		);
+		) +
+		// The day's weather over the views and the crown's sky alike (2026-12-02: the crown has it too).
+		`<g class="ps-yt-weather" data-weather=""></g>`;
 
 	// Everything else, with holes at the openings for the back to show through; nothing in it blends.
 	const inFront =
