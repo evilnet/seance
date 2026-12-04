@@ -187,6 +187,54 @@ Everything below was observed live against AfterNET
   connect-commands loop (`manager.ts`) dispatches one entry per call, which is
   what keeps `/msg nickserv identify …` from being glued to the next line.
 
+## The batch meter: what is left
+
+nefarious2's batch meter (not on the network yet) prices a whole batch at
+`BATCH -` and admits it or refuses it whole with `FAIL BATCH
+MULTILINE_COOLDOWN <seconds>`. Seance follows it as far as evilnet/seance#379
+goes: a cooldown is held up to 10 minutes and one of 10 s or more is said in
+the channel; a `FAIL BATCH` with our label or naming our reference drops that
+message only; an unlabelled echo releases the queue only when it says what
+ours said. Left as they are until the server ships the meter, from a Codex
+review of that PR:
+
+- **Silence counts as delivery.** Without `echo-message` a batch is taken as
+  delivered after 1.5 s (`MULTILINE_SETTLE_MS`), and with it after 30 s
+  without an echo (`MULTILINE_VERDICT_MS`). On a lagged connection the next
+  large batch can then be written before the server has read the first,
+  which the meter's guide says can be an Excess Flood disconnect, and a late
+  cooldown for the first finds nothing on the wire and is reported instead
+  of waited out. With `labeled-response` and no `echo-message`, labelling the
+  opener and waiting for its answer would close this; Seance labels the
+  opener only with `echo-message`.
+- **A labelled echo does not release the queue.** An echo that comes nested
+  in a `labeled-response` batch settles the pending copy, but
+  `multilineBatch` skips nested batches, so the queue waits for the verdict
+  timer.
+- **No retry for `TIMEOUT` or `RATE_LIMIT_EXCEEDED`.** The guide says to send
+  the batch again (a new batch; after the minute for the opening limit).
+  Seance writes each batch whole and one at a time, so neither is expected,
+  and the message is reported as not sent. Nor does it split and resend on
+  `MULTILINE_MAX_LINES` / `MULTILINE_MAX_BYTES`.
+- **A re-sent batch keeps its first label.** A stale answer to the first
+  attempt can be taken for the retry's.
+- **A held copy can be settled by an unrelated echo.** While a batch waits
+  out a cooldown its pending copy is disarmed but still matchable, so a
+  same-text self echo (or, without `labeled-response`, the oldest-copy
+  fallback in `pending.ts`) can settle it before the retry goes out.
+- **Leaving a target does not cancel its batch.** Parting a channel or
+  closing a query leaves a held batch queued; it goes out when its wait ends.
+- **One queue for the whole connection.** A batch held for minutes in one
+  channel holds every later message, plain ones included, in every channel,
+  and the "will try again" line shows only in the held batch's channel.
+- **The cooldown policy is Seance's own.** The 10-minute cap and the 10 s
+  threshold for saying so are choices, not anything the server advertises.
+- **A tiny `max-bytes` can be overrun.** A code point wider than the whole
+  budget (only possible with a `max-bytes` of a few bytes) is sent intact.
+- **`evilnet.github.io/metadata-batch` is not used.** Settings sync and
+  subscriptions send single `METADATA` lines; that half of the meter was
+  still in review.
+
 ## Testing
 
 - `test/irc/multiline.ts` — the capability value, receiving (concat, opener
