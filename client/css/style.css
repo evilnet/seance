@@ -3777,6 +3777,13 @@ html[data-reduce-motion] #chat .connecting-indicator {
 	margin-inline-end: 0.5rem;
 }
 
+/* A channel's, in the channel browser's rows and cards. */
+.avatar-browse {
+	width: 2.25rem;
+	height: 2.25rem;
+	font-size: 1rem;
+}
+
 .avatar-card {
 	width: 4rem;
 	height: 4rem;

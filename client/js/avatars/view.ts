@@ -18,6 +18,11 @@ export type AvatarSubject = {
 	/** The sender's account from the line's tag, when the caller has it. */
 	account?: string;
 	self?: boolean;
+	/**
+	 * The `avatar` value itself, for a subject the registry does not hold: a
+	 * channel in the channel browser, whose value came with its LIST row.
+	 */
+	value?: string;
 };
 
 /**
@@ -40,12 +45,12 @@ export function accountFor(subject: AvatarSubject): string | null {
 }
 
 export function viewFor(store: TypedStore, subject: AvatarSubject): AvatarView {
-	const entry = avatarOf(subject.uuid, subject.nick);
+	const entry = subject.value === undefined ? avatarOf(subject.uuid, subject.nick) : undefined;
 	const config = store.state.branding.avatars;
 	const account = accountFor(subject);
 
 	return avatarView({
-		value: entry?.value,
+		value: subject.value ?? entry?.value,
 		self: !!subject.self,
 		enabled: avatarsEnabled(subject.uuid),
 		setting: normalizeAvatarLoad(store.state.settings.avatarLoad),

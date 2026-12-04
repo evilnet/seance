@@ -1,7 +1,8 @@
 /**
  * LIST replies (321/322/323, and 334 when the arguments are refused) →
  * `IrcClient.channelList` (channelList.ts), reported to the channel browser
- * as `channel:list`. nefarious2's "wait N seconds" notice is caught in
+ * as `channel:list`. A 322 may carry the channel's avatar as a tag
+ * (`LIST_AVATAR_TAG`). nefarious2's "wait N seconds" notice is caught in
  * privmsg.ts (`noteListDelay`) before the empty 321/323 pair that follows it.
  *
  * Also home to {@link showSpecial}, the create-or-update helper every
@@ -9,8 +10,9 @@
  */
 
 import {ChanType, SpecialChanType} from "../../../../shared/types/chan";
+import type {ChannelListEntry} from "../../../../shared/types/channel-list";
 import type {Channel} from "../channel";
-import {listDelayOf} from "../channelList";
+import {LIST_AVATAR_TAG, listDelayOf} from "../channelList";
 import type {IrcClient} from "../client";
 import type {Handler} from "../types";
 
@@ -89,7 +91,7 @@ const listStart: Handler = (client) => {
 	}
 };
 
-// RPL_LIST: <me> <channel> <# visible> :<topic>
+// RPL_LIST: [@evilnet.github.io/avatar=<url>] <me> <channel> <# visible> :<topic>
 const listEntry: Handler = (client, msg) => {
 	const [, name, count, topic = ""] = msg.params;
 
@@ -98,8 +100,14 @@ const listEntry: Handler = (client, msg) => {
 	}
 
 	const users = parseInt(count ?? "0", 10) || 0;
+	const entry: ChannelListEntry = {name, users, topic};
+	const avatar = msg.tags.get(LIST_AVATAR_TAG);
 
-	if (client.channelList.add({name, users, topic})) {
+	if (avatar) {
+		entry.avatar = avatar;
+	}
+
+	if (client.channelList.add(entry)) {
 		client.dispatchChannelList();
 	}
 };
