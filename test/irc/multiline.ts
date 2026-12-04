@@ -8,7 +8,6 @@ import {
 	batchCooldownMs,
 	joinMultiline,
 	MULTILINE_MAX_COOLDOWN_MS,
-	MULTILINE_MAX_RETRIES,
 	MULTILINE_SETTLE_MS,
 	parseMultilineValue,
 	planMultiline,
@@ -1453,69 +1452,12 @@ describe("multiline cooldown", function () {
 		expect(transport.sent[0]).to.equal("BATCH +m2 draft/multiline #seance");
 	});
 
-	it("sends a batch again after a timeout, as a new batch", function () {
-		const {client, transport, chanId} = setup(ONE_PER_BATCH);
-
-		client.input(chanId, "one\ntwo");
-		transport.sent.length = 0;
-		transport.line(":irc.test FAIL BATCH TIMEOUT m1 :Batch timed out");
-
-		expect(messages(client.lobby.id)).to.have.length(0);
-		clock.tick(1000);
-		expect(transport.sent).to.deep.equal([
-			"BATCH +m2 draft/multiline #seance",
-			"@batch=m2 PRIVMSG #seance :one",
-			"BATCH -m2",
-		]);
-	});
-
-	it("opens a batch refused for too many openings again after the minute", function () {
-		const {client, transport, chanId} = setup(ONE_PER_BATCH);
-
-		client.input(chanId, "one\ntwo");
-		transport.sent.length = 0;
-		transport.line(
-			":irc.test FAIL BATCH RATE_LIMIT_EXCEEDED m1 :Too many batches opened; slow down"
-		);
-
-		expect(messages(client.lobby.id)).to.have.length(0);
-		clock.tick(60000);
-		expect(transport.sent).to.deep.equal([]);
-		clock.tick(1000);
-		expect(transport.sent[0]).to.equal("BATCH +m2 draft/multiline #seance");
-	});
-
-	it("reports a batch that keeps timing out, and drops the rest of the message", function () {
-		const {client, transport, chanId} = setup(ONE_PER_BATCH);
-
-		client.input(chanId, "one\ntwo");
-
-		for (let i = 0; i < MULTILINE_MAX_RETRIES; i++) {
-			transport.line(`:irc.test FAIL BATCH TIMEOUT m${i + 1} :Batch timed out`);
-			clock.tick(1000);
-		}
-
-		expect(messages(client.lobby.id)).to.have.length(0);
-		transport.sent.length = 0;
-		transport.line(
-			`:irc.test FAIL BATCH TIMEOUT m${MULTILINE_MAX_RETRIES + 1} :Batch timed out`
-		);
-
-		const shown = messages(client.lobby.id);
-		expect(shown).to.have.length(1);
-		expect(shown[0].type).to.equal(MessageType.ERROR);
-		expect(shown[0].text).to.match(/^Message not sent: /);
-
-		clock.tick(120000);
-		expect(transport.sent).to.deep.equal([]);
-	});
-
 	it("drops a batch the server fails with a code of its own", function () {
 		const {client, transport, chanId} = setup(ONE_PER_BATCH);
 
 		client.input(chanId, "one\ntwo");
 		transport.sent.length = 0;
-		transport.line(":irc.test FAIL BATCH INVALID_REFERENCE m1 :Invalid batch reference");
+		transport.line(":irc.test FAIL BATCH TIMEOUT m1 :Batch timed out");
 
 		expect(messages(client.lobby.id)).to.have.length(1);
 		clock.tick(120000);

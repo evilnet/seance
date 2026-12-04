@@ -7,8 +7,7 @@
  * a multi-line message was dropped whole (../multiline.ts) — except
  * `MULTILINE_COOLDOWN`, which is the server pacing us: the batch goes out
  * again when the cooldown is over, and a long wait is said in the channel.
- * `TIMEOUT` and `RATE_LIMIT_EXCEEDED` for our batch send it again too, a few
- * times; any other code for it drops the message. `WARN BATCH
+ * Any other `FAIL BATCH` while ours is out drops it the same way. `WARN BATCH
  * MULTILINE_FALLBACK` — one per multi-line message — is silent, and so is
  * `FAIL PERSISTENCE` about the catch-up cursor (../persistence.ts), and
  * `FAIL CHATHISTORY INVALID_TARGET` answering a history request of ours (the
@@ -28,7 +27,6 @@ import {
 	multilineCooldown,
 	multilineInFlight,
 	multilineRejected,
-	multilineRetry,
 } from "../multiline";
 import {failPendingLabel} from "../pending";
 import {inRestorationWindow, noteRestorationActivity, persistenceFailed} from "../persistence";
@@ -135,10 +133,7 @@ function multilineFailed(client: IrcClient, msg: IrcMessage): void {
 	);
 }
 
-/**
- * A batch the server's meter holds back for a while: say in its window when
- * it will go, so a message that is late is not taken for one that was lost.
- */
+/** Say when a held batch will go, so a late message is not taken for a lost one. */
 function cooldownSaid(client: IrcClient, msg: IrcMessage, target: string, seconds: number): void {
 	const chan = client.findChannel(splitStatusTarget(client, target).target) ?? client.lobby;
 
@@ -266,25 +261,10 @@ function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
 			return;
 		}
 
-		if (
-			kind === "FAIL" &&
-			command.toUpperCase() === "BATCH" &&
-			multilineInFlight(client, msg.tags.get("label"))
-		) {
-			// A batch failure with a code of its own (the batch meter guide:
-			// TIMEOUT, RATE_LIMIT_EXCEEDED, an unknown type or reference) while
-			// our multi-line batch is on the wire is about that batch, the only
-			// kind Seance opens. The server dropped it and every line of it, so
-			// it is sent again as a new batch, or the message is reported.
-			const upper = code.toUpperCase();
-
-			if (
-				(upper === "TIMEOUT" || upper === "RATE_LIMIT_EXCEEDED") &&
-				multilineRetry(client, upper)
-			) {
-				return;
-			}
-
+		if (kind === "FAIL" && command.toUpperCase() === "BATCH" && multilineInFlight(client)) {
+			// Our batch, the only kind Seance opens, failed with a code of its
+			// own (TIMEOUT, RATE_LIMIT_EXCEEDED, …): dropped whole, so say so
+			// now rather than let the verdict timer take it for delivered.
 			multilineRejected(client);
 			multilineFailed(client, msg);
 			return;

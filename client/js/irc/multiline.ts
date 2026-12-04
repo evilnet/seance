@@ -451,32 +451,12 @@ export const MULTILINE_VERDICT_MS = 30000;
 export const MULTILINE_SETTLE_MS = 1500;
 /**
  * Longest cooldown a message is held for rather than reported as failed.
- *
- * nefarious2's batch meter (the "batch meter" guide for client implementers)
- * prices a whole batch at its `BATCH -` against a debt that drains one second
- * a second, admitting it while debt plus cost fits a 360 s window, and always
- * at zero debt. The wait it names in `MULTILINE_COOLDOWN <seconds>` can so run
- * to the whole window, longer when another device of the same account spends
- * the debt meanwhile, and the guide says to keep the batch through it.
+ * nefarious2's batch meter has a 360 s window, so its named wait can run to
+ * minutes, and the meter's guide says to keep the batch through it.
  */
 export const MULTILINE_MAX_COOLDOWN_MS = 600000;
-/**
- * A cooldown at least this long is said in the channel ("sent in N
- * seconds"); a shorter one only makes the message a moment late.
- */
+/** A cooldown at least this long is said in the channel. */
 export const MULTILINE_SAY_COOLDOWN_S = 10;
-/**
- * `FAIL BATCH RATE_LIMIT_EXCEEDED`: more than 10 batch openings in a minute.
- * The server names no wait, so the batch is opened again after the minute.
- */
-export const MULTILINE_RATE_LIMIT_WAIT_S = 60;
-/**
- * How many times one batch is sent again after a `TIMEOUT` or
- * `RATE_LIMIT_EXCEEDED` before the message is reported as not sent. A
- * cooldown is not counted: the server names its wait, and waiting it out is
- * the answer the guide gives.
- */
-export const MULTILINE_MAX_RETRIES = 3;
 
 /**
  * The server on the network today charges a cooldown for every multiline
@@ -486,12 +466,8 @@ export const MULTILINE_MAX_RETRIES = 3;
  * draws `FAIL BATCH NO_ACTIVE_BATCH`). The echo of the previous batch comes
  * back long before its cooldown ends, so pacing the next batch on the echo
  * alone is not enough: {@link batchCooldownMs} waits out the cooldown too.
- *
- * The batch meter replacing it refuses at `BATCH -`, whole, and drops every
- * line of a failed batch, so none of that can happen there; nothing tells
- * the two apart on the wire, so the pacing stays. It costs little against the
- * meter: a batch's price there (2 s + bytes/120 per line) is above this
- * estimate for any batch of more than one line.
+ * The batch meter replacing it cannot be told apart on the wire, so the
+ * pacing stays; it is below the meter's own price for a batch.
  *
  * The formula is `nefarious2`'s `multiline_apply_cooldown` (`ircd/m_batch.c`)
  * read verbatim: `(MULTILINE_COOLDOWN_BASE + total_bytes/128) * discount/100`
@@ -540,8 +516,6 @@ interface SentBatch {
 	label?: string;
 	/** The copy shown while the server has not taken it (with `echo-message`). */
 	pending?: PendingMessage;
-	/** Times sent again after a `TIMEOUT` or `RATE_LIMIT_EXCEEDED` ({@link MULTILINE_MAX_RETRIES}). */
-	retries?: number;
 }
 
 /**
@@ -900,58 +874,20 @@ function paceAfter(client: IrcClient, batch: SentBatch): void {
 }
 
 /**
- * Whether a `FAIL BATCH` can be about our batch on the wire: one is out, and
- * the FAIL's `label` (`labeled-response` puts the opener's on it) is that
- * batch's or absent. Seance opens no other kind of batch, so a FAIL BATCH
- * with a code of its own (`TIMEOUT`, `RATE_LIMIT_EXCEEDED`, …) is this one's.
+ * Whether a batch of ours is on the wire. Seance opens no other kind of
+ * batch, so any `FAIL BATCH` (`TIMEOUT`, `RATE_LIMIT_EXCEEDED`, …) is about it.
  */
-export function multilineInFlight(client: IrcClient, label?: string): boolean {
-	const inFlight = queueOf(client).inFlight;
-
-	return (
-		inFlight !== null &&
-		(label === undefined || inFlight.label === undefined || label === inFlight.label)
-	);
-}
-
-/**
- * `FAIL BATCH TIMEOUT` or `FAIL BATCH RATE_LIMIT_EXCEEDED` for our batch on
- * the wire: the server dropped it, and it can go again as a new batch — after
- * the minute the opening limit counts for, or at once for a timeout (Seance
- * writes a batch in one go, so only a stalled connection runs one out). The
- * same batch is retried {@link MULTILINE_MAX_RETRIES} times at most.
- *
- * False when nothing is on the wire, or the retries are spent: the failure is
- * then reported, and the rest of the message dropped, like any other.
- */
-export function multilineRetry(client: IrcClient, code: string): boolean {
-	const batch = queueOf(client).inFlight;
-
-	if (!batch || (batch.retries ?? 0) >= MULTILINE_MAX_RETRIES) {
-		return false;
-	}
-
-	batch.retries = (batch.retries ?? 0) + 1;
-
-	return (
-		multilineCooldown(
-			client,
-			code.toUpperCase() === "RATE_LIMIT_EXCEEDED" ? MULTILINE_RATE_LIMIT_WAIT_S : 0
-		) !== undefined
-	);
+export function multilineInFlight(client: IrcClient): boolean {
+	return queueOf(client).inFlight !== null;
 }
 
 /**
  * `FAIL BATCH MULTILINE_COOLDOWN <seconds>`: the server refused the batch
- * whole — the meter's price for it does not fit yet, or (on the server the
- * meter replaces) it is still cooling down from the one before. Nothing of
- * it was delivered. Put it back at the front of the queue and send it again
- * once the named wait is over; a refusal of the retry is normal (another
- * device of the account spent the debt) and is waited out the same way.
+ * whole. Put it back at the front of the queue and send it again once the
+ * named wait is over.
  *
- * The batch's target when it is held, to say so to the user; undefined when
- * there is nothing on the wire this could be about, or the wait is too long
- * to sit on — then the failure is reported like any other.
+ * The batch's target, to tell the user; undefined when nothing is on the wire
+ * or the wait is too long — then the failure is reported like any other.
  */
 export function multilineCooldown(client: IrcClient, seconds: number): string | undefined {
 	const queue = queueOf(client);
