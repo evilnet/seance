@@ -459,15 +459,15 @@ export const MULTILINE_MAX_COOLDOWN_MS = 600000;
 export const MULTILINE_SAY_COOLDOWN_S = 10;
 
 /**
- * The server on the network today charges a cooldown for every multiline
- * batch it delivers and *drops the opener* of a batch begun inside that
- * window while still delivering that batch's lines as standalone messages
- * (so they duplicate, and blank ones draw `ERR_NOTEXTTOSEND`, and the closer
- * draws `FAIL BATCH NO_ACTIVE_BATCH`). The echo of the previous batch comes
- * back long before its cooldown ends, so pacing the next batch on the echo
- * alone is not enough: {@link batchCooldownMs} waits out the cooldown too.
- * The batch meter replacing it cannot be told apart on the wire, so the
- * pacing stays; it is below the meter's own price for a batch.
+ * The server charges a cooldown for every multiline batch it delivers and
+ * *drops the opener* of a batch begun inside that window while still
+ * delivering that batch's lines as standalone messages (so they duplicate,
+ * and blank ones draw `ERR_NOTEXTTOSEND`, and the closer draws
+ * `FAIL BATCH NO_ACTIVE_BATCH`). The echo of the previous batch comes back
+ * long before its cooldown ends, so pacing the next batch on the echo alone
+ * is not enough: {@link batchCooldownMs} waits out the cooldown too. (The
+ * batch meter that replaces this cooldown refuses a batch whole instead; the
+ * two cannot be told apart on the wire, so the pacing stays.)
  *
  * The formula is `nefarious2`'s `multiline_apply_cooldown` (`ircd/m_batch.c`)
  * read verbatim: `(MULTILINE_COOLDOWN_BASE + total_bytes/128) * discount/100`
@@ -518,6 +518,8 @@ interface SentBatch {
 	pending?: PendingMessage;
 	/** The batch reference it last went out under. */
 	ref?: string;
+	/** Shared by the batches of one typed message, dropped together on a failure. */
+	message: object;
 }
 
 /**
@@ -623,9 +625,12 @@ export function sendMultiline(
 			? MessageType.ACTION
 			: MessageType.MESSAGE;
 
+	const message = {};
+
 	for (const [index, lines] of plan.entries()) {
 		const tags = index === 0 ? {...firstOpenerTags, ...openerTags} : openerTags;
 		const batch: SentBatch = {
+			message,
 			target,
 			command,
 			lines,
@@ -823,24 +828,24 @@ export function multilineAccepted(
 ): void {
 	const inFlight = queueOf(client).inFlight;
 
-	// Ours went out labelled (`labeled-response`), so the rule is the one a
-	// single line's copy settles by (pending.ts settleEcho): a label on the
-	// echo decides, and an echo without one (a server or bouncer that does
-	// not relay it) is ours only when it says what ours said, where. A batch
-	// of the same account's on another device says something else, and
-	// taking it for ours would turn the server's cooldown for ours into a
-	// failure. Without the cap, the nick is all there is to go on.
-	if (inFlight?.label !== undefined) {
-		const ours =
-			label !== undefined
-				? label === inFlight.label
-				: echo.command === inFlight.command &&
-				  client.casefold(echo.target) === client.casefold(inFlight.target) &&
-				  echo.text === sentText(inFlight);
+	// The rule a single line's copy settles by (pending.ts settleEcho): a
+	// label on both sides decides, and otherwise the echo is ours only when
+	// it says what ours said, where. A batch of the same account's on another
+	// device says something else, and taking it for ours would release the
+	// queue before the server has decided on ours.
+	if (!inFlight) {
+		return;
+	}
 
-		if (!ours) {
-			return;
-		}
+	const ours =
+		label !== undefined && inFlight.label !== undefined
+			? label === inFlight.label
+			: echo.command === inFlight.command &&
+			  client.casefold(echo.target) === client.casefold(inFlight.target) &&
+			  echo.text === sentText(inFlight);
+
+	if (!ours) {
+		return;
 	}
 
 	const batch = settle(client);
@@ -925,14 +930,7 @@ export function multilineCooldown(client: IrcClient, seconds: number): string | 
 	}
 
 	if (seconds * 1000 > MULTILINE_MAX_COOLDOWN_MS) {
-		// Do not leave the rest of the message queued behind a batch that is
-		// not going out. Its own copy is off the queue already, so it comes
-		// down here, or its timer would report it a second time.
-		if (batch.pending) {
-			settlePending(client, batch.pending);
-		}
-
-		dropBatches(client);
+		dropMessage(client, batch);
 		return undefined;
 	}
 
@@ -955,30 +953,39 @@ export function multilineCooldown(client: IrcClient, seconds: number): string | 
 }
 
 /**
- * Any other `FAIL BATCH MULTILINE_…`: the batch was dropped for a reason
- * waiting will not mend, so the rest of the message goes with it rather than
- * arriving on its own with the middle missing.
+ * Any other `FAIL BATCH` for our batch on the wire: it was dropped for a
+ * reason waiting will not mend, so the rest of its message goes with it
+ * rather than arriving on its own with the middle missing. A FAIL with no
+ * batch of ours on the wire (a late one, or during a cooldown's wait)
+ * touches nothing.
  */
 export function multilineRejected(client: IrcClient): void {
-	dropBatches(client);
+	const batch = settle(client);
+
+	if (batch) {
+		dropMessage(client, batch);
+	}
 }
 
 /**
- * Give up on the queued batches but not on the plain messages typed after
- * them: those are messages of their own, and go out now.
+ * Drop `failed` (already off the wire) and the rest of its message's batches;
+ * other messages, batched or plain, stay queued in order and go on.
  */
-function dropBatches(client: IrcClient): void {
+function dropMessage(client: IrcClient, failed: SentBatch): void {
 	const queue = queueOf(client);
-	const held = queue.waiting.filter(isHeld);
+	const dropped = queue.waiting.filter(
+		(entry): entry is SentBatch => !isHeld(entry) && entry.message === failed.message
+	);
 
-	queue.waiting = queue.waiting.filter((entry) => !isHeld(entry));
-	resetMultiline(client);
+	queue.waiting = queue.waiting.filter((entry) => !dropped.includes(entry as SentBatch));
 
-	for (const message of held) {
-		if (!message.send()) {
-			break;
+	for (const batch of [failed, ...dropped]) {
+		if (batch.pending) {
+			settlePending(client, batch.pending);
 		}
 	}
+
+	pump(client);
 }
 
 /**

@@ -175,17 +175,14 @@ function webpushFailed(client: IrcClient, msg: IrcMessage): void {
 	});
 }
 
-/**
- * (`ircd/m_batch.c` counts them down in whole seconds). Zero when the server
- * named none, which only costs one round trip to find out.
- */
 /** METADATA failures nefarious2 sends without naming the key (m_metadata.c). */
 const UNNAMED_METADATA_FAILS = new Set(["RATE_LIMITED", "VALUE_INVALID", "INTERNAL_ERROR"]);
 
-function cooldownSeconds(rest: string[]): number {
+/** The wait a `MULTILINE_COOLDOWN` names, in whole seconds; undefined when it names none. */
+function cooldownSeconds(rest: string[]): number | undefined {
 	const seconds = rest.slice(0, -1).find((param) => /^\d+$/.test(param));
 
-	return seconds === undefined ? 0 : Number(seconds);
+	return seconds === undefined ? undefined : Number(seconds);
 }
 
 function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
@@ -248,10 +245,12 @@ function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
 			// arrives late rather than not at all. Only when it cannot be
 			// re-sent does this become a failure worth reporting.
 			if (code.toUpperCase() === "MULTILINE_COOLDOWN") {
+				// No wait named: nothing to time a retry by, so it is a failure.
 				const seconds = cooldownSeconds(rest);
-				const target = multilineCooldown(client, seconds);
+				const target =
+					seconds === undefined ? undefined : multilineCooldown(client, seconds);
 
-				if (target !== undefined) {
+				if (seconds !== undefined && target !== undefined) {
 					if (seconds >= MULTILINE_SAY_COOLDOWN_S) {
 						cooldownSaid(client, msg, target, seconds);
 					}

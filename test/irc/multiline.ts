@@ -521,6 +521,20 @@ function echoBatch(transport: FakeTransport, ref: string, ...lines: string[]): v
 	transport.line(`:alice!alice@host BATCH -${ref}`);
 }
 
+/** Echo our batch `ref` back as `echoRef`, its members' tags (concat) kept. */
+function echoSent(transport: FakeTransport, ref: string, echoRef: string): void {
+	const members = transport.sent.filter((line) => line.startsWith(`@batch=${ref}`));
+	transport.lines(
+		`:alice!alice@host BATCH +${echoRef} draft/multiline #seance`,
+		...members.map((line) =>
+			line
+				.replace(`@batch=${ref}`, `@batch=${echoRef}`)
+				.replace(" PRIVMSG", " :alice!alice@host PRIVMSG")
+		),
+		`:alice!alice@host BATCH -${echoRef}`
+	);
+}
+
 describe("multiline sending", function () {
 	beforeEach(function () {
 		installSpy();
@@ -1508,6 +1522,45 @@ describe("multiline cooldown", function () {
 		expect(transport.sent).to.deep.equal([]);
 	});
 
+	it("drops only the failed message, not another queued behind it", function () {
+		const {client, transport, chanId} = setup(ONE_PER_BATCH);
+
+		client.input(chanId, "one\ntwo");
+		client.input(chanId, "three\nfour");
+		transport.sent.length = 0;
+		transport.line(":irc.test FAIL BATCH MULTILINE_INVALID :Multiline batch is invalid");
+
+		expect(transport.sent).to.deep.equal([
+			"BATCH +m2 draft/multiline #seance",
+			"@batch=m2 PRIVMSG #seance :three",
+			"BATCH -m2",
+		]);
+	});
+
+	it("does not take a different self batch for ours without labels", function () {
+		const {client, transport, chanId} = setup(ONE_PER_BATCH);
+
+		client.input(chanId, "one\ntwo");
+		transport.sent.length = 0;
+		// Another device of the same account.
+		echoBatch(transport, "o1", "something else");
+		clock.tick(10000);
+
+		expect(transport.sent).to.deep.equal([]);
+	});
+
+	it("reports a cooldown that names no wait", function () {
+		const {client, transport, chanId} = setup(ONE_PER_BATCH);
+
+		client.input(chanId, "one\ntwo");
+		transport.sent.length = 0;
+		transport.line(":irc.test FAIL BATCH MULTILINE_COOLDOWN :Multiline batch refused");
+
+		expect(messages(client.lobby.id)).to.have.length(1);
+		clock.tick(120000);
+		expect(transport.sent).to.deep.equal([]);
+	});
+
 	it("sends a message typed behind a waiting batch after it, not before", function () {
 		const {client, transport, chanId} = setup(ONE_PER_BATCH);
 
@@ -1558,10 +1611,7 @@ describe("multiline cooldown", function () {
 		// On the wire but unanswered: the server might yet send it back.
 		expect(transport.sent[transport.sent.length - 1]).to.equal("BATCH -m1");
 
-		const chunks = transport.sent
-			.filter((line) => line.startsWith("@batch=m1"))
-			.map((line) => line.slice(line.indexOf(" :") + 2));
-		echoBatch(transport, "s1", ...chunks);
+		echoSent(transport, "m1", "s1");
 
 		// The server has it, so "short" follows now; the cooldown is the next
 		// batch's to wait out, not a plain message's.
@@ -1581,10 +1631,7 @@ describe("multiline cooldown", function () {
 		expect(transport.sent[transport.sent.length - 1]).to.equal("BATCH -m2");
 		expect(transport.sent).to.not.include("PRIVMSG #seance :short");
 
-		const chunks = transport.sent
-			.filter((line) => line.startsWith("@batch=m2"))
-			.map((line) => line.slice(line.indexOf(" :") + 2));
-		echoBatch(transport, "s1", ...chunks);
+		echoSent(transport, "m2", "s1");
 
 		expect(transport.sent[transport.sent.length - 1]).to.equal("PRIVMSG #seance :short");
 	});
