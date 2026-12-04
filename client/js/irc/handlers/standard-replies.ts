@@ -6,7 +6,9 @@
  * waiting on that msgid (bus-contract §1.4). `FAIL BATCH MULTILINE_* …` says
  * a multi-line message was dropped whole (../multiline.ts) — except
  * `MULTILINE_COOLDOWN`, which is the server pacing us: the batch goes out
- * again when the cooldown is over, and nothing is said. `WARN BATCH
+ * again when the cooldown is over, and a long wait is said in the channel.
+ * `TIMEOUT` and `RATE_LIMIT_EXCEEDED` for our batch send it again too, a few
+ * times; any other code for it drops the message. `WARN BATCH
  * MULTILINE_FALLBACK` — one per multi-line message — is silent, and so is
  * `FAIL PERSISTENCE` about the catch-up cursor (../persistence.ts), and
  * `FAIL CHATHISTORY INVALID_TARGET` answering a history request of ours (the
@@ -15,16 +17,23 @@
  * (../webpush.ts); everything else is shown raw.
  */
 
-import {t} from "../../i18n/core";
+import {t, tCount} from "../../i18n/core";
 import {MessageType} from "../../../../shared/types/msg";
 import {bindFailed} from "../bouncer";
 import {targetsFailed} from "../catchup";
 import {chatHistoryFailed} from "../history";
 import {searchContextFailed, searchFailed} from "../historysearch";
-import {multilineCooldown, multilineRejected} from "../multiline";
+import {
+	MULTILINE_SAY_COOLDOWN_S,
+	multilineCooldown,
+	multilineInFlight,
+	multilineRejected,
+	multilineRetry,
+} from "../multiline";
 import {failPendingLabel} from "../pending";
 import {inRestorationWindow, noteRestorationActivity, persistenceFailed} from "../persistence";
 import {isOwnMetadataKey} from "./metadata";
+import {splitStatusTarget} from "./privmsg";
 import {SYNC_KEY} from "../../sync/file";
 import {onAvatarFail} from "../avatars";
 import type {Handler} from "../types";
@@ -127,6 +136,24 @@ function multilineFailed(client: IrcClient, msg: IrcMessage): void {
 }
 
 /**
+ * A batch the server's meter holds back for a while: say in its window when
+ * it will go, so a message that is late is not taken for one that was lost.
+ */
+function cooldownSaid(client: IrcClient, msg: IrcMessage, target: string, seconds: number): void {
+	const chan = client.findChannel(splitStatusTarget(client, target).target) ?? client.lobby;
+
+	client.pushMessage(
+		chan,
+		{
+			time: client.timeOf(msg),
+			text: tCount("sr.multilineCooldown", seconds),
+			showInActive: chan === client.lobby,
+		},
+		true
+	);
+}
+
+/**
  * `FAIL WEBPUSH <code> <command> [<endpoint>] :<text>` (draft/webpush § Errors,
  * plus nefarious2's non-spec `ACCOUNT_REQUIRED` which omits the endpoint).
  * Reported as `webpush:state` with `ok: false`; the subscription UI owns the
@@ -221,9 +248,39 @@ function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
 			// act on: the batch is re-sent when it expires and the message
 			// arrives late rather than not at all. Only when it cannot be
 			// re-sent does this become a failure worth reporting.
+			if (code.toUpperCase() === "MULTILINE_COOLDOWN") {
+				const seconds = cooldownSeconds(rest);
+				const target = multilineCooldown(client, seconds);
+
+				if (target !== undefined) {
+					if (seconds >= MULTILINE_SAY_COOLDOWN_S) {
+						cooldownSaid(client, msg, target, seconds);
+					}
+
+					return;
+				}
+			}
+
+			multilineRejected(client);
+			multilineFailed(client, msg);
+			return;
+		}
+
+		if (
+			kind === "FAIL" &&
+			command.toUpperCase() === "BATCH" &&
+			multilineInFlight(client, msg.tags.get("label"))
+		) {
+			// A batch failure with a code of its own (the batch meter guide:
+			// TIMEOUT, RATE_LIMIT_EXCEEDED, an unknown type or reference) while
+			// our multi-line batch is on the wire is about that batch, the only
+			// kind Seance opens. The server dropped it and every line of it, so
+			// it is sent again as a new batch, or the message is reported.
+			const upper = code.toUpperCase();
+
 			if (
-				code.toUpperCase() === "MULTILINE_COOLDOWN" &&
-				multilineCooldown(client, cooldownSeconds(rest))
+				(upper === "TIMEOUT" || upper === "RATE_LIMIT_EXCEEDED") &&
+				multilineRetry(client, upper)
 			) {
 				return;
 			}
