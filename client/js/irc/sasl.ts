@@ -175,6 +175,7 @@ export class SaslAuth {
 	/** undefined: an OAUTHBEARER token still on its way ({@link supplyToken}). */
 	private payload: string | undefined;
 	private phase: Phase = "idle";
+	private sentPayload = false;
 
 	constructor(
 		mechanism: SaslMechanism,
@@ -193,6 +194,14 @@ export class SaslAuth {
 
 	get done(): boolean {
 		return this.phase === "done";
+	}
+
+	/**
+	 * Whether our credentials went out. A failure before that (a 904 to the
+	 * mechanism line) says nothing about them.
+	 */
+	get responded(): boolean {
+		return this.sentPayload;
 	}
 
 	/** Lines that open the exchange. */
@@ -291,6 +300,7 @@ export class SaslAuth {
 		}
 
 		this.phase = "result";
+		this.sentPayload = true;
 		return this.result(chunkAuthenticate(this.payload), false);
 	}
 
@@ -310,6 +320,7 @@ export class SaslAuth {
 		}
 
 		this.phase = "result";
+		this.sentPayload = true;
 		return this.result(chunkAuthenticate(this.payload), false);
 	}
 

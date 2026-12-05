@@ -227,7 +227,6 @@
 			<div v-if="defaults.sasl === 'oauthbearer'" class="connect-row">
 				<label></label>
 				<div class="input-wrap">
-					<input type="hidden" name="saslAccount" :value="oauthAccount" />
 					<p v-if="oauthAccount" class="oauth-status">
 						{{ t("form.oauthSignedIn", {account: oauthAccount}) }}
 					</p>
@@ -1071,6 +1070,14 @@ export default defineComponent({
 				services: showServices.value ? servicesValue() : props.defaults.services,
 			};
 			delete (data as NetworkFormDefaults).connected;
+
+			// The provider's sign-in names the account, not the form: without
+			// it the token's account goes unchecked at connect (client.ts
+			// forThisAccount), and a network switched from PLAIN would keep
+			// the old account and refuse every token.
+			if (data.sasl === "oauthbearer") {
+				data.saslAccount = oauthAccount;
+			}
 
 			if (!presenceTouched.value) {
 				delete data.presenceMode;

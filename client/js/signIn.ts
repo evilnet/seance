@@ -58,13 +58,25 @@ interface Pending {
  */
 const PROVIDER_TIMEOUT_MS = 15_000;
 
-/** `fetch`, given up on after {@link PROVIDER_TIMEOUT_MS}. */
+/**
+ * `fetch`, given up on after {@link PROVIDER_TIMEOUT_MS}. The body is read
+ * inside that time too: a reply whose headers arrive and whose body then
+ * stalls would otherwise hold boot and the refresh lock as surely as no
+ * reply at all.
+ */
 const providerFetch: FetchLike = async (url, init) => {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
 
 	try {
-		return await fetch(url, {...init, signal: controller.signal});
+		const res = await fetch(url, {...init, signal: controller.signal});
+		const text = await res.text();
+
+		return {
+			ok: res.ok,
+			status: res.status,
+			json: () => Promise.resolve().then(() => JSON.parse(text) as unknown),
+		};
 	} finally {
 		clearTimeout(timer);
 	}
@@ -96,6 +108,7 @@ function deployServer(branding: BrandingConfig): ProviderServer | undefined {
 }
 
 let config: OAuthConfig | null = null;
+let server: ProviderServer | undefined;
 
 /**
  * At boot, after branding: offer the sign-in when the deploy names a
@@ -117,8 +130,6 @@ export function initSignIn(branding: BrandingConfig): void {
 		server
 	);
 }
-
-let server: ProviderServer | undefined;
 
 /** Whether "Sign in with passkey" can be offered here. */
 export function providerSignInAvailable(): boolean {
@@ -200,15 +211,16 @@ export async function providerSignOut(): Promise<void> {
 		return;
 	}
 
+	// The tokens go first, so nothing can log in with them while the
+	// provider is asked where its session ends; the ID token is kept for
+	// the hint that wants it.
 	const tokens = keeper.load();
+	keeper.clear();
 
 	if (!tokens) {
-		keeper.clear();
 		return;
 	}
 
-	// Where to end the provider's session, found before the tokens go:
-	// the ID token is the hint it wants. The tokens go either way.
 	let endSession: string | undefined;
 
 	try {
@@ -216,8 +228,6 @@ export async function providerSignOut(): Promise<void> {
 	} catch (e) {
 		endSession = undefined;
 	}
-
-	keeper.clear();
 
 	if (endSession) {
 		window.location.assign(

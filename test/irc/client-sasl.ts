@@ -1378,6 +1378,16 @@ describe("IrcClient SASL: OAUTHBEARER (provider sign-in)", function () {
 		expect(keeper.droppedTokens).to.deep.equal([]);
 	});
 
+	it("keeps a token the server refused before it went out", async function () {
+		const {transport} = setup(OAUTH);
+		await keeper.answer({token: TOKEN, account: "alice"});
+		offer(transport, `${OFFERED_CAPS} sasl=OAUTHBEARER`);
+		// A 904 to the mechanism line itself: the token was never seen.
+		transport.line(":irc.test 904 alice :SASL authentication failed");
+		expect(transport.sent).to.not.include(`AUTHENTICATE ${encodeOAuthBearer(TOKEN)}`);
+		expect(keeper.droppedTokens).to.deep.equal([]);
+	});
+
 	it("does not log in as another account the provider has signed in since", async function () {
 		const {client, transport} = setup(OAUTH);
 		await keeper.answer({token: TOKEN, account: "bob"});

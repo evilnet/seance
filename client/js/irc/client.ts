@@ -2204,19 +2204,24 @@ export class IrcClient {
 			return;
 		}
 
+		const responded = this.sasl?.responded ?? false;
 		this.endSasl();
 
 		if (!result.ok) {
 			this.saslOk = false;
 
-			// A token the server would not take (a 904, not a timeout or an
-			// abort): the next login asks the provider for a new one rather
-			// than offering the same again. A token that was not fresh from
-			// the provider gets that one more try, as a server-side failure;
-			// a fresh one refused is final.
+			// A token the server would not take (a 904 after it went out, not
+			// a timeout or an abort): the next login asks the provider for a
+			// new one rather than offering the same again. A token that was
+			// not fresh from the provider gets that one more try, as a
+			// server-side failure; a fresh one refused is final.
 			const sent = this.oauthSent;
 			const tokenRefused =
-				this.options.sasl === "oauthbearer" && sent !== null && !result.retryable && !ended;
+				this.options.sasl === "oauthbearer" &&
+				sent !== null &&
+				responded &&
+				!result.retryable &&
+				!ended;
 
 			if (tokenRefused) {
 				tokenKeeperFor(this.oauthEndpoint)?.dropAccessToken(sent.token);
