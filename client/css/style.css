@@ -10179,7 +10179,7 @@ html[data-shell="native"] :is(.screen-overlay, .network-form-embedded, .window:h
 	opacity: 1;
 }
 
-#confirm-dialog-overlay,
+/* Not the confirm dialog's: it keeps the lighter backdrop set above. */
 #push-prompt-overlay,
 #upload-preview-overlay {
 	background: rgb(0 0 0 / 90%);
