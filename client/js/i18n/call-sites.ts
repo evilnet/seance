@@ -2580,6 +2580,7 @@ export const STATIC_CALL_SITES = new Set<string>([
 	"sr.multiline.maxLines",
 	"sr.multiline.maxLinesLimit",
 	"sr.multiline.rejected",
+	"sr.multilineCooldown",
 	"sr.multilineNotSent",
 	"sr.redactDisabled",
 	"sr.redactEditPrefix",

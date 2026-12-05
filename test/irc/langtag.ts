@@ -178,7 +178,7 @@ describe("Language tags (irc/langtag.ts)", function () {
 
 			expect(lines[0]).to.match(
 				new RegExp(
-					`^@\\+draft/language=es;\\+evilnet\\.github\\.io/machine-translated BATCH \\+\\S+ draft/multiline #seance$`
+					`^@\\+draft/language=es;\\+evilnet\\.github\\.io/machine-translated(;label=s\\d+)? BATCH \\+\\S+ draft/multiline #seance$`
 				)
 			);
 			expect(lines.slice(1, -1).every((line) => !line.includes(LANGUAGE_TAG))).to.equal(true);

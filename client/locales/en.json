@@ -2854,6 +2854,10 @@
   "sr.multiline.maxLines": "it had too many lines for one multi-line message.",
   "sr.multiline.maxLinesLimit": "it had too many lines for one multi-line message (the server's limit is {limit}).",
   "sr.multiline.rejected": "the server rejected the multi-line batch.",
+  "sr.multilineCooldown": {
+    "one": "The server is holding this message back; Seance will try again in {count} second.",
+    "other": "The server is holding this message back; Seance will try again in {count} seconds."
+  },
   "sr.multilineNotSent": "Message not sent: {why}",
   "sr.redactDisabled": "Deleting messages is disabled on this server.",
   "sr.redactEditPrefix": "Edit not sent: {why}",

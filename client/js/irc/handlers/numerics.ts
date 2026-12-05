@@ -14,6 +14,7 @@ import {formatLine} from "../message";
 import {t} from "../../i18n/core";
 import {noteSnomask, parseSnomask} from "../oper";
 import {failPendingLabel, failPendingTarget} from "../pending";
+import {multilineRefused} from "../multiline";
 import type {Handler} from "../types";
 
 /** Params without our own leading nick, joined for display. */
@@ -239,11 +240,18 @@ export const numericError: Handler = (client, msg) => {
 	// ours it rejects is reported with its text, where it was typed.
 	const label = msg.tags.get("label");
 
-	if (
-		label
-			? failPendingLabel(client, label, notSent)
-			: msg.command === "404" && failPendingTarget(client, params[0] ?? "", notSent)
-	) {
+	const copyFailed = label
+		? failPendingLabel(client, label, notSent)
+		: msg.command === "404" && failPendingTarget(client, params[0] ?? "", notSent);
+
+	// A multi-line batch of ours refused this way: the rest of its message
+	// would be refused in turn, so it goes too (multiline.ts), after its
+	// copy was reported above like a single line's.
+	if (label) {
+		multilineRefused(client, label);
+	}
+
+	if (copyFailed) {
 		return;
 	}
 

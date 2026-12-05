@@ -6,7 +6,8 @@
  * waiting on that msgid (bus-contract §1.4). `FAIL BATCH MULTILINE_* …` says
  * a multi-line message was dropped whole (../multiline.ts) — except
  * `MULTILINE_COOLDOWN`, which is the server pacing us: the batch goes out
- * again when the cooldown is over, and nothing is said. `WARN BATCH
+ * again when the cooldown is over, and a long wait is said in the channel.
+ * Any other `FAIL BATCH` while ours is out drops it the same way. `WARN BATCH
  * MULTILINE_FALLBACK` — one per multi-line message — is silent, and so is
  * `FAIL PERSISTENCE` about the catch-up cursor (../persistence.ts), and
  * `FAIL CHATHISTORY INVALID_TARGET` answering a history request of ours (the
@@ -15,16 +16,24 @@
  * (../webpush.ts); everything else is shown raw.
  */
 
-import {t} from "../../i18n/core";
+import {t, tCount} from "../../i18n/core";
 import {MessageType} from "../../../../shared/types/msg";
 import {bindFailed} from "../bouncer";
 import {targetsFailed} from "../catchup";
 import {chatHistoryFailed} from "../history";
 import {searchContextFailed, searchFailed} from "../historysearch";
-import {multilineCooldown, multilineRejected} from "../multiline";
+import {
+	MULTILINE_SAY_COOLDOWN_S,
+	multilineAnswered,
+	multilineCooldown,
+	multilineFailIsOurs,
+	multilineRejected,
+	ownBatchTarget,
+} from "../multiline";
 import {failPendingLabel} from "../pending";
 import {inRestorationWindow, noteRestorationActivity, persistenceFailed} from "../persistence";
 import {isOwnMetadataKey} from "./metadata";
+import {splitStatusTarget} from "./privmsg";
 import {SYNC_KEY} from "../../sync/file";
 import {onAvatarFail} from "../avatars";
 import type {Handler} from "../types";
@@ -78,17 +87,21 @@ function redactFailed(client: IrcClient, msg: IrcMessage): void {
  * be reported where they typed it: the channel a context names, else the
  * active window.
  */
-function multilineFailed(client: IrcClient, msg: IrcMessage): void {
+function multilineFailed(client: IrcClient, msg: IrcMessage, target?: string): void {
 	const [, code = "", ...rest] = msg.params;
 	const description = rest.length > 0 ? rest[rest.length - 1] : "";
 	const context = rest.slice(0, -1);
 	// A limit is all digits, so it is never mistaken for a target.
 	const limit = context.find((param) => /^\d+$/.test(param));
 	const chan =
+		(target !== undefined
+			? client.findChannel(splitStatusTarget(client, target).target)
+			: undefined) ??
 		context
 			.filter((param) => !/^\d+$/.test(param))
 			.map((param) => client.findChannel(param))
-			.find((found) => found !== undefined) ?? client.lobby;
+			.find((found) => found !== undefined) ??
+		client.lobby;
 	let why: string;
 
 	switch (code.toUpperCase()) {
@@ -126,6 +139,21 @@ function multilineFailed(client: IrcClient, msg: IrcMessage): void {
 	);
 }
 
+/** Say when a held batch will go, so a late message is not taken for a lost one. */
+function cooldownSaid(client: IrcClient, msg: IrcMessage, target: string, seconds: number): void {
+	const chan = client.findChannel(splitStatusTarget(client, target).target) ?? client.lobby;
+
+	client.pushMessage(
+		chan,
+		{
+			time: client.timeOf(msg),
+			text: tCount("sr.multilineCooldown", seconds),
+			showInActive: chan === client.lobby,
+		},
+		true
+	);
+}
+
 /**
  * `FAIL WEBPUSH <code> <command> [<endpoint>] :<text>` (draft/webpush § Errors,
  * plus nefarious2's non-spec `ACCOUNT_REQUIRED` which omits the endpoint).
@@ -149,17 +177,14 @@ function webpushFailed(client: IrcClient, msg: IrcMessage): void {
 	});
 }
 
-/**
- * (`ircd/m_batch.c` counts them down in whole seconds). Zero when the server
- * named none, which only costs one round trip to find out.
- */
 /** METADATA failures nefarious2 sends without naming the key (m_metadata.c). */
 const UNNAMED_METADATA_FAILS = new Set(["RATE_LIMITED", "VALUE_INVALID", "INTERNAL_ERROR"]);
 
-function cooldownSeconds(rest: string[]): number {
+/** The wait a `MULTILINE_COOLDOWN` names, in whole seconds; undefined when it names none. */
+function cooldownSeconds(rest: string[]): number | undefined {
 	const seconds = rest.slice(0, -1).find((param) => /^\d+$/.test(param));
 
-	return seconds === undefined ? 0 : Number(seconds);
+	return seconds === undefined ? undefined : Number(seconds);
 }
 
 function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
@@ -221,15 +246,47 @@ function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
 			// act on: the batch is re-sent when it expires and the message
 			// arrives late rather than not at all. Only when it cannot be
 			// re-sent does this become a failure worth reporting.
-			if (
-				code.toUpperCase() === "MULTILINE_COOLDOWN" &&
-				multilineCooldown(client, cooldownSeconds(rest))
-			) {
+			//
+			// One that is not for our batch on the wire (by label) answers an
+			// earlier batch: reported, and the one out now is left alone.
+			if (!multilineFailIsOurs(client, msg.tags.get("label"))) {
+				multilineFailed(client, msg);
 				return;
 			}
 
+			if (code.toUpperCase() === "MULTILINE_COOLDOWN") {
+				// No wait named: nothing to time a retry by, so it is a failure.
+				const seconds = cooldownSeconds(rest);
+				const target =
+					seconds === undefined ? undefined : multilineCooldown(client, seconds);
+
+				if (seconds !== undefined && target !== undefined) {
+					if (seconds >= MULTILINE_SAY_COOLDOWN_S) {
+						cooldownSaid(client, msg, target, seconds);
+					}
+
+					return;
+				}
+			}
+
+			multilineFailed(client, msg, multilineRejected(client));
+			return;
+		}
+
+		const ownBatch =
+			kind === "FAIL" && command.toUpperCase() === "BATCH"
+				? ownBatchTarget(client, msg.tags.get("label"), rest.slice(0, -1))
+				: undefined;
+
+		if (ownBatch !== undefined) {
+			// Our batch failed with a code of its own (TIMEOUT,
+			// RATE_LIMIT_EXCEEDED, …): dropped whole, so say so now, where it
+			// was sent, rather than let the verdict timer take it for delivered.
+			// Not retried: today's server, without the batch meter, still
+			// delivers the lines of a refused opening one by one, so sending
+			// the batch again would say it twice.
 			multilineRejected(client);
-			multilineFailed(client, msg);
+			multilineFailed(client, msg, ownBatch);
 			return;
 		}
 
@@ -238,6 +295,14 @@ function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
 			command.toUpperCase() === "BATCH" &&
 			code.toUpperCase() === "MULTILINE_FALLBACK"
 		) {
+			// Under our batch's label, without `echo-message`, this warning
+			// is the whole answer: the server took the batch.
+			const label = msg.tags.get("label");
+
+			if (label !== undefined) {
+				multilineAnswered(client, label);
+			}
+
 			// nefarious2 warns once per multi-line message that some
 			// recipient without the capability got a truncated copy. It is
 			// not in the draft, it names nothing the sender can do about it,
