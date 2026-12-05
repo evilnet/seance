@@ -11,13 +11,15 @@
  * sessionStorage, keyed by `state`, for the page that comes back.
  */
 
-import {expandNick, nickFromAccount, type BrandingConfig} from "./branding";
+import {expandNick, getBranding, nickFromAccount, type BrandingConfig} from "./branding";
 import {isShell} from "./helpers/shell";
 import {createNetwork, type CreateNetworkOptions} from "./irc/manager";
 import {
 	authorizeUrl,
 	discover,
+	endSessionUrl,
 	exchangeCode,
+	isProviderServer,
 	pkceChallenge,
 	randomToken,
 	setTokenKeeper,
@@ -51,16 +53,24 @@ let config: OAuthConfig | null = null;
  */
 export function initSignIn(branding: BrandingConfig): void {
 	config = branding.auth && !isShell() ? {...branding.auth} : null;
+	// The provider's tokens are for the deploy's own server and no other
+	// (oauth.ts tokenKeeperFor); a deploy that names none offers no sign-in.
 	setTokenKeeper(
 		config
 			? new TokenKeeper(config, window.localStorage, (url, init) => fetch(url, init))
-			: null
+			: null,
+		branding.defaultNetwork?.host ?? ""
 	);
 }
 
 /** Whether "Sign in with passkey" can be offered here. */
 export function providerSignInAvailable(): boolean {
-	return config !== null;
+	return config !== null && isProviderServer(getBranding().defaultNetwork?.host ?? "");
+}
+
+/** Whether a network at `host` may log in with the provider's token. */
+export function providerSignInFor(host: string): boolean {
+	return config !== null && isProviderServer(host);
 }
 
 /** The account signed in with the provider, or "" (for the forms). */
@@ -88,6 +98,10 @@ export async function beginProviderSignIn(network: CreateNetworkOptions): Promis
 		state: randomToken(16),
 		verifier: randomToken(32),
 		redirectUri: redirectUri(),
+		// Kept in sessionStorage across the redirect, so no secrets: the
+		// server password is dropped too. The deploy's own server, the only
+		// one this sign-in is for, takes no PASS; one that did would need
+		// the password entered again in the network's settings.
 		network: {...network, sasl: "oauthbearer", saslPassword: "", serverPassword: ""},
 	};
 	window.sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
@@ -101,9 +115,44 @@ export async function beginProviderSignIn(network: CreateNetworkOptions): Promis
 	);
 }
 
-/** Forget the provider sign-in on this device (the tokens; the network stays). */
-export function providerSignOut(): void {
-	tokenKeeper()?.clear();
+/**
+ * Sign out of the provider on this device: forget the tokens, then, when
+ * the provider supports it, send the browser through its sign-out page and
+ * back here, so the next "Sign in with a passkey" asks again instead of
+ * walking into the last person's session (its cookie). Resolves without
+ * leaving the page when there was no sign-in or the provider has no
+ * sign-out, or cannot be reached; the tokens are gone either way.
+ */
+export async function providerSignOut(): Promise<void> {
+	const keeper = tokenKeeper();
+
+	if (!config || !keeper) {
+		return;
+	}
+
+	const tokens = keeper.load();
+	keeper.clear();
+
+	if (!tokens) {
+		return;
+	}
+
+	let endSession: string | undefined;
+
+	try {
+		endSession = (await discover(config.issuer, (url, init) => fetch(url, init))).endSession;
+	} catch (e) {
+		return;
+	}
+
+	if (endSession) {
+		window.location.assign(
+			endSessionUrl(endSession, config, {
+				redirectUri: redirectUri(),
+				idToken: tokens.idToken,
+			})
+		);
+	}
 }
 
 export type SignInOutcome =

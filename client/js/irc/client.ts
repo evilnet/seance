@@ -211,7 +211,7 @@ import {noteServiceReply, resetServiceReplies} from "./services";
 import {dropQuietLine, isRepeatedMissingBot} from "./quiet";
 import {BackgroundQueue, FakeLagClock, type FakeLagModel} from "./fakelag";
 import {forgetLogin, loginTrusted, trustLogin} from "./saslTrust";
-import {tokenKeeper, type TokenAnswer} from "./oauth";
+import {tokenKeeper, tokenKeeperFor, type TokenAnswer} from "./oauth";
 import {
 	isOffline,
 	ReconnectOptions,
@@ -1677,9 +1677,10 @@ export class IrcClient {
 			case "external":
 				return "EXTERNAL";
 			case "oauthbearer":
-				// The deploy's provider (config.json `auth`); without one there
-				// is nothing to sign in with.
-				return tokenKeeper() ? "OAUTHBEARER" : null;
+				// The deploy's provider (config.json `auth`), and only on the
+				// deploy's own server (oauth.ts tokenKeeperFor): anywhere else
+				// there is nothing to sign in with.
+				return tokenKeeperFor(this.options.host) ? "OAUTHBEARER" : null;
 			default:
 				return null;
 		}
@@ -2076,7 +2077,8 @@ export class IrcClient {
 	private requestOAuthToken(): void {
 		this.oauthRequest = null;
 		this.oauthAnswer = null;
-		const keeper = this.options.sasl === "oauthbearer" ? tokenKeeper() : null;
+		const keeper =
+			this.options.sasl === "oauthbearer" ? tokenKeeperFor(this.options.host) : null;
 
 		if (!keeper) {
 			return;
@@ -2168,7 +2170,7 @@ export class IrcClient {
 			// A token the server would not take: the next login asks the
 			// provider for a new one rather than offering the same again.
 			if (this.options.sasl === "oauthbearer" && !result.retryable) {
-				tokenKeeper()?.dropAccessToken();
+				tokenKeeperFor(this.options.host)?.dropAccessToken();
 			}
 
 			const cause: SaslFailureCause =
@@ -2182,6 +2184,12 @@ export class IrcClient {
 			this.saslOk = true;
 			this.saslUnexplainedRun = 0;
 			trustLogin(this.uuid, this.options.saslAccount ?? "");
+
+			// Logged in with the provider's token: keep its sign-in alive
+			// while connected, so a reconnect later still has one (oauth.ts).
+			if (this.options.sasl === "oauthbearer") {
+				tokenKeeperFor(this.options.host)?.hold(this);
+			}
 
 			// The one window `PERSISTENCE ATTACH` fits in: the server refuses
 			// it without an account and again once we are registered. It goes
@@ -2267,6 +2275,7 @@ export class IrcClient {
 
 	private onClose(code: number, reason: string, willReconnect: boolean, delayMs?: number): void {
 		this.closeUnreported = false;
+		tokenKeeper()?.release(this);
 		const phase = this._state;
 		const wasUp = phase !== "disconnected";
 		this._state = "disconnected";

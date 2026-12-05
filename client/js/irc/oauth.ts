@@ -44,6 +44,8 @@ export interface StoredTokens {
 	refreshExpiresAt?: number;
 	/** The account the token names (`preferred_username`). */
 	account: string;
+	/** The ID token, for the provider's sign-out (`id_token_hint`). */
+	idToken?: string;
 }
 
 /**
@@ -77,6 +79,9 @@ export const TOKENS_KEY = "thelounge.oauth";
  * exchange and our fake lag, not when we read it.
  */
 export const EXPIRY_MARGIN_MS = 60_000;
+
+/** The shortest wait between two background refreshes ({@link TokenKeeper.hold}). */
+export const KEEPALIVE_MIN_MS = 30_000;
 
 /** The scopes asked for: always `openid`, plus the deploy's. */
 export function scopeOf(config: OAuthConfig): string {
@@ -161,6 +166,27 @@ export function authorizeUrl(
 	return url.toString();
 }
 
+/**
+ * Where to send the browser to end the provider's session (OpenID Connect
+ * RP-Initiated Logout), so the next sign-in on this device asks again
+ * rather than walking back into the last person's session.
+ */
+export function endSessionUrl(
+	endSession: string,
+	config: OAuthConfig,
+	opts: {redirectUri: string; idToken?: string}
+): string {
+	const url = new URL(endSession);
+	url.searchParams.set("client_id", config.clientId);
+	url.searchParams.set("post_logout_redirect_uri", opts.redirectUri);
+
+	if (opts.idToken) {
+		url.searchParams.set("id_token_hint", opts.idToken);
+	}
+
+	return url.toString();
+}
+
 /** The claims of a JWT, unverified: only for reading the account name back. */
 export function jwtClaims(token: string): Record<string, unknown> {
 	const part = token.split(".")[1];
@@ -217,6 +243,12 @@ export function tokensFrom(
 		accessExpiresAt: now + expiresIn * 1000,
 		account: accountOf(accessToken) || previous?.account || "",
 	};
+	const idToken =
+		typeof body.id_token === "string" && body.id_token ? body.id_token : previous?.idToken;
+
+	if (idToken) {
+		tokens.idToken = idToken;
+	}
 
 	if (refreshToken) {
 		tokens.refreshToken = refreshToken;
@@ -270,12 +302,22 @@ export async function exchangeCode(
  * Keeps the tokens in storage and hands out a fresh access token: the one
  * kept while it has {@link EXPIRY_MARGIN_MS} left, else one refreshed with
  * the refresh token. Refreshes are shared: several networks connecting at
- * once make one call. Several tabs may still refresh at the same time;
- * with refresh-token rotation off (Keycloak's default) that is harmless.
+ * once make one call. Several tabs may still refresh at the same time; a
+ * tab whose refresh is refused clears the kept tokens only while they are
+ * still the ones it sent, so with refresh-token rotation on, the tab that
+ * lost the race does not delete what the winner just saved.
+ *
+ * While a connection is logged in with a token ({@link hold}), the keeper
+ * refreshes it in the background as it nears its end. That keeps the
+ * provider's session from going idle (Keycloak's SSO Session Idle, 30
+ * minutes by default), so a reconnect an hour later still has a sign-in.
  */
 export class TokenKeeper {
 	private inFlight: Promise<TokenAnswer> | null = null;
 	private endpoints: OAuthEndpoints | null = null;
+	/** Connections logged in with a token, kept fresh while there are any. */
+	private readonly holders = new Set<object>();
+	private keepAliveTimer: ReturnType<typeof setTimeout> | null = null;
 
 	constructor(
 		private readonly config: OAuthConfig,
@@ -316,6 +358,8 @@ export class TokenKeeper {
 	}
 
 	clear(): void {
+		this.stopKeepAlive();
+
 		try {
 			this.storage.removeItem(TOKENS_KEY);
 		} catch (e) {
@@ -341,6 +385,65 @@ export class TokenKeeper {
 		if (tokens) {
 			this.save({...tokens, accessExpiresAt: 0});
 		}
+	}
+
+	/**
+	 * `holder` (a connection) is logged in with a token: keep the sign-in
+	 * alive in the background until every holder has {@link release}d.
+	 */
+	hold(holder: object): void {
+		this.holders.add(holder);
+
+		if (!this.keepAliveTimer) {
+			this.scheduleKeepAlive();
+		}
+	}
+
+	release(holder: object): void {
+		this.holders.delete(holder);
+
+		if (this.holders.size === 0) {
+			this.stopKeepAlive();
+		}
+	}
+
+	private stopKeepAlive(): void {
+		if (this.keepAliveTimer) {
+			clearTimeout(this.keepAliveTimer);
+			this.keepAliveTimer = null;
+		}
+	}
+
+	/**
+	 * The next background refresh: just as the access token comes within
+	 * {@link EXPIRY_MARGIN_MS} of its end, which is when {@link token}
+	 * would refresh it anyway. Never sooner than {@link KEEPALIVE_MIN_MS}, so
+	 * a provider handing out very short tokens is not hammered.
+	 */
+	private scheduleKeepAlive(): void {
+		this.stopKeepAlive();
+		const tokens = this.load();
+
+		if (!tokens || this.holders.size === 0) {
+			return;
+		}
+
+		const wait = Math.max(
+			tokens.accessExpiresAt - EXPIRY_MARGIN_MS - this.now(),
+			KEEPALIVE_MIN_MS
+		);
+		this.keepAliveTimer = setTimeout(() => {
+			this.keepAliveTimer = null;
+			void this.token().then((answer) => {
+				// A sign-in that ended stays ended: the next login says so.
+				// One the provider could not refresh is tried again later.
+				if ("token" in answer || answer.error === "unavailable") {
+					if (this.holders.size > 0 && !this.keepAliveTimer) {
+						this.scheduleKeepAlive();
+					}
+				}
+			});
+		}, wait);
 	}
 
 	private usable(tokens: StoredTokens): boolean {
@@ -410,6 +513,16 @@ export class TokenKeeper {
 			// 400 invalid_grant: the session is over or the token revoked.
 			// Anything else (5xx, a proxy's page) is the provider, not us.
 			if (res.status === 400 || res.status === 401) {
+				// Another tab may have refreshed (and, with rotation on,
+				// replaced the refresh token) meanwhile: its tokens stay.
+				const kept = this.load();
+
+				if (kept && kept.refreshToken !== tokens.refreshToken) {
+					return kept.accessExpiresAt - EXPIRY_MARGIN_MS > this.now()
+						? {token: kept.accessToken, account: kept.account}
+						: {error: "unavailable"};
+				}
+
 				this.clear();
 				return {error: "signin"};
 			}
@@ -431,13 +544,34 @@ export class TokenKeeper {
 }
 
 let current: TokenKeeper | null = null;
+let currentHost = "";
 
-/** The deploy's keeper, set at boot when `config.json` has an `auth` block (signIn.ts). */
-export function setTokenKeeper(keeper: TokenKeeper | null): void {
+/**
+ * The deploy's keeper, set at boot when `config.json` has an `auth` block
+ * (signIn.ts), and the host of the deploy's own server (`defaultNetwork`):
+ * the only server its tokens are for.
+ */
+export function setTokenKeeper(keeper: TokenKeeper | null, serverHost = ""): void {
 	current = keeper;
+	currentHost = serverHost.trim().toLowerCase();
 }
 
 /** The deploy's keeper, or null when the deploy offers no provider sign-in. */
 export function tokenKeeper(): TokenKeeper | null {
 	return current;
+}
+
+/** Whether `host` is the deploy's own server, the one its provider's tokens are for. */
+export function isProviderServer(host: string): boolean {
+	return currentHost !== "" && host.trim().toLowerCase() === currentHost;
+}
+
+/**
+ * The keeper, when `host` is the deploy's own server; null for any other.
+ * A token goes to no other server, whatever a network's settings say: the
+ * ircd that takes it may not check its audience, so a server that got one
+ * could replay it to log in to the deploy's network as the user.
+ */
+export function tokenKeeperFor(host: string): TokenKeeper | null {
+	return isProviderServer(host) ? current : null;
 }

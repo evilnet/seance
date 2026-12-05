@@ -218,7 +218,7 @@
 					<input v-model="defaults.sasl" type="radio" name="sasl" value="plain" />
 					{{ t("form.saslPlain") }}
 				</label>
-				<label v-if="oauthOffered || defaults.sasl === 'oauthbearer'" class="opt">
+				<label v-if="oauthOffered" class="opt">
 					<input v-model="defaults.sasl" type="radio" name="sasl" value="oauthbearer" />
 					{{ t("form.saslOAuth") }}
 				</label>
@@ -636,7 +636,7 @@
 
 <script lang="ts">
 import RevealPassword from "./RevealPassword.vue";
-import {beginProviderSignIn, providerAccount, providerSignInAvailable} from "../js/signIn";
+import {beginProviderSignIn, providerAccount, providerSignInFor} from "../js/signIn";
 import type {CreateNetworkOptions} from "../js/irc/manager";
 import SidebarToggle from "./SidebarToggle.vue";
 import {
@@ -724,10 +724,26 @@ export default defineComponent({
 	},
 	setup(props) {
 		const {t} = useI18n();
-		// The deploy's sign-in provider (passkeys), and who is signed in
-		// with it on this device: read once, since signing in leaves the page.
-		const oauthOffered = providerSignInAvailable();
+		// The deploy's sign-in provider (passkeys), offered only while the
+		// host is the deploy's own server: its tokens go to no other. Who is
+		// signed in with it on this device is read once, since signing in
+		// leaves the page.
+		const oauthOffered = computed(() => providerSignInFor(props.defaults.host ?? ""));
 		const oauthAccount = providerAccount();
+
+		// A network moved off the deploy's server (or saved before that
+		// rule) loses the choice, so saving it does not keep a login that
+		// can never be used there.
+		watch(
+			oauthOffered,
+			(offered) => {
+				if (!offered && props.defaults.sasl === "oauthbearer") {
+					// The form edits its defaults throughout (v-model).
+					props.defaults.sasl = "";
+				}
+			},
+			{immediate: true}
+		);
 		const oauthBusy = ref(false);
 		const onOAuthSignIn = async () => {
 			oauthBusy.value = true;

@@ -56,12 +56,6 @@ export interface SaslResult {
 	unexplained?: boolean;
 	/** Informational text worth showing (900, 908). */
 	info?: string;
-	/**
-	 * OAUTHBEARER: the server answered the token with an error challenge
-	 * (RFC 7628 §3.2.2), so it refused the token itself. Signing in again
-	 * gives a new one; the same token will not do better on another try.
-	 */
-	tokenRejected?: boolean;
 }
 
 /** Maximum payload per `AUTHENTICATE` line, per the IRCv3 SASL spec. */
@@ -181,8 +175,6 @@ export class SaslAuth {
 	/** undefined: an OAUTHBEARER token still on its way ({@link supplyToken}). */
 	private payload: string | undefined;
 	private phase: Phase = "idle";
-	/** OAUTHBEARER: the server sent an error challenge for our token. */
-	private tokenRefused = false;
 
 	constructor(
 		mechanism: SaslMechanism,
@@ -256,7 +248,6 @@ export class SaslAuth {
 				done: true,
 				ok: false,
 				error: text || t("connect.saslReason.numeric", {code: msg.command}),
-				...(this.tokenRefused ? {tokenRejected: true} : {}),
 				...(isServerSideFailure(msg.command, text)
 					? {retryable: true}
 					: msg.command === ERR_SASLFAIL
@@ -273,7 +264,6 @@ export class SaslAuth {
 		// (base64 JSON, `{"status":"invalid_token"}`). RFC 7628 has the client
 		// end the exchange; nefarious2 then answers 904. Wait for that numeric.
 		if (this.mechanism === "OAUTHBEARER" && this.phase === "result" && msg.params[0] !== "+") {
-			this.tokenRefused = true;
 			return this.result(["AUTHENTICATE *"], false);
 		}
 

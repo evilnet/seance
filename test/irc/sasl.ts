@@ -334,7 +334,7 @@ describe("SASL OAUTHBEARER", function () {
 		]);
 	});
 
-	it("ends the exchange on the server's error challenge and marks the token rejected", function () {
+	it("ends the exchange on the server's error challenge, a failure not worth retrying", function () {
 		const auth = new SaslAuth("OAUTHBEARER", {account: "", password: "", token: TOKEN});
 		auth.start();
 		auth.handle(msg("AUTHENTICATE +"));
@@ -343,7 +343,8 @@ describe("SASL OAUTHBEARER", function () {
 		expect(challenge).to.include({done: false});
 		expect(challenge.send).to.deep.equal(["AUTHENTICATE *"]);
 		const end = auth.handle(msg(":s 904 n :SASL authentication failed"));
-		expect(end).to.include({done: true, ok: false, tokenRejected: true});
+		expect(end).to.include({done: true, ok: false});
+		expect(end.retryable).to.not.equal(true);
 	});
 
 	it("is offered when the cap lists it", function () {

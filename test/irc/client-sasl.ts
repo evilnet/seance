@@ -1232,6 +1232,16 @@ class ManualKeeper {
 	dropAccessToken(): void {
 		this.dropped++;
 	}
+
+	held = new Set<object>();
+
+	hold(holder: object): void {
+		this.held.add(holder);
+	}
+
+	release(holder: object): void {
+		this.held.delete(holder);
+	}
 }
 
 describe("IrcClient SASL: OAUTHBEARER (provider sign-in)", function () {
@@ -1246,7 +1256,7 @@ describe("IrcClient SASL: OAUTHBEARER (provider sign-in)", function () {
 	beforeEach(function () {
 		installSpy();
 		keeper = new ManualKeeper();
-		setTokenKeeper(keeper as unknown as TokenKeeper);
+		setTokenKeeper(keeper as unknown as TokenKeeper, "irc.test");
 	});
 	afterEach(function () {
 		setTokenKeeper(null);
@@ -1271,6 +1281,15 @@ describe("IrcClient SASL: OAUTHBEARER (provider sign-in)", function () {
 		);
 		expect(transport.sent[transport.sent.length - 1]).to.equal("CAP END");
 		expect(client.account).to.equal("alice");
+		// Logged in with the token: its sign-in is kept alive while connected.
+		expect(keeper.held.has(client)).to.equal(true);
+	});
+
+	it("sends no token to a server other than the deploy's, whatever the settings say", function () {
+		const {client, transport} = setup({...OAUTH, host: "irc.elsewhere.test"});
+		expect(keeper.asked).to.equal(0);
+		expect(transport.sent.some((l) => l.startsWith("AUTHENTICATE"))).to.equal(false);
+		expect(errors(client.lobby.id)[0]).to.match(/no account name or password/);
 	});
 
 	it("sends a token that comes after the server is ready for it", async function () {
