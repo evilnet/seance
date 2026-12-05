@@ -243,7 +243,16 @@ describeLive("draft/multiline (live nefarious2)", function () {
 		const batch = sent.slice(open, open + 5);
 		const ref = /BATCH \+(\S+) /.exec(batch[0])![1];
 
-		expect(batch[0]).to.equal(`>> BATCH +${ref} draft/multiline ${channel}`);
+		// The opener carries the label its answer comes back under, whenever
+		// the server offers labeled-response; nothing else goes on it.
+		expect(batch[0]).to.match(
+			new RegExp(
+				`^>> (?:@label=s\\d+ )?BATCH \\+${ref} draft/multiline ${channel.replace(
+					/[#&]/g,
+					"\\$&"
+				)}$`
+			)
+		);
 		expect(batch[1]).to.equal(`>> @batch=${ref} PRIVMSG ${channel} :${token} line one`);
 		expect(batch[2]).to.equal(`>> @batch=${ref} PRIVMSG ${channel} :line two`);
 		expect(batch[3]).to.equal(`>> @batch=${ref} PRIVMSG ${channel} :line three`);
