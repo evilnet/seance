@@ -29,6 +29,8 @@ const ERRORS = `Array.from(document.querySelectorAll("#chat .msg[data-type='erro
 // Count how many times line 101 appears — exactly once when the batch is not
 // leaked as standalone messages and then re-sent.
 const COUNT_101 = `Array.from(document.querySelectorAll("#chat .msg .content")).filter((el) => el.textContent.includes("${RUN} line 101")).length`;
+// Pending copies of this run's lines still waiting for their echo.
+const PENDING = `Array.from(document.querySelectorAll("#chat .msg.pending .content")).filter((el) => el.textContent.includes("${RUN}")).length`;
 
 export default async function run(page) {
 	await page.goto(page.url, {waitForSelector: "#connect form"});
@@ -45,9 +47,10 @@ export default async function run(page) {
 	await page.evaluate(`document.querySelector("#form").requestSubmit()`);
 
 	// Both batches: the first at once, the second after it waits out the
-	// cooldown. Poll for line 120 (the last) to arrive.
+	// cooldown. Poll for line 120 (the last) to arrive: in the server's echo,
+	// not the greyed-out pending copy shown the moment it was typed.
 	await page.waitFor(
-		`Array.from(document.querySelectorAll("#chat .msg .content")).some((el) => el.textContent.includes("${RUN} line 120"))`,
+		`Array.from(document.querySelectorAll("#chat .msg:not(.pending) .content")).some((el) => el.textContent.includes("${RUN} line 120"))`,
 		{timeout: 40000, label: "the whole message to arrive"}
 	);
 	await page.sleep(1500);
@@ -58,6 +61,12 @@ export default async function run(page) {
 	console.log("=== error rows ===");
 	for (const e of errors) console.log("  ! " + e);
 	page.check(`no cooldown-artifact error rows (${errors.length})`, errors.length === 0);
+
+	const stillPending = await page.evaluate(PENDING);
+	page.check(
+		`no pending copy left once the echo is in (got ${stillPending})`,
+		stillPending === 0
+	);
 
 	const count101 = await page.evaluate(COUNT_101);
 	page.check(`line 101 appears exactly once, not duplicated (got ${count101})`, count101 === 1);

@@ -216,10 +216,15 @@ describeLive("draft/multiline (live nefarious2)", function () {
 
 		client.input(chan.id, text);
 
-		const ours = () =>
+		// With echo-message the message shows at once as a pending copy
+		// (pending.ts), which the echo then settles: the copy is not the
+		// message coming back, so it is counted on its own.
+		const mine = () =>
 			payloads<{chan: number; msg: SharedMsg}>("msg").filter(
 				(p) => p.chan === chan.id && (p.msg.text ?? "").includes(token)
 			);
+		const ours = () => mine().filter((p) => !p.msg.pending);
+		const copies = () => mine().filter((p) => p.msg.pending);
 
 		await waitFor("our own message back", () => ours().length > 0);
 		// Give a second batch, if the server were to split one, and the
@@ -243,7 +248,16 @@ describeLive("draft/multiline (live nefarious2)", function () {
 		const batch = sent.slice(open, open + 5);
 		const ref = /BATCH \+(\S+) /.exec(batch[0])![1];
 
-		expect(batch[0]).to.equal(`>> BATCH +${ref} draft/multiline ${channel}`);
+		// The opener carries the label its answer comes back under, whenever
+		// the server offers labeled-response; nothing else goes on it.
+		expect(batch[0]).to.match(
+			new RegExp(
+				`^>> (?:@label=s\\d+ )?BATCH \\+${ref} draft/multiline ${channel.replace(
+					/[#&]/g,
+					"\\$&"
+				)}$`
+			)
+		);
 		expect(batch[1]).to.equal(`>> @batch=${ref} PRIVMSG ${channel} :${token} line one`);
 		expect(batch[2]).to.equal(`>> @batch=${ref} PRIVMSG ${channel} :line two`);
 		expect(batch[3]).to.equal(`>> @batch=${ref} PRIVMSG ${channel} :line three`);
@@ -259,6 +273,18 @@ describeLive("draft/multiline (live nefarious2)", function () {
 		expect(got, "one message, not one per line").to.have.length(1);
 		expect(got[0].msg.text).to.equal(text);
 		expect(got[0].msg.self).to.equal(true);
+
+		// At most one pending copy, and the echo took it down.
+		expect(copies(), "one pending copy at most").to.have.length.at.most(1);
+
+		for (const copy of copies()) {
+			expect(
+				payloads<{chan: number; id: number}>("msg:settled").some(
+					(p) => p.chan === chan.id && p.id === copy.msg.id
+				),
+				"the pending copy settled"
+			).to.equal(true);
+		}
 
 		if (client.caps.hasCapability("echo-message")) {
 			// The echo is the server's own batch, so it carries the msgid it

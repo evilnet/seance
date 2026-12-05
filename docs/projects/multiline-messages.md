@@ -187,6 +187,88 @@ Everything below was observed live against AfterNET
   connect-commands loop (`manager.ts`) dispatches one entry per call, which is
   what keeps `/msg nickserv identify …` from being glued to the next line.
 
+## The batch meter: what is left
+
+nefarious2's batch meter (on the `ircv3.2-upgrade` branch since 2026-12-05;
+whether a network runs it is another matter) prices a whole batch at
+`BATCH -` and admits it or refuses it whole with `FAIL BATCH
+MULTILINE_COOLDOWN <seconds>`. Seance follows it as far as evilnet/seance#379
+goes:
+
+- **The labelled answer is the verdict.** With `labeled-response` every
+  opener carries a label, a fresh one each time the batch goes out, and the
+  server answers it exactly once under it: the echo (alone, or nested in a
+  `labeled-response` batch when the answer has a second line such as `WARN
+BATCH MULTILINE_FALLBACK`), a `FAIL`, an error numeric, or an `ACK` when
+  nothing else is sent. The echo, the `ACK` or any `WARN` / `NOTE` under the
+  label releases the queue; a numeric (`404` on a moderated channel or a
+  ban, `401`, …) or any other `FAIL` under it drops the message, since its
+  other batches would be refused in turn. No answer within 60 s
+  (`PENDING_TIMEOUT_MS`, the copy's own wait) is not taken for delivery:
+  the message is said not acknowledged and the rest of it is not sent. An
+  answer later than that finds the message already reported.
+- **A dropped message is said once, with its text**, in its channel: every
+  batch that did not go, the copies taken down with it. A labelled `301` (the target is away) answers alone
+  when the echo comes unlabelled or not at all, so it releases the queue too.
+- **Cooldowns are waited out.** `MULTILINE_COOLDOWN` is held up to 10
+  minutes, and one of 10 s or more is said in the channel. One longer than
+  that drops its own message, once.
+- **A failure is matched to its batch.** A `FAIL BATCH` under another label
+  is an earlier batch's: reported, and the batch on the wire is left alone.
+  Without a label, any other code must name our reference.
+- **`RATE_LIMIT_EXCEEDED` holds the queue a minute.** The refused message is
+  reported, not retried (below), and nothing batched goes for 60 s, the
+  server's window, so the messages queued behind it are not refused in turn.
+  That is right on either kind of server.
+- **Nothing else goes out while a batch is open.** `transmit()` writes the
+  opener, the members and the closer in one synchronous run, so no `PING` or
+  `PONG` lands between them. A member line the transport refuses leaves the
+  batch open on purpose: a `BATCH -` would have the server deliver the lines
+  it has as the whole message. What was queued is then reported as not sent
+  rather than dropped without a word.
+
+Left as they are:
+
+- **No retry for `RATE_LIMIT_EXCEEDED`.** On the meter the refused opening's
+  lines are dropped and a retry after a minute would be right, but a server
+  without it delivers them one by one, so a retry says the message twice.
+  Nothing on the wire tells the two apart yet; a capability token for the
+  meter would.
+- **Without `echo-message`, a refused batch's local copy stays.** The copy
+  shown at once is not taken down by a labelled `404`; the error shows
+  beside it, as for a single line.
+- **A `CAP DEL draft/multiline` does not replan a held batch.** It goes out
+  as planned when its wait ends.
+
+- **Silence counts as delivery without `labeled-response`.** A batch is taken
+  as delivered after 1.5 s (`MULTILINE_SETTLE_MS`) without `echo-message`,
+  and after 30 s without an echo with it. On a lagged connection the next
+  large batch can then be written before the server has read the first,
+  which the meter's guide says can be an Excess Flood disconnect.
+- **An unlabelled echo is matched by its text.** Without `labeled-response`
+  an echo whose text the server changed (colours stripped, invalid UTF-8
+  replaced) is not recognised, and the queue waits for the verdict timer.
+- **No split and resend on `MULTILINE_MAX_LINES` / `MULTILINE_MAX_BYTES`.**
+  Seance plans within the advertised limits, so neither is expected; the
+  message is reported as not sent. `TIMEOUT` is reported the same way.
+- **A held copy can be settled by an unrelated echo.** While a batch waits
+  out a cooldown its pending copy is disarmed but still matchable, so a
+  same-text self echo (or, without `labeled-response`, the oldest-copy
+  fallback in `pending.ts`) can settle it before the retry goes out.
+- **Leaving a target does not cancel its batch.** Parting a channel or
+  closing a query leaves a held batch queued; it goes out when its wait ends,
+  to the nick as typed, whoever holds it by then.
+- **One queue for the whole connection.** A batch held for minutes in one
+  channel holds every later message, plain ones included, in every channel,
+  and the "will try again" line shows only in the held batch's channel.
+- **The cooldown policy is Seance's own.** The 10-minute cap and the 10 s
+  threshold for saying so are choices, not anything the server advertises.
+- **A tiny `max-bytes` can be overrun.** A code point wider than the whole
+  budget (only possible with a `max-bytes` of a few bytes) is sent intact.
+- **`evilnet.github.io/metadata-batch` is not used.** Settings sync and
+  subscriptions send single `METADATA` lines; that half of the meter was
+  still in review.
+
 ## Testing
 
 - `test/irc/multiline.ts` — the capability value, receiving (concat, opener

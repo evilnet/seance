@@ -3,12 +3,14 @@ import sinon from "sinon";
 import socket from "../../client/js/socket";
 import {IrcClient, UNKNOWN_HOST_BYTES} from "../../client/js/irc/client";
 import {IdAllocator} from "../../client/js/irc/ids";
-import {LABEL_TAG_BYTES} from "../../client/js/irc/pending";
+import {LABEL_TAG_BYTES, PENDING_TIMEOUT_MS} from "../../client/js/irc/pending";
 import {
 	batchCooldownMs,
+	batchesWaiting,
 	joinMultiline,
 	MULTILINE_MAX_COOLDOWN_MS,
 	MULTILINE_SETTLE_MS,
+	MULTILINE_VERDICT_MS,
 	parseMultilineValue,
 	planMultiline,
 } from "../../client/js/irc/multiline";
@@ -519,6 +521,20 @@ function echoBatch(transport: FakeTransport, ref: string, ...lines: string[]): v
 	}
 
 	transport.line(`:alice!alice@host BATCH -${ref}`);
+}
+
+/** Echo our batch `ref` back as `echoRef`, its members' tags (concat) kept. */
+function echoSent(transport: FakeTransport, ref: string, echoRef: string): void {
+	const members = transport.sent.filter((line) => line.startsWith(`@batch=${ref}`));
+	transport.lines(
+		`:alice!alice@host BATCH +${echoRef} draft/multiline #seance`,
+		...members.map((line) =>
+			line
+				.replace(`@batch=${ref}`, `@batch=${echoRef}`)
+				.replace(" PRIVMSG", " :alice!alice@host PRIVMSG")
+		),
+		`:alice!alice@host BATCH -${echoRef}`
+	);
 }
 
 describe("multiline sending", function () {
@@ -1426,11 +1442,78 @@ describe("multiline cooldown", function () {
 		transport.sent.length = 0;
 		cooldown(transport, MULTILINE_MAX_COOLDOWN_MS / 1000 + 1);
 
-		expect(messages(client.lobby.id)).to.have.length(1);
+		// Said where the message was typed.
+		expect(messages(client.lobby.id)).to.have.length(0);
+		expect(messages(chanId).filter((m) => m.type === MessageType.ERROR)).to.have.length(1);
 
 		// Nothing is left queued behind a batch that is not going out.
 		clock.tick(MULTILINE_MAX_COOLDOWN_MS * 2);
 		expect(transport.sent).to.deep.equal([]);
+	});
+
+	it("says in the channel when a cooldown holds the message for a while", function () {
+		const {client, transport, chanId} = setup(ONE_PER_BATCH);
+
+		client.input(chanId, "one\ntwo");
+		transport.sent.length = 0;
+		// The batch meter's window is 360 s: a wait of minutes is normal.
+		cooldown(transport, 300);
+
+		expect(messages(client.lobby.id)).to.have.length(0);
+		const said = messages(chanId).filter((m) => !m.pending);
+		expect(said.map((m) => m.text)).to.deep.equal([
+			"The server is holding this message back; it will be sent again in 300 seconds.",
+		]);
+		expect(said[0].type).to.not.equal(MessageType.ERROR);
+
+		clock.tick(301000);
+		expect(transport.sent[0]).to.equal("BATCH +m2 draft/multiline #seance");
+	});
+
+	it("drops a batch the server fails with a code of its own, and says so where it was sent", function () {
+		const {client, transport, chanId} = setup(ONE_PER_BATCH);
+
+		client.input(chanId, "one\ntwo");
+		transport.sent.length = 0;
+		transport.line(":irc.test FAIL BATCH TIMEOUT m1 :Batch timed out");
+
+		expect(messages(client.lobby.id)).to.have.length(0);
+		const errors = messages(chanId).filter((m) => m.type === MessageType.ERROR);
+		// Said once, with what was not sent (both batches of the message).
+		expect(errors.map((m) => m.text)).to.deep.equal([
+			"Message not sent: Batch timed out\none\ntwo",
+		]);
+		// The verdict timer does not then send the next batch as if delivered.
+		clock.tick(120000);
+		expect(transport.sent).to.deep.equal([]);
+	});
+
+	it("leaves our batch alone on a batch failure that names another reference", function () {
+		const {client, transport, chanId} = setup(ONE_PER_BATCH);
+
+		client.input(chanId, "one\ntwo");
+		transport.line(":irc.test FAIL BATCH TIMEOUT x9 :Batch timed out");
+
+		expect(messages(client.lobby.id).map((m) => m.text)).to.deep.equal([
+			"BATCH: Batch timed out (x9) [FAIL TIMEOUT]",
+		]);
+		expect(messages(chanId).filter((m) => m.type === MessageType.ERROR)).to.have.length(0);
+
+		// Still ours to wait on: the cooldown that follows re-sends it.
+		transport.sent.length = 0;
+		cooldown(transport, 1);
+		clock.tick(2000);
+		expect(transport.sent[0]).to.equal("BATCH +m2 draft/multiline #seance");
+	});
+
+	it("shows a batch failure as it is with no batch of ours on the wire", function () {
+		const {client, transport} = setup();
+
+		transport.line(":irc.test FAIL BATCH TIMEOUT x1 :Batch timed out");
+
+		const shown = messages(client.lobby.id);
+		expect(shown).to.have.length(1);
+		expect(shown[0].text).to.include("[FAIL TIMEOUT]");
 	});
 
 	it("drops what a hard failure was part of", function () {
@@ -1440,9 +1523,48 @@ describe("multiline cooldown", function () {
 		transport.sent.length = 0;
 		transport.line(":irc.test FAIL BATCH MULTILINE_INVALID :Multiline batch is invalid");
 
-		expect(messages(client.lobby.id)).to.have.length(1);
+		expect(messages(chanId).filter((m) => m.type === MessageType.ERROR)).to.have.length(1);
 
 		clock.tick(60000);
+		expect(transport.sent).to.deep.equal([]);
+	});
+
+	it("drops only the failed message, not another queued behind it", function () {
+		const {client, transport, chanId} = setup(ONE_PER_BATCH);
+
+		client.input(chanId, "one\ntwo");
+		client.input(chanId, "three\nfour");
+		transport.sent.length = 0;
+		transport.line(":irc.test FAIL BATCH MULTILINE_INVALID :Multiline batch is invalid");
+
+		expect(transport.sent).to.deep.equal([
+			"BATCH +m2 draft/multiline #seance",
+			"@batch=m2 PRIVMSG #seance :three",
+			"BATCH -m2",
+		]);
+	});
+
+	it("does not take a different self batch for ours without labels", function () {
+		const {client, transport, chanId} = setup(ONE_PER_BATCH);
+
+		client.input(chanId, "one\ntwo");
+		transport.sent.length = 0;
+		// Another device of the same account.
+		echoBatch(transport, "o1", "something else");
+		clock.tick(10000);
+
+		expect(transport.sent).to.deep.equal([]);
+	});
+
+	it("reports a cooldown that names no wait", function () {
+		const {client, transport, chanId} = setup(ONE_PER_BATCH);
+
+		client.input(chanId, "one\ntwo");
+		transport.sent.length = 0;
+		transport.line(":irc.test FAIL BATCH MULTILINE_COOLDOWN :Multiline batch refused");
+
+		expect(messages(chanId).filter((m) => m.type === MessageType.ERROR)).to.have.length(1);
+		clock.tick(120000);
 		expect(transport.sent).to.deep.equal([]);
 	});
 
@@ -1496,10 +1618,7 @@ describe("multiline cooldown", function () {
 		// On the wire but unanswered: the server might yet send it back.
 		expect(transport.sent[transport.sent.length - 1]).to.equal("BATCH -m1");
 
-		const chunks = transport.sent
-			.filter((line) => line.startsWith("@batch=m1"))
-			.map((line) => line.slice(line.indexOf(" :") + 2));
-		echoBatch(transport, "s1", ...chunks);
+		echoSent(transport, "m1", "s1");
 
 		// The server has it, so "short" follows now; the cooldown is the next
 		// batch's to wait out, not a plain message's.
@@ -1519,10 +1638,7 @@ describe("multiline cooldown", function () {
 		expect(transport.sent[transport.sent.length - 1]).to.equal("BATCH -m2");
 		expect(transport.sent).to.not.include("PRIVMSG #seance :short");
 
-		const chunks = transport.sent
-			.filter((line) => line.startsWith("@batch=m2"))
-			.map((line) => line.slice(line.indexOf(" :") + 2));
-		echoBatch(transport, "s1", ...chunks);
+		echoSent(transport, "m2", "s1");
 
 		expect(transport.sent[transport.sent.length - 1]).to.equal("PRIVMSG #seance :short");
 	});
@@ -1787,5 +1903,249 @@ describe("multiline errors", function () {
 
 		expect(shown).to.have.length(1);
 		expect(shown[0].text).to.equal("BATCH: Not a multiline problem [FAIL UNKNOWN_BATCH_TYPE]");
+	});
+});
+
+describe("multiline verdicts under a label", function () {
+	let clock: sinon.SinonFakeTimers;
+
+	beforeEach(function () {
+		installSpy();
+		clock = sinon.useFakeTimers({toFake: ["setTimeout", "clearTimeout"]});
+	});
+
+	afterEach(function () {
+		clock.restore();
+		removeSpy();
+	});
+
+	// With `labeled-response` the server answers a labelled `BATCH +` once,
+	// under its label: the echo (alone, or nested in a `labeled-response`
+	// batch), a FAIL, an error numeric, or an ACK. That answer is the verdict.
+	const LABELLED = `${OFFERED_CAPS} labeled-response`;
+	const LABELLED_ONE_PER_BATCH =
+		"batch message-tags server-time echo-message labeled-response draft/multiline=max-bytes=16384,max-lines=1";
+	const NO_ECHO =
+		"batch message-tags server-time labeled-response draft/multiline=max-bytes=16384,max-lines=100";
+
+	function openers(transport: FakeTransport): string[] {
+		return transport.sent.filter((line) => / BATCH \+/.test(` ${line}`));
+	}
+
+	it("labels the opener with labeled-response alone, and takes its ACK for delivery", function () {
+		const {client, transport, chanId} = setup(NO_ECHO);
+		client.input(chanId, "one\ntwo");
+		expect(transport.sent[0]).to.equal("@label=s1 BATCH +m1 draft/multiline #seance");
+		expect(batchesWaiting(client)).to.equal(true);
+
+		transport.line("@label=s1 :irc.test ACK");
+		expect(batchesWaiting(client)).to.equal(false);
+	});
+
+	it("does not take silence for delivery after 1.5 s when an answer will come", function () {
+		const {client, transport, chanId} = setup(NO_ECHO);
+		client.input(chanId, "one\ntwo");
+		clock.tick(MULTILINE_SETTLE_MS * 2);
+		expect(batchesWaiting(client)).to.equal(true);
+		transport.line("@label=s1 :irc.test ACK");
+		expect(batchesWaiting(client)).to.equal(false);
+	});
+
+	it("takes a lone MULTILINE_FALLBACK warning under the label for delivery", function () {
+		const {client, transport, chanId} = setup(NO_ECHO);
+		client.input(chanId, "one\ntwo");
+		transport.line(
+			"@label=s1 :irc.test WARN BATCH MULTILINE_FALLBACK :Some recipients got the message truncated"
+		);
+		expect(batchesWaiting(client)).to.equal(false);
+	});
+
+	it("releases the queue on an echo nested in a labeled-response batch", function () {
+		const {client, transport, chanId} = setup(LABELLED);
+		client.input(chanId, "one\ntwo");
+		expect(transport.sent[0]).to.equal("@label=s1 BATCH +m1 draft/multiline #seance");
+
+		transport.lines(
+			"@label=s1 :irc.test BATCH +L1 labeled-response",
+			"@batch=L1;msgid=e1;time=2026-08-25T12:00:00.000Z :alice!alice@host BATCH +E1 draft/multiline #seance",
+			"@batch=E1 :alice!alice@host PRIVMSG #seance :one",
+			"@batch=E1 :alice!alice@host PRIVMSG #seance :two",
+			":alice!alice@host BATCH -E1",
+			"@batch=L1 :irc.test WARN BATCH MULTILINE_FALLBACK :Some recipients got the message truncated",
+			":irc.test BATCH -L1"
+		);
+
+		expect(batchesWaiting(client)).to.equal(false);
+		const shown = messages(chanId).filter((m) => !m.pending);
+		expect(shown.map((m) => m.text)).to.deep.equal(["one\ntwo"]);
+	});
+
+	it("drops the rest of a message refused with a labelled numeric", function () {
+		const {client, transport, chanId} = setup(LABELLED_ONE_PER_BATCH);
+		client.input(chanId, "one\ntwo\nthree");
+		expect(openers(transport)).to.deep.equal(["@label=s1 BATCH +m1 draft/multiline #seance"]);
+
+		transport.line("@label=s1 :irc.test 404 alice #seance :Cannot send to channel (+m)");
+		expect(batchesWaiting(client)).to.equal(false);
+
+		// Nothing more goes out: the other batches would be refused in turn.
+		clock.tick(MULTILINE_VERDICT_MS * 4);
+		expect(openers(transport)).to.have.length(1);
+		const errors = messages(chanId).filter((m) => m.type === MessageType.ERROR);
+		expect(errors).to.have.length(1);
+		expect(errors[0].text).to.include("Cannot send to channel");
+	});
+
+	it("leaves the batch on the wire alone on a MULTILINE_* failure under another label", function () {
+		const {client, transport, chanId} = setup(LABELLED_ONE_PER_BATCH);
+		client.input(chanId, "one\ntwo");
+
+		// The first batch is answered; the second goes out after its pacing.
+		transport.lines(
+			"@label=s1;msgid=e1 :alice!alice@host BATCH +E1 draft/multiline #seance",
+			"@batch=E1 :alice!alice@host PRIVMSG #seance :one",
+			":alice!alice@host BATCH -E1"
+		);
+		clock.tick(10000);
+		const sent = openers(transport);
+		expect(sent).to.have.length(2);
+		const label = /^@label=(\S+) /.exec(sent[1])![1];
+		expect(label).to.not.equal("s1");
+
+		// A failure under the first label is not about the batch out now.
+		transport.line("@label=s1 :irc.test FAIL BATCH MULTILINE_INVALID :Invalid multiline batch");
+		expect(batchesWaiting(client)).to.equal(true);
+
+		transport.lines(
+			`@label=${label};msgid=e2 :alice!alice@host BATCH +E2 draft/multiline #seance`,
+			"@batch=E2 :alice!alice@host PRIVMSG #seance :two",
+			":alice!alice@host BATCH -E2"
+		);
+		expect(batchesWaiting(client)).to.equal(false);
+	});
+
+	it("does not send the rest of a labelled message while the first batch's answer is late", function () {
+		const {client, transport, chanId} = setup(LABELLED_ONE_PER_BATCH);
+		client.input(chanId, "one\ntwo");
+
+		clock.tick(MULTILINE_VERDICT_MS + 10000);
+		expect(openers(transport)).to.have.length(1);
+
+		// No answer at all: the copy says so once, and the rest is not sent.
+		clock.tick(PENDING_TIMEOUT_MS);
+		expect(openers(transport)).to.have.length(1);
+		expect(batchesWaiting(client)).to.equal(false);
+		const errors = messages(chanId).filter((m) => m.type === MessageType.ERROR);
+		expect(errors).to.have.length(1);
+	});
+
+	it("takes a labelled away reply alone as delivery", function () {
+		const {client, transport} = setup(LABELLED);
+		transport.line(":bob!bob@host PRIVMSG alice :hi");
+		const query = client.findChannel("bob")!;
+		client.input(query.id, "one\ntwo");
+
+		transport.line("@label=s1 :irc.test 301 alice bob :Out for lunch");
+		expect(batchesWaiting(client)).to.equal(false);
+	});
+
+	it("reports a batch refused for too many openings rather than sending it twice", function () {
+		const {client, transport, chanId} = setup(LABELLED);
+		client.input(chanId, "one\ntwo");
+		transport.sent.length = 0;
+
+		// Today's server delivers the lines of a refused opening one by one:
+		// a retry would repeat them.
+		transport.line(
+			"@label=s1 :irc.test FAIL BATCH RATE_LIMIT_EXCEEDED m1 :Too many batches per minute"
+		);
+		expect(batchesWaiting(client)).to.equal(false);
+		clock.tick(120000);
+		expect(transport.sent).to.deep.equal([]);
+		expect(messages(chanId).filter((m) => m.type === MessageType.ERROR)).to.have.length(1);
+	});
+
+	it("holds the next message's batch for a minute after too many openings", function () {
+		const {client, transport, chanId} = setup(LABELLED);
+		client.input(chanId, "one\ntwo");
+		client.input(chanId, "three\nfour");
+		transport.sent.length = 0;
+
+		transport.line(
+			"@label=s1 :irc.test FAIL BATCH RATE_LIMIT_EXCEEDED m1 :Too many batches per minute"
+		);
+		// Sent now it would be refused the same way.
+		expect(openers(transport)).to.have.length(0);
+		expect(batchesWaiting(client)).to.equal(true);
+
+		clock.tick(60_000);
+		expect(openers(transport)).to.have.length(1);
+		expect(transport.sent).to.include("@batch=m2 PRIVMSG #seance :three");
+	});
+
+	it("reports a refused message once, with its text, and its unsent batches with it", function () {
+		const {client, transport, chanId} = setup(LABELLED_ONE_PER_BATCH);
+		client.input(chanId, "one\ntwo");
+
+		transport.line("@label=s1 :irc.test 404 alice #seance :Cannot send to channel");
+		const errors = messages(chanId).filter((m) => m.type === MessageType.ERROR);
+		expect(errors.map((m) => m.text)).to.deep.equal([
+			"Not sent (Cannot send to channel): one\ntwo",
+		]);
+		// Both copies came down with it.
+		const copies = messages(chanId).filter((m) => m.pending);
+		const settled = dispatch
+			.getCalls()
+			.filter((call) => call.args[0] === "msg:settled")
+			.map((call) => (call.args[1] as {id: number}).id);
+		expect(copies).to.have.length(2);
+		expect(settled).to.include.members(copies.map((m) => m.id));
+	});
+
+	it("takes any FAIL under our batch's label as its refusal", function () {
+		const {client, transport, chanId} = setup(LABELLED);
+		client.input(chanId, "one\ntwo");
+		transport.sent.length = 0;
+
+		transport.line("@label=s1 :irc.test FAIL PRIVMSG CANNOT_SEND #seance :Not allowed here");
+		expect(batchesWaiting(client)).to.equal(false);
+		const errors = messages(chanId).filter((m) => m.type === MessageType.ERROR);
+		expect(errors.map((m) => m.text)).to.deep.equal(["Not sent (Not allowed here): one\ntwo"]);
+	});
+
+	it("takes a WARN under our batch's label as its answer", function () {
+		const {client, transport, chanId} = setup(NO_ECHO);
+		client.input(chanId, "one\ntwo");
+
+		transport.line("@label=s1 :irc.test WARN PRIVMSG SOMETHING #seance :Heads up");
+		expect(batchesWaiting(client)).to.equal(false);
+	});
+
+	it("says a message went unacknowledged even without echo-message", function () {
+		const {client, chanId} = setup(NO_ECHO);
+		client.input(chanId, "one\ntwo");
+
+		clock.tick(PENDING_TIMEOUT_MS);
+		const errors = messages(chanId).filter((m) => m.type === MessageType.ERROR);
+		expect(errors.map((m) => m.text)).to.deep.equal([
+			"Not sent (no acknowledgement from the server): one\ntwo",
+		]);
+	});
+
+	it("drops only its own message when a cooldown is too long to hold", function () {
+		const {client, transport, chanId} = setup(LABELLED);
+		client.input(chanId, "one\ntwo");
+		client.input(chanId, "three\nfour");
+		transport.sent.length = 0;
+
+		transport.line(
+			`@label=s1 :irc.test FAIL BATCH MULTILINE_COOLDOWN ${
+				MULTILINE_MAX_COOLDOWN_MS / 1000 + 1
+			} :Multiline batch refused by the rate meter; retry after the listed seconds`
+		);
+		// The next message goes out and stays on the wire, waiting for its answer.
+		expect(openers(transport)).to.have.length(1);
+		expect(transport.sent).to.include("@batch=m2 PRIVMSG #seance :three");
+		expect(batchesWaiting(client)).to.equal(true);
 	});
 });

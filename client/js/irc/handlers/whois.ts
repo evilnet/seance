@@ -16,6 +16,7 @@ import type {WhoisData} from "../../../../shared/types/whois";
 import {AWAY_STAR} from "../presence";
 import {isIp} from "../profiles/report";
 import {pendingLabelSpent} from "../pending";
+import {multilineAnswered} from "../multiline";
 
 const pending = new WeakMap<IrcClient, Map<string, WhoisData>>();
 
@@ -361,6 +362,9 @@ const away: Handler = (client, msg) => {
 
 	if (label && !collecting) {
 		pendingLabelSpent(client, label, nick);
+		// The server delivered it: a multi-line batch of ours may be
+		// answered by this alone, its echo coming unlabelled or not at all.
+		multilineAnswered(client, label);
 	}
 
 	const raw = last(msg);

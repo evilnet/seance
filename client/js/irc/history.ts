@@ -53,6 +53,7 @@ import {enqueueMarkerFetch} from "./catchup";
 import {formatLine, IrcMessage} from "./message";
 import {searchAck, searchContextBatch} from "./historysearch";
 import {settlePendingLabel} from "./pending";
+import {multilineAnswered} from "./multiline";
 import {lineIdentity} from "./conversationStore";
 import {inBouncerReplay, inServerCatchup} from "./persistence";
 import type {Handler} from "./types";
@@ -1431,6 +1432,8 @@ const ack: Handler = (client, msg) => {
 	if (request) {
 		resolve(client, request, [], "ack");
 	} else if (label && !searchAck(client, label)) {
+		// A multi-line batch of ours the server took without echoing it.
+		multilineAnswered(client, label);
 		settlePendingLabel(client, label);
 	}
 };
