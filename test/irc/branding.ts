@@ -10,6 +10,7 @@ import {
 	getBranding,
 	nickFromAccount,
 	loadBranding,
+	normalizeAuth,
 	normalizeBranding,
 	normalizeTranslation,
 	resetBranding,
@@ -793,5 +794,35 @@ describe("branding", function () {
 			// Nothing to resolve against (no document, no base): relative is dropped.
 			expect(normalizeTranslation({modelBase: "models/"})).to.equal(undefined);
 		});
+	});
+});
+
+describe("branding: auth (provider sign-in)", function () {
+	it("keeps an https issuer and a client id, without a trailing slash", function () {
+		expect(
+			normalizeAuth({issuer: "https://auth.test/realms/net/", clientId: "seance-web"})
+		).to.deep.equal({issuer: "https://auth.test/realms/net", clientId: "seance-web"});
+		expect(
+			normalizeAuth({
+				issuer: "https://auth.test/realms/net",
+				clientId: "seance-web",
+				scope: "offline_access",
+			})
+		).to.include({scope: "offline_access"});
+	});
+
+	it("drops plain http except on localhost, and anything incomplete", function () {
+		expect(normalizeAuth({issuer: "http://auth.test/realms/net", clientId: "c"})).to.equal(
+			undefined
+		);
+		expect(
+			normalizeAuth({issuer: "http://localhost:8180/realms/net", clientId: "c"})
+		).to.include({clientId: "c"});
+		expect(normalizeAuth({issuer: "https://auth.test/realms/net"})).to.equal(undefined);
+		expect(normalizeAuth("https://auth.test")).to.equal(undefined);
+		expect(normalizeBranding({}).auth).to.equal(undefined);
+		expect(
+			normalizeBranding({auth: {issuer: "https://auth.test/realms/net", clientId: "c"}}).auth
+		).to.deep.equal({issuer: "https://auth.test/realms/net", clientId: "c"});
 	});
 });

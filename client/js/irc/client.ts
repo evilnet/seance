@@ -211,6 +211,10 @@ import {noteServiceReply, resetServiceReplies} from "./services";
 import {dropQuietLine, isRepeatedMissingBot} from "./quiet";
 import {BackgroundQueue, FakeLagClock, type FakeLagModel} from "./fakelag";
 import {forgetLogin, loginTrusted, trustLogin} from "./saslTrust";
+import {tokenKeeper, tokenKeeperFor, type TokenAnswer} from "./oauth";
+
+/** A token answer, or a sign-in for another account than the network's. */
+type OAuthAnswer = TokenAnswer | {error: "account"};
 import {
 	isOffline,
 	ReconnectOptions,
@@ -628,6 +632,15 @@ export class IrcClient {
 	private batchRefs = 0;
 	/** The SASL exchange in progress during registration, if any. */
 	sasl: SaslAuth | null = null;
+	/**
+	 * OAUTHBEARER: this connection's token request (oauth.ts), made when the
+	 * socket opens so it runs alongside the CAP exchange, and its answer
+	 * once it has come.
+	 */
+	private oauthRequest: Promise<OAuthAnswer> | null = null;
+	private oauthAnswer: OAuthAnswer | null = null;
+	/** OAUTHBEARER: the token this connection's exchange sent, and whether it was just refreshed. */
+	private oauthSent: {token: string; refreshed: boolean} | null = null;
 	/** This connection's SASL exchange ended successfully (903); a configured
 	 * login that was asked for and succeeded. Drives the push-subscribe prompt. */
 	saslOk = false;
@@ -1632,6 +1645,8 @@ export class IrcClient {
 			return;
 		}
 
+		this.requestOAuthToken();
+
 		// SASL was picked for this network but there is nothing to log in
 		// with: say so before registering as a stranger.
 		if (
@@ -1666,6 +1681,11 @@ export class IrcClient {
 				return this.options.saslAccount && this.options.saslPassword ? "PLAIN" : null;
 			case "external":
 				return "EXTERNAL";
+			case "oauthbearer":
+				// The deploy's provider (config.json `auth`), and only on the
+				// deploy's own server (oauth.ts tokenKeeperFor): anywhere else
+				// there is nothing to sign in with.
+				return tokenKeeperFor(this.oauthEndpoint) ? "OAUTHBEARER" : null;
 			default:
 				return null;
 		}
@@ -2038,12 +2058,118 @@ export class IrcClient {
 			return [];
 		}
 
+		const answer = this.oauthAnswer;
+
+		if (mechanism === "OAUTHBEARER" && answer && "error" in answer) {
+			this.oauthFailed(answer.error);
+			return [];
+		}
+
+		const token =
+			mechanism === "OAUTHBEARER" && answer && "token" in answer ? answer : undefined;
+
+		if (token) {
+			this.oauthSent = {token: token.token, refreshed: !!token.refreshed};
+		}
+
 		this.sasl = new SaslAuth(mechanism, {
 			account: this.options.saslAccount,
 			password: this.options.saslPassword,
+			token: token?.token,
 		});
 		this.armSaslTimer();
 		return this.sasl.start();
+	}
+
+	/**
+	 * OAUTHBEARER: ask the provider for a token as the socket opens. The
+	 * answer goes to the exchange if it is already waiting for it (sasl.ts
+	 * `supplyToken`), else {@link startSasl} reads it.
+	 */
+	private requestOAuthToken(): void {
+		this.oauthRequest = null;
+		this.oauthAnswer = null;
+		this.oauthSent = null;
+		const keeper =
+			this.options.sasl === "oauthbearer" ? tokenKeeperFor(this.oauthEndpoint) : null;
+
+		if (!keeper) {
+			return;
+		}
+
+		const asked = keeper.token().then((answer) => this.forThisAccount(answer));
+		this.oauthRequest = asked;
+		void asked.then((answer) => {
+			// A later connection has its own request, and a closed one none.
+			if (this.oauthRequest !== asked) {
+				return;
+			}
+
+			this.oauthAnswer = answer;
+
+			if (!this.sasl || this.sasl.done) {
+				return;
+			}
+
+			if ("error" in answer) {
+				this.oauthFailed(answer.error);
+				return;
+			}
+
+			this.oauthSent = {token: answer.token, refreshed: !!answer.refreshed};
+			this.saslProgress(this.sasl.supplyToken(answer.token));
+		});
+	}
+
+	/**
+	 * A token for another account than this network's (someone signed in
+	 * with the provider as someone else, in another tab) is not used: the
+	 * network would come up as that person with this one's channels and
+	 * history. Only signing in again as the right account helps.
+	 */
+	private forThisAccount(answer: TokenAnswer): OAuthAnswer {
+		const expected = this.options.saslAccount;
+
+		if (
+			"token" in answer &&
+			expected &&
+			answer.account &&
+			this.casefold(answer.account) !== this.casefold(expected)
+		) {
+			return {error: "account"};
+		}
+
+		return answer;
+	}
+
+	/** The endpoint this network dials, as the provider's tokens are gated on it (oauth.ts). */
+	private get oauthEndpoint(): {host: string; port: number; tls: boolean} {
+		return {host: this.options.host, port: this.options.port, tls: this.options.tls};
+	}
+
+	/**
+	 * No token to log in with: the provider could not be reached (retried
+	 * like a server that could not check the login), or there is no sign-in
+	 * left and only the user can make one (final). An exchange already open
+	 * is aborted; before one is, it is a failure like a missing `sasl` cap.
+	 */
+	private oauthFailed(error: "signin" | "unavailable" | "account"): void {
+		const reason =
+			error === "signin"
+				? t("connect.saslReason.signInAgain")
+				: error === "account"
+				? t("connect.saslReason.otherAccount", {account: this.options.saslAccount})
+				: t("connect.saslReason.providerUnavailable");
+		const cause: SaslFailureCause = error === "unavailable" ? "server" : "refused";
+
+		if (this.sasl && !this.sasl.done) {
+			this.saslProgress(this.sasl.abort(reason), cause);
+			return;
+		}
+
+		this.clearSaslTimer();
+		this.saslOk = false;
+		this.saslFailed(reason, cause);
 	}
 
 	/** `sasl` did not end up enabled (not offered usably, NAKed or DELed): fail as `unavailable`. */
@@ -2083,9 +2209,26 @@ export class IrcClient {
 		if (!result.ok) {
 			this.saslOk = false;
 
+			// A token the server would not take (a 904, not a timeout or an
+			// abort): the next login asks the provider for a new one rather
+			// than offering the same again. A token that was not fresh from
+			// the provider gets that one more try, as a server-side failure;
+			// a fresh one refused is final.
+			const sent = this.oauthSent;
+			const tokenRefused =
+				this.options.sasl === "oauthbearer" && sent !== null && !result.retryable && !ended;
+
+			if (tokenRefused) {
+				tokenKeeperFor(this.oauthEndpoint)?.dropAccessToken(sent.token);
+			}
+
 			const cause: SaslFailureCause =
 				ended ??
-				(result.retryable ? "server" : result.unexplained ? "unexplained" : "refused");
+				(result.retryable || (tokenRefused && !sent.refreshed)
+					? "server"
+					: result.unexplained
+					? "unexplained"
+					: "refused");
 
 			if (this.saslFailed(result.error ?? t("connect.saslReason.unknown"), cause)) {
 				return;
@@ -2094,6 +2237,12 @@ export class IrcClient {
 			this.saslOk = true;
 			this.saslUnexplainedRun = 0;
 			trustLogin(this.uuid, this.options.saslAccount ?? "");
+
+			// Logged in with the provider's token: keep its sign-in alive
+			// while connected, so a reconnect later still has one (oauth.ts).
+			if (this.options.sasl === "oauthbearer") {
+				tokenKeeperFor(this.oauthEndpoint)?.hold(this);
+			}
 
 			// The one window `PERSISTENCE ATTACH` fits in: the server refuses
 			// it without an account and again once we are registered. It goes
@@ -2179,6 +2328,9 @@ export class IrcClient {
 
 	private onClose(code: number, reason: string, willReconnect: boolean, delayMs?: number): void {
 		this.closeUnreported = false;
+		tokenKeeper()?.release(this);
+		// A token that comes after the close feeds no exchange.
+		this.oauthRequest = null;
 		const phase = this._state;
 		const wasUp = phase !== "disconnected";
 		this._state = "disconnected";

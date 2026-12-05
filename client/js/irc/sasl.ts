@@ -1,6 +1,8 @@
 /**
- * SASL authentication (IRCv3 `sasl` cap): PLAIN, with an untested EXTERNAL
- * stub. Runs between `CAP ACK` and `CAP END` during registration.
+ * SASL authentication (IRCv3 `sasl` cap): PLAIN, OAUTHBEARER (RFC 7628: a
+ * bearer token from the deploy's sign-in provider, auth/oidc.ts), and an
+ * untested EXTERNAL stub. Runs between `CAP ACK` and `CAP END` during
+ * registration.
  *
  * {@link SaslAuth} is a pure state machine like {@link CapNegotiator}: it does
  * no I/O and owns no timers. The intended sequence is
@@ -22,11 +24,13 @@
 import {t} from "../i18n/core";
 import type {IrcMessage} from "./message";
 
-export type SaslMechanism = "PLAIN" | "EXTERNAL";
+export type SaslMechanism = "PLAIN" | "EXTERNAL" | "OAUTHBEARER";
 
 export interface SaslCredentials {
 	account: string;
 	password: string;
+	/** OAUTHBEARER: the access token. The account comes from the token. */
+	token?: string;
 }
 
 export interface SaslResult {
@@ -123,6 +127,16 @@ export function encodePlain(account: string, password: string, authzid = account
 }
 
 /**
+ * The OAUTHBEARER initial response (RFC 7628 §3.1): a GS2 header without an
+ * authorization identity, then `auth=Bearer <token>`, each key/value pair
+ * ended by ^A and the list by one more. host and port are optional and left
+ * out: nefarious2 reads only `auth`.
+ */
+export function encodeOAuthBearer(token: string): string {
+	return base64Encode(`n,,\x01auth=Bearer ${token}\x01\x01`);
+}
+
+/**
  * Split a base64 payload into `AUTHENTICATE` lines of at most 400 bytes,
  * ending with `AUTHENTICATE +` when the last chunk is exactly 400 bytes
  * (or the payload is empty), so the server knows the response is complete.
@@ -154,11 +168,12 @@ export function mechanismOffered(mechanism: SaslMechanism, capValue: string | un
 	return capValue.split(",").some((m) => m.toUpperCase() === mechanism);
 }
 
-type Phase = "idle" | "challenge" | "result" | "done";
+type Phase = "idle" | "challenge" | "token" | "result" | "done";
 
 export class SaslAuth {
 	readonly mechanism: SaslMechanism;
-	private readonly payload: string;
+	/** undefined: an OAUTHBEARER token still on its way ({@link supplyToken}). */
+	private payload: string | undefined;
 	private phase: Phase = "idle";
 
 	constructor(
@@ -167,7 +182,13 @@ export class SaslAuth {
 	) {
 		this.mechanism = mechanism;
 		this.payload =
-			mechanism === "PLAIN" ? encodePlain(credentials.account, credentials.password) : "";
+			mechanism === "PLAIN"
+				? encodePlain(credentials.account, credentials.password)
+				: mechanism === "OAUTHBEARER"
+				? credentials.token
+					? encodeOAuthBearer(credentials.token)
+					: undefined
+				: "";
 	}
 
 	get done(): boolean {
@@ -239,12 +260,19 @@ export class SaslAuth {
 	}
 
 	private onAuthenticate(msg: IrcMessage): SaslResult {
+		// OAUTHBEARER: a challenge after our token is the server's error
+		// (base64 JSON, `{"status":"invalid_token"}`). RFC 7628 has the client
+		// end the exchange; nefarious2 then answers 904. Wait for that numeric.
+		if (this.mechanism === "OAUTHBEARER" && this.phase === "result" && msg.params[0] !== "+") {
+			return this.result(["AUTHENTICATE *"], false);
+		}
+
 		if (this.phase !== "challenge") {
 			// Nothing more to say once our response is out; wait for the numeric.
 			return this.result([], false);
 		}
 
-		// PLAIN and EXTERNAL both expect an empty challenge (`+`). Anything
+		// All three expect an empty challenge (`+`) first. Anything
 		// else is a server we do not understand; abort rather than hang.
 		if (msg.params[0] !== "+") {
 			this.phase = "done";
@@ -254,6 +282,31 @@ export class SaslAuth {
 				ok: false,
 				error: t("connect.saslReason.badChallenge", {mechanism: this.mechanism}),
 			};
+		}
+
+		if (this.payload === undefined) {
+			// The server is ready before the token is: send it when it comes.
+			this.phase = "token";
+			return this.result([], false);
+		}
+
+		this.phase = "result";
+		return this.result(chunkAuthenticate(this.payload), false);
+	}
+
+	/**
+	 * OAUTHBEARER: the token, once the provider has answered. Sends it when
+	 * the server's `+` has already come, else keeps it for that.
+	 */
+	supplyToken(token: string): SaslResult {
+		if (this.phase === "done") {
+			return this.result([], false);
+		}
+
+		this.payload = encodeOAuthBearer(token);
+
+		if (this.phase !== "token") {
+			return this.result([], false);
 		}
 
 		this.phase = "result";

@@ -61,6 +61,7 @@ import {useI18n} from "../../js/i18n";
 import {createNetwork} from "../../js/irc/manager";
 import * as saved from "../../js/irc/saved-networks";
 import {navigate, router} from "../../js/router";
+import {providerSignOut} from "../../js/signIn";
 import socket from "../../js/socket";
 import {useStore} from "../../js/store";
 import webpush from "../../js/webpush";
@@ -96,9 +97,11 @@ export default defineComponent({
 				: savedNetworks.value[0];
 		});
 
-		/** The account it signs in as; empty for a guest or nobody. */
+		/** The account it signs in as (a password or a passkey); empty for a guest or nobody. */
 		const account = computed(() =>
-			entry.value?.sasl === "plain" ? entry.value.saslAccount : ""
+			entry.value?.sasl === "plain" || entry.value?.sasl === "oauthbearer"
+				? entry.value.saslAccount
+				: ""
 		);
 
 		const networkName = computed(
@@ -209,6 +212,10 @@ export default defineComponent({
 					}
 
 					await navigate("Connect");
+					// A passkey sign-in ends too: its tokens, and the provider's
+					// session, which may leave the page for the provider's
+					// sign-out and back (signIn.ts).
+					await providerSignOut();
 				}
 			);
 		};

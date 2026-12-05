@@ -218,6 +218,32 @@
 					<input v-model="defaults.sasl" type="radio" name="sasl" value="plain" />
 					{{ t("form.saslPlain") }}
 				</label>
+				<label v-if="oauthOffered" class="opt">
+					<input v-model="defaults.sasl" type="radio" name="sasl" value="oauthbearer" />
+					{{ t("form.saslOAuth") }}
+				</label>
+			</div>
+
+			<div v-if="defaults.sasl === 'oauthbearer'" class="connect-row">
+				<label></label>
+				<div class="input-wrap">
+					<input type="hidden" name="saslAccount" :value="oauthAccount" />
+					<p v-if="oauthAccount" class="oauth-status">
+						{{ t("form.oauthSignedIn", {account: oauthAccount}) }}
+					</p>
+					<template v-else>
+						<p class="oauth-status">{{ t("form.oauthSignedOut") }}</p>
+						<button
+							v-if="oauthOffered"
+							type="button"
+							class="btn"
+							:disabled="oauthBusy"
+							@click="onOAuthSignIn"
+						>
+							{{ t("connect.passkeySubmit") }}
+						</button>
+					</template>
+				</div>
 			</div>
 
 			<template v-if="defaults.sasl === 'plain'">
@@ -610,6 +636,8 @@
 
 <script lang="ts">
 import RevealPassword from "./RevealPassword.vue";
+import {beginProviderSignIn, providerAccount, providerSignInFor} from "../js/signIn";
+import type {CreateNetworkOptions} from "../js/irc/manager";
 import SidebarToggle from "./SidebarToggle.vue";
 import {
 	computed,
@@ -696,6 +724,46 @@ export default defineComponent({
 	},
 	setup(props) {
 		const {t} = useI18n();
+		// The deploy's sign-in provider (passkeys), offered only while the
+		// form points at the deploy's own server (host, port and TLS): its
+		// tokens go to no other endpoint. Who is
+		// signed in with it on this device is read once, since signing in
+		// leaves the page.
+		const oauthOffered = computed(() =>
+			providerSignInFor({
+				host: props.defaults.host,
+				port: Number(props.defaults.port) || undefined,
+				tls: props.defaults.tls,
+			})
+		);
+		const oauthAccount = providerAccount();
+
+		// A network moved off the deploy's server (or saved before that
+		// rule) loses the choice, so saving it does not keep a login that
+		// can never be used there.
+		watch(
+			oauthOffered,
+			(offered) => {
+				if (!offered && props.defaults.sasl === "oauthbearer") {
+					// The form edits its defaults throughout (v-model).
+					props.defaults.sasl = "";
+				}
+			},
+			{immediate: true}
+		);
+		const oauthBusy = ref(false);
+		const onOAuthSignIn = async () => {
+			oauthBusy.value = true;
+
+			try {
+				await beginProviderSignIn({
+					...(props.defaults as unknown as CreateNetworkOptions),
+					sasl: "oauthbearer",
+				});
+			} catch (e) {
+				oauthBusy.value = false;
+			}
+		};
 		// Labels bound to attributes: computeds, so a locale change re-renders.
 		const ariaEditLabel = computed(() => t("form.ariaEdit"));
 		const namePlaceholder = computed(() => t("form.namePlaceholder"));
@@ -1109,6 +1177,10 @@ export default defineComponent({
 			actionLabel,
 			onAction,
 			formEl,
+			oauthOffered,
+			oauthAccount,
+			oauthBusy,
+			onOAuthSignIn,
 		};
 	},
 });

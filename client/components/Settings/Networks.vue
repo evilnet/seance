@@ -204,6 +204,7 @@ import socket from "../../js/socket";
 import {useI18n} from "../../js/i18n";
 import {useStore} from "../../js/store";
 import webpush from "../../js/webpush";
+import {providerSignOut} from "../../js/signIn";
 
 export default defineComponent({
 	name: "NetworkSettings",
@@ -291,6 +292,12 @@ export default defineComponent({
 					}
 
 					networks.value = saved.list();
+
+					// The network the passkey sign-in was for: removing it signs
+					// out of the provider too, as the Account page's Sign out does.
+					if (network.sasl === "oauthbearer") {
+						await providerSignOut();
+					}
 				}
 			);
 		};
