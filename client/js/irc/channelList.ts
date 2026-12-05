@@ -33,6 +33,16 @@ export const STALE_AFTER_MS = 5 * 60 * 1000;
 /** A refresh by hand waits this long after the last answer. */
 export const REFRESH_AFTER_MS = 30 * 1000;
 
+/**
+ * The tag nefarious2 puts a channel's avatar in on its 322 row: the value
+ * of the channel's public draft/metadata-2 `avatar` key, sent to a client
+ * subscribed to that key (avatars.ts subscribes while the network's
+ * avatars are on). The whole list's pictures then cost no command; asking
+ * per channel (`METADATA #chan GET avatar`) would cost one each. A server
+ * without the tag gives rows without a picture.
+ */
+export const LIST_AVATAR_TAG = "evilnet.github.io/avatar";
+
 const DELAY_NOTICE = /not been connected long enough to use \/list\. You must wait (\d+) seconds?/i;
 
 /** nefarious2's LISTDELAY notice: the seconds it names, or nothing. */

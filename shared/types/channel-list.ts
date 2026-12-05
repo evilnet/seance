@@ -9,6 +9,11 @@ export interface ChannelListEntry {
 	/** Visible users, as the server counts them. */
 	users: number;
 	topic: string;
+	/**
+	 * The channel's avatar (its public `avatar` metadata, a URL), when the
+	 * server put it on the row (`LIST_AVATAR_TAG`, irc/channelList.ts).
+	 */
+	avatar?: string;
 }
 
 /** A channel the MOTD marks out (`  #name  blurb`): shown first. */
