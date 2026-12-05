@@ -193,14 +193,20 @@ export function settlePending(client: IrcClient, entry: PendingMessage): boolean
 	return true;
 }
 
-/** Take the copy down and say why, where the user typed it. */
-export function failPending(client: IrcClient, entry: PendingMessage, reason: string): void {
-	if (settlePending(client, entry)) {
-		client.pushMessage(entry.chan, {
-			type: MessageType.ERROR,
-			text: t("pending.notSent", {reason, text: entry.text}),
-		});
+/**
+ * Take the copy down and say why, where the user typed it. Returns whether
+ * it was still up (and so was reported).
+ */
+export function failPending(client: IrcClient, entry: PendingMessage, reason: string): boolean {
+	if (!settlePending(client, entry)) {
+		return false;
 	}
+
+	client.pushMessage(entry.chan, {
+		type: MessageType.ERROR,
+		text: t("pending.notSent", {reason, text: entry.text}),
+	});
+	return true;
 }
 
 /**

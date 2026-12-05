@@ -27,6 +27,7 @@ import {
 	multilineAnswered,
 	multilineCooldown,
 	multilineFailIsOurs,
+	multilineRefused,
 	multilineRejected,
 	ownBatchTarget,
 } from "../multiline";
@@ -87,21 +88,17 @@ function redactFailed(client: IrcClient, msg: IrcMessage): void {
  * be reported where they typed it: the channel a context names, else the
  * active window.
  */
-function multilineFailed(client: IrcClient, msg: IrcMessage, target?: string): void {
+/**
+ * nefarious2's window for `RATE_LIMIT_EXCEEDED` (`BATCH_RATE_LIMIT`: so many
+ * batch openings a minute per connection).
+ */
+const BATCH_RATE_WINDOW_MS = 60_000;
+
+function multilineWhy(msg: IrcMessage): string {
 	const [, code = "", ...rest] = msg.params;
 	const description = rest.length > 0 ? rest[rest.length - 1] : "";
-	const context = rest.slice(0, -1);
 	// A limit is all digits, so it is never mistaken for a target.
-	const limit = context.find((param) => /^\d+$/.test(param));
-	const chan =
-		(target !== undefined
-			? client.findChannel(splitStatusTarget(client, target).target)
-			: undefined) ??
-		context
-			.filter((param) => !/^\d+$/.test(param))
-			.map((param) => client.findChannel(param))
-			.find((found) => found !== undefined) ??
-		client.lobby;
+	const limit = rest.slice(0, -1).find((param) => /^\d+$/.test(param));
 	let why: string;
 
 	switch (code.toUpperCase()) {
@@ -127,12 +124,30 @@ function multilineFailed(client: IrcClient, msg: IrcMessage, target?: string): v
 			why = description || t("sr.multiline.rejected");
 	}
 
+	return why;
+}
+
+function multilineFailed(client: IrcClient, msg: IrcMessage, target?: string, text?: string): void {
+	const why = multilineWhy(msg);
+	const context = msg.params.slice(2, -1);
+	const chan =
+		(target !== undefined
+			? client.findChannel(splitStatusTarget(client, target).target)
+			: undefined) ??
+		context
+			.filter((param) => !/^\d+$/.test(param))
+			.map((param) => client.findChannel(param))
+			.find((found) => found !== undefined) ??
+		client.lobby;
+
 	client.pushMessage(
 		chan,
 		{
 			type: MessageType.ERROR,
 			time: client.timeOf(msg),
-			text: t("sr.multilineNotSent", {why}),
+			text: text
+				? t("sr.multilineNotSentText", {why, text})
+				: t("sr.multilineNotSent", {why}),
 			showInActive: chan === client.lobby,
 		},
 		true
@@ -269,7 +284,9 @@ function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
 				}
 			}
 
-			multilineFailed(client, msg, multilineRejected(client));
+			// Reported once, in the batch's channel, with what was not sent.
+			const dropped = multilineRejected(client);
+			multilineFailed(client, msg, dropped.target, dropped.text);
 			return;
 		}
 
@@ -282,11 +299,16 @@ function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
 			// Our batch failed with a code of its own (TIMEOUT,
 			// RATE_LIMIT_EXCEEDED, …): dropped whole, so say so now, where it
 			// was sent, rather than let the verdict timer take it for delivered.
-			// Not retried: today's server, without the batch meter, still
-			// delivers the lines of a refused opening one by one, so sending
-			// the batch again would say it twice.
-			multilineRejected(client);
-			multilineFailed(client, msg, ownBatch);
+			// Not retried: a server without the batch meter delivers the lines
+			// of a refused opening one by one, so sending the batch again would
+			// say it twice, and nothing on the wire tells the two apart. After
+			// RATE_LIMIT_EXCEEDED nothing batched goes for a minute (the
+			// server's window), so the messages queued behind it are not
+			// refused in turn.
+			const dropped = multilineRejected(client, {
+				holdMs: code.toUpperCase() === "RATE_LIMIT_EXCEEDED" ? BATCH_RATE_WINDOW_MS : 0,
+			});
+			multilineFailed(client, msg, ownBatch, dropped.text);
 			return;
 		}
 
@@ -376,8 +398,22 @@ function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
 		// `labeled-response`: a FAIL that answers a message of ours (a
 		// PRIVMSG / NOTICE refused) is reported with its text, where it was
 		// typed, like a labelled numeric.
-		if (kind === "FAIL" && label && failPendingLabel(client, label, description || code)) {
-			return;
+		if (kind === "FAIL" && label) {
+			// The one answer to a multi-line batch of ours (a FAIL PRIVMSG,
+			// say): refused, and the rest of its message with it, said once.
+			if (multilineRefused(client, label, description || code)) {
+				return;
+			}
+
+			if (failPendingLabel(client, label, description || code)) {
+				return;
+			}
+		}
+
+		// A WARN or NOTE under our batch's label is its answer too: the
+		// server took the batch. Shown as ever.
+		if (kind !== "FAIL" && label) {
+			multilineAnswered(client, label);
 		}
 
 		const context = rest.slice(0, -1);

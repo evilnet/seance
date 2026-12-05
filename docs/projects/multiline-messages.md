@@ -189,7 +189,8 @@ Everything below was observed live against AfterNET
 
 ## The batch meter: what is left
 
-nefarious2's batch meter (not on the network yet) prices a whole batch at
+nefarious2's batch meter (on the `ircv3.2-upgrade` branch since 2026-12-05;
+whether a network runs it is another matter) prices a whole batch at
 `BATCH -` and admits it or refuses it whole with `FAIL BATCH
 MULTILINE_COOLDOWN <seconds>`. Seance follows it as far as evilnet/seance#379
 goes:
@@ -199,12 +200,15 @@ goes:
   server answers it exactly once under it: the echo (alone, or nested in a
   `labeled-response` batch when the answer has a second line such as `WARN
 BATCH MULTILINE_FALLBACK`), a `FAIL`, an error numeric, or an `ACK` when
-  nothing else is sent. The echo, the `ACK` or a lone `WARN` releases the
-  queue; a numeric (`404` on a moderated channel or a ban, `401`, …) drops
-  the message, since its other batches would be refused in turn. No answer
-  within 60 s (`PENDING_TIMEOUT_MS`, the copy's own wait) is not taken for
-  delivery: the copy says it was not acknowledged and the rest of the
-  message is not sent. A labelled `301` (the target is away) answers alone
+  nothing else is sent. The echo, the `ACK` or any `WARN` / `NOTE` under the
+  label releases the queue; a numeric (`404` on a moderated channel or a
+  ban, `401`, …) or any other `FAIL` under it drops the message, since its
+  other batches would be refused in turn. No answer within 60 s
+  (`PENDING_TIMEOUT_MS`, the copy's own wait) is not taken for delivery:
+  the message is said not acknowledged and the rest of it is not sent. An
+  answer later than that finds the message already reported.
+- **A dropped message is said once, with its text**, in its channel: every
+  batch that did not go, the copies taken down with it. A labelled `301` (the target is away) answers alone
   when the echo comes unlabelled or not at all, so it releases the queue too.
 - **Cooldowns are waited out.** `MULTILINE_COOLDOWN` is held up to 10
   minutes, and one of 10 s or more is said in the channel. One longer than
@@ -212,19 +216,24 @@ BATCH MULTILINE_FALLBACK`), a `FAIL`, an error numeric, or an `ACK` when
 - **A failure is matched to its batch.** A `FAIL BATCH` under another label
   is an earlier batch's: reported, and the batch on the wire is left alone.
   Without a label, any other code must name our reference.
+- **`RATE_LIMIT_EXCEEDED` holds the queue a minute.** The refused message is
+  reported, not retried (below), and nothing batched goes for 60 s, the
+  server's window, so the messages queued behind it are not refused in turn.
+  That is right on either kind of server.
 - **Nothing else goes out while a batch is open.** `transmit()` writes the
   opener, the members and the closer in one synchronous run, so no `PING` or
   `PONG` lands between them. A member line the transport refuses leaves the
   batch open on purpose: a `BATCH -` would have the server deliver the lines
-  it has as the whole message.
+  it has as the whole message. What was queued is then reported as not sent
+  rather than dropped without a word.
 
-Left as they are until the server ships the meter:
+Left as they are:
 
 - **No retry for `RATE_LIMIT_EXCEEDED`.** On the meter the refused opening's
-  lines are dropped and a retry after a minute would be right, but today's
-  server delivers them one by one, so a retry says the message twice. Nothing
-  on the wire tells the two apart yet; a capability token for the meter
-  would.
+  lines are dropped and a retry after a minute would be right, but a server
+  without it delivers them one by one, so a retry says the message twice.
+  Nothing on the wire tells the two apart yet; a capability token for the
+  meter would.
 - **Without `echo-message`, a refused batch's local copy stays.** The copy
   shown at once is not taken down by a labelled `404`; the error shows
   beside it, as for a single line.

@@ -12796,6 +12796,12 @@ msgctxt "pending.numericError"
 msgid "error {code}"
 msgstr "erreur {code}"
 
+#. Reason fragment of 'Not sent ({reason}): {text}' when writing a queued multi-line message to the connection failed. Lowercase mid-sentence by position.
+#: client/js/irc/multiline.ts:728
+msgctxt "pending.writeFailed"
+msgid "the line could not be written"
+msgstr ""
+
 #. Lobby passthrough of a PERSISTENCE reply the app does not otherwise understand; {params} is the server's own words, verbatim.
 #: client/js/irc/handlers/persistence.ts
 msgctxt "persistence.echo"
@@ -16035,11 +16041,26 @@ msgctxt "sr.multiline.rejected"
 msgid "the server rejected the multi-line batch."
 msgstr "le serveur a refusé le lot multiligne."
 
+#. Status line in a channel when the server's rate meter refused a multi-line message and the app will send it again by itself; {count} is the wait in seconds (10 or more). The server may hold it again, so this says when the app retries, not when it is delivered. No app name: deploys rebrand it.
+#: client/js/irc/handlers/standard-replies.ts
+#, fuzzy
+msgctxt "sr.multilineCooldown"
+msgid "The server is holding this message back; it will be sent again in {count} second."
+msgid_plural "The server is holding this message back; it will be sent again in {count} seconds."
+msgstr[0] ""
+msgstr[1] ""
+
 #. Channel error when the server threw away a whole multi-line message; {why} is one of the sr.multiline* copies or the server's own description, left verbatim.
 #: client/js/irc/handlers/standard-replies.ts
 msgctxt "sr.multilineNotSent"
 msgid "Message not sent: {why}"
 msgstr "Message non envoyé : {why}"
+
+#. Channel error when the server threw away a whole multi-line message; {why} is one of the sr.multiline* copies or the server's own description, left verbatim; {text} is the message as typed, user content, verbatim, on the lines after it.
+#: client/js/irc/handlers/standard-replies.ts:153
+msgctxt "sr.multilineNotSentText"
+msgid "Message not sent: {why}\n{text}"
+msgstr ""
 
 #. Channel error for a refused deletion (FAIL REDACT DISABLED); the server's own copy is replaced with this phrasing.
 #: client/js/irc/handlers/standard-replies.ts

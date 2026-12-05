@@ -1462,7 +1462,7 @@ describe("multiline cooldown", function () {
 		expect(messages(client.lobby.id)).to.have.length(0);
 		const said = messages(chanId).filter((m) => !m.pending);
 		expect(said.map((m) => m.text)).to.deep.equal([
-			"The server is holding this message back; Seance will try again in 300 seconds.",
+			"The server is holding this message back; it will be sent again in 300 seconds.",
 		]);
 		expect(said[0].type).to.not.equal(MessageType.ERROR);
 
@@ -1479,7 +1479,10 @@ describe("multiline cooldown", function () {
 
 		expect(messages(client.lobby.id)).to.have.length(0);
 		const errors = messages(chanId).filter((m) => m.type === MessageType.ERROR);
-		expect(errors.map((m) => m.text)).to.deep.equal(["Message not sent: Batch timed out"]);
+		// Said once, with what was not sent (both batches of the message).
+		expect(errors.map((m) => m.text)).to.deep.equal([
+			"Message not sent: Batch timed out\none\ntwo",
+		]);
 		// The verdict timer does not then send the next batch as if delivered.
 		clock.tick(120000);
 		expect(transport.sent).to.deep.equal([]);
@@ -2060,6 +2063,73 @@ describe("multiline verdicts under a label", function () {
 		clock.tick(120000);
 		expect(transport.sent).to.deep.equal([]);
 		expect(messages(chanId).filter((m) => m.type === MessageType.ERROR)).to.have.length(1);
+	});
+
+	it("holds the next message's batch for a minute after too many openings", function () {
+		const {client, transport, chanId} = setup(LABELLED);
+		client.input(chanId, "one\ntwo");
+		client.input(chanId, "three\nfour");
+		transport.sent.length = 0;
+
+		transport.line(
+			"@label=s1 :irc.test FAIL BATCH RATE_LIMIT_EXCEEDED m1 :Too many batches per minute"
+		);
+		// Sent now it would be refused the same way.
+		expect(openers(transport)).to.have.length(0);
+		expect(batchesWaiting(client)).to.equal(true);
+
+		clock.tick(60_000);
+		expect(openers(transport)).to.have.length(1);
+		expect(transport.sent).to.include("@batch=m2 PRIVMSG #seance :three");
+	});
+
+	it("reports a refused message once, with its text, and its unsent batches with it", function () {
+		const {client, transport, chanId} = setup(LABELLED_ONE_PER_BATCH);
+		client.input(chanId, "one\ntwo");
+
+		transport.line("@label=s1 :irc.test 404 alice #seance :Cannot send to channel");
+		const errors = messages(chanId).filter((m) => m.type === MessageType.ERROR);
+		expect(errors.map((m) => m.text)).to.deep.equal([
+			"Not sent (Cannot send to channel): one\ntwo",
+		]);
+		// Both copies came down with it.
+		const copies = messages(chanId).filter((m) => m.pending);
+		const settled = dispatch
+			.getCalls()
+			.filter((call) => call.args[0] === "msg:settled")
+			.map((call) => (call.args[1] as {id: number}).id);
+		expect(copies).to.have.length(2);
+		expect(settled).to.include.members(copies.map((m) => m.id));
+	});
+
+	it("takes any FAIL under our batch's label as its refusal", function () {
+		const {client, transport, chanId} = setup(LABELLED);
+		client.input(chanId, "one\ntwo");
+		transport.sent.length = 0;
+
+		transport.line("@label=s1 :irc.test FAIL PRIVMSG CANNOT_SEND #seance :Not allowed here");
+		expect(batchesWaiting(client)).to.equal(false);
+		const errors = messages(chanId).filter((m) => m.type === MessageType.ERROR);
+		expect(errors.map((m) => m.text)).to.deep.equal(["Not sent (Not allowed here): one\ntwo"]);
+	});
+
+	it("takes a WARN under our batch's label as its answer", function () {
+		const {client, transport, chanId} = setup(NO_ECHO);
+		client.input(chanId, "one\ntwo");
+
+		transport.line("@label=s1 :irc.test WARN PRIVMSG SOMETHING #seance :Heads up");
+		expect(batchesWaiting(client)).to.equal(false);
+	});
+
+	it("says a message went unacknowledged even without echo-message", function () {
+		const {client, chanId} = setup(NO_ECHO);
+		client.input(chanId, "one\ntwo");
+
+		clock.tick(PENDING_TIMEOUT_MS);
+		const errors = messages(chanId).filter((m) => m.type === MessageType.ERROR);
+		expect(errors.map((m) => m.text)).to.deep.equal([
+			"Not sent (no acknowledgement from the server): one\ntwo",
+		]);
 	});
 
 	it("drops only its own message when a cooldown is too long to hold", function () {

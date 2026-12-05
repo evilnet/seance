@@ -484,8 +484,11 @@ export const MULTILINE_SAY_COOLDOWN_S = 10;
  * joining a non-continued line to the one before it, and `discount` is the
  * `MULTILINE_COOLDOWN_DISCOUNT` feature — 0-100, default 50. Since the
  * discount is at most 100, the *undiscounted* figure is an upper bound on the
- * cooldown for any server, whatever its discount; a second of margin covers
- * the whole-second rounding on the server's side.
+ * cooldown for any server with that cooldown, whatever its discount; a second
+ * of margin covers the whole-second rounding on the server's side. It bounds
+ * nothing under the meter, whose wait depends on the debt of the last few
+ * minutes: there the pacing only spaces batches out, and the meter's own
+ * `MULTILINE_COOLDOWN <seconds>` is what is waited for.
  */
 const MULTILINE_COOLDOWN_BASE_S = 2;
 /** `MULTILINE_COOLDOWN_BYTES_PER_SEC` in `ircd/m_batch.c`. */
@@ -493,7 +496,7 @@ const MULTILINE_COOLDOWN_BYTES_PER_SEC = 128;
 /** Margin on the estimated cooldown, for the server's whole-second rounding. */
 const MULTILINE_PACE_MARGIN_MS = 1000;
 
-/** A safe upper bound (ms) on the server's cooldown after delivering `batch`. */
+/** A safe upper bound (ms) on the old per-batch cooldown after delivering `batch`. */
 export function batchCooldownMs(batch: {lines: MultilineLine[]; action: boolean}): number {
 	// `total_bytes` exactly as the server counts it (m_batch.c L850): each
 	// line's body, plus one byte for the newline joining a non-continued line
@@ -721,9 +724,21 @@ function pump(client: IrcClient): void {
 		queue.waiting.shift();
 
 		if (!(isHeld(next) ? next.send() : transmit(client, next))) {
-			// The transport is gone and `send` has reported it; the rest of the
-			// message goes with it.
-			resetMultiline(client);
+			// A write failed: the transport is gone, or (it is still open) a
+			// line would not go. What was queued is reported, the entry that
+			// failed first, rather than lost without a word; on a close the
+			// copies are already down and nothing is said twice.
+			const reason = t("pending.writeFailed");
+
+			for (const pending of isHeld(next)
+				? next.pending
+				: next.pending
+				? [next.pending]
+				: []) {
+				failPending(client, pending, reason);
+			}
+
+			resetMultiline(client, reason);
 			return;
 		}
 	}
@@ -793,11 +808,15 @@ function transmit(client: IrcClient, batch: SentBatch): boolean {
 			queue.verdict = null;
 			queue.inFlight = null;
 
-			if (batch.pending) {
-				failPending(client, batch.pending, t("pending.noAcknowledgement"));
-			}
-
-			dropMessage(client, batch);
+			// Said once, with what was not acknowledged: the copies come
+			// down with it, and without `echo-message` (no copies) the
+			// message would otherwise show as sent.
+			multilineNotSent(
+				client,
+				batch.target,
+				t("pending.noAcknowledgement"),
+				dropMessage(client, batch)
+			);
 		}, PENDING_TIMEOUT_MS);
 	} else {
 		// With an echo the echo is the verdict, and the timer only a safety
@@ -957,18 +976,37 @@ export function multilineAnswered(client: IrcClient, label: string): boolean {
  * `401`, the target limit, …): the server refuses a batch it cannot send
  * the way it refuses a single line, once, under the opener's label. When
  * that is our batch on the wire it was not delivered, and the rest of its
- * message would be refused in turn, so the message is dropped. Returns
- * whether it was ours.
+ * message would be refused in turn, so the message is dropped and said
+ * once, with its text. Returns whether it was ours.
  */
-export function multilineRefused(client: IrcClient, label: string): boolean {
+export function multilineRefused(client: IrcClient, label: string, reason: string): boolean {
 	const inFlight = queueOf(client).inFlight;
 
 	if (!inFlight || inFlight.label === undefined || inFlight.label !== label) {
 		return false;
 	}
 
-	multilineRejected(client);
+	const {target, text} = multilineRejected(client);
+	multilineNotSent(client, target ?? inFlight.target, reason, text ?? "");
 	return true;
+}
+
+/**
+ * Say once, in `target`'s window, that a multi-line message was not sent:
+ * `reason` a short cause, `text` what it said.
+ */
+export function multilineNotSent(
+	client: IrcClient,
+	target: string,
+	reason: string,
+	text: string
+): void {
+	const chan = client.findChannel(splitStatusTarget(client, target).target) ?? client.lobby;
+
+	client.pushMessage(chan, {
+		type: MessageType.ERROR,
+		text: t("pending.notSent", {reason, text}),
+	});
 }
 
 /**
@@ -1068,21 +1106,42 @@ export function multilineCooldown(client: IrcClient, seconds: number): string | 
  * batch of ours on the wire (a late one, or during a cooldown's wait)
  * touches nothing.
  */
-export function multilineRejected(client: IrcClient): string | undefined {
+export function multilineRejected(
+	client: IrcClient,
+	{holdMs = 0}: {holdMs?: number} = {}
+): {target: string | undefined; text: string | undefined} {
+	const queue = queueOf(client);
 	const batch = settle(client);
 
-	if (batch) {
-		dropMessage(client, batch);
+	if (!batch) {
+		return {target: undefined, text: undefined};
 	}
 
-	return batch?.target;
+	// A refusal that is about how often we open batches, not about this one
+	// (`RATE_LIMIT_EXCEEDED`): the next message's batch would be refused the
+	// same way, so nothing batched goes until the window has passed.
+	if (holdMs > 0) {
+		if (queue.retry) {
+			clearTimeout(queue.retry);
+		}
+
+		queue.retry = setTimeout(() => {
+			queue.retry = null;
+			pump(client);
+		}, holdMs);
+	}
+
+	return {target: batch.target, text: dropMessage(client, batch)};
 }
 
 /**
  * Drop `failed` (already off the wire) and the rest of its message's batches;
- * other messages, batched or plain, stay queued in order and go on.
+ * other messages, batched or plain, stay queued in order and go on. Their
+ * copies come down without a word: the caller reports the message once,
+ * with the text returned here (what the dropped batches said), so what was
+ * typed is not lost from sight.
  */
-function dropMessage(client: IrcClient, failed: SentBatch): void {
+function dropMessage(client: IrcClient, failed: SentBatch): string {
 	const queue = queueOf(client);
 	const dropped = queue.waiting.filter(
 		(entry): entry is SentBatch => !isHeld(entry) && entry.message === failed.message
@@ -1097,15 +1156,16 @@ function dropMessage(client: IrcClient, failed: SentBatch): void {
 	}
 
 	pump(client);
+	return [failed, ...dropped].map((batch) => joinPlan(batch.lines)).join("\n");
 }
 
 /**
- * Drop everything queued and on the wire (the transport closed, or the
- * server rejected the batch and the failure is reported by the caller).
- * The pending copies come down without a word of their own: on a close
- * `IrcClient` has already reported them, and a `FAIL` is shown once.
+ * Drop everything queued and on the wire: the transport closed, and the
+ * pending copies come down without a word of their own (`IrcClient` has
+ * already reported them); or, with `reason`, a write failed, and each copy
+ * still up is reported with it.
  */
-export function resetMultiline(client: IrcClient): void {
+export function resetMultiline(client: IrcClient, reason?: string): void {
 	const queue = queueOf(client);
 
 	if (queue.verdict) {
@@ -1125,13 +1185,18 @@ export function resetMultiline(client: IrcClient): void {
 			continue;
 		}
 
-		if (!isHeld(entry)) {
-			if (entry.pending) {
-				settlePending(client, entry.pending);
-			}
-		} else {
-			for (const pending of entry.pending) {
+		// With a reason (a write failed on a transport that may still be
+		// open), each copy says it was not sent; without one (the close),
+		// they were reported already.
+		for (const pending of isHeld(entry)
+			? entry.pending
+			: entry.pending
+			? [entry.pending]
+			: []) {
+			if (reason === undefined) {
 				settlePending(client, pending);
+			} else {
+				failPending(client, pending, reason);
 			}
 		}
 	}
