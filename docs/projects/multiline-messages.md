@@ -201,20 +201,35 @@ goes:
 BATCH MULTILINE_FALLBACK`), a `FAIL`, an error numeric, or an `ACK` when
   nothing else is sent. The echo, the `ACK` or a lone `WARN` releases the
   queue; a numeric (`404` on a moderated channel or a ban, `401`, …) drops
-  the message, since its other batches would be refused in turn. The 30 s
-  verdict timer is only a safety net then.
+  the message, since its other batches would be refused in turn. No answer
+  within 60 s (`PENDING_TIMEOUT_MS`, the copy's own wait) is not taken for
+  delivery: the copy says it was not acknowledged and the rest of the
+  message is not sent. A labelled `301` (the target is away) answers alone
+  when the echo comes unlabelled or not at all, so it releases the queue too.
 - **Cooldowns are waited out.** `MULTILINE_COOLDOWN` is held up to 10
-  minutes, and one of 10 s or more is said in the channel.
-  `RATE_LIMIT_EXCEEDED` (10 openings a minute, across all targets) is held
-  for a minute and sent again.
+  minutes, and one of 10 s or more is said in the channel. One longer than
+  that drops its own message, once.
 - **A failure is matched to its batch.** A `FAIL BATCH` under another label
   is an earlier batch's: reported, and the batch on the wire is left alone.
   Without a label, any other code must name our reference.
 - **Nothing else goes out while a batch is open.** `transmit()` writes the
   opener, the members and the closer in one synchronous run, so no `PING` or
-  `PONG` lands between them; it closes the batch if a member line is refused.
+  `PONG` lands between them. A member line the transport refuses leaves the
+  batch open on purpose: a `BATCH -` would have the server deliver the lines
+  it has as the whole message.
 
 Left as they are until the server ships the meter:
+
+- **No retry for `RATE_LIMIT_EXCEEDED`.** On the meter the refused opening's
+  lines are dropped and a retry after a minute would be right, but today's
+  server delivers them one by one, so a retry says the message twice. Nothing
+  on the wire tells the two apart yet; a capability token for the meter
+  would.
+- **Without `echo-message`, a refused batch's local copy stays.** The copy
+  shown at once is not taken down by a labelled `404`; the error shows
+  beside it, as for a single line.
+- **A `CAP DEL draft/multiline` does not replan a held batch.** It goes out
+  as planned when its wait ends.
 
 - **Silence counts as delivery without `labeled-response`.** A batch is taken
   as delivered after 1.5 s (`MULTILINE_SETTLE_MS`) without `echo-message`,
@@ -232,7 +247,8 @@ Left as they are until the server ships the meter:
   same-text self echo (or, without `labeled-response`, the oldest-copy
   fallback in `pending.ts`) can settle it before the retry goes out.
 - **Leaving a target does not cancel its batch.** Parting a channel or
-  closing a query leaves a held batch queued; it goes out when its wait ends.
+  closing a query leaves a held batch queued; it goes out when its wait ends,
+  to the nick as typed, whoever holds it by then.
 - **One queue for the whole connection.** A batch held for minutes in one
   channel holds every later message, plain ones included, in every channel,
   and the "will try again" line shows only in the held batch's channel.

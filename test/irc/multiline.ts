@@ -3,7 +3,7 @@ import sinon from "sinon";
 import socket from "../../client/js/socket";
 import {IrcClient, UNKNOWN_HOST_BYTES} from "../../client/js/irc/client";
 import {IdAllocator} from "../../client/js/irc/ids";
-import {LABEL_TAG_BYTES} from "../../client/js/irc/pending";
+import {LABEL_TAG_BYTES, PENDING_TIMEOUT_MS} from "../../client/js/irc/pending";
 import {
 	batchCooldownMs,
 	batchesWaiting,
@@ -1993,19 +1993,23 @@ describe("multiline verdicts under a label", function () {
 		expect(errors[0].text).to.include("Cannot send to channel");
 	});
 
-	it("leaves the batch on the wire alone on a late MULTILINE_* failure for an earlier one", function () {
+	it("leaves the batch on the wire alone on a MULTILINE_* failure under another label", function () {
 		const {client, transport, chanId} = setup(LABELLED_ONE_PER_BATCH);
 		client.input(chanId, "one\ntwo");
 
-		// The first batch's answer never came: the timer takes it for delivered.
-		clock.tick(MULTILINE_VERDICT_MS);
-		clock.tick(10000); // its estimated cooldown
-		const second = openers(transport);
-		expect(second).to.have.length(2);
-		const label = /^@label=(\S+) /.exec(second[1])![1];
+		// The first batch is answered; the second goes out after its pacing.
+		transport.lines(
+			"@label=s1;msgid=e1 :alice!alice@host BATCH +E1 draft/multiline #seance",
+			"@batch=E1 :alice!alice@host PRIVMSG #seance :one",
+			":alice!alice@host BATCH -E1"
+		);
+		clock.tick(10000);
+		const sent = openers(transport);
+		expect(sent).to.have.length(2);
+		const label = /^@label=(\S+) /.exec(sent[1])![1];
 		expect(label).to.not.equal("s1");
 
-		// Now a late failure for the first: the second stays on the wire.
+		// A failure under the first label is not about the batch out now.
 		transport.line("@label=s1 :irc.test FAIL BATCH MULTILINE_INVALID :Invalid multiline batch");
 		expect(batchesWaiting(client)).to.equal(true);
 
@@ -2014,6 +2018,31 @@ describe("multiline verdicts under a label", function () {
 			"@batch=E2 :alice!alice@host PRIVMSG #seance :two",
 			":alice!alice@host BATCH -E2"
 		);
+		expect(batchesWaiting(client)).to.equal(false);
+	});
+
+	it("does not send the rest of a labelled message while the first batch's answer is late", function () {
+		const {client, transport, chanId} = setup(LABELLED_ONE_PER_BATCH);
+		client.input(chanId, "one\ntwo");
+
+		clock.tick(MULTILINE_VERDICT_MS + 10000);
+		expect(openers(transport)).to.have.length(1);
+
+		// No answer at all: the copy says so once, and the rest is not sent.
+		clock.tick(PENDING_TIMEOUT_MS);
+		expect(openers(transport)).to.have.length(1);
+		expect(batchesWaiting(client)).to.equal(false);
+		const errors = messages(chanId).filter((m) => m.type === MessageType.ERROR);
+		expect(errors).to.have.length(1);
+	});
+
+	it("takes a labelled away reply alone as delivery", function () {
+		const {client, transport} = setup(LABELLED);
+		transport.line(":bob!bob@host PRIVMSG alice :hi");
+		const query = client.findChannel("bob")!;
+		client.input(query.id, "one\ntwo");
+
+		transport.line("@label=s1 :irc.test 301 alice bob :Out for lunch");
 		expect(batchesWaiting(client)).to.equal(false);
 	});
 

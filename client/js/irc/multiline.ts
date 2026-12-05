@@ -31,6 +31,8 @@ import {
 import {
 	armPending,
 	disarmPending,
+	failPending,
+	PENDING_TIMEOUT_MS,
 	pendingLabel,
 	PendingMessage,
 	settlePending,
@@ -780,21 +782,38 @@ function transmit(client: IrcClient, batch: SentBatch): boolean {
 	const echo = client.caps.hasCapability("echo-message");
 
 	queue.inFlight = batch;
-	// With a label the server's answer is the verdict, and with an echo the
-	// echo is; the timer is then only a safety net. Without either, silence
-	// for a settle period is the only "it went through" there is.
-	queue.verdict = setTimeout(
-		() => {
-			// Nothing came back: without `echo-message` or a label that is what
-			// delivery looks like, and with them the answer was lost. Either
-			// way, treat the batch as delivered and pace what comes after it.
+
+	if (batch.label !== undefined) {
+		// The server answers a labelled opener exactly once: wait for that,
+		// as long as the copy waits for it. Silence then is not delivery.
+		// The rest of the message is dropped rather than sent behind a
+		// batch that may have been refused, and the copy says it was not
+		// acknowledged (the server was lagging, or the answer was lost).
+		queue.verdict = setTimeout(() => {
 			queue.verdict = null;
 			queue.inFlight = null;
-			paceAfter(client, batch);
-			pump(client);
-		},
-		echo || batch.label !== undefined ? MULTILINE_VERDICT_MS : MULTILINE_SETTLE_MS
-	);
+
+			if (batch.pending) {
+				failPending(client, batch.pending, t("pending.noAcknowledgement"));
+			}
+
+			dropMessage(client, batch);
+		}, PENDING_TIMEOUT_MS);
+	} else {
+		// With an echo the echo is the verdict, and the timer only a safety
+		// net. Without either, silence for a settle period is the only "it
+		// went through" there is. Either way, treat the batch as delivered
+		// and pace what comes after it.
+		queue.verdict = setTimeout(
+			() => {
+				queue.verdict = null;
+				queue.inFlight = null;
+				paceAfter(client, batch);
+				pump(client);
+			},
+			echo ? MULTILINE_VERDICT_MS : MULTILINE_SETTLE_MS
+		);
+	}
 
 	if (batch.pending) {
 		armPending(client, batch.pending); // (again, for a re-sent batch)
