@@ -9,7 +9,6 @@ import {
 	batchesWaiting,
 	joinMultiline,
 	MULTILINE_MAX_COOLDOWN_MS,
-	MULTILINE_RATE_LIMIT_WAIT_S,
 	MULTILINE_SETTLE_MS,
 	MULTILINE_VERDICT_MS,
 	parseMultilineValue,
@@ -1443,7 +1442,9 @@ describe("multiline cooldown", function () {
 		transport.sent.length = 0;
 		cooldown(transport, MULTILINE_MAX_COOLDOWN_MS / 1000 + 1);
 
-		expect(messages(client.lobby.id)).to.have.length(1);
+		// Said where the message was typed.
+		expect(messages(client.lobby.id)).to.have.length(0);
+		expect(messages(chanId).filter((m) => m.type === MessageType.ERROR)).to.have.length(1);
 
 		// Nothing is left queued behind a batch that is not going out.
 		clock.tick(MULTILINE_MAX_COOLDOWN_MS * 2);
@@ -1519,7 +1520,7 @@ describe("multiline cooldown", function () {
 		transport.sent.length = 0;
 		transport.line(":irc.test FAIL BATCH MULTILINE_INVALID :Multiline batch is invalid");
 
-		expect(messages(client.lobby.id)).to.have.length(1);
+		expect(messages(chanId).filter((m) => m.type === MessageType.ERROR)).to.have.length(1);
 
 		clock.tick(60000);
 		expect(transport.sent).to.deep.equal([]);
@@ -1559,7 +1560,7 @@ describe("multiline cooldown", function () {
 		transport.sent.length = 0;
 		transport.line(":irc.test FAIL BATCH MULTILINE_COOLDOWN :Multiline batch refused");
 
-		expect(messages(client.lobby.id)).to.have.length(1);
+		expect(messages(chanId).filter((m) => m.type === MessageType.ERROR)).to.have.length(1);
 		clock.tick(120000);
 		expect(transport.sent).to.deep.equal([]);
 	});
@@ -2016,26 +2017,36 @@ describe("multiline verdicts under a label", function () {
 		expect(batchesWaiting(client)).to.equal(false);
 	});
 
-	it("holds a batch refused for too many openings and sends it again after a minute", function () {
+	it("reports a batch refused for too many openings rather than sending it twice", function () {
 		const {client, transport, chanId} = setup(LABELLED);
 		client.input(chanId, "one\ntwo");
 		transport.sent.length = 0;
 
+		// Today's server delivers the lines of a refused opening one by one:
+		// a retry would repeat them.
 		transport.line(
-			"@label=s1 :irc.test FAIL BATCH RATE_LIMIT_EXCEEDED m1 :Too many multiline batches"
+			"@label=s1 :irc.test FAIL BATCH RATE_LIMIT_EXCEEDED m1 :Too many batches per minute"
 		);
-		expect(batchesWaiting(client)).to.equal(true);
-		expect(messages(chanId).filter((m) => m.type === MessageType.ERROR)).to.have.length(0);
-		expect(messages(chanId).some((m) => /try again in 60 seconds/.test(m.text ?? ""))).to.equal(
-			true
-		);
-
-		clock.tick(MULTILINE_RATE_LIMIT_WAIT_S * 1000);
+		expect(batchesWaiting(client)).to.equal(false);
+		clock.tick(120000);
 		expect(transport.sent).to.deep.equal([]);
-		clock.tick(1000);
-		// A fresh label: a stale answer to the first attempt is not this one's.
-		expect(transport.sent[0]).to.match(
-			/^@label=s(?!1 )\d+ BATCH \+m2 draft\/multiline #seance$/
+		expect(messages(chanId).filter((m) => m.type === MessageType.ERROR)).to.have.length(1);
+	});
+
+	it("drops only its own message when a cooldown is too long to hold", function () {
+		const {client, transport, chanId} = setup(LABELLED);
+		client.input(chanId, "one\ntwo");
+		client.input(chanId, "three\nfour");
+		transport.sent.length = 0;
+
+		transport.line(
+			`@label=s1 :irc.test FAIL BATCH MULTILINE_COOLDOWN ${
+				MULTILINE_MAX_COOLDOWN_MS / 1000 + 1
+			} :Multiline batch refused by the rate meter; retry after the listed seconds`
 		);
+		// The next message goes out and stays on the wire, waiting for its answer.
+		expect(openers(transport)).to.have.length(1);
+		expect(transport.sent).to.include("@batch=m2 PRIVMSG #seance :three");
+		expect(batchesWaiting(client)).to.equal(true);
 	});
 });

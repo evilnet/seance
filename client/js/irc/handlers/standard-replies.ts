@@ -23,7 +23,6 @@ import {targetsFailed} from "../catchup";
 import {chatHistoryFailed} from "../history";
 import {searchContextFailed, searchFailed} from "../historysearch";
 import {
-	MULTILINE_RATE_LIMIT_WAIT_S,
 	MULTILINE_SAY_COOLDOWN_S,
 	multilineAnswered,
 	multilineCooldown,
@@ -270,8 +269,7 @@ function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
 				}
 			}
 
-			multilineRejected(client);
-			multilineFailed(client, msg);
+			multilineFailed(client, msg, multilineRejected(client));
 			return;
 		}
 
@@ -281,20 +279,12 @@ function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
 				: undefined;
 
 		if (ownBatch !== undefined) {
-			// Too many openings this minute: the batch was dropped unread, and
-			// the same batch goes through once the minute is over. Held and
-			// sent again like a cooldown, rather than lost.
-			if (
-				code.toUpperCase() === "RATE_LIMIT_EXCEEDED" &&
-				multilineCooldown(client, MULTILINE_RATE_LIMIT_WAIT_S) !== undefined
-			) {
-				cooldownSaid(client, msg, ownBatch, MULTILINE_RATE_LIMIT_WAIT_S);
-				return;
-			}
-
-			// Our batch failed with a code of its own (TIMEOUT, …): dropped
-			// whole, so say so now, where it was sent, rather than let the
-			// verdict timer take it for delivered.
+			// Our batch failed with a code of its own (TIMEOUT,
+			// RATE_LIMIT_EXCEEDED, …): dropped whole, so say so now, where it
+			// was sent, rather than let the verdict timer take it for delivered.
+			// Not retried: today's server, without the batch meter, still
+			// delivers the lines of a refused opening one by one, so sending
+			// the batch again would say it twice.
 			multilineRejected(client);
 			multilineFailed(client, msg, ownBatch);
 			return;

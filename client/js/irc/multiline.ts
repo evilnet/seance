@@ -464,12 +464,6 @@ export const MULTILINE_SETTLE_MS = 1500;
 export const MULTILINE_MAX_COOLDOWN_MS = 600000;
 /** A cooldown at least this long is said in the channel. */
 export const MULTILINE_SAY_COOLDOWN_S = 10;
-/**
- * The wait after `FAIL BATCH RATE_LIMIT_EXCEEDED`: the server allows 10
- * openings a minute per connection, across every target, so a minute is
- * always enough. A retried opening counts again, so sooner gains nothing.
- */
-export const MULTILINE_RATE_LIMIT_WAIT_S = 60;
 
 /**
  * The server charges a cooldown for every multiline batch it delivers and
@@ -657,6 +651,7 @@ export function sendMultiline(
 			tags,
 			action,
 			shown: false,
+			label: pendingLabel(client),
 		};
 
 		if (chan) {
@@ -666,6 +661,7 @@ export function sendMultiline(
 				{
 					type,
 					text: joinPlan(lines),
+					label: batch.label,
 					replyTo: tags[REPLY_TAG],
 					editOf: editTagOf((name) => tags[name]),
 					statusmsgGroup: splitStatusTarget(client, target).group,
@@ -734,13 +730,21 @@ function pump(client: IrcClient): void {
 /** Write one batch out and start waiting for the server's answer. */
 function transmit(client: IrcClient, batch: SentBatch): boolean {
 	const queue = queueOf(client);
+
+	// A re-sent batch takes a fresh label, so an answer to its earlier
+	// attempt is not taken for this one's. A first attempt keeps the label
+	// its copy has carried since it was queued: a copy without one could
+	// be settled by an unlabelled echo of the same text before it ever went.
+	if (batch.ref !== undefined) {
+		batch.label = pendingLabel(client);
+
+		if (batch.pending) {
+			batch.pending.label = batch.label;
+		}
+	}
+
 	const ref = client.nextBatchRef();
 	batch.ref = ref;
-	batch.label = pendingLabel(client);
-
-	if (batch.pending) {
-		batch.pending.label = batch.label;
-	}
 
 	const opener = formatLine({
 		tags: batch.label ? {...batch.tags, label: batch.label} : batch.tags,
@@ -761,11 +765,10 @@ function transmit(client: IrcClient, batch: SentBatch): boolean {
 
 		const body = batch.action ? `${ACTION_PREFIX}${line.text}\x01` : line.text;
 
+		// Left open on a failed write: a `BATCH -` would have the server
+		// deliver the lines it has as the whole message. Open, the server
+		// fails it on the next line we write, or times it out.
 		if (!client.send(trailingLine(batch.command, [batch.target, body], lineTags))) {
-			// Close the batch if the transport is still there (a line it
-			// refused): the server would otherwise hold it open and fail it
-			// on the next line we write.
-			client.send(formatLine({command: "BATCH", params: [`-${ref}`]}));
 			return false;
 		}
 	}
@@ -1001,6 +1004,13 @@ export function ownBatchTarget(
 export function multilineCooldown(client: IrcClient, seconds: number): string | undefined {
 	const queue = queueOf(client);
 
+	// Too long to hold: left on the wire for the caller's
+	// {@link multilineRejected} to drop, once (dropping it here as well would
+	// send the next message and have that call drop it instead).
+	if (!queue.inFlight || seconds * 1000 > MULTILINE_MAX_COOLDOWN_MS) {
+		return undefined;
+	}
+
 	// This batch was not delivered, so its estimated cooldown does not apply;
 	// the server's named wait replaces it.
 	if (queue.pace) {
@@ -1011,11 +1021,6 @@ export function multilineCooldown(client: IrcClient, seconds: number): string | 
 	const batch = settle(client);
 
 	if (!batch) {
-		return undefined;
-	}
-
-	if (seconds * 1000 > MULTILINE_MAX_COOLDOWN_MS) {
-		dropMessage(client, batch);
 		return undefined;
 	}
 
@@ -1044,12 +1049,14 @@ export function multilineCooldown(client: IrcClient, seconds: number): string | 
  * batch of ours on the wire (a late one, or during a cooldown's wait)
  * touches nothing.
  */
-export function multilineRejected(client: IrcClient): void {
+export function multilineRejected(client: IrcClient): string | undefined {
 	const batch = settle(client);
 
 	if (batch) {
 		dropMessage(client, batch);
 	}
+
+	return batch?.target;
 }
 
 /**
