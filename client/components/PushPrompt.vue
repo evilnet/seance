@@ -1,6 +1,8 @@
 <template>
 	<div
 		id="push-prompt-overlay"
+		v-backdrop="backdropNo"
+		@pointerdown="onBackdropPress"
 		class="screen-overlay"
 		:class="{opened: webpush.pushPrompt.visible}"
 		:data-escape-close="webpush.pushPrompt.visible ? 'push-prompt' : null"
@@ -95,7 +97,7 @@
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, onMounted, onUnmounted, ref} from "vue";
+import {computed, defineComponent, onMounted, onUnmounted, ref, watch} from "vue";
 import eventbus from "../js/eventbus";
 import {useI18n} from "../js/i18n";
 import {useStore} from "../js/store";
@@ -148,6 +150,52 @@ export default defineComponent({
 			webpush.answerPrompt(kind, dialog.value?.dataset.network);
 
 		const no = () => answer("no");
+
+		// Which prompt this is: one network's prompt can close and the next
+		// one's open under a press held on the backdrop (the same element
+		// throughout), and the release must not answer a question the press
+		// was not aimed at.
+		let shown = 0;
+		let pressedOn = -1;
+
+		// A closed prompt's card goes at once and its backdrop fades for
+		// 0.2 s, taking no pointer events meanwhile (style.css). The second
+		// click of a double-click that answered it would land on the app
+		// behind, still dimmed: swallowed for the fade, by the clock rather
+		// than the fade's frames, which a throttled page can hold.
+		const FADE_MS = 250;
+		let swallowUntil = 0;
+
+		watch(
+			() => webpush.pushPrompt.visible,
+			(visible, was) => {
+				if (visible) {
+					shown++;
+				} else if (was) {
+					swallowUntil = performance.now() + FADE_MS;
+				}
+			}
+		);
+
+		const swallowClick = (event: MouseEvent) => {
+			if (performance.now() < swallowUntil) {
+				event.preventDefault();
+				event.stopPropagation();
+			}
+		};
+
+		const onBackdropPress = () => {
+			pressedOn = shown;
+		};
+
+		/** A tap on the backdrop is "not now", for the prompt it was pressed on. */
+		const backdropNo = () => {
+			if (pressedOn === shown) {
+				no();
+			}
+
+			pressedOn = -1;
+		};
 		const never = () => answer("never");
 		const yes = () => answer("yes");
 
@@ -161,10 +209,12 @@ export default defineComponent({
 
 		onMounted(() => {
 			eventbus.on("escapekey", onEscape);
+			document.addEventListener("click", swallowClick, true);
 		});
 
 		onUnmounted(() => {
 			eventbus.off("escapekey", onEscape);
+			document.removeEventListener("click", swallowClick, true);
 		});
 
 		return {
@@ -173,6 +223,8 @@ export default defineComponent({
 			dialog,
 			target,
 			no,
+			backdropNo,
+			onBackdropPress,
 			never,
 			yes,
 		};
