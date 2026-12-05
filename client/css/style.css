@@ -10142,11 +10142,19 @@ html[data-shell="native"] :is(.screen-overlay, .network-form-embedded, .window:h
 	background: rgb(0 0 0 / 25%);
 }
 
-/* Above everything, it must take no click while it fades out (its
-   visibility holds until the 0.2s transition ends, and a page whose
-   frames are throttled can hold it there), or it would swallow the
-   first click on whatever it closed over. */
-#confirm-dialog-overlay:not(.opened) {
+/* A closed backdrop takes no touch or click while it fades out. Its
+   visibility holds until the 0.2s transition ends, and a page whose frames
+   are throttled or frozen (a home screen app on iOS) can hold it there: it
+   would swallow every touch on the app it closed over, which could neither
+   scroll nor be tapped while the dim stayed. */
+#confirm-dialog-overlay:not(.opened),
+#push-prompt-overlay:not(.opened),
+#install-guide-overlay:not(.opened),
+#upload-preview-overlay:not(.opened),
+#oper-action-overlay:not(.opened),
+#ban-overlay:not(.opened),
+#user-card-overlay:not(.opened),
+#channel-avatar-overlay:not(.opened) {
 	pointer-events: none;
 }
 
@@ -10163,6 +10171,19 @@ html[data-shell="native"] :is(.screen-overlay, .network-form-embedded, .window:h
 #oper-action-overlay,
 #ban-overlay {
 	position: absolute;
+}
+
+/* The push prompt opens by itself a few seconds after a connect, over
+ * whatever is on screen. Absolute in #viewport, the visible band, like the
+ * oper dialog: a fixed backdrop is sized by the layout viewport, and where
+ * that is not the screen the card would be centred out of sight. A card
+ * taller than the band scrolls, from its top. A tap on the backdrop is "not
+ * now" (PushPrompt.vue): with no card in sight the backdrop took every touch,
+ * and the app behind it could not be scrolled. */
+#push-prompt-overlay {
+	position: absolute;
+	overflow-y: auto;
+	justify-content: safe center;
 }
 
 #confirm-dialog-overlay.opened,
