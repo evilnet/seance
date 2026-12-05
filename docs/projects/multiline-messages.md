@@ -192,32 +192,41 @@ Everything below was observed live against AfterNET
 nefarious2's batch meter (not on the network yet) prices a whole batch at
 `BATCH -` and admits it or refuses it whole with `FAIL BATCH
 MULTILINE_COOLDOWN <seconds>`. Seance follows it as far as evilnet/seance#379
-goes: a cooldown is held up to 10 minutes and one of 10 s or more is said in
-the channel; a `FAIL BATCH` with our label or naming our reference drops that
-message only; an unlabelled echo releases the queue only when it says what
-ours said. Left as they are until the server ships the meter, from a Codex
-review of that PR:
+goes:
 
-- **Silence counts as delivery.** Without `echo-message` a batch is taken as
-  delivered after 1.5 s (`MULTILINE_SETTLE_MS`), and with it after 30 s
-  without an echo (`MULTILINE_VERDICT_MS`). On a lagged connection the next
+- **The labelled answer is the verdict.** With `labeled-response` every
+  opener carries a label, a fresh one each time the batch goes out, and the
+  server answers it exactly once under it: the echo (alone, or nested in a
+  `labeled-response` batch when the answer has a second line such as `WARN
+BATCH MULTILINE_FALLBACK`), a `FAIL`, an error numeric, or an `ACK` when
+  nothing else is sent. The echo, the `ACK` or a lone `WARN` releases the
+  queue; a numeric (`404` on a moderated channel or a ban, `401`, …) drops
+  the message, since its other batches would be refused in turn. The 30 s
+  verdict timer is only a safety net then.
+- **Cooldowns are waited out.** `MULTILINE_COOLDOWN` is held up to 10
+  minutes, and one of 10 s or more is said in the channel.
+  `RATE_LIMIT_EXCEEDED` (10 openings a minute, across all targets) is held
+  for a minute and sent again.
+- **A failure is matched to its batch.** A `FAIL BATCH` under another label
+  is an earlier batch's: reported, and the batch on the wire is left alone.
+  Without a label, any other code must name our reference.
+- **Nothing else goes out while a batch is open.** `transmit()` writes the
+  opener, the members and the closer in one synchronous run, so no `PING` or
+  `PONG` lands between them; it closes the batch if a member line is refused.
+
+Left as they are until the server ships the meter:
+
+- **Silence counts as delivery without `labeled-response`.** A batch is taken
+  as delivered after 1.5 s (`MULTILINE_SETTLE_MS`) without `echo-message`,
+  and after 30 s without an echo with it. On a lagged connection the next
   large batch can then be written before the server has read the first,
-  which the meter's guide says can be an Excess Flood disconnect, and a late
-  cooldown for the first finds nothing on the wire and is reported instead
-  of waited out. With `labeled-response` and no `echo-message`, labelling the
-  opener and waiting for its answer would close this; Seance labels the
-  opener only with `echo-message`.
-- **A labelled echo does not release the queue.** An echo that comes nested
-  in a `labeled-response` batch settles the pending copy, but
-  `multilineBatch` skips nested batches, so the queue waits for the verdict
-  timer.
-- **No retry for `TIMEOUT` or `RATE_LIMIT_EXCEEDED`.** The guide says to send
-  the batch again (a new batch; after the minute for the opening limit).
-  Seance writes each batch whole and one at a time, so neither is expected,
-  and the message is reported as not sent. Nor does it split and resend on
-  `MULTILINE_MAX_LINES` / `MULTILINE_MAX_BYTES`.
-- **A re-sent batch keeps its first label.** A stale answer to the first
-  attempt can be taken for the retry's.
+  which the meter's guide says can be an Excess Flood disconnect.
+- **An unlabelled echo is matched by its text.** Without `labeled-response`
+  an echo whose text the server changed (colours stripped, invalid UTF-8
+  replaced) is not recognised, and the queue waits for the verdict timer.
+- **No split and resend on `MULTILINE_MAX_LINES` / `MULTILINE_MAX_BYTES`.**
+  Seance plans within the advertised limits, so neither is expected; the
+  message is reported as not sent. `TIMEOUT` is reported the same way.
 - **A held copy can be settled by an unrelated echo.** While a batch waits
   out a cooldown its pending copy is disarmed but still matchable, so a
   same-text self echo (or, without `labeled-response`, the oldest-copy

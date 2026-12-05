@@ -242,13 +242,20 @@ export const multilineBatch: BatchHandler = (client, batch) => {
 	}
 
 	// Our own batch coming back live is the server saying it took it, so the
-	// next one of the message may go out (a nested batch is history, not an
-	// echo). The opener's label, or failing that its text, says whether it
+	// next one of the message may go out. A nested batch is history, not an
+	// echo, except in a `labeled-response` batch: the server wraps the echo
+	// in one, the label on its opener, whenever the answer has a second line
+	// (`WARN BATCH MULTILINE_FALLBACK` on a channel with a member that lacks
+	// the capability). The label, or failing that the text, says whether it
 	// is the batch of ours on the wire.
 	const from = batch.messages[0].source;
+	const answerLabel =
+		batch.parent?.type.toLowerCase() === "labeled-response"
+			? batch.parent.tags.get("label")
+			: undefined;
 
-	if (!batch.parent && from && client.isSelf(from.name)) {
-		multilineAccepted(client, batch.tags.get("label"), joined);
+	if ((!batch.parent || answerLabel !== undefined) && from && client.isSelf(from.name)) {
+		multilineAccepted(client, batch.tags.get("label") ?? answerLabel, joined);
 	}
 
 	const prefix = joined.source ? `:${joined.source} ` : "";
@@ -457,6 +464,12 @@ export const MULTILINE_SETTLE_MS = 1500;
 export const MULTILINE_MAX_COOLDOWN_MS = 600000;
 /** A cooldown at least this long is said in the channel. */
 export const MULTILINE_SAY_COOLDOWN_S = 10;
+/**
+ * The wait after `FAIL BATCH RATE_LIMIT_EXCEEDED`: the server allows 10
+ * openings a minute per connection, across every target, so a minute is
+ * always enough. A retried opening counts again, so sooner gains nothing.
+ */
+export const MULTILINE_RATE_LIMIT_WAIT_S = 60;
 
 /**
  * The server charges a cooldown for every multiline batch it delivers and
@@ -512,7 +525,14 @@ interface SentBatch {
 	action: boolean;
 	/** Its local echo has been shown already (no `echo-message`). */
 	shown: boolean;
-	/** `labeled-response` label on the opener, so the echo settles {@link pending}. */
+	/**
+	 * `labeled-response` label on the opener of the attempt on the wire: a
+	 * fresh one each time the batch goes out, so an answer to an earlier
+	 * attempt is not taken for this one's. The server answers a labelled
+	 * opener exactly once under it (the echo, a `FAIL`, an error numeric, or
+	 * an `ACK`), which is the batch's verdict; it also settles
+	 * {@link pending}.
+	 */
 	label?: string;
 	/** The copy shown while the server has not taken it (with `echo-message`). */
 	pending?: PendingMessage;
@@ -637,7 +657,6 @@ export function sendMultiline(
 			tags,
 			action,
 			shown: false,
-			label: echo ? pendingLabel(client) : undefined,
 		};
 
 		if (chan) {
@@ -647,7 +666,6 @@ export function sendMultiline(
 				{
 					type,
 					text: joinPlan(lines),
-					label: batch.label,
 					replyTo: tags[REPLY_TAG],
 					editOf: editTagOf((name) => tags[name]),
 					statusmsgGroup: splitStatusTarget(client, target).group,
@@ -718,6 +736,12 @@ function transmit(client: IrcClient, batch: SentBatch): boolean {
 	const queue = queueOf(client);
 	const ref = client.nextBatchRef();
 	batch.ref = ref;
+	batch.label = pendingLabel(client);
+
+	if (batch.pending) {
+		batch.pending.label = batch.label;
+	}
+
 	const opener = formatLine({
 		tags: batch.label ? {...batch.tags, label: batch.label} : batch.tags,
 		command: "BATCH",
@@ -738,6 +762,10 @@ function transmit(client: IrcClient, batch: SentBatch): boolean {
 		const body = batch.action ? `${ACTION_PREFIX}${line.text}\x01` : line.text;
 
 		if (!client.send(trailingLine(batch.command, [batch.target, body], lineTags))) {
+			// Close the batch if the transport is still there (a line it
+			// refused): the server would otherwise hold it open and fail it
+			// on the next line we write.
+			client.send(formatLine({command: "BATCH", params: [`-${ref}`]}));
 			return false;
 		}
 	}
@@ -749,17 +777,20 @@ function transmit(client: IrcClient, batch: SentBatch): boolean {
 	const echo = client.caps.hasCapability("echo-message");
 
 	queue.inFlight = batch;
+	// With a label the server's answer is the verdict, and with an echo the
+	// echo is; the timer is then only a safety net. Without either, silence
+	// for a settle period is the only "it went through" there is.
 	queue.verdict = setTimeout(
 		() => {
-			// Nothing came back: without `echo-message` that is what delivery
-			// looks like, and with it the echo was lost. Either way, treat the
-			// batch as delivered and pace what comes after it.
+			// Nothing came back: without `echo-message` or a label that is what
+			// delivery looks like, and with them the answer was lost. Either
+			// way, treat the batch as delivered and pace what comes after it.
 			queue.verdict = null;
 			queue.inFlight = null;
 			paceAfter(client, batch);
 			pump(client);
 		},
-		echo ? MULTILINE_VERDICT_MS : MULTILINE_SETTLE_MS
+		echo || batch.label !== undefined ? MULTILINE_VERDICT_MS : MULTILINE_SETTLE_MS
 	);
 
 	if (batch.pending) {
@@ -879,6 +910,60 @@ function paceAfter(client: IrcClient, batch: SentBatch): void {
 		queue.pace = null;
 		pump(client);
 	}, batchCooldownMs(batch));
+}
+
+/**
+ * A reply under `label` that is not a refusal (an `ACK`, or a `WARN` such as
+ * `MULTILINE_FALLBACK`): when the label is our batch's on the wire, the
+ * server took the batch, so the next one may go out. Returns whether it was.
+ */
+export function multilineAnswered(client: IrcClient, label: string): boolean {
+	const inFlight = queueOf(client).inFlight;
+
+	if (!inFlight || inFlight.label === undefined || inFlight.label !== label) {
+		return false;
+	}
+
+	settle(client);
+	paceAfter(client, inFlight);
+	pump(client);
+	return true;
+}
+
+/**
+ * An error numeric under `label` (`404` on a moderated channel or a ban,
+ * `401`, the target limit, …): the server refuses a batch it cannot send
+ * the way it refuses a single line, once, under the opener's label. When
+ * that is our batch on the wire it was not delivered, and the rest of its
+ * message would be refused in turn, so the message is dropped. Returns
+ * whether it was ours.
+ */
+export function multilineRefused(client: IrcClient, label: string): boolean {
+	const inFlight = queueOf(client).inFlight;
+
+	if (!inFlight || inFlight.label === undefined || inFlight.label !== label) {
+		return false;
+	}
+
+	multilineRejected(client);
+	return true;
+}
+
+/**
+ * Whether a `FAIL BATCH MULTILINE_*` concerns our batch on the wire. A label
+ * on both sides decides: a late failure for an earlier batch, which the
+ * verdict timer already took for delivered, must not drop or hold the one
+ * out now. Without one there is nothing to tell them apart by (the codes
+ * name no reference), and the batch on the wire is the likeliest.
+ */
+export function multilineFailIsOurs(client: IrcClient, label: string | undefined): boolean {
+	const inFlight = queueOf(client).inFlight;
+
+	if (!inFlight) {
+		return false;
+	}
+
+	return label === undefined || inFlight.label === undefined || label === inFlight.label;
 }
 
 /**

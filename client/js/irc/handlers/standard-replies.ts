@@ -23,8 +23,11 @@ import {targetsFailed} from "../catchup";
 import {chatHistoryFailed} from "../history";
 import {searchContextFailed, searchFailed} from "../historysearch";
 import {
+	MULTILINE_RATE_LIMIT_WAIT_S,
 	MULTILINE_SAY_COOLDOWN_S,
+	multilineAnswered,
 	multilineCooldown,
+	multilineFailIsOurs,
 	multilineRejected,
 	ownBatchTarget,
 } from "../multiline";
@@ -244,6 +247,14 @@ function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
 			// act on: the batch is re-sent when it expires and the message
 			// arrives late rather than not at all. Only when it cannot be
 			// re-sent does this become a failure worth reporting.
+			//
+			// One that is not for our batch on the wire (by label) answers an
+			// earlier batch: reported, and the one out now is left alone.
+			if (!multilineFailIsOurs(client, msg.tags.get("label"))) {
+				multilineFailed(client, msg);
+				return;
+			}
+
 			if (code.toUpperCase() === "MULTILINE_COOLDOWN") {
 				// No wait named: nothing to time a retry by, so it is a failure.
 				const seconds = cooldownSeconds(rest);
@@ -270,9 +281,20 @@ function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
 				: undefined;
 
 		if (ownBatch !== undefined) {
-			// Our batch failed with a code of its own (TIMEOUT,
-			// RATE_LIMIT_EXCEEDED, …): dropped whole, so say so now, where it
-			// was sent, rather than let the verdict timer take it for delivered.
+			// Too many openings this minute: the batch was dropped unread, and
+			// the same batch goes through once the minute is over. Held and
+			// sent again like a cooldown, rather than lost.
+			if (
+				code.toUpperCase() === "RATE_LIMIT_EXCEEDED" &&
+				multilineCooldown(client, MULTILINE_RATE_LIMIT_WAIT_S) !== undefined
+			) {
+				cooldownSaid(client, msg, ownBatch, MULTILINE_RATE_LIMIT_WAIT_S);
+				return;
+			}
+
+			// Our batch failed with a code of its own (TIMEOUT, …): dropped
+			// whole, so say so now, where it was sent, rather than let the
+			// verdict timer take it for delivered.
 			multilineRejected(client);
 			multilineFailed(client, msg, ownBatch);
 			return;
@@ -283,6 +305,14 @@ function reply(kind: "FAIL" | "WARN" | "NOTE"): Handler {
 			command.toUpperCase() === "BATCH" &&
 			code.toUpperCase() === "MULTILINE_FALLBACK"
 		) {
+			// Under our batch's label, without `echo-message`, this warning
+			// is the whole answer: the server took the batch.
+			const label = msg.tags.get("label");
+
+			if (label !== undefined) {
+				multilineAnswered(client, label);
+			}
+
 			// nefarious2 warns once per multi-line message that some
 			// recipient without the capability got a truncated copy. It is
 			// not in the draft, it names nothing the sender can do about it,

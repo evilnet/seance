@@ -811,8 +811,9 @@ describe("Pending outgoing messages (irc/pending.ts)", function () {
 			expect(errorsIn(h, id)).to.deep.equal([]);
 
 			clock.tick(91000 - PENDING_TIMEOUT_MS); // the named wait and a second
+			// A fresh label: an answer to the first attempt is not this one's.
 			expect(h.sent()).to.deep.equal([
-				"@label=s1 BATCH +m2 draft/multiline #seance",
+				"@label=s2 BATCH +m2 draft/multiline #seance",
 				"@batch=m2 PRIVMSG #seance :one",
 				"@batch=m2 PRIVMSG #seance :two",
 				"BATCH -m2",
@@ -874,7 +875,7 @@ describe("Pending outgoing messages (irc/pending.ts)", function () {
 
 			clock.tick(4000);
 			expect(h.sent()).to.deep.equal([
-				"@label=s1 BATCH +m2 draft/multiline #seance",
+				"@label=s2 BATCH +m2 draft/multiline #seance",
 				"@batch=m2 PRIVMSG #seance :one",
 				"@batch=m2 PRIVMSG #seance :two",
 				"BATCH -m2",
