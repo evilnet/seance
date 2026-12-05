@@ -56,7 +56,23 @@ export interface StoredTokens {
  *   (the session ended or was revoked). Only signing in again helps;
  * - `unavailable`: the provider could not be reached. Another try may work.
  */
-export type TokenAnswer = {token: string; account: string} | {error: "signin" | "unavailable"};
+export type TokenAnswer =
+	| {token: string; account: string; refreshed?: boolean}
+	| {error: "signin" | "unavailable"};
+
+/**
+ * Runs `fn` while holding a lock shared by every tab of the origin (the Web
+ * Locks API), so one tab refreshes at a time and the next one finds the
+ * tokens the first saved instead of spending a refresh token rotation has
+ * already retired. Without the API, `fn` just runs.
+ */
+export type LockLike = <T>(name: string, fn: () => Promise<T>) => Promise<T>;
+
+/** The lock {@link TokenKeeper} takes around a refresh. */
+export const REFRESH_LOCK = "thelounge.oauth.refresh";
+
+/** No lock: for tests and browsers without `navigator.locks`. */
+export const noLock: LockLike = (_name, fn) => fn();
 
 export type FetchLike = (
 	url: string,
@@ -112,6 +128,25 @@ export async function discover(issuer: string, fetchImpl: FetchLike): Promise<OA
 		throw new Error("discovery document has no authorization or token endpoint");
 	}
 
+	// OpenID Connect Discovery §4.3: the document names the issuer it was
+	// fetched for, and the endpoints are the provider's own, over https.
+	if (
+		typeof doc.issuer === "string" &&
+		doc.issuer.replace(/\/+$/, "") !== issuer.replace(/\/+$/, "")
+	) {
+		throw new Error("discovery document is for another issuer");
+	}
+
+	for (const endpoint of [
+		doc.authorization_endpoint,
+		doc.token_endpoint,
+		doc.end_session_endpoint,
+	]) {
+		if (endpoint !== undefined && !secureUrl(endpoint)) {
+			throw new Error("discovery document names an endpoint that is not https");
+		}
+	}
+
 	return {
 		authorization: doc.authorization_endpoint,
 		token: doc.token_endpoint,
@@ -119,6 +154,24 @@ export async function discover(issuer: string, fetchImpl: FetchLike): Promise<OA
 			? {endSession: doc.end_session_endpoint}
 			: {}),
 	};
+}
+
+/** An `https:` URL, or `http:` on localhost (a development provider). */
+export function secureUrl(value: unknown): boolean {
+	if (typeof value !== "string") {
+		return false;
+	}
+
+	let url: URL;
+
+	try {
+		url = new URL(value);
+	} catch (e) {
+		return false;
+	}
+
+	const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+	return url.protocol === "https:" || (url.protocol === "http:" && local);
 }
 
 /** base64url without padding (RFC 7636 §3). */
@@ -318,16 +371,27 @@ export class TokenKeeper {
 	/** Connections logged in with a token, kept fresh while there are any. */
 	private readonly holders = new Set<object>();
 	private keepAliveTimer: ReturnType<typeof setTimeout> | null = null;
+	/**
+	 * The tokens, when storage refused the last write (full, or blocked):
+	 * they last for this page. Dropped by the next write that works and by
+	 * {@link clear}.
+	 */
+	private memory: StoredTokens | undefined;
 
 	constructor(
 		private readonly config: OAuthConfig,
 		private readonly storage: StorageLike,
 		private readonly fetchImpl: FetchLike,
-		private readonly now: () => number = Date.now
+		private readonly now: () => number = Date.now,
+		private readonly lock: LockLike = noLock
 	) {}
 
 	/** The kept tokens, if they belong to this config. */
 	load(): StoredTokens | undefined {
+		if (this.memory) {
+			return this.memory;
+		}
+
 		let raw: unknown;
 
 		try {
@@ -352,13 +416,16 @@ export class TokenKeeper {
 	save(tokens: StoredTokens): void {
 		try {
 			this.storage.setItem(TOKENS_KEY, JSON.stringify(tokens));
+			this.memory = undefined;
 		} catch (e) {
 			// Storage full or blocked: the tokens last for this page.
+			this.memory = tokens;
 		}
 	}
 
 	clear(): void {
 		this.stopKeepAlive();
+		this.memory = undefined;
 
 		try {
 			this.storage.removeItem(TOKENS_KEY);
@@ -373,16 +440,15 @@ export class TokenKeeper {
 		return tokens && this.usable(tokens) ? tokens.account : "";
 	}
 
-	/** Whether a login could be attempted without signing in again. */
-	signedIn(): boolean {
-		return this.account() !== "";
-	}
-
-	/** Forget the access token so the next {@link token} refreshes (the server refused it). */
-	dropAccessToken(): void {
+	/**
+	 * Forget `token` so the next {@link token} refreshes (the server refused
+	 * it). Only that token: one another connection or tab has refreshed
+	 * since is left alone.
+	 */
+	dropAccessToken(token: string): void {
 		const tokens = this.load();
 
-		if (tokens) {
+		if (tokens && tokens.accessToken === token) {
 			this.save({...tokens, accessExpiresAt: 0});
 		}
 	}
@@ -428,10 +494,13 @@ export class TokenKeeper {
 			return;
 		}
 
-		const wait = Math.max(
-			tokens.accessExpiresAt - EXPIRY_MARGIN_MS - this.now(),
-			KEEPALIVE_MIN_MS
+		// Whichever ends first: the access token, or the refresh token (a
+		// provider whose idle window is shorter than an access token).
+		const due = Math.min(
+			tokens.accessExpiresAt,
+			tokens.refreshExpiresAt ?? Number.POSITIVE_INFINITY
 		);
+		const wait = Math.max(due - EXPIRY_MARGIN_MS - this.now(), KEEPALIVE_MIN_MS);
 		this.keepAliveTimer = setTimeout(() => {
 			this.keepAliveTimer = null;
 			void this.token().then((answer) => {
@@ -444,6 +513,19 @@ export class TokenKeeper {
 				}
 			});
 		}, wait);
+	}
+
+	/**
+	 * Whether the kept tokens need a refresh now: the access token is near
+	 * its end, or the refresh token is (refreshing restarts its idle window).
+	 */
+	private refreshDue(tokens: StoredTokens, now: number): boolean {
+		return (
+			tokens.accessExpiresAt - EXPIRY_MARGIN_MS <= now ||
+			(tokens.refreshToken !== undefined &&
+				tokens.refreshExpiresAt !== undefined &&
+				tokens.refreshExpiresAt - EXPIRY_MARGIN_MS <= now)
+		);
 	}
 
 	private usable(tokens: StoredTokens): boolean {
@@ -471,6 +553,22 @@ export class TokenKeeper {
 	}
 
 	private async fresh(): Promise<TokenAnswer> {
+		const first = this.load();
+
+		if (!first) {
+			return {error: "signin"};
+		}
+
+		if (!this.refreshDue(first, this.now())) {
+			return {token: first.accessToken, account: first.account};
+		}
+
+		// One tab at a time: the next finds what the first saved.
+		return this.lock(REFRESH_LOCK, () => this.refresh());
+	}
+
+	/** Under the refresh lock: refresh the kept tokens if they still need it. */
+	private async refresh(): Promise<TokenAnswer> {
 		const tokens = this.load();
 
 		if (!tokens) {
@@ -478,8 +576,9 @@ export class TokenKeeper {
 		}
 
 		const now = this.now();
+		const accessLeft = tokens.accessExpiresAt - EXPIRY_MARGIN_MS > now;
 
-		if (tokens.accessExpiresAt - EXPIRY_MARGIN_MS > now) {
+		if (!this.refreshDue(tokens, now)) {
 			return {token: tokens.accessToken, account: tokens.account};
 		}
 
@@ -487,9 +586,17 @@ export class TokenKeeper {
 			!tokens.refreshToken ||
 			(tokens.refreshExpiresAt !== undefined && tokens.refreshExpiresAt <= now)
 		) {
-			return {error: "signin"};
+			return accessLeft
+				? {token: tokens.accessToken, account: tokens.account}
+				: {error: "signin"};
 		}
 
+		const sent = tokens.refreshToken;
+		// The access token still has time left (only the refresh token is
+		// near its end): a refresh that does not work leaves it usable.
+		const fallback: TokenAnswer = accessLeft
+			? {token: tokens.accessToken, account: tokens.account}
+			: {error: "unavailable"};
 		let res: Awaited<ReturnType<FetchLike>>;
 
 		try {
@@ -500,34 +607,40 @@ export class TokenKeeper {
 				body: formBody({
 					grant_type: "refresh_token",
 					client_id: this.config.clientId,
-					refresh_token: tokens.refreshToken,
+					refresh_token: sent,
 				}),
 			});
 		} catch (e) {
-			return {error: "unavailable"};
+			return fallback;
 		}
 
 		const body = await res.json().catch(() => undefined);
+		// What is kept now: another tab (without the lock) or a sign-out may
+		// have changed it while the request was out.
+		const kept = this.load();
+
+		if (kept?.refreshToken !== sent) {
+			if (!kept) {
+				return {error: "signin"};
+			}
+
+			return kept.accessExpiresAt - EXPIRY_MARGIN_MS > this.now()
+				? {token: kept.accessToken, account: kept.account}
+				: {error: "unavailable"};
+		}
 
 		if (!res.ok) {
-			// 400 invalid_grant: the session is over or the token revoked.
-			// Anything else (5xx, a proxy's page) is the provider, not us.
-			if (res.status === 400 || res.status === 401) {
-				// Another tab may have refreshed (and, with rotation on,
-				// replaced the refresh token) meanwhile: its tokens stay.
-				const kept = this.load();
+			// An OAuth error (RFC 6749 §5.2, `invalid_grant` above all): the
+			// session is over or the token revoked. Anything else (5xx, a
+			// proxy's HTML page, even with a 400) is the way there, not us.
+			const oauthError = isRecord(body) && typeof body.error === "string";
 
-				if (kept && kept.refreshToken !== tokens.refreshToken) {
-					return kept.accessExpiresAt - EXPIRY_MARGIN_MS > this.now()
-						? {token: kept.accessToken, account: kept.account}
-						: {error: "unavailable"};
-				}
-
+			if ((res.status === 400 || res.status === 401) && oauthError) {
 				this.clear();
 				return {error: "signin"};
 			}
 
-			return {error: "unavailable"};
+			return fallback;
 		}
 
 		let next: StoredTokens;
@@ -535,25 +648,45 @@ export class TokenKeeper {
 		try {
 			next = tokensFrom(body, this.config, this.now(), tokens);
 		} catch (e) {
-			return {error: "unavailable"};
+			return fallback;
 		}
 
 		this.save(next);
-		return {token: next.accessToken, account: next.account};
+		return {token: next.accessToken, account: next.account, refreshed: true};
 	}
 }
 
 let current: TokenKeeper | null = null;
-let currentHost = "";
+let currentServer: ProviderServer | null = null;
+
+/** The deploy's own server: the only endpoint its provider's tokens go to. */
+export interface ProviderServer {
+	host: string;
+	port: number;
+	tls: boolean;
+}
+
+/**
+ * A host as compared: the host name folded to lower case, without a
+ * trailing dot; a WebSocket path after it (`host/path`) kept as written.
+ */
+function hostKey(host: string): string {
+	const trimmed = host.trim();
+	const slash = trimmed.indexOf("/");
+	const name = (slash === -1 ? trimmed : trimmed.slice(0, slash))
+		.toLowerCase()
+		.replace(/\.$/, "");
+	return slash === -1 ? name : name + trimmed.slice(slash);
+}
 
 /**
  * The deploy's keeper, set at boot when `config.json` has an `auth` block
- * (signIn.ts), and the host of the deploy's own server (`defaultNetwork`):
- * the only server its tokens are for.
+ * (signIn.ts), and the deploy's own server (`defaultNetwork`): the only
+ * endpoint its tokens are for. A server without TLS gets none.
  */
-export function setTokenKeeper(keeper: TokenKeeper | null, serverHost = ""): void {
+export function setTokenKeeper(keeper: TokenKeeper | null, server?: ProviderServer): void {
 	current = keeper;
-	currentHost = serverHost.trim().toLowerCase();
+	currentServer = server && server.tls && server.host.trim() ? server : null;
 }
 
 /** The deploy's keeper, or null when the deploy offers no provider sign-in. */
@@ -561,17 +694,25 @@ export function tokenKeeper(): TokenKeeper | null {
 	return current;
 }
 
-/** Whether `host` is the deploy's own server, the one its provider's tokens are for. */
-export function isProviderServer(host: string): boolean {
-	return currentHost !== "" && host.trim().toLowerCase() === currentHost;
+/**
+ * Whether `endpoint` is the deploy's own server, the one its provider's
+ * tokens are for: the same host, the same port, and TLS.
+ */
+export function isProviderServer(endpoint: ProviderServer): boolean {
+	return (
+		currentServer !== null &&
+		endpoint.tls &&
+		endpoint.port === currentServer.port &&
+		hostKey(endpoint.host) === hostKey(currentServer.host)
+	);
 }
 
 /**
- * The keeper, when `host` is the deploy's own server; null for any other.
- * A token goes to no other server, whatever a network's settings say: the
- * ircd that takes it may not check its audience, so a server that got one
- * could replay it to log in to the deploy's network as the user.
+ * The keeper, when `endpoint` is the deploy's own server; null for any
+ * other. A token goes to no other endpoint, whatever a network's settings
+ * say: the ircd that takes it may not check its audience, so a server that
+ * got one could replay it to log in to the deploy's network as the user.
  */
-export function tokenKeeperFor(host: string): TokenKeeper | null {
-	return isProviderServer(host) ? current : null;
+export function tokenKeeperFor(endpoint: ProviderServer): TokenKeeper | null {
+	return isProviderServer(endpoint) ? current : null;
 }

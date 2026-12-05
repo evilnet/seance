@@ -725,10 +725,17 @@ export default defineComponent({
 	setup(props) {
 		const {t} = useI18n();
 		// The deploy's sign-in provider (passkeys), offered only while the
-		// host is the deploy's own server: its tokens go to no other. Who is
+		// form points at the deploy's own server (host, port and TLS): its
+		// tokens go to no other endpoint. Who is
 		// signed in with it on this device is read once, since signing in
 		// leaves the page.
-		const oauthOffered = computed(() => providerSignInFor(props.defaults.host ?? ""));
+		const oauthOffered = computed(() =>
+			providerSignInFor({
+				host: props.defaults.host,
+				port: Number(props.defaults.port) || undefined,
+				tls: props.defaults.tls,
+			})
+		);
 		const oauthAccount = providerAccount();
 
 		// A network moved off the deploy's server (or saved before that

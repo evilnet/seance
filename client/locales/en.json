@@ -464,6 +464,7 @@
   "connect.saslReason.capRefused": "the server refused the sasl capability",
   "connect.saslReason.noCredentials": "no account name or password is configured",
   "connect.saslReason.numeric": "numeric {code}",
+  "connect.saslReason.otherAccount": "this device is signed in as someone else; sign in again as {account}",
   "connect.saslReason.providerUnavailable": "the sign-in provider could not be reached",
   "connect.saslReason.signInAgain": "the sign-in has ended; sign in again",
   "connect.saslReason.timeout": "timed out waiting for the server",

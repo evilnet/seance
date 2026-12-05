@@ -5,6 +5,7 @@
  * in as, whether or not SASL was involved.
  */
 
+import {tokenKeeper} from "../oauth";
 import {MessageType} from "../../../../shared/types/msg";
 import {
 	ERR_NICKLOCKED,
@@ -54,6 +55,9 @@ const loggedIn: Handler = (client, msg) => {
 const loggedOut: Handler = (client, msg) => {
 	const before = client.account;
 	client.account = "";
+	// Logged out without the socket closing: a provider sign-in it held is
+	// not kept alive for it any more (oauth.ts).
+	tokenKeeper()?.release(client);
 
 	if (before !== "") {
 		client.onAccountChanged();

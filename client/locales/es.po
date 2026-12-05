@@ -2355,6 +2355,12 @@ msgctxt "connect.saslReason.numeric"
 msgid "numeric {code}"
 msgstr "código numérico {code}"
 
+#. SASL failure reason: the passkey sign-in on this device is for another account than the network's ({account}).
+#: client/js/irc/client.ts:2120
+msgctxt "connect.saslReason.otherAccount"
+msgid "this device is signed in as someone else; sign in again as {account}"
+msgstr ""
+
 #. Why a SASL login failed: the identity provider that issues login tokens did not answer. Lowercase: shown after 'SASL authentication failed:'.
 #: client/js/irc/client.ts:2118
 msgctxt "connect.saslReason.providerUnavailable"

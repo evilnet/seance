@@ -97,9 +97,11 @@ export default defineComponent({
 				: savedNetworks.value[0];
 		});
 
-		/** The account it signs in as; empty for a guest or nobody. */
+		/** The account it signs in as (a password or a passkey); empty for a guest or nobody. */
 		const account = computed(() =>
-			entry.value?.sasl === "plain" ? entry.value.saslAccount : ""
+			entry.value?.sasl === "plain" || entry.value?.sasl === "oauthbearer"
+				? entry.value.saslAccount
+				: ""
 		);
 
 		const networkName = computed(

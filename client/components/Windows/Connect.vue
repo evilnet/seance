@@ -543,7 +543,12 @@ import {router, switchToChannel} from "../../js/router";
 import {useI18n} from "../../js/i18n";
 import type {ConnectOptions} from "../../js/irc/types";
 import {KNOWN_NETWORKS, knownNetworkById} from "../../js/irc/known-networks";
-import {beginProviderSignIn, providerSignInAvailable, takeSignInFailure} from "../../js/signIn";
+import {
+	beginProviderSignIn,
+	providerSignInAvailable,
+	providerSignInFor,
+	takeSignInFailure,
+} from "../../js/signIn";
 import RevealPassword from "../RevealPassword.vue";
 import SidebarToggle from "../SidebarToggle.vue";
 
@@ -929,11 +934,19 @@ export default defineComponent({
 				return;
 			}
 
-			form.sasl = showSasl.value ? "plain" : "";
+			// A saved passkey sign-in, prefilled: Connect keeps it (it has no
+			// field of its own here), as long as the form still points at
+			// the deploy's server.
+			const keepOAuth =
+				!showSasl.value && form.sasl === "oauthbearer" && providerSignInFor(form);
+			form.sasl = showSasl.value ? "plain" : keepOAuth ? "oauthbearer" : "";
 
 			if (!showSasl.value) {
-				form.saslAccount = "";
 				form.saslPassword = "";
+
+				if (!keepOAuth) {
+					form.saslAccount = "";
+				}
 			}
 
 			if (!showServerPassword.value) {
@@ -954,9 +967,7 @@ export default defineComponent({
 		 * provider's tokens.
 		 */
 		const passkeyOffered = providerSignInAvailable() && !fromLink;
-		const onDeployServer = computed(
-			() => !!server.host && form.host.trim().toLowerCase() === server.host.toLowerCase()
-		);
+		const onDeployServer = computed(() => providerSignInFor(form));
 		const passkeyBusy = ref(false);
 		const onPasskey = async () => {
 			passkeyBusy.value = true;

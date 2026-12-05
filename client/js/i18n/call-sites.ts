@@ -389,6 +389,7 @@ export const STATIC_CALL_SITES = new Set<string>([
 	"connect.saslReason.capRefused",
 	"connect.saslReason.noCredentials",
 	"connect.saslReason.numeric",
+	"connect.saslReason.otherAccount",
 	"connect.saslReason.providerUnavailable",
 	"connect.saslReason.signInAgain",
 	"connect.saslReason.timeout",

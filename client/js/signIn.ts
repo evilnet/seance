@@ -11,9 +11,10 @@
  * sessionStorage, keyed by `state`, for the page that comes back.
  */
 
-import {expandNick, getBranding, nickFromAccount, type BrandingConfig} from "./branding";
+import {expandNick, nickFromAccount, type BrandingConfig} from "./branding";
 import {isShell} from "./helpers/shell";
 import {createNetwork, type CreateNetworkOptions} from "./irc/manager";
+import {defaultPort} from "./irc/saved-networks";
 import {
 	authorizeUrl,
 	discover,
@@ -25,7 +26,10 @@ import {
 	setTokenKeeper,
 	TokenKeeper,
 	tokenKeeper,
+	type FetchLike,
+	type LockLike,
 	type OAuthConfig,
+	type ProviderServer,
 } from "./irc/oauth";
 
 /** sessionStorage key for the sign-in in progress; `thelounge.*` like the rest. */
@@ -42,6 +46,53 @@ interface Pending {
 	redirectUri: string;
 	/** The network to connect once signed in (no secrets). */
 	network: CreateNetworkOptions;
+	/** The provider and client the sign-in was started with: a config changed meanwhile drops it. */
+	issuer: string;
+	clientId: string;
+}
+
+/**
+ * How long a call to the provider may take. Boot waits for the sign-in's
+ * answer, and every connection shares one refresh, so a provider that
+ * stops answering must not hold either for good.
+ */
+const PROVIDER_TIMEOUT_MS = 15_000;
+
+/** `fetch`, given up on after {@link PROVIDER_TIMEOUT_MS}. */
+const providerFetch: FetchLike = async (url, init) => {
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+
+	try {
+		return await fetch(url, {...init, signal: controller.signal});
+	} finally {
+		clearTimeout(timer);
+	}
+};
+
+/** One refresh at a time across the origin's tabs, where the browser can (oauth.ts LockLike). */
+const webLock: LockLike = (name, fn) =>
+	typeof navigator !== "undefined" && navigator.locks ? navigator.locks.request(name, fn) : fn();
+
+/** localStorage, or null where the browser refuses it (a privacy setting). */
+function localStorageOrNull(): Storage | null {
+	try {
+		return window.localStorage;
+	} catch (e) {
+		return null;
+	}
+}
+
+/** The deploy's own server, from `defaultNetwork`: where the provider's tokens may go. */
+function deployServer(branding: BrandingConfig): ProviderServer | undefined {
+	const net = branding.defaultNetwork;
+
+	if (!net) {
+		return undefined;
+	}
+
+	const tls = net.tls ?? true;
+	return {host: net.host, port: net.port ?? defaultPort(tls), tls};
 }
 
 let config: OAuthConfig | null = null;
@@ -52,25 +103,42 @@ let config: OAuthConfig | null = null;
  * back to (docs/projects/passkey-oauthbearer.md § Tauri shells).
  */
 export function initSignIn(branding: BrandingConfig): void {
-	config = branding.auth && !isShell() ? {...branding.auth} : null;
+	const storage = localStorageOrNull();
+	// Without storage there is nowhere to keep a sign-in across the
+	// redirect: the sign-in is not offered, and the rest works as ever.
+	config = branding.auth && !isShell() && storage ? {...branding.auth} : null;
 	// The provider's tokens are for the deploy's own server and no other
 	// (oauth.ts tokenKeeperFor); a deploy that names none offers no sign-in.
+	server = deployServer(branding);
 	setTokenKeeper(
-		config
-			? new TokenKeeper(config, window.localStorage, (url, init) => fetch(url, init))
+		config && storage
+			? new TokenKeeper(config, storage, providerFetch, Date.now, webLock)
 			: null,
-		branding.defaultNetwork?.host ?? ""
+		server
 	);
 }
 
+let server: ProviderServer | undefined;
+
 /** Whether "Sign in with passkey" can be offered here. */
 export function providerSignInAvailable(): boolean {
-	return config !== null && isProviderServer(getBranding().defaultNetwork?.host ?? "");
+	return config !== null && server !== undefined && isProviderServer(server);
 }
 
-/** Whether a network at `host` may log in with the provider's token. */
-export function providerSignInFor(host: string): boolean {
-	return config !== null && isProviderServer(host);
+/** Whether a network dialling `endpoint` may log in with the provider's token. */
+export function providerSignInFor(endpoint: {
+	host?: string;
+	port?: number;
+	tls?: boolean;
+}): boolean {
+	return (
+		config !== null &&
+		isProviderServer({
+			host: endpoint.host ?? "",
+			port: endpoint.port ?? defaultPort(endpoint.tls ?? true),
+			tls: endpoint.tls ?? true,
+		})
+	);
 }
 
 /** The account signed in with the provider, or "" (for the forms). */
@@ -93,8 +161,10 @@ export async function beginProviderSignIn(network: CreateNetworkOptions): Promis
 		throw new Error("no sign-in provider configured");
 	}
 
-	const endpoints = await discover(config.issuer, (url, init) => fetch(url, init));
+	const endpoints = await discover(config.issuer, providerFetch);
 	const pending: Pending = {
+		issuer: config.issuer,
+		clientId: config.clientId,
 		state: randomToken(16),
 		verifier: randomToken(32),
 		redirectUri: redirectUri(),
@@ -131,19 +201,23 @@ export async function providerSignOut(): Promise<void> {
 	}
 
 	const tokens = keeper.load();
-	keeper.clear();
 
 	if (!tokens) {
+		keeper.clear();
 		return;
 	}
 
+	// Where to end the provider's session, found before the tokens go:
+	// the ID token is the hint it wants. The tokens go either way.
 	let endSession: string | undefined;
 
 	try {
-		endSession = (await discover(config.issuer, (url, init) => fetch(url, init))).endSession;
+		endSession = (await discover(config.issuer, providerFetch)).endSession;
 	} catch (e) {
-		return;
+		endSession = undefined;
 	}
+
+	keeper.clear();
 
 	if (endSession) {
 		window.location.assign(
@@ -197,13 +271,26 @@ export async function finishProviderSignIn(): Promise<SignInOutcome | null> {
 		return {ok: false, error: params.get("error_description") || params.get("error") || ""};
 	}
 
+	// The code and verifier go only to the provider the sign-in started
+	// with, and the answer must say it came from that provider (RFC 9207's
+	// `iss`, which Keycloak sends).
+	const iss = params.get("iss");
+
+	if (
+		pending.issuer !== config.issuer ||
+		pending.clientId !== config.clientId ||
+		(iss !== null && iss.replace(/\/+$/, "") !== config.issuer)
+	) {
+		return {ok: false, error: "the sign-in came back from another provider"};
+	}
+
 	try {
-		const endpoints = await discover(config.issuer, (url, init) => fetch(url, init));
+		const endpoints = await discover(config.issuer, providerFetch);
 		const tokens = await exchangeCode(
 			endpoints,
 			config,
 			{code, verifier: pending.verifier, redirectUri: pending.redirectUri},
-			(url, init) => fetch(url, init),
+			providerFetch,
 			Date.now()
 		);
 		tokenKeeper()?.save(tokens);
