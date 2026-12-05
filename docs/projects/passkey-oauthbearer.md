@@ -1,6 +1,9 @@
 # Passkey sign-in: WebAuthn via Keycloak + SASL OAUTHBEARER
 
-_Noted 2026-08-27. Status: idea, not started. Reference:
+_Noted 2026-08-27. Status: first version built (2026-12): the web page's sign-in
+and SASL OAUTHBEARER, `client/js/irc/oauth.ts` + `client/js/signIn.ts`, set up
+by `config.json` `auth` (docs/resources/branding.md § Passkey sign-in). Still to
+do: the app shells and the service worker's own login. Reference:
 [WebAuthn for IRC Authentication: Feasibility Assessment](https://gist.github.com/MrLenin/3fe0af3345dd4e6c4774b2dbf4ce6256)
 — this is **option A** of that document._
 

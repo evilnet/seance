@@ -15,7 +15,8 @@ import {
 	SASL_TRUSTED_RETRIES,
 } from "../../client/js/irc/client";
 import {IdAllocator} from "../../client/js/irc/ids";
-import {encodePlain, SASL_TIMEOUT_MS} from "../../client/js/irc/sasl";
+import {encodeOAuthBearer, encodePlain, SASL_TIMEOUT_MS} from "../../client/js/irc/sasl";
+import {setTokenKeeper, TokenAnswer, TokenKeeper} from "../../client/js/irc/oauth";
 import {loginTrusted, trustLogin, useStorageBackend} from "../../client/js/irc/saslTrust";
 import {DEFAULT_BRANDING, resetBranding, setBranding} from "../../client/js/branding";
 import type {Transport} from "../../client/js/irc/types";
@@ -1205,5 +1206,237 @@ describe("IrcClient SASL: a deploy that lets only accounts in", function () {
 		expect(saslRequiredHint()).to.equal(hint);
 		expect(texts(client.lobby.id)).to.include(hint);
 		expect(texts(client.lobby.id).join("\n")).to.not.include("No authentication");
+	});
+});
+
+/** A keeper whose answers the test gives by hand. */
+class ManualKeeper {
+	asked = 0;
+	dropped = 0;
+	private resolvers: ((answer: TokenAnswer) => void)[] = [];
+
+	token(): Promise<TokenAnswer> {
+		this.asked++;
+		return new Promise((resolve) => this.resolvers.push(resolve));
+	}
+
+	answer(answer: TokenAnswer): Promise<void> {
+		for (const resolve of this.resolvers.splice(0)) {
+			resolve(answer);
+		}
+
+		// Past the client's own `.then`.
+		return new Promise((resolve) => setTimeout(resolve, 0));
+	}
+
+	droppedTokens: string[] = [];
+
+	dropAccessToken(token: string): void {
+		this.dropped++;
+		this.droppedTokens.push(token);
+	}
+
+	held = new Set<object>();
+
+	hold(holder: object): void {
+		this.held.add(holder);
+	}
+
+	release(holder: object): void {
+		this.held.delete(holder);
+	}
+}
+
+describe("IrcClient SASL: OAUTHBEARER (provider sign-in)", function () {
+	const TOKEN = "header.payload.sig";
+	let keeper: ManualKeeper;
+	const OAUTH: Partial<IrcClientOptions> = {
+		sasl: "oauthbearer",
+		saslAccount: "alice",
+		saslPassword: "",
+	};
+
+	beforeEach(function () {
+		installSpy();
+		keeper = new ManualKeeper();
+		setTokenKeeper(keeper as unknown as TokenKeeper, {host: "irc.test", port: 8443, tls: true});
+	});
+	afterEach(function () {
+		setTokenKeeper(null);
+		removeSpy();
+		resetBranding();
+	});
+
+	it("asks for a token as the socket opens and logs in with it", async function () {
+		const {client, transport} = setup(OAUTH);
+		expect(keeper.asked).to.equal(1);
+		await keeper.answer({token: TOKEN, account: "alice"});
+
+		offer(transport, `${OFFERED_CAPS} sasl=PLAIN,OAUTHBEARER`);
+		expect(transport.sent[transport.sent.length - 1]).to.equal("AUTHENTICATE OAUTHBEARER");
+		transport.line("AUTHENTICATE +");
+		expect(transport.sent[transport.sent.length - 1]).to.equal(
+			`AUTHENTICATE ${encodeOAuthBearer(TOKEN)}`
+		);
+		transport.lines(
+			":irc.test 900 alice alice!alice@host alice :You are now logged in as alice",
+			":irc.test 903 alice :SASL authentication successful"
+		);
+		expect(transport.sent[transport.sent.length - 1]).to.equal("CAP END");
+		expect(client.account).to.equal("alice");
+		// Logged in with the token: its sign-in is kept alive while connected.
+		expect(keeper.held.has(client)).to.equal(true);
+	});
+
+	it("sends no token to a server other than the deploy's, whatever the settings say", function () {
+		const {client, transport} = setup({...OAUTH, host: "irc.elsewhere.test"});
+		expect(keeper.asked).to.equal(0);
+		expect(transport.sent.some((l) => l.startsWith("AUTHENTICATE"))).to.equal(false);
+		expect(errors(client.lobby.id)[0]).to.match(/no account name or password/);
+	});
+
+	it("sends a token that comes after the server is ready for it", async function () {
+		const {transport} = setup(OAUTH);
+		offer(transport, `${OFFERED_CAPS} sasl=OAUTHBEARER`);
+		transport.line("AUTHENTICATE +");
+		expect(transport.sent[transport.sent.length - 1]).to.equal("AUTHENTICATE OAUTHBEARER");
+
+		await keeper.answer({token: TOKEN, account: "alice"});
+		expect(transport.sent[transport.sent.length - 1]).to.equal(
+			`AUTHENTICATE ${encodeOAuthBearer(TOKEN)}`
+		);
+	});
+
+	it("does not connect without a sign-in, and says to sign in again", async function () {
+		const {client, transport} = setup(OAUTH);
+		offer(transport, `${OFFERED_CAPS} sasl=OAUTHBEARER`);
+		transport.line("AUTHENTICATE +");
+		await keeper.answer({error: "signin"});
+
+		expect(transport.sent).to.include("AUTHENTICATE *");
+		expect(errors(client.lobby.id)[0]).to.equal(
+			"SASL authentication failed: the sign-in has ended; sign in again"
+		);
+		expectAborted(transport, client);
+	});
+
+	it("fails before opening the exchange when the answer came first", async function () {
+		const {client, transport} = setup(OAUTH);
+		await keeper.answer({error: "signin"});
+		offer(transport, `${OFFERED_CAPS} sasl=OAUTHBEARER`);
+
+		expect(transport.sent).to.not.include("AUTHENTICATE OAUTHBEARER");
+		expectAborted(transport, client);
+	});
+
+	it("retries when the provider cannot be reached", async function () {
+		const {client, transport} = setup(OAUTH);
+		await keeper.answer({error: "unavailable"});
+		offer(transport, `${OFFERED_CAPS} sasl=OAUTHBEARER`);
+
+		expect(errors(client.lobby.id)[0]).to.equal(
+			"SASL authentication failed: the sign-in provider could not be reached"
+		);
+		expect(transport.abandonCalls).to.have.length(1);
+	});
+
+	it("drops a token the server refused, so the next login refreshes", async function () {
+		const {transport} = setup(OAUTH);
+		await keeper.answer({token: TOKEN, account: "alice"});
+		offer(transport, `${OFFERED_CAPS} sasl=OAUTHBEARER`);
+		transport.line("AUTHENTICATE +");
+		transport.line(":irc.test 904 alice :SASL authentication failed: invalid token");
+		expect(keeper.droppedTokens).to.deep.equal([TOKEN]);
+	});
+
+	it("tries once more when a kept token is refused, with a fresh one", async function () {
+		const {client, transport} = setup(OAUTH);
+		await keeper.answer({token: TOKEN, account: "alice"});
+		offer(transport, `${OFFERED_CAPS} sasl=OAUTHBEARER`);
+		transport.line("AUTHENTICATE +");
+		transport.line(":irc.test 904 alice :SASL authentication failed");
+		// Retried like a server that could not check it, not given up on.
+		expect(transport.abandonCalls).to.have.length(1);
+		expect(client.isQuitting).to.equal(false);
+	});
+
+	it("gives up when a token fresh from the provider is refused", async function () {
+		const {client, transport} = setup(OAUTH);
+		await keeper.answer({token: TOKEN, account: "alice", refreshed: true});
+		offer(transport, `${OFFERED_CAPS} sasl=OAUTHBEARER`);
+		transport.line("AUTHENTICATE +");
+		transport.line(":irc.test 904 alice :SASL authentication failed");
+		expect(transport.abandonCalls).to.have.length(0);
+		expect(client.isQuitting).to.equal(true);
+	});
+
+	it("drops no token when the exchange ends before one was sent", async function () {
+		const {transport} = setup(OAUTH);
+		offer(transport, `${OFFERED_CAPS} sasl=OAUTHBEARER`);
+		transport.line("AUTHENTICATE +");
+		await keeper.answer({error: "signin"});
+		expect(keeper.droppedTokens).to.deep.equal([]);
+	});
+
+	it("keeps a token the server refused before it went out", async function () {
+		const {transport} = setup(OAUTH);
+		await keeper.answer({token: TOKEN, account: "alice"});
+		offer(transport, `${OFFERED_CAPS} sasl=OAUTHBEARER`);
+		// A 904 to the mechanism line itself: the token was never seen.
+		transport.line(":irc.test 904 alice :SASL authentication failed");
+		expect(transport.sent).to.not.include(`AUTHENTICATE ${encodeOAuthBearer(TOKEN)}`);
+		expect(keeper.droppedTokens).to.deep.equal([]);
+	});
+
+	it("does not log in as another account the provider has signed in since", async function () {
+		const {client, transport} = setup(OAUTH);
+		await keeper.answer({token: TOKEN, account: "bob"});
+		offer(transport, `${OFFERED_CAPS} sasl=OAUTHBEARER`);
+
+		expect(transport.sent.some((l) => l.startsWith("AUTHENTICATE"))).to.equal(false);
+		expect(errors(client.lobby.id)[0]).to.equal(
+			"SASL authentication failed: this device is signed in as someone else; sign in again as alice"
+		);
+	});
+
+	it("sends no token to the deploy's host on another port, or without TLS", function () {
+		for (const other of [{port: 6697}, {tls: false}]) {
+			keeper.asked = 0;
+			const {transport} = setup({...OAUTH, ...other});
+			expect(keeper.asked).to.equal(0);
+			expect(transport.sent.some((l) => l.startsWith("AUTHENTICATE"))).to.equal(false);
+		}
+	});
+
+	it("feeds no exchange with a token that comes after the connection closed", async function () {
+		const {client, transport} = setup(OAUTH);
+		offer(transport, `${OFFERED_CAPS} sasl=OAUTHBEARER`);
+		transport.line("AUTHENTICATE +");
+		client.disconnect();
+		transport.sent.length = 0;
+		await keeper.answer({token: TOKEN, account: "alice"});
+		expect(transport.sent).to.deep.equal([]);
+	});
+
+	it("lets go of the sign-in when the server logs it out", async function () {
+		const {client, transport} = setup(OAUTH);
+		await keeper.answer({token: TOKEN, account: "alice"});
+		offer(transport, `${OFFERED_CAPS} sasl=OAUTHBEARER`);
+		transport.line("AUTHENTICATE +");
+		transport.lines(
+			":irc.test 900 alice alice!alice@host alice :You are now logged in as alice",
+			":irc.test 903 alice :SASL authentication successful"
+		);
+		expect(keeper.held.has(client)).to.equal(true);
+		transport.line(":irc.test 901 alice alice!alice@host :You are now logged out");
+		expect(keeper.held.has(client)).to.equal(false);
+	});
+
+	it("has nothing to log in with on a deploy without a provider", function () {
+		setTokenKeeper(null);
+		const {client, transport} = setup(OAUTH);
+		expect(keeper.asked).to.equal(0);
+		expect(transport.sent.some((l) => l.startsWith("CAP"))).to.equal(false);
+		expect(errors(client.lobby.id)[0]).to.match(/no account name or password/);
 	});
 });

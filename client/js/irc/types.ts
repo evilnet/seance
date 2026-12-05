@@ -50,8 +50,13 @@ export type ConnectOptions = {
 	nick: string;
 	/** Comma-separated channel list, optionally with keys (`#a key, #b`). */
 	join: string;
-	/** `external` is a stub: browsers cannot present client certificates over WebSocket. */
-	sasl: "" | "plain" | "external";
+	/**
+	 * `external` is a stub: browsers cannot present client certificates over
+	 * WebSocket. `oauthbearer` logs in with a token from the deploy's sign-in
+	 * provider (irc/oauth.ts); `saslAccount` then only names the account
+	 * signed in, and `saslPassword` is empty.
+	 */
+	sasl: "" | "plain" | "external" | "oauthbearer";
 	saslAccount: string;
 	saslPassword: string;
 	/**

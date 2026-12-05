@@ -312,7 +312,8 @@ export function normalize(raw: Record<string, unknown>): SavedNetwork | undefine
 	}
 
 	const tls = raw.tls === undefined ? true : asBoolean(raw.tls);
-	const sasl = asString(raw.sasl) === "plain" ? "plain" : "";
+	const rawSasl = asString(raw.sasl);
+	const sasl = rawSasl === "plain" || rawSasl === "oauthbearer" ? rawSasl : "";
 	const rememberPassword = asBoolean(raw.rememberPassword);
 	// Only `tcp` is stored; anything else (the form's `websocket`) is the default.
 	const transport = raw.transport === "tcp" ? "tcp" : undefined;
@@ -327,7 +328,7 @@ export function normalize(raw: Record<string, unknown>): SavedNetwork | undefine
 		join: asJoin(raw.join),
 		sasl,
 		saslAccount: sasl ? asString(raw.saslAccount) : "",
-		saslPassword: sasl ? asSecret(raw.saslPassword) : "",
+		saslPassword: sasl === "plain" ? asSecret(raw.saslPassword) : "",
 		autoconnect: asBoolean(raw.autoconnect),
 		rememberPassword,
 		pushEnabled: raw.pushEnabled === undefined ? true : asBoolean(raw.pushEnabled),
