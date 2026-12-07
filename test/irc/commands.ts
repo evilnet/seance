@@ -291,6 +291,71 @@ describe("irc commands", function () {
 		});
 	});
 
+	describe("spaces before the slash", function () {
+		it("are dropped: the line is the command it would be without them", function () {
+			const h = setup();
+			const id = joined(h);
+			h.client.input(id, " /join #other");
+			h.client.input(id, "   /me waves");
+			h.client.input(id, "\t /msg NickServ identify hunter2");
+			h.client.input(id, "\u00a0/whois bob");
+			expect(h.sentAfter()).to.deep.equal([
+				"JOIN #other",
+				"PRIVMSG #seance :\x01ACTION waves\x01",
+				"PRIVMSG NickServ :identify hunter2",
+				"WHOIS bob bob",
+			]);
+		});
+
+		it("reach a command the server knows and this client does not", function () {
+			const h = setup();
+			const id = joined(h);
+			h.client.input(id, "  /cs info #seance");
+			expect(h.sentAfter()).to.deep.equal(["cs info #seance"]);
+		});
+
+		it("leave indented text, and the // escape, as typed", function () {
+			const h = setup();
+			const id = joined(h);
+			h.client.input(id, "  hello");
+			h.client.input(id, " //shrug");
+			h.client.input(id, " a /join #other");
+			expect(h.sentAfter()).to.deep.equal([
+				"PRIVMSG #seance :  hello",
+				"PRIVMSG #seance : //shrug",
+				"PRIVMSG #seance : a /join #other",
+			]);
+		});
+
+		it("are content on a later line, which is said and never run", function () {
+			const h = setup();
+			const id = joined(h);
+			h.client.input(id, "int main() {\n  /* nothing */\n  /part #seance\n}");
+			expect(h.sentAfter()).to.deep.equal([
+				"PRIVMSG #seance :int main() {",
+				"PRIVMSG #seance :  /* nothing */",
+				"PRIVMSG #seance :  /part #seance",
+				"PRIVMSG #seance :}",
+			]);
+		});
+
+		it("still start a command that takes the lines after it", function () {
+			const h = setup();
+			const id = joined(h);
+			h.client.input(id, " /join #other\n/whois bob");
+			expect(h.sentAfter()).to.deep.equal(["JOIN #other", "WHOIS bob bob"]);
+		});
+
+		it("do not turn an edit's body into a command", function () {
+			const h = setup();
+			const id = joined(h);
+			h.client.input(id, " /part #seance", {edit: "abc"});
+			const sent = h.sentAfter();
+			expect(sent).to.have.length(1);
+			expect(sent[0]).to.match(/PRIVMSG #seance :\/part #seance$/);
+		});
+	});
+
 	describe("doubled spaces", function () {
 		it("are one separator between a command's words", function () {
 			const h = setup();
@@ -1200,6 +1265,18 @@ describe("irc commands", function () {
 	// The composer's second Enter (ChatInput.vue) sends what the strip holds
 	// through sendableTranslation: the model wrote it, from a prompt quoting
 	// other people's lines, so no line of it may run as a command.
+	describe("the translation gate", function () {
+		it("takes a command with spaces before its slash as that command", function () {
+			expect(draftGate(" /join #seance", false)).to.deep.equal({
+				kind: "command",
+				text: "/join #seance",
+			});
+			expect(draftGate("  /me waves", false)).to.deep.equal({kind: "action", text: "waves"});
+			expect(draftGate(" //shrug", false)).to.deep.equal({kind: "ok", text: " //shrug"});
+			expect(draftGate(" /join", true)).to.deep.equal({kind: "edit", text: " /join"});
+		});
+	});
+
 	describe("a translation sent from the composer", function () {
 		const MULTILINE = "batch message-tags draft/multiline=max-bytes=4096,max-lines=24";
 
@@ -1212,6 +1289,20 @@ describe("irc commands", function () {
 			h.client.input(id, line);
 			return h.sentAfter();
 		}
+
+		it("says a first line that begins with spaces and a slash", function () {
+			for (const caps of ["", MULTILINE]) {
+				const h = setup();
+				const id = joined(h, "", caps);
+				expect(send(h, id, "Hello", " /part #seance bye"), caps).to.deep.equal([
+					"PRIVMSG #seance :/part #seance bye",
+				]);
+				expect(send(h, id, "Hello\nyou", "\t /quit\nnow"), caps).to.not.include("QUIT");
+				expect(h.transport.sent.some((line) => /^(PART|QUIT)\b/.test(line))).to.equal(
+					false
+				);
+			}
+		});
 
 		it("says a later line that begins with a slash, one line per input", function () {
 			const h = setup();

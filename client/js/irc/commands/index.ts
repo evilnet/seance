@@ -52,6 +52,7 @@ import who from "./who";
 import whois from "./whois";
 import {wordsOf} from "./words";
 import {noteTypedLine} from "../avatars";
+import {unindentCommand} from "../../helpers/commandInput";
 
 const modules: Command[] = [
 	alias,
@@ -147,6 +148,11 @@ const EDIT_AS_ACTION = /^\/me(?:[ \n]|$)/i;
  * `planMultiline` still turns any CR that reaches it into a space; that is
  * the guard for text arriving from elsewhere. Without the capability the
  * text is untouched, so that path stays byte for byte what it was.
+ *
+ * Spaces in front of a command's slash are dropped first (` /join #seance`
+ * is `/join #seance`; helpers/commandInput.ts), at the start of the text
+ * only: a later line of a paste is content. Not in an edit, whose body is
+ * text and is trimmed anyway.
  */
 export function dispatchInput(
 	client: IrcClient,
@@ -155,13 +161,15 @@ export function dispatchInput(
 	opts: InputOptions = {}
 ): void {
 	const multiline = client.multilineLimits() !== undefined;
-	const input = multiline ? text.replace(/\r\n?/g, "\n") : text;
+	const normalized = multiline ? text.replace(/\r\n?/g, "\n") : text;
 
 	if (opts.edit) {
-		const body = (multiline ? input : input.replace(/\r?\n/g, " ")).trim();
+		const body = (multiline ? normalized : normalized.replace(/\r?\n/g, " ")).trim();
 		inputLine(client, chan, body, opts, !EDIT_AS_ACTION.test(body));
 		return;
 	}
+
+	const input = unindentCommand(normalized);
 
 	if (multiline && input.includes("\n") && isOneMessage(input)) {
 		inputLine(client, chan, input, opts);

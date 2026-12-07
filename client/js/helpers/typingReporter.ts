@@ -6,6 +6,7 @@
 // idle timer. No store/DOM imports; timers are the globals so tests can fake
 // them with sinon.
 import type {TypingState} from "../../../shared/types/msg";
+import {unindentCommand} from "./commandInput";
 
 export type TypingEmit = (target: number, state: TypingState) => void;
 
@@ -32,10 +33,11 @@ export class TypingReporter {
 	/**
 	 * The input for `target` now reads `text`. Non-empty plain text announces
 	 * `active` and (re)arms the idle timer; empty text or a slash command ends
-	 * a previous announcement with `done`.
+	 * a previous announcement with `done`. A command is one with spaces before
+	 * its slash too (commandInput.ts).
 	 */
 	input(target: number, text: string) {
-		if (text.length > 0 && text[0] !== "/") {
+		if (text.length > 0 && unindentCommand(text)[0] !== "/") {
 			// Text in another channel's box while switching: finish that one first.
 			if (this.target !== null && this.target !== target) {
 				this.finish("paused");
