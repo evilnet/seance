@@ -101,7 +101,9 @@ const chanStrategy: StrategyProps = {
 
 const commandStrategy: StrategyProps = {
 	id: "commands",
-	match: /^\/(\w*)$/,
+	// Spaces before the slash are part of the match, so picking a command
+	// replaces them too (helpers/commandInput.ts).
+	match: /^[ \t\u00a0]*\/(\w*)$/,
 	search(term: string, callback: (matches: string[][]) => void) {
 		callback(completeCommands("/" + term));
 	},

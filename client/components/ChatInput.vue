@@ -245,6 +245,7 @@ import {wrapCursor} from "undate";
 import autocompletion from "../js/autocompletion";
 import {commands} from "../js/commands/index";
 import {expandAlias} from "../js/helpers/aliases";
+import {unindentCommand} from "../js/helpers/commandInput";
 import socket from "../js/socket";
 import {clientForNetwork} from "../js/irc/manager";
 import upload from "../js/upload";
@@ -655,7 +656,7 @@ export default defineComponent({
 			() =>
 				props.network.status.connected ||
 				!isConversation.value ||
-				props.channel.pendingMessage.startsWith("/")
+				unindentCommand(props.channel.pendingMessage).startsWith("/")
 		);
 
 		// The wait before the transport's next retry (`status.retryAt`) counts
@@ -945,6 +946,13 @@ export default defineComponent({
 			if (fromEnterKey && text.endsWith("\n")) {
 				text = text.slice(0, -1);
 				props.channel.pendingMessage = text;
+			}
+
+			// ` /join #seance` is `/join #seance` (helpers/commandInput.ts): the
+			// commands run here, the aliases and the bus all get it without the
+			// spaces a phone's keyboard left in front. An edit's body is text.
+			if (!props.channel.editing) {
+				text = unindentCommand(text);
 			}
 
 			if (text.length === 0 || !canSend.value) {

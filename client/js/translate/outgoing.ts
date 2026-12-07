@@ -12,6 +12,7 @@ import {
 	emptyContext,
 	type Device,
 } from "./engine";
+import {unindentCommand} from "../helpers/commandInput";
 import {parseBatchedOutput, stripSentinel} from "./prompt";
 import {
 	type MarkerForm,
@@ -130,10 +131,13 @@ export function draftGate(text: string, editing: boolean): DraftGate {
 		return {kind: "edit", text};
 	}
 
-	if (text[0] === "/" && text[1] !== "/") {
-		const action = ACTION_RX.exec(text);
+	// ` /me waves` is `/me waves` to everything that sends it.
+	const line = unindentCommand(text);
 
-		return action ? {kind: "action", text: action[1]} : {kind: "command", text};
+	if (line[0] === "/" && line[1] !== "/") {
+		const action = ACTION_RX.exec(line);
+
+		return action ? {kind: "action", text: action[1]} : {kind: "command", text: line};
 	}
 
 	return {kind: "ok", text};
@@ -183,6 +187,10 @@ export function sendableTranslation(
 	if (gate.kind === "action") {
 		return `/me ${out.join("\n")}`;
 	}
+
+	// Spaces before a slash are no cover either: the IRC layer drops them
+	// (helpers/commandInput.ts), so they go and the slash is escaped.
+	out[0] = unindentCommand(out[0]);
 
 	return out[0].startsWith("/") ? `/${out.join("\n")}` : out.join("\n");
 }
@@ -758,7 +766,7 @@ export function termPair(draft: string, translation: string): [string, string] |
 		return null;
 	}
 
-	if (source.startsWith("/") || /[⟦⟧]/.test(source) || /[⟦⟧]/.test(target)) {
+	if (unindentCommand(source).startsWith("/") || /[⟦⟧]/.test(source) || /[⟦⟧]/.test(target)) {
 		return null;
 	}
 

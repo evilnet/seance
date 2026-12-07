@@ -81,6 +81,12 @@ describe("typing reporter (client→server `typing`)", function () {
 		]);
 	});
 
+	it("takes a command with spaces before its slash as a command", function () {
+		reporter.input(1, " /");
+		reporter.input(1, " /msg NickServ identify");
+		expect(emitted).to.deep.equal([]);
+	});
+
 	it("forgets the announcement silently once the text was sent", function () {
 		reporter.input(1, "hello");
 		reporter.sent(1);
