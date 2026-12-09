@@ -14,13 +14,16 @@ import {nativeListen, nativePlatform} from "./helpers/shell";
 import {ClientChan} from "./types";
 import {ChanType} from "../../shared/types/chan";
 
-// Switch to the next/previous window in the channel list.
-Mousetrap.bind(["alt+up", "alt+down"], function (e, keys) {
+// Switch to the next/previous window in the channel list: the arrows, or the
+// brackets (the pair other chat clients use).
+Mousetrap.bind(["alt+up", "alt+down", "alt+[", "alt+]"], function (e, keys) {
 	if (isIgnoredKeybind(e)) {
 		return true;
 	}
 
-	navigateWindow(keys.split("+").pop() === "up" ? -1 : 1);
+	const key = keys.split("+").pop();
+
+	navigateWindow(key === "up" || key === "[" ? -1 : 1);
 
 	return false;
 });
