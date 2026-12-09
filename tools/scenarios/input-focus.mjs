@@ -140,6 +140,10 @@ export default async function run(page) {
 		);
 		await switchTo(await theOther(), () => key(page, "ArrowUp", "ArrowUp", 38, 1), "Alt+Up");
 
+		// The brackets are the same pair: Alt+] is next, Alt+[ previous.
+		await switchTo(await theOther(), () => key(page, "]", "BracketRight", 221, 1), "Alt+]");
+		await switchTo(await theOther(), () => key(page, "[", "BracketLeft", 219, 1), "Alt+[");
+
 		// Jump to…: the results never list the open conversation, so the
 		// other one is what comes up.
 		const jumpTo = async (name) => {

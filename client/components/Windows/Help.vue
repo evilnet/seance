@@ -263,6 +263,9 @@
 						<div class="subject">
 							<span v-if="!isApple"><kbd>Alt</kbd> <kbd>↓</kbd></span>
 							<span v-else><kbd>⌥</kbd> <kbd>↓</kbd></span>
+							<br />
+							<span v-if="!isApple"><kbd>Alt</kbd> <kbd>]</kbd></span>
+							<span v-else><kbd>⌥</kbd> <kbd>]</kbd></span>
 						</div>
 						<div class="description">
 							<p>{{ t("help.shortcuts.nextWindow") }}</p>
@@ -273,6 +276,9 @@
 						<div class="subject">
 							<span v-if="!isApple"><kbd>Alt</kbd> <kbd>↑</kbd></span>
 							<span v-else><kbd>⌥</kbd> <kbd>↑</kbd></span>
+							<br />
+							<span v-if="!isApple"><kbd>Alt</kbd> <kbd>[</kbd></span>
+							<span v-else><kbd>⌥</kbd> <kbd>[</kbd></span>
 						</div>
 						<div class="description">
 							<p>{{ t("help.shortcuts.prevWindow") }}</p>
