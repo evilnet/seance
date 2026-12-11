@@ -3,6 +3,7 @@ import sinon from "sinon";
 import {
 	CONNECT_TIMEOUT_MS,
 	DIAL_CLAIM_SETTLE_MS,
+	KEEPALIVE_MS,
 	LAST_DIAL_KEY,
 	OFFLINE_RETRY_MS,
 	QUICK_RETRY_MS,
@@ -400,6 +401,93 @@ describe("WsTransport", function () {
 			clock.tick(20_000);
 			expect(t.state).to.equal("open");
 			expect(ws.closeCalls).to.have.length(0);
+		});
+	});
+
+	describe("keepalive", function () {
+		it("PINGs a socket quiet for KEEPALIVE_MS, and again each quiet spell after", function () {
+			const {t} = make({reconnect: noReconnect});
+			t.connect();
+			const ws = last();
+			ws.open();
+
+			clock.tick(KEEPALIVE_MS - 1);
+			expect(ws.sent).to.deep.equal([]);
+			clock.tick(1);
+			expect(ws.sent).to.deep.equal(["PING :keepalive"]);
+
+			clock.tick(KEEPALIVE_MS);
+			expect(ws.sent).to.deep.equal(["PING :keepalive", "PING :keepalive"]);
+			expect(t.state).to.equal("open");
+			expect(ws.closeCalls).to.have.length(0);
+		});
+
+		it("counts traffic either way as not quiet", function () {
+			const {t} = make({reconnect: noReconnect});
+			t.connect();
+			const ws = last();
+			ws.open();
+
+			clock.tick(20_000);
+			ws.message(":irc.test NOTICE * :hello");
+			clock.tick(20_000); // 40 s open, 20 s quiet
+			expect(ws.sent).to.deep.equal([]);
+
+			t.send("PRIVMSG #c :hi");
+			clock.tick(KEEPALIVE_MS - 1);
+			expect(ws.sent).to.deep.equal(["PRIVMSG #c :hi"]);
+			clock.tick(1);
+			expect(ws.sent).to.deep.equal(["PRIVMSG #c :hi", "PING :keepalive"]);
+		});
+
+		it("does not wait for the answer: a late PONG or none leaves the socket alone", function () {
+			const {t} = make({reconnect: noReconnect});
+			t.connect();
+			const ws = last();
+			ws.open();
+			clock.tick(KEEPALIVE_MS);
+			expect(ws.sent).to.deep.equal(["PING :keepalive"]);
+			clock.tick(KEEPALIVE_MS - 1);
+			expect(t.state).to.equal("open");
+			expect(ws.closeCalls).to.have.length(0);
+		});
+
+		it("is off with keepaliveMs: 0", function () {
+			const {t} = make({reconnect: noReconnect, keepaliveMs: 0});
+			t.connect();
+			const ws = last();
+			ws.open();
+			clock.tick(10 * KEEPALIVE_MS);
+			expect(ws.sent).to.deep.equal([]);
+		});
+
+		it("stops when the socket closes, and starts afresh on the next one", function () {
+			const {t} = make({reconnect: fastReconnect});
+			t.connect();
+			const first = last();
+			first.open();
+			clock.tick(KEEPALIVE_MS / 2);
+			first.closed(1006, "", false);
+			expect(t.state).to.equal("reconnect-wait");
+
+			clock.tick(fastReconnect.initialDelayMs);
+			const second = last();
+			expect(second).to.not.equal(first);
+			// Past where the old socket's quiet spell would have ended, still
+			// short of CONNECT_TIMEOUT_MS for the new dial.
+			clock.tick(KEEPALIVE_MS / 2 - fastReconnect.initialDelayMs);
+			expect(first.sent).to.deep.equal([]);
+			expect(second.sent).to.deep.equal([]); // and a socket still dialling gets none
+
+			second.open();
+			clock.tick(KEEPALIVE_MS - 1);
+			expect(second.sent).to.deep.equal([]);
+			clock.tick(1);
+			expect(second.sent).to.deep.equal(["PING :keepalive"]);
+
+			t.close();
+			clock.tick(10 * KEEPALIVE_MS);
+			expect(second.sent).to.deep.equal(["PING :keepalive"]);
 		});
 	});
 
