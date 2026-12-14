@@ -3,7 +3,7 @@
  * see docs/resources/nefarious2-websocket.md). One IRC line per WebSocket message,
  * no CRLF; inbound frames split defensively; IRC PING answered here; reconnect with
  * capped exponential backoff + jitter; `probe()` for sockets the OS may have killed
- * silently. Nothing else is interpreted — parsing, CAP, ISUPPORT etc. live above this. Uses only the global `WebSocket` (browsers,
+ * silently; a keepalive PING on a quiet socket ({@link KEEPALIVE_MS}). Nothing else is interpreted — parsing, CAP, ISUPPORT etc. live above this. Uses only the global `WebSocket` (browsers,
  * Node >= 22); inject a constructor via `WebSocketImpl` for tests.
  *
  * The retry schedule spaces *automatic* retries. Anything that asks for a
@@ -99,6 +99,11 @@ export interface TransportOptions {
 	maxLineBytes?: number;
 	/** Socket constructor to use instead of `globalThis.WebSocket`. */
 	WebSocketImpl?: LineSocketCtor;
+	/**
+	 * Send a PING after this long with no frame in either direction; 0 turns
+	 * it off. Default {@link KEEPALIVE_MS}.
+	 */
+	keepaliveMs?: number;
 }
 
 /** Why a retry waits, when it is not the schedule's own wait. */
@@ -136,10 +141,25 @@ export function isOffline(): boolean {
 	return (globalThis.navigator as {onLine?: boolean} | undefined)?.onLine === false;
 }
 
+/**
+ * A socket with no frame in either direction for this long gets a
+ * `PING :keepalive`. Proxies close a WebSocket that stays quiet: Cloudflare
+ * after 100 s, nginx after 60 s by default. Without this, a quiet
+ * conversation is dropped and redialled every two minutes behind them
+ * (found 2026-12-11 behind a Cloudflare tunnel in front of soju, which
+ * pings no client). 30 s, not 60 or 90: a page hidden for a while gets its
+ * chained timers aligned to whole minutes in Chromium, so the PING can come
+ * up to a minute late, and 30 + 60 still beats 100. The answer is not
+ * awaited: that is `probe()`'s job, and the reconnect schedule treats a
+ * close during a probe as the user waiting at the screen, which a timer
+ * firing in the background is not.
+ */
+export const KEEPALIVE_MS = 30_000;
 const DEFAULTS = {
 	subprotocols: ["text.ircv3.net"],
 	reconnect: {enabled: true, initialDelayMs: 1000, maxDelayMs: 60_000, factor: 2, jitter: true},
 	maxLineBytes: 500,
+	keepaliveMs: KEEPALIVE_MS,
 };
 const STABLE_CONNECTION_MS = 30_000; // open at least this long → backoff resets
 const MAX_ATTEMPTS = 100; // the attempt counter stops growing here
@@ -213,6 +233,9 @@ export class WsTransport {
 	private connectingSince = 0;
 	private connectTimer: ReturnType<typeof setTimeout> | null = null;
 	private probeTimer: ReturnType<typeof setTimeout> | null = null;
+	private keepaliveTimer: ReturnType<typeof setTimeout> | null = null;
+	/** When a frame last went either way on the open socket (keepalive). */
+	private lastTraffic = 0;
 
 	constructor(opts: TransportOptions) {
 		this.opts = {...DEFAULTS, ...opts};
@@ -292,6 +315,7 @@ export class WsTransport {
 	/** Open the socket now, on whatever attempt count the schedule is at. */
 	private dial(): void {
 		this.clearTimer();
+		this.clearKeepalive();
 		this.closedByUs = false;
 		this.throttleMs = null;
 		this.hold = null;
@@ -335,6 +359,8 @@ export class WsTransport {
 				this.clearConnectTimer();
 				this._state = "open";
 				this.openedAt = Date.now();
+				this.lastTraffic = this.openedAt;
+				this.armKeepalive(this.opts.keepaliveMs);
 				this.emit({type: "open", subprotocol: ws.protocol});
 			}
 		});
@@ -381,6 +407,7 @@ export class WsTransport {
 		}
 
 		this.ws.send(line);
+		this.lastTraffic = Date.now();
 	}
 
 	/**
@@ -396,6 +423,7 @@ export class WsTransport {
 		}
 
 		this.ws.send("PING :probe");
+		this.lastTraffic = Date.now();
 		this.probeTimer = setTimeout(() => {
 			this.probeTimer = null;
 			const ws = this.ws;
@@ -469,6 +497,7 @@ export class WsTransport {
 		this.closedByUs = true;
 		this.clearTimer();
 		this.clearProbe();
+		this.clearKeepalive();
 		this.clearConnectTimer();
 		this._state = "closed";
 		this.ws?.close(code, reason); // the "close" event follows asynchronously
@@ -485,6 +514,7 @@ export class WsTransport {
 
 	private handleMessage(data: unknown): void {
 		this.clearProbe(); // anything inbound is proof of life
+		this.lastTraffic = Date.now();
 		let text: string;
 
 		if (typeof data === "string") {
@@ -527,6 +557,7 @@ export class WsTransport {
 		const probing = cause === "probe" || this.probeTimer !== null;
 
 		this.clearProbe();
+		this.clearKeepalive();
 		this.clearConnectTimer();
 
 		// A connection that stayed up restarts the schedule — and so does
@@ -719,6 +750,55 @@ export class WsTransport {
 		if (this.probeTimer !== null) {
 			clearTimeout(this.probeTimer);
 			this.probeTimer = null;
+		}
+	}
+
+	/**
+	 * Wake in `delayMs` and PING if the socket has been quiet for
+	 * `keepaliveMs` by then; otherwise sleep the rest of that quiet spell. One
+	 * timer per quiet spell rather than one reset per line, so a busy channel
+	 * costs nothing.
+	 */
+	private armKeepalive(delayMs: number): void {
+		this.clearKeepalive();
+		const every = this.opts.keepaliveMs;
+
+		if (!(every > 0)) {
+			return;
+		}
+
+		this.keepaliveTimer = setTimeout(() => {
+			this.keepaliveTimer = null;
+			const ws = this.ws;
+
+			if (this._state !== "open" || !ws) {
+				return;
+			}
+
+			const quiet = Date.now() - this.lastTraffic;
+
+			if (quiet < every) {
+				this.armKeepalive(every - quiet);
+				return;
+			}
+
+			if (ws.readyState === ws.OPEN) {
+				try {
+					ws.send("PING :keepalive");
+					this.lastTraffic = Date.now();
+				} catch (err: unknown) {
+					// a socket that is going away; its close event follows
+				}
+			}
+
+			this.armKeepalive(every);
+		}, delayMs);
+	}
+
+	private clearKeepalive(): void {
+		if (this.keepaliveTimer !== null) {
+			clearTimeout(this.keepaliveTimer);
+			this.keepaliveTimer = null;
 		}
 	}
 

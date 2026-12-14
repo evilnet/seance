@@ -31,9 +31,10 @@
  * charges after registration are absorbed by a credit, which the server
  * does not advertise on purpose and this clock ignores on purpose — it only
  * ever makes the server's clock lower than ours. One undercount: the
- * transport's own PONGs and probe PINGs (transport.ts) bypass
- * `IrcClient.send`, so the server charges them and we do not — about 2 s
- * each, inside the headroom the budget leaves. Vue-free; tests run it on
+ * transport's own PONGs, probe PINGs and keepalive PINGs (transport.ts)
+ * bypass `IrcClient.send`, so the server charges them and we do not — about
+ * 2 s each, inside the headroom the budget leaves (a keepalive goes only on a
+ * socket quiet for 30 s, by which time the server's clock has drained). Vue-free; tests run it on
  * fake timers.
  */
 
