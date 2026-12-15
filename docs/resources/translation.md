@@ -2623,6 +2623,21 @@ does not run is still Settings' to remove. A choice that cannot be resolved
 the language model (wllama's OPFS cache, one pinned file) is not swept.
 Tests: `test/translate/leftovers.ts`.
 
+**Models the system translator covers.** Where Apple's pack for a pair is
+installed the router takes it ahead of the pair's OPUS-MT model, whose files
+then serve no route. 30 seconds after the system translator first takes a
+line (`COVERED_SWEEP_MS`, once a page load), `service.ts` `removeCovered`
+deletes every downloaded OPUS-MT copy whose pairs are all covered: a repo that
+serves both directions stays until both packs are there. A pack that is only
+downloadable covers nothing, and nothing goes while the system translator is
+off or the language model is preferred. The look starts the worker, so the
+sweep above runs on a device where the system translator takes every line. It
+counts as a Remove in Settings (`translateRemoved`): should the pack go, or
+the system translator fail for a session, the pair asks before it downloads
+again instead of fetching quietly what the next page load would delete.
+NLLB-200 and the language
+models are never deleted this way. Tests: `test/translate/service.ts`.
+
 WebLLM caches under its own Cache Storage keys (`webllm/model` -- where the
 worker also seeds the small-buffer build's rewritten manifest --
 `webllm/wasm`, `webllm/config`), transformers.js under

@@ -93,6 +93,13 @@ export const QUIET_DOWNLOAD_BYTES = 128_000_000;
  * of the multi-MiB worker on a slow phone line can take a while.
  */
 export const CACHE_WAIT_MS = 60 * 1000;
+
+/**
+ * How long after the system translator first takes a line the small models it
+ * covers are looked for (`removeCovered`): past the page's own start, since
+ * the look starts the worker, which the system translator alone never does.
+ */
+export const COVERED_SWEEP_MS = 30 * 1000;
 /**
  * How far before the latest moment `keepAlive` aims its last tick: a timer
  * fires late, and a tick past that moment is not given.
@@ -394,6 +401,9 @@ export class TranslateService {
 	/** Whether translation is wanted anywhere (reader.ts `translationInUse`); unset, it always is. */
 	private inUse: (() => boolean) | null = null;
 	private usageTimer: unknown = null;
+	/** The sweep of models the system translator covers, waiting its turn; asked for once a page load. */
+	private coveredTimer: unknown = null;
+	private coveredAsked = false;
 	/** The download question (consent.ts); null when no dialog was wired. */
 	private consent: DownloadConsent | null;
 	/** Settings (or a route) has asked the worker what is downloaded: asked again once the probe lands. */
@@ -971,6 +981,7 @@ export class TranslateService {
 		if (apple === "installed") {
 			// Installed since a line offered it: no line offers it any more.
 			this.deps.onApplePackInstalled?.((from ?? hint) as string, to);
+			this.sweepCoveredSoon();
 
 			return {route: APPLE_ROUTE, refused: null, refusedDevice: null};
 		}
@@ -2154,6 +2165,57 @@ export class TranslateService {
 		}
 	}
 
+	/** Once a page load, a while after the system translator first takes a line. */
+	private sweepCoveredSoon(): void {
+		if (this.coveredAsked) {
+			return;
+		}
+
+		this.coveredAsked = true;
+		this.coveredTimer = this.deps.setTimeout(() => {
+			this.coveredTimer = null;
+			// What could not be deleted waits for the next page load.
+			void this.removeCovered().catch(() => undefined);
+		}, COVERED_SWEEP_MS);
+	}
+
+	/**
+	 * Delete the downloaded OPUS-MT pairs the system translator covers:
+	 * `resolve` takes it ahead of them wherever its pack is installed, so
+	 * their files serve no route. A repo several pairs read goes only when
+	 * every one is covered. Gone as if the user had removed it (`remove`): one
+	 * line the system translator fails takes it out for the session, and the
+	 * table would otherwise fetch every pair back unasked, for the next page
+	 * load to delete again. With the language model preferred they stay: it
+	 * goes ahead of the system translator, and falls back on the table they
+	 * are in. NLLB-200 and the language model serve far more than one pair
+	 * and are the user's to remove.
+	 */
+	private async removeCovered(): Promise<void> {
+		await this.models();
+
+		for (const ref of Object.values(this.options.catalog.opus)) {
+			for (const device of copyDevices(ref)) {
+				const view = this.view(ref, device);
+
+				if (view.cached && (await this.covered(ref, device)) && view.cached) {
+					await this.remove(ref, device);
+				}
+			}
+		}
+	}
+
+	/** Whether the system translator takes every pair `ref`'s copy for `device` serves, now. */
+	private async covered(ref: ModelRef, device: Device): Promise<boolean> {
+		for (const {pair} of [ref, ...this.sharers(ref, device)]) {
+			if (!pair || (await this.appleStatus(pair[0], pair[1], null)) !== "installed") {
+				return false;
+			}
+		}
+
+		return !this.disposed && this.settings.prefer !== "llm";
+	}
+
 	/**
 	 * Before a language model's copy is deleted: once no request or download
 	 * runs on the model, unload the slot only if it holds that model on that
@@ -2263,6 +2325,11 @@ export class TranslateService {
 		if (this.usageTimer !== null) {
 			this.deps.clearTimeout(this.usageTimer);
 			this.usageTimer = null;
+		}
+
+		if (this.coveredTimer !== null) {
+			this.deps.clearTimeout(this.coveredTimer);
+			this.coveredTimer = null;
 		}
 
 		this.teardown();
