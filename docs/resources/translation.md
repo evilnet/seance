@@ -371,8 +371,8 @@ no engine). Every other translation scenario switches translation on first
   `seance-mt/opus-mt-<pair>-chat1/` (`AFTERNET_MT_REPOS`, `DEFAULT_OPUS_CHAT_PAIRS`). A
   retrained model gets a repo of its own; the ones it replaced are listed in
   `RETIRED_SEQ2SEQ`, so a pair the user removed stays removed under the new
-  model (consent.ts `carryRemovals`) and the old files are deleted from the
-  cache when the worker is configured (`retiredRepos`, `dropRepos`). transformers.js reads
+  model (consent.ts `carryRemovals`); the old files go with every other
+  file no model reads (§ Files no model reads). transformers.js reads
   one host for the whole library, so the worker loads its seq2seq models
   one at a time, each with its own (`seq2seq.real.ts`, `remoteFor`). Two stay loaded, least recently used evicted.
   Several times faster with WASM threads, which need the cross-origin
@@ -2605,6 +2605,23 @@ python3 -c 'import http.server as h, mimetypes as m, functools; m.add_type("text
 ```
 
 **CPU models and ONNX Runtime.** The seq2seq engine loads the `q8` weights with `session_options: {graphOptimizationLevel: "basic"}` (`engines/seq2seq.real.ts`). ONNX Runtime's default level is _extended_, and one of its transforms rejects the QDQ graphs these models ship: `Can't create a session. ERROR_CODE: 1 … qdq_actions.cc:137 TransposeDQWeightsForMatMulNBits Missing required scale: model.shared.weight_merged_0_scale`. Every CPU model then fails to load, which the composer shows as "couldn't translate, send as written?" and the reading line as "couldn't translate" — the whole tier looks broken. `basic` stops short of that transform and the same weights load and run, so do not raise the level to fix a slow load. This is the other half of the serving note above: a wrong `.mjs` type and a wrong optimizer level both end as "no CPU model would load", and only the reason on the model row (Settings → Translation) or beside the failure tells them apart. Browser check, opt-in because it downloads real weights: `SEANCE_REAL_MODELS=1 node tools/browser-drive.mjs tools/scenarios/translate-cpu-real.mjs`.
+
+**Files no model reads.** Settings lists and deletes only the catalog's
+models, so a file an earlier build downloaded for something this one no
+longer ships (a replaced OPUS-MT pair, the split library under an older
+hash, an older WebLLM release's library, weights at a revision no build
+reads) was kept for good and counted nowhere: a phone that took every test
+build held gigabytes of them. The worker sweeps them once, on its first
+`configure` (`engines/leftovers.ts`): every URL in `webllm/model`,
+`webllm/config`, `webllm/wasm` and `transformers-cache` that no model of the
+catalog claims is deleted. A seq2seq copy claims its repo (`/<source>/` in
+the URL, the rule `seq2seqCache.ts` looks it up by); the language model
+claims every build of every choice, its directory as WebLLM resolves it
+(`splitManifest.ts` `modelBaseUrl`) and its library, so a build this device
+does not run is still Settings' to remove. A choice that cannot be resolved
+(an unknown WebLLM id) leaves the WebLLM caches untouched. The CPU copy of
+the language model (wllama's OPFS cache, one pinned file) is not swept.
+Tests: `test/translate/leftovers.ts`.
 
 WebLLM caches under its own Cache Storage keys (`webllm/model` -- where the
 worker also seeds the small-buffer build's rewritten manifest --

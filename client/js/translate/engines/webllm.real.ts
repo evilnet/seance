@@ -15,6 +15,7 @@ import {MlcLike, ModelRecord, ReloadOptions, WebLlmDeps} from "./webllm";
 import {webllmCacheApi} from "./webllmCache";
 import {installBufferLimits} from "./gpuLimits";
 import {SeedDeps, seedSplitManifest} from "./splitManifest";
+import {type LeftoverClaims, type LeftoverCache, leftoverClaims} from "./leftovers";
 
 // Before any reload: WebLLM's device asks for what the adapter can give
 // (gpuLimits.ts). A worker without WebGPU has no GPUAdapter at all.
@@ -124,4 +125,24 @@ export function webllmCache(
 		getCatalog,
 		getGpu,
 	});
+}
+
+/** WebLLM's Cache Storage scopes: the weights, tokenizer and manifest; the model config; the library. */
+const WEBLLM_CACHES = ["webllm/model", "webllm/config", "webllm/wasm"];
+
+/** What `catalog`'s models claim, resolved against this library's records and the app's root. */
+export function claimsOf(catalog: ModelCatalog): LeftoverClaims {
+	return leftoverClaims(catalog, prebuilt, appRoot);
+}
+
+/** WebLLM's caches as the URLs they hold, for the sweep of files no model reads (leftovers.ts). */
+export function webllmStores(): LeftoverCache[] {
+	return WEBLLM_CACHES.map((name) => ({
+		async keys() {
+			return (await (await caches.open(name)).keys()).map((request) => request.url);
+		},
+		async delete(url) {
+			await (await caches.open(name)).delete(url);
+		},
+	}));
 }
