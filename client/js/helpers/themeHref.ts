@@ -10,3 +10,8 @@ import {BUILD} from "../build";
 export function themeHref(name: string): string {
 	return `themes/${name}.css?v=${BUILD}`;
 }
+
+/** The theme a stylesheet href from {@link themeHref} links, or null. */
+export function themeNameOf(href: string | null): string | null {
+	return href?.match(/(?:^|\/)themes\/([^/?#]+)\.css(?:[?#]|$)/)?.[1] ?? null;
+}

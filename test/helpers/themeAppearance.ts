@@ -2,11 +2,14 @@ import {expect} from "chai";
 import {
 	describeThemePairs,
 	effectiveTheme,
+	heldHalf,
 	pairLabel,
+	pairMedia,
 	themeChoices,
 	themePartner,
 	THEME_PAIRS,
 } from "../../client/js/helpers/themeAppearance";
+import {themeHref, themeNameOf} from "../../client/js/helpers/themeHref";
 
 describe("themeAppearance", function () {
 	it("pairs each light theme with its dark one, both ways", function () {
@@ -59,6 +62,32 @@ describe("themeAppearance", function () {
 		expect(pairLabel("Princess_", "Princess")).to.equal("Princess");
 		expect(pairLabel("Keeki", "Keeki Blush")).to.equal("Keeki");
 		expect(pairLabel("Day", "Daybreak")).to.equal("Day / Daybreak");
+	});
+
+	describe("both halves linked", function () {
+		it("gives each half the media query of its own appearance", function () {
+			expect(pairMedia("keeki")).to.equal("(prefers-color-scheme: dark)");
+			expect(pairMedia("keekiblush")).to.equal("(prefers-color-scheme: light)");
+			expect(pairMedia("macos")).to.equal(null);
+		});
+
+		it("keeps the half #theme holds, so a change of mode loads nothing", function () {
+			// iOS 27.3: the app starts light (Blush linked), then turns dark.
+			expect(heldHalf("keekiblush", "keeki", "keekiblush")).to.equal("keekiblush");
+			expect(heldHalf("keeki", "keeki", "keekiblush")).to.equal("keeki");
+		});
+
+		it("links the shown half when #theme holds neither", function () {
+			expect(heldHalf("coffee", "keeki", "keekiblush")).to.equal("keeki");
+			expect(heldHalf(null, "keeki", "keekiblush")).to.equal("keeki");
+		});
+
+		it("reads the theme back from its href", function () {
+			expect(themeNameOf(themeHref("keekiblush"))).to.equal("keekiblush");
+			expect(themeNameOf("themes/princess_.css?v=abc")).to.equal("princess_");
+			expect(themeNameOf("css/style.css")).to.equal(null);
+			expect(themeNameOf(null)).to.equal(null);
+		});
 	});
 
 	describe("the theme picker's entries", function () {
