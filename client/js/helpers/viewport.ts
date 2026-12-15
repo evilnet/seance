@@ -175,10 +175,10 @@ export function installViewportHooks(): void {
 	// Every iOS browser is WebKit; the same probe as style.css's @supports.
 	const ios = CSS.supports("-webkit-touch-callout", "none");
 
-	// The keyboard as the last reading saw it, for focusStranded, and since
-	// when a field has held the caret with the keyboard gone.
+	// The keyboard as the last reading saw it, for focusStranded, and the
+	// field that has held the caret since the keyboard went, and since when.
 	let wasUp = false;
-	let strandedSince: number | null = null;
+	let stranded: {el: Element; since: number} | null = null;
 	// The full height at the window's width, for restingHeight. Only in a
 	// home-screen app: in a browser tab the toolbar comes and goes and the
 	// window's height with it.
@@ -202,12 +202,22 @@ export function installViewportHooks(): void {
 			up = nativeKeyboard > 0;
 		} else {
 			height = effectiveHeight(viewport.height, window.innerHeight, focused);
-			up = keyboardUp(viewport.height, window.innerHeight, focused);
 
 			if (!focused && standalone()) {
 				resting = restingHeight(height, window.innerWidth, resting);
 				height = resting.height;
 			}
+
+			// The keyboard is measured against the window's full height where
+			// that is known, not innerHeight alone: should iOS shrink
+			// innerHeight with the keyboard, the two viewports would agree
+			// while it is up, and the field below would be blurred under the
+			// user's fingers.
+			const full =
+				resting && resting.width === window.innerWidth
+					? Math.max(window.innerHeight, resting.height)
+					: window.innerHeight;
+			up = keyboardUp(viewport.height, full, focused);
 
 			// The keyboard went and the field kept its focus: blur it, so
 			// iOS takes down the form bar it would otherwise leave over the
@@ -216,20 +226,23 @@ export function installViewportHooks(): void {
 			// The blur's focusout reads again with nothing focused.
 			if (ios && focused) {
 				if (focusStranded(wasUp, up, focused)) {
-					strandedSince = performance.now();
-				} else if (up) {
-					strandedSince = null;
+					stranded = {el: active, since: performance.now()};
+					// Read again once it is due: this may have been the
+					// last of the settle re-reads. A little late, so the clock
+					// has passed the mark when it runs.
+					setTimeout(apply, STRANDED_CONFIRM_MS + 20);
+				} else if (up || stranded?.el !== active) {
+					// The keyboard is back, or the caret moved to a field
+					// the user has just tapped.
+					stranded = null;
 				}
 
-				if (
-					strandedSince !== null &&
-					performance.now() - strandedSince >= STRANDED_CONFIRM_MS
-				) {
-					strandedSince = null;
+				if (stranded && performance.now() - stranded.since >= STRANDED_CONFIRM_MS) {
+					stranded = null;
 					active.blur();
 				}
 			} else {
-				strandedSince = null;
+				stranded = null;
 			}
 		}
 
