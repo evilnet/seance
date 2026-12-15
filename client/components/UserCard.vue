@@ -36,10 +36,24 @@
 					:title="t('avatar.view')"
 					@click="viewAvatar"
 				>
-					<Avatar :uuid="data.network.uuid" :nick="data.nick" :self="self" size="card" />
+					<Avatar
+						:uuid="data.network.uuid"
+						:nick="data.nick"
+						:value="subject?.value"
+						:account="subject?.account"
+						:self="self"
+						size="card"
+					/>
 				</button>
 				<span v-else class="user-card-avatar">
-					<Avatar :uuid="data.network.uuid" :nick="data.nick" :self="self" size="card" />
+					<Avatar
+						:uuid="data.network.uuid"
+						:nick="data.nick"
+						:value="subject?.value"
+						:account="subject?.account"
+						:self="self"
+						size="card"
+					/>
 				</span>
 				<div class="user-card-who">
 					<strong id="user-card-nick" :class="['user', 'user-card-nick', nickColor]">{{
@@ -139,6 +153,23 @@
 				<p v-if="channels.others.length" class="user-card-also">
 					{{ t("profile.alsoIn", {channels: channels.others.join(", ")}) }}
 				</p>
+			</section>
+
+			<!-- What they say of themselves (draft/metadata-2, in the WHOIS),
+			     apart from what the server says. -->
+			<section v-if="about.length" class="user-card-section user-card-about">
+				<h2>{{ t("whois.setBy", {nick: data.nick}) }}</h2>
+				<dl>
+					<template v-for="row in about" :key="row.label">
+						<dt>{{ row.label }}</dt>
+						<dd v-if="row.parsed">
+							<ParsedMessage :network="data.network" :text="row.value" />
+						</dd>
+						<dd v-else>
+							<bdi>{{ row.value }}</bdi>
+						</dd>
+					</template>
+				</dl>
 			</section>
 
 			<section
@@ -553,6 +584,7 @@ import type {ClientChan, ClientNetwork} from "../js/types";
 import {imageViewerKey} from "./App.vue";
 import Avatar from "./Avatar.vue";
 import I18nFrame from "./I18nFrame.vue";
+import ParsedMessage from "./ParsedMessage.vue";
 
 type CardData = {
 	network: ClientNetwork;
@@ -565,7 +597,7 @@ type Row = {label: string; value: string; ltr?: boolean; mono?: boolean};
 
 export default defineComponent({
 	name: "UserCard",
-	components: {Avatar, I18nFrame},
+	components: {Avatar, I18nFrame, ParsedMessage},
 	setup() {
 		const store = useStore();
 		const router = useRouter();
@@ -583,16 +615,33 @@ export default defineComponent({
 		const self = computed(
 			() => !!data.value && sameNick(data.value.nick, data.value.network.nick)
 		);
-		const subject = computed(() =>
-			data.value
-				? {uuid: data.value.network.uuid, nick: data.value.nick, self: self.value}
-				: null
-		);
+		// The WHOIS of someone here now: what they set on themselves.
+		// Kept while a Refresh is on its way, so the picture does not blink.
+		const present = computed(() => (whois.value && !whois.value.whowas ? whois.value : null));
+		const metadata = computed(() => present.value?.metadata);
+		// The picture the WHOIS names, which is the only word of it for
+		// someone we share no channel with; until it answers, and where a
+		// server lists none, what the registry knows. Trusted under the
+		// account it is drawn with elsewhere, or the WHOIS one for a stranger.
+		const subject = computed(() => {
+			if (!data.value) {
+				return null;
+			}
+
+			const base = {uuid: data.value.network.uuid, nick: data.value.nick};
+
+			return {
+				...base,
+				value: metadata.value?.avatar,
+				account: (accountFor(base) ?? present.value?.account) || undefined,
+				self: self.value,
+			};
+		});
 		const view = computed(() =>
 			subject.value ? viewFor(store, subject.value) : ({kind: "none"} as const)
 		);
-		// The account the avatar is trusted and loaded under (avatars/view.ts);
-		// the WHOIS one, when there is one, is only shown.
+		// The account the avatar is trusted and loaded under (avatars/view.ts:
+		// the one it is drawn with in the chat, else the WHOIS one).
 		const avatarAccount = computed(() => (subject.value ? accountFor(subject.value) : null));
 		const account = computed(
 			() => (whois.value?.whowas ? undefined : whois.value?.account) ?? avatarAccount.value
@@ -670,6 +719,29 @@ export default defineComponent({
 			}
 
 			return {shared, others};
+		});
+
+		const about = computed(() => {
+			const m = metadata.value;
+			const list: {label: string; value: string; parsed?: boolean}[] = [];
+
+			if (m?.displayName) {
+				list.push({label: t("profile.displayName"), value: m.displayName});
+			}
+
+			if (m?.pronouns) {
+				list.push({label: t("profile.pronouns"), value: m.pronouns});
+			}
+
+			if (m?.status) {
+				list.push({label: t("profile.status"), value: m.status, parsed: true});
+			}
+
+			if (m?.homepage) {
+				list.push({label: t("profile.homepage"), value: m.homepage, parsed: true});
+			}
+
+			return list;
 		});
 
 		const rows = computed(() => {
@@ -966,7 +1038,9 @@ export default defineComponent({
 			formatRelativeTime,
 			badges,
 			channels,
+			about,
 			rows,
+			subject,
 			close,
 			onTab,
 			lookUp,

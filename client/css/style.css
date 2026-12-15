@@ -6426,6 +6426,24 @@ html[data-reduce-motion] #chat .media-veil-main:hover .media-veil-icon {
 	margin: 0;
 }
 
+/* The picture under the nick (MessageTypes/whois.vue): a button to the
+ * profile, with nothing of a button's own showing. */
+.whois-avatar {
+	margin-block: 0.375rem;
+}
+
+.whois-avatar button {
+	display: block;
+	border-radius: var(--avatar-radius, 50%);
+	line-height: 0;
+}
+
+/* What the user set on themselves, under the server's rows. */
+.whois-set-by {
+	margin-block: 0.5rem 0;
+	color: var(--body-color-muted);
+}
+
 /* An away with no message (a pre-away star): a value, muted like the labels. */
 .whois .whois-no-message {
 	color: var(--body-color-muted);

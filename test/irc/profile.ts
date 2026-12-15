@@ -1,7 +1,7 @@
 import {expect} from "chai";
 import sinon from "sinon";
 import {MessageType} from "../../shared/types/msg";
-import type {WhoisProfileAnswer} from "../../shared/types/whois";
+import type {WhoisData, WhoisProfileAnswer} from "../../shared/types/whois";
 import {setup, register, type Harness} from "./support";
 
 async function settle(): Promise<void> {
@@ -70,6 +70,32 @@ describe("the user profile's quiet WHOIS", function () {
 			logonTime: 1700000000000,
 		});
 		expect(h.messages()).to.be.empty;
+	});
+
+	it("keeps what the WHOIS says they set on themselves (760)", async function () {
+		const h = welcomed();
+		h.client.requestProfile("bob");
+		await settle();
+		reply(
+			h,
+			"w",
+			...BOB.slice(0, -1),
+			":irc.test 760 alice bob avatar * :https://img.example/{size}/bob.webp",
+			":irc.test 760 alice bob Display-Name * :Bob the Builder",
+			":irc.test 760 alice bob pronouns * :he/him",
+			":irc.test 760 alice bob status * :Working from home",
+			":irc.test 760 alice bob homepage * :https://bob.example/",
+			BOB.at(-1)!
+		);
+		await settle();
+
+		expect(profiles(h)[0].whois?.metadata).to.deep.equal({
+			avatar: "https://img.example/{size}/bob.webp",
+			displayName: "Bob the Builder",
+			pronouns: "he/him",
+			status: "Working from home",
+			homepage: "https://bob.example/",
+		});
 	});
 
 	it("asks WHOWAS when the nick is offline, and prints no error", async function () {
@@ -207,5 +233,50 @@ describe("the user profile's quiet WHOIS", function () {
 		);
 		expect(h.messages().map((msg) => msg.type)).to.include(MessageType.WHOIS);
 		expect(profiles(h)).to.be.empty;
+	});
+
+	describe("a WHOIS in the chat", function () {
+		const whoisOf = (h: Harness): WhoisData | undefined =>
+			h.messages().filter((m) => m.type === MessageType.WHOIS)[0]?.whois as
+				| WhoisData
+				| undefined;
+
+		it("shows the listed keys and prints none of the 760 lines", function () {
+			const h = welcomed();
+			h.transport.lines(
+				...BOB.slice(0, -1),
+				":irc.test 760 alice bob avatar * :https://img.example/bob.webp",
+				":irc.test 760 alice bob status * :Out sailing",
+				BOB.at(-1)!
+			);
+
+			expect(h.messages()).to.have.length(1);
+			expect(whoisOf(h)?.metadata).to.deep.equal({
+				avatar: "https://img.example/bob.webp",
+				status: "Out sailing",
+			});
+		});
+
+		it("drops private keys, keys it does not show, and values it would not use", function () {
+			const h = welcomed();
+			h.transport.lines(
+				...BOB.slice(0, -1),
+				// Our own state, on a WHOIS of ourselves.
+				":irc.test 760 alice bob seance/sync private :abc",
+				":irc.test 760 alice bob pronouns private :he/him",
+				// The software a bot runs: not the server's word that it is one.
+				":irc.test 760 alice bob bot * :PacketBot v1.2",
+				":irc.test 760 alice bob color * :ff0000",
+				":irc.test 760 alice bob made-up * :anything",
+				":irc.test 760 alice bob homepage * :javascript:alert(1)",
+				":irc.test 760 alice bob avatar * :http://img.example/bob.svg",
+				":irc.test 760 alice bob status * :",
+				BOB.at(-1)!
+			);
+
+			expect(h.messages()).to.have.length(1);
+			expect(whoisOf(h)).to.not.have.property("metadata");
+			expect(whoisOf(h)).to.not.have.property("bot");
+		});
 	});
 });

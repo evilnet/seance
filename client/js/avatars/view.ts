@@ -15,6 +15,12 @@ import {avatarOf} from "./registry";
 export type AvatarSubject = {
 	uuid: string;
 	nick: string;
+	/**
+	 * The `avatar` value to draw instead of the registry's: a WHOIS reply's
+	 * (handlers/whois.ts), which names it for people we share no channel
+	 * with, whom the registry never holds.
+	 */
+	value?: string;
 	/** The sender's account from the line's tag, when the caller has it. */
 	account?: string;
 	self?: boolean;
@@ -45,7 +51,7 @@ export function viewFor(store: TypedStore, subject: AvatarSubject): AvatarView {
 	const account = accountFor(subject);
 
 	return avatarView({
-		value: entry?.value,
+		value: subject.value ?? entry?.value,
 		self: !!subject.self,
 		enabled: avatarsEnabled(subject.uuid),
 		setting: normalizeAvatarLoad(store.state.settings.avatarLoad),
