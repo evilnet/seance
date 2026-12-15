@@ -3,8 +3,26 @@
  * Field names match irc-framework's, so the `whois` message renderer reads
  * them unchanged; the user profile (UserCard.vue) reads the same record.
  */
+/**
+ * What the user set on themselves: the draft/metadata-2 keys a WHOIS lists
+ * (760) that this client shows, public ones only. Their own words, not the
+ * server's, and shown apart from what the server says (the registry's `bot`
+ * key, the name of a bot's software, is left out: beside a network's bot mode
+ * it reads as the server vouching for it).
+ */
+export interface WhoisMetadata {
+	/** The `avatar` value as it was set: a URL avatars/url.ts will load. */
+	avatar?: string;
+	displayName?: string;
+	pronouns?: string;
+	status?: string;
+	/** An http or https URL. */
+	homepage?: string;
+}
+
 export interface WhoisData {
 	nick: string;
+	metadata?: WhoisMetadata;
 	ident?: string;
 	hostname?: string;
 	real_name?: string;

@@ -99,6 +99,13 @@ describe("avatar URLs (avatars/url.ts)", function () {
 		expect(parseAvatarUrl(fits + "a")).to.equal(null);
 	});
 
+	it("fills in the size a value leaves to the client", function () {
+		expect(parseAvatarUrl("https://example.org/a/{size}/b.webp?s={size}")?.href).to.equal(
+			"https://example.org/a/256/b.webp?s=256"
+		);
+		expect(avatarLinkProblem("https://example.org/a/{size}.webp")).to.equal(null);
+	});
+
 	it("names what is wrong with a typed link", function () {
 		expect(avatarLinkProblem("  ")).to.equal("empty");
 		expect(avatarLinkProblem("http://example.org/a.png")).to.equal("notHttps");

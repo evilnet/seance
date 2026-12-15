@@ -501,7 +501,7 @@ import {
 } from "../../js/avatars/own";
 import {avatarsEnabled, loadOnce, setAvatarsEnabled} from "../../js/avatars/prefs";
 import {avatarOf} from "../../js/avatars/registry";
-import {avatarLinkProblem, parseAvatarUrl} from "../../js/avatars/url";
+import {avatarLinkProblem, hasAvatarSize, parseAvatarUrl} from "../../js/avatars/url";
 import {filehostHost, viewFor} from "../../js/avatars/view";
 
 export default defineComponent({
@@ -816,8 +816,13 @@ export default defineComponent({
 				return;
 			}
 
+			// A link with `{size}` is set as typed: each reader's client fills
+			// the size in (avatars/url.ts).
+			const typed = link.value.trim();
+			const url = hasAvatarSize(typed) ? typed : parsed.href;
+
 			void run(async () => {
-				await useAvatar(c, parsed.href, {uploaded: false, channel: props.channel});
+				await useAvatar(c, url, {uploaded: false, channel: props.channel});
 				linkOpen.value = false;
 				link.value = "";
 			}, savedText()).then(() => {

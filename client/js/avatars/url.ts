@@ -12,6 +12,20 @@ import {normalizeHost} from "../helpers/urlHost";
 /** nefarious2's METADATA_MAX_VALUE_BYTES default; a longer value cannot be set there. */
 export const AVATAR_MAX_BYTES = 300;
 
+/**
+ * The IRCv3 registry lets an `avatar` value carry `{size}`, for the client to
+ * replace with the side, in pixels, of the picture it wants. One size
+ * everywhere (the side Seance uploads at), so a picture is fetched once and
+ * the choices kept by URL (shown once, failed) hold wherever it is drawn.
+ */
+export const AVATAR_SIZE_PX = 256;
+const SIZE_PLACEHOLDER = "{size}";
+
+/** Whether `value` asks the client to fill in a size. */
+export function hasAvatarSize(value: string): boolean {
+	return value.includes(SIZE_PLACEHOLDER);
+}
+
 /** Extensions refused by path: SVG is a document, not a bitmap. */
 const REFUSED_EXTENSION = /\.(svgz?)$/i;
 
@@ -25,7 +39,8 @@ export type AvatarUrl = {
 /**
  * The URL an avatar value names, or `null` when this client will not load
  * it: not https, a port, a user or password, no host, an SVG path, or more
- * than {@link AVATAR_MAX_BYTES} bytes.
+ * than {@link AVATAR_MAX_BYTES} bytes. A `{size}` in it is filled in
+ * ({@link AVATAR_SIZE_PX}).
  */
 export function parseAvatarUrl(value: string | null | undefined): AvatarUrl | null {
 	const text = (value ?? "").trim();
@@ -37,7 +52,7 @@ export function parseAvatarUrl(value: string | null | undefined): AvatarUrl | nu
 	let url: URL;
 
 	try {
-		url = new URL(text);
+		url = new URL(text.split(SIZE_PLACEHOLDER).join(String(AVATAR_SIZE_PX)));
 	} catch {
 		return null;
 	}
@@ -72,7 +87,7 @@ export function avatarLinkProblem(value: string): AvatarLinkProblem | null {
 	let url: URL;
 
 	try {
-		url = new URL(text);
+		url = new URL(text.split(SIZE_PLACEHOLDER).join(String(AVATAR_SIZE_PX)));
 	} catch {
 		return "invalid";
 	}

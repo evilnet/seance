@@ -12998,6 +12998,18 @@ msgctxt "profile.connection"
 msgid "Connection"
 msgstr ""
 
+#. The user profile card, opened by tapping a nick or avatar: row label under the heading 'Set by {nick}' (what the user set on themselves through IRC metadata, as opposed to what the server reports): the name the user would like shown instead of their nickname
+#: client/components/UserCard.vue
+msgctxt "profile.displayName"
+msgid "Display name"
+msgstr ""
+
+#. The user profile card, opened by tapping a nick or avatar: row label under the heading 'Set by {nick}' (what the user set on themselves through IRC metadata, as opposed to what the server reports): the address of the user's web page, shown as a link
+#: client/components/UserCard.vue
+msgctxt "profile.homepage"
+msgid "Homepage"
+msgstr ""
+
 #. The user profile card, opened by tapping a nick or avatar: heading over the channels you share with the user
 #: client/components/UserCard.vue
 msgctxt "profile.inCommon"
@@ -13052,6 +13064,12 @@ msgctxt "profile.oper"
 msgid "IRC operator"
 msgstr ""
 
+#. The user profile card, opened by tapping a nick or avatar: row label under the heading 'Set by {nick}' (what the user set on themselves through IRC metadata, as opposed to what the server reports): how the user asks to be referred to (they/them, she/her)
+#: client/components/UserCard.vue
+msgctxt "profile.pronouns"
+msgid "Pronouns"
+msgstr ""
+
 #. The user profile card, opened by tapping a nick or avatar: row label: the user's real host and IP, shown to operators
 #: client/components/UserCard.vue
 msgctxt "profile.realAddress"
@@ -13080,6 +13098,12 @@ msgstr ""
 #: client/components/UserCard.vue
 msgctxt "profile.signedOn"
 msgid "Signed on"
+msgstr ""
+
+#. The user profile card, opened by tapping a nick or avatar: row label under the heading 'Set by {nick}' (what the user set on themselves through IRC metadata, as opposed to what the server reports): a short status text the user wrote, such as 'Working from home'. Not a connection status.
+#: client/components/UserCard.vue
+msgctxt "profile.status"
+msgid "Status"
 msgstr ""
 
 #. The user profile card, opened by tapping a nick or avatar: note when the lookup could not be done
@@ -18266,10 +18290,22 @@ msgctxt "whois.connectedTo"
 msgid "Connected to:"
 msgstr ""
 
+#. Row label of a WHOIS result card in the chat, under the heading 'Set by {nick}' (what the user set on themselves through IRC metadata, as opposed to what the server reports): the name the user would like shown instead of their nickname; the value is user content, verbatim.
+#: client/components/MessageTypes/whois.vue
+msgctxt "whois.displayName"
+msgid "Display name:"
+msgstr ""
+
 #. Whois row naming a user marked as a help operator; the value is a Yes.
 #: client/components/MessageTypes/whois.vue
 msgctxt "whois.helpop"
 msgid "Available for help:"
+msgstr ""
+
+#. Row label of a WHOIS result card in the chat, under the heading 'Set by {nick}' (what the user set on themselves through IRC metadata, as opposed to what the server reports): the address of the user's web page, shown as a link.
+#: client/components/MessageTypes/whois.vue
+msgctxt "whois.homepage"
+msgid "Homepage:"
 msgstr ""
 
 #. Whois row: the user's ident and hostmask, verbatim server data.
@@ -18314,10 +18350,22 @@ msgctxt "whois.offline"
 msgid "is offline, last information:"
 msgstr ""
 
+#. WHOIS result card in the chat: accessible name and tooltip of the user's avatar picture, a button that opens their profile card. {nick} is the user's nickname, verbatim.
+#: client/components/MessageTypes/whois.vue
+msgctxt "whois.openProfile"
+msgid "Open {nick}'s profile"
+msgstr ""
+
 #. Whois row: the user's IRC-operator status, verbatim server data.
 #: client/components/MessageTypes/whois.vue
 msgctxt "whois.operator"
 msgid "Operator:"
+msgstr ""
+
+#. Row label of a WHOIS result card in the chat, under the heading 'Set by {nick}' (what the user set on themselves through IRC metadata, as opposed to what the server reports): how the user asks to be referred to (they/them, she/her); the value is user content, verbatim.
+#: client/components/MessageTypes/whois.vue
+msgctxt "whois.pronouns"
+msgid "Pronouns:"
 msgstr ""
 
 #. Whois row: the user's realname field, user content, verbatim.
@@ -18338,10 +18386,23 @@ msgctxt "whois.secure"
 msgid "Secure connection:"
 msgstr ""
 
+#. WHOIS result card in the chat and the user profile card: small heading over the rows holding what the user set on themselves through IRC metadata, as opposed to what the server reports (display name, pronouns, status, homepage). {nick} is the user's nickname, verbatim.
+#: client/components/MessageTypes/whois.vue
+#: client/components/UserCard.vue
+msgctxt "whois.setBy"
+msgid "Set by {nick}"
+msgstr ""
+
 #. Whois row: extra server-specific whois lines, verbatim server data.
 #: client/components/MessageTypes/whois.vue
 msgctxt "whois.special"
 msgid "Special:"
+msgstr ""
+
+#. Row label of a WHOIS result card in the chat, under the heading 'Set by {nick}' (what the user set on themselves through IRC metadata, as opposed to what the server reports): a short status text the user wrote, such as 'Working from home'; the value is user content, verbatim. Not a connection status.
+#: client/components/MessageTypes/whois.vue
+msgctxt "whois.status"
+msgid "Status:"
 msgstr ""
 
 #. Row label of a WHOIS result card in the chat (a definition list: label, then value). The WebIRC gateway the user connected through.
