@@ -14,7 +14,11 @@
  * `focusout` or a `resize`, after which `visualViewport.height` keeps the
  * keyboard-up value while `innerHeight` is restored: so the page drops its
  * own focus as it goes hidden, and while no text field has focus — the only
- * time the keyboard is down for certain — the larger of the two wins.
+ * time the keyboard is down for certain — the larger of the two wins. iOS
+ * 27.3 goes further and can leave both at the keyboard-up height once it has
+ * gone, so a home-screen app also remembers its full height (restingHeight),
+ * and lets go of a field the keyboard left behind (focusStranded), whose form
+ * bar would otherwise float over the composer.
  *
  * The same measurement says whether the keyboard is up at all, and that is
  * published as `html[data-keyboard="up"]` for the rules that make room for it
@@ -38,6 +42,52 @@ export const KEYBOARD_MIN_PX = 8;
 /** Whether the keyboard (or Safari's form bar) is up: the window is taller than what it shows, and a text field is why. */
 export function keyboardUp(visual: number, inner: number, textFieldFocused: boolean): boolean {
 	return textFieldFocused && inner - visual >= KEYBOARD_MIN_PX;
+}
+
+/**
+ * Whether a text field is left holding focus the keyboard no longer backs: it
+ * was up on the last reading and is down on this one, and the field still has
+ * the caret. iOS 27.3's home-screen app can take the keyboard down that way
+ * and leave its form bar (˄ ˅ ✓) floating over the composer, with nothing
+ * focused to step between and its ✓ the only way to clear it; the page lets
+ * go of the field instead (installViewportHooks), as the ✓ would.
+ */
+export function focusStranded(wasUp: boolean, up: boolean, textFieldFocused: boolean): boolean {
+	return wasUp && !up && textFieldFocused;
+}
+
+/** How long a field must hold the caret with the keyboard gone before the
+ * page blurs it, in ms: within the settle re-reads (SETTLE_DELAYS_MS). */
+export const STRANDED_CONFIRM_MS = 250;
+
+/** The window's full height, as the last readings with the keyboard down
+ * saw it, at the width it was read at. */
+export interface RestingHeight {
+	width: number;
+	height: number;
+}
+
+/**
+ * The height to size the app to with no text field focused, in a home-screen
+ * app: the tallest of this reading and the window's full height before, at
+ * the same width. iOS 27.3 can leave both `visualViewport.height` and
+ * `innerHeight` at the keyboard-up height after the keyboard has gone, with
+ * no event to correct them, and the app sat in the top half of the screen
+ * over an empty band. A home-screen app's window does not change height
+ * while its width stays (no browser toolbar comes and goes), so a shorter
+ * reading there is a stale one. A new width (a rotation, an iPad window
+ * resized) starts again from the reading.
+ */
+export function restingHeight(
+	measured: number,
+	width: number,
+	resting: RestingHeight | null
+): RestingHeight {
+	if (!resting || resting.width !== width) {
+		return {width, height: measured};
+	}
+
+	return {width, height: Math.max(measured, resting.height)};
 }
 
 /** The height to size the app to. */
@@ -125,8 +175,21 @@ export function installViewportHooks(): void {
 	// Every iOS browser is WebKit; the same probe as style.css's @supports.
 	const ios = CSS.supports("-webkit-touch-callout", "none");
 
+	// The keyboard as the last reading saw it, for focusStranded, and since
+	// when a field has held the caret with the keyboard gone.
+	let wasUp = false;
+	let strandedSince: number | null = null;
+	// The full height at the window's width, for restingHeight. Only in a
+	// home-screen app: in a browser tab the toolbar comes and goes and the
+	// window's height with it.
+	let resting: RestingHeight | null = null;
+	const standalone = () =>
+		window.matchMedia("(display-mode: standalone)").matches ||
+		window.navigator.standalone === true;
+
 	const apply = () => {
-		const focused = isTextField(document.activeElement);
+		const active = document.activeElement;
+		const focused = isTextField(active);
 		const root = document.documentElement;
 		let height: number;
 		let up: boolean;
@@ -140,7 +203,37 @@ export function installViewportHooks(): void {
 		} else {
 			height = effectiveHeight(viewport.height, window.innerHeight, focused);
 			up = keyboardUp(viewport.height, window.innerHeight, focused);
+
+			if (!focused && standalone()) {
+				resting = restingHeight(height, window.innerWidth, resting);
+				height = resting.height;
+			}
+
+			// The keyboard went and the field kept its focus: blur it, so
+			// iOS takes down the form bar it would otherwise leave over the
+			// composer. Only once the settled re-reads still say so: a
+			// rotation can read "down" for a moment with the keyboard up.
+			// The blur's focusout reads again with nothing focused.
+			if (ios && focused) {
+				if (focusStranded(wasUp, up, focused)) {
+					strandedSince = performance.now();
+				} else if (up) {
+					strandedSince = null;
+				}
+
+				if (
+					strandedSince !== null &&
+					performance.now() - strandedSince >= STRANDED_CONFIRM_MS
+				) {
+					strandedSince = null;
+					active.blur();
+				}
+			} else {
+				strandedSince = null;
+			}
 		}
+
+		wasUp = up;
 
 		root.style.setProperty("--viewport-height", `${Math.round(height)}px`);
 

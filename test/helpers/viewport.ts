@@ -2,6 +2,8 @@ import {expect} from "chai";
 import sinon from "sinon";
 import {
 	effectiveHeight,
+	focusStranded,
+	restingHeight,
 	KEYBOARD_RESET_DELAY_MS,
 	keyboardUp,
 	resetKeyboardSoon,
@@ -41,6 +43,43 @@ describe("visual viewport sizing (helpers/viewport.ts)", function () {
 			// iOS 27 after an app switch: the visual viewport is stale at the
 			// keyboard-up height while nothing has focus.
 			expect(keyboardUp(400, 793, false)).to.equal(false);
+		});
+	});
+
+	describe("focusStranded", function () {
+		it("is the keyboard going while the field keeps the caret", function () {
+			// iOS 27.3's home-screen app: the form bar stays over the composer.
+			expect(focusStranded(true, false, true)).to.equal(true);
+		});
+
+		it("is not the keyboard still up, or a field that let go", function () {
+			expect(focusStranded(true, true, true)).to.equal(false);
+			expect(focusStranded(true, false, false)).to.equal(false);
+		});
+
+		it("is not a caret that came back without the keyboard", function () {
+			// Shake-to-undo, and a field focused before the keyboard rises.
+			expect(focusStranded(false, false, true)).to.equal(false);
+		});
+	});
+
+	describe("restingHeight", function () {
+		it("keeps the full height over a stale keyboard-up reading", function () {
+			// iOS 27.3: both viewports still at the keyboard's 452 after it went.
+			const full = restingHeight(852, 393, null);
+			expect(restingHeight(452, 393, full)).to.deep.equal({width: 393, height: 852});
+		});
+
+		it("takes a taller reading", function () {
+			expect(restingHeight(860, 393, {width: 393, height: 852}).height).to.equal(860);
+		});
+
+		it("starts again at a new width", function () {
+			// A rotation: the landscape window is shorter, and is not stale.
+			expect(restingHeight(393, 852, {width: 393, height: 852})).to.deep.equal({
+				width: 852,
+				height: 393,
+			});
 		});
 	});
 
