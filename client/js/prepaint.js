@@ -25,13 +25,11 @@
  */
 
 (function () {
-	// iOS keeps the keyboard out of the layout: Safari 27.3 is the first to
-	// honour the viewport tag's interactive-widget, and `resizes-content`
-	// (there for Android, whose keyboard otherwise covers the composer) then
-	// shrinks the layout viewport, innerHeight and the CSS viewport units
-	// with the keyboard and can leave them shrunk after it goes, which
-	// helpers/viewport.ts, built on iOS's own `resizes-visual`, does not
-	// expect. Every iOS browser is WebKit; the probe is style.css's.
+	// iOS gets its own default, `resizes-visual`: Safari 27.3 is the first to
+	// honour interactive-widget, and the `resizes-content` index.html asks
+	// for (for Android) shrinks the layout with the keyboard, where
+	// helpers/viewport.ts sizes the app from the visual viewport instead.
+	// Every iOS browser is WebKit; the probe is style.css's.
 	try {
 		const meta = document.querySelector('meta[name="viewport"]');
 
