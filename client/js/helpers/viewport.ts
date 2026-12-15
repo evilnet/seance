@@ -81,13 +81,63 @@ export interface RestingHeight {
 export function restingHeight(
 	measured: number,
 	width: number,
-	resting: RestingHeight | null
+	resting: RestingHeight | null,
+	cap = Infinity
 ): RestingHeight {
 	if (!resting || resting.width !== width) {
-		return {width, height: measured};
+		return {width, height: Math.min(measured, cap)};
 	}
 
-	return {width, height: Math.max(measured, resting.height)};
+	return {width, height: Math.min(Math.max(measured, resting.height), cap)};
+}
+
+/**
+ * The most a window `width` wide can be tall on a screen `short` × `long`:
+ * the long side while the width fits in the short one (portrait), else the
+ * short side. A reading mid-rotation can pair the new width with the old
+ * height, and kept as the resting height it would hold the app taller than
+ * the screen.
+ */
+export function heightCap(width: number, short: number, long: number): number {
+	return width <= short ? long : short;
+}
+
+/** A screen whose short side is below this is a phone's, in CSS px: no
+ * window there is resized but by rotating it, and no keyboard floats. */
+export const PHONE_SCREEN_MAX_PX = 600;
+
+/** One reading of the viewport, as the trace keeps it (viewportTrace). */
+export interface ViewportReading {
+	/** ms since the page loaded. */
+	t: number;
+	/** What asked for the reading. */
+	why: string;
+	/** The focused element, `tag#id`, or "". */
+	focus: string;
+	visual: number;
+	offsetTop: number;
+	inner: number;
+	width: number;
+	/** A fixed `100dvh` probe, and the root element's clientHeight: CSS's
+	 * own idea of the window, to tell a stale reading from a resize. */
+	dvh: number;
+	client: number;
+	/** What the page did with it. */
+	published: number;
+	up: boolean;
+	resting: number | null;
+	blurred: boolean;
+}
+
+/** The height installViewportHooks last published, or null before it runs. */
+let publishedHeight: number | null = null;
+
+/** The last readings, newest last, for `/viewporttrace` (commands/). */
+const trace: ViewportReading[] = [];
+const TRACE_MAX = 300;
+
+export function viewportTrace(): readonly ViewportReading[] {
+	return trace;
 }
 
 /** The height to size the app to. */
@@ -118,6 +168,12 @@ export function visibleHeight(): number {
 
 	if (!viewport || !hasVirtualKeyboard()) {
 		return window.innerHeight;
+	}
+
+	// What the hooks last published, where they run: in the iPhone's
+	// home-screen app that can be the resting height rather than a reading.
+	if (publishedHeight !== null) {
+		return publishedHeight;
 	}
 
 	return effectiveHeight(
@@ -183,11 +239,27 @@ export function installViewportHooks(): void {
 	// home-screen app: in a browser tab the toolbar comes and goes and the
 	// window's height with it.
 	let resting: RestingHeight | null = null;
-	const standalone = () =>
-		window.matchMedia("(display-mode: standalone)").matches ||
-		window.navigator.standalone === true;
+	// Both iOS 27.3 workarounds are for the iPhone's home-screen app alone:
+	// an iPad window can be made shorter at the same width, and an iPad
+	// keyboard can float or give way to a hardware one, either of which reads
+	// as the keyboard gone with the caret still in the field.
+	const shortSide = Math.min(window.screen.width, window.screen.height);
+	const longSide = Math.max(window.screen.width, window.screen.height);
+	const phoneHomeApp = () =>
+		ios &&
+		shortSide < PHONE_SCREEN_MAX_PX &&
+		(window.matchMedia("(display-mode: standalone)").matches ||
+			window.navigator.standalone === true);
 
-	const apply = () => {
+	// CSS's own height for the window, for the trace.
+	const probe = document.createElement("div");
+	probe.setAttribute("aria-hidden", "true");
+	probe.style.cssText =
+		"position:fixed;top:0;left:0;width:0;height:100dvh;visibility:hidden;pointer-events:none";
+	document.body.appendChild(probe);
+
+	const apply = (why = "settle") => {
+		let blurred = false;
 		const active = document.activeElement;
 		const focused = isTextField(active);
 		const root = document.documentElement;
@@ -203,8 +275,17 @@ export function installViewportHooks(): void {
 		} else {
 			height = effectiveHeight(viewport.height, window.innerHeight, focused);
 
-			if (!focused && standalone()) {
-				resting = restingHeight(height, window.innerWidth, resting);
+			const homeApp = phoneHomeApp();
+
+			if (!homeApp) {
+				resting = null;
+			} else if (!focused) {
+				resting = restingHeight(
+					height,
+					window.innerWidth,
+					resting,
+					heightCap(window.innerWidth, shortSide, longSide)
+				);
 				height = resting.height;
 			}
 
@@ -224,13 +305,13 @@ export function installViewportHooks(): void {
 			// composer. Only once the settled re-reads still say so: a
 			// rotation can read "down" for a moment with the keyboard up.
 			// The blur's focusout reads again with nothing focused.
-			if (ios && focused) {
+			if (homeApp && focused) {
 				if (focusStranded(wasUp, up, focused)) {
 					stranded = {el: active, since: performance.now()};
 					// Read again once it is due: this may have been the
 					// last of the settle re-reads. A little late, so the clock
 					// has passed the mark when it runs.
-					setTimeout(apply, STRANDED_CONFIRM_MS + 20);
+					setTimeout(() => apply("stranded"), STRANDED_CONFIRM_MS + 20);
 				} else if (up || stranded?.el !== active) {
 					// The keyboard is back, or the caret moved to a field
 					// the user has just tapped.
@@ -239,6 +320,7 @@ export function installViewportHooks(): void {
 
 				if (stranded && performance.now() - stranded.since >= STRANDED_CONFIRM_MS) {
 					stranded = null;
+					blurred = true;
 					active.blur();
 				}
 			} else {
@@ -248,7 +330,31 @@ export function installViewportHooks(): void {
 
 		wasUp = up;
 
-		root.style.setProperty("--viewport-height", `${Math.round(height)}px`);
+		publishedHeight = Math.round(height);
+		root.style.setProperty("--viewport-height", `${publishedHeight}px`);
+
+		trace.push({
+			t: Math.round(performance.now()),
+			why,
+			focus:
+				active && active !== document.body
+					? `${active.tagName.toLowerCase()}#${active.id}`
+					: "",
+			visual: Math.round(viewport.height),
+			offsetTop: Math.round(viewport.offsetTop),
+			inner: window.innerHeight,
+			width: window.innerWidth,
+			dvh: probe.offsetHeight,
+			client: root.clientHeight,
+			published: Math.round(height),
+			up,
+			resting: resting?.height ?? null,
+			blurred,
+		});
+
+		if (trace.length > TRACE_MAX) {
+			trace.shift();
+		}
 
 		if (up) {
 			root.dataset.keyboard = "up";
@@ -265,9 +371,10 @@ export function installViewportHooks(): void {
 
 	let cancel = () => {};
 
-	const applySettled = () => {
+	const applySettled = (why: string) => {
 		cancel();
-		cancel = settle(apply);
+		let n = 0;
+		cancel = settle(() => apply(n++ === 0 ? why : `${why}+settle`));
 	};
 
 	// The shell's keyboard, rather than the visual viewport's: the plugin says
@@ -290,22 +397,22 @@ export function installViewportHooks(): void {
 			"keyboardWillShow",
 			({keyboardHeight}: {keyboardHeight: number}) => {
 				nativeKeyboard = keyboardHeight;
-				apply();
+				apply("keyboardWillShow");
 			}
 		);
 		nativeListen("Keyboard", "keyboardWillHide", () => {
 			nativeKeyboard = 0;
-			apply();
+			apply("keyboardWillHide");
 		});
 	}
 
-	viewport.addEventListener("resize", applySettled);
-	viewport.addEventListener("scroll", apply);
-	window.addEventListener("resize", applySettled);
+	viewport.addEventListener("resize", () => applySettled("vv-resize"));
+	viewport.addEventListener("scroll", () => apply("vv-scroll"));
+	window.addEventListener("resize", () => applySettled("resize"));
 	// Focus is what summons and dismisses the keyboard, and it is not a resize.
-	window.addEventListener("focusin", applySettled);
-	window.addEventListener("focusout", applySettled);
-	window.addEventListener("pageshow", applySettled);
+	window.addEventListener("focusin", () => applySettled("focusin"));
+	window.addEventListener("focusout", () => applySettled("focusout"));
+	window.addEventListener("pageshow", () => applySettled("pageshow"));
 	document.addEventListener("visibilitychange", () => {
 		const active = document.activeElement;
 
@@ -313,8 +420,8 @@ export function installViewportHooks(): void {
 			active.blur();
 		}
 
-		applySettled();
+		applySettled(`visibility-${document.visibilityState}`);
 	});
 
-	applySettled();
+	applySettled("start");
 }

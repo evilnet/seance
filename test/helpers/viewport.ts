@@ -3,6 +3,7 @@ import sinon from "sinon";
 import {
 	effectiveHeight,
 	focusStranded,
+	heightCap,
 	restingHeight,
 	KEYBOARD_RESET_DELAY_MS,
 	keyboardUp,
@@ -74,12 +75,25 @@ describe("visual viewport sizing (helpers/viewport.ts)", function () {
 			expect(restingHeight(860, 393, {width: 393, height: 852}).height).to.equal(860);
 		});
 
+		it("is never taller than the screen allows", function () {
+			// Mid-rotation: the landscape width with the portrait height.
+			expect(restingHeight(852, 852, null, 393).height).to.equal(393);
+			expect(restingHeight(800, 852, {width: 852, height: 852}, 393).height).to.equal(393);
+		});
+
 		it("starts again at a new width", function () {
 			// A rotation: the landscape window is shorter, and is not stale.
 			expect(restingHeight(393, 852, {width: 393, height: 852})).to.deep.equal({
 				width: 852,
 				height: 393,
 			});
+		});
+	});
+
+	describe("heightCap", function () {
+		it("is the long side in portrait and the short side in landscape", function () {
+			expect(heightCap(393, 393, 852)).to.equal(852);
+			expect(heightCap(852, 393, 852)).to.equal(393);
 		});
 	});
 

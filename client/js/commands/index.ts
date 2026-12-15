@@ -3,6 +3,7 @@ import {input as expand} from "./expand";
 import {input as join} from "./join";
 import {input as list} from "./list";
 import {input as search} from "./search";
+import {input as viewporttrace} from "./viewporttrace";
 
 export const commands = {
 	collapse: collapse,
@@ -13,4 +14,5 @@ export const commands = {
 	j: join,
 	list: list,
 	search: search,
+	viewporttrace: viewporttrace,
 };
