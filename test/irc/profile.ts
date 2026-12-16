@@ -269,14 +269,48 @@ describe("the user profile's quiet WHOIS", function () {
 				":irc.test 760 alice bob color * :ff0000",
 				":irc.test 760 alice bob made-up * :anything",
 				":irc.test 760 alice bob homepage * :javascript:alert(1)",
+				":irc.test 760 alice bob homepage * :https://a.example/ **Official** [x](https://evil)",
 				":irc.test 760 alice bob avatar * :http://img.example/bob.svg",
 				":irc.test 760 alice bob status * :",
+				":irc.test 760 alice bob status * extra :Unrelated field",
 				BOB.at(-1)!
 			);
 
 			expect(h.messages()).to.have.length(1);
 			expect(whoisOf(h)).to.not.have.property("metadata");
 			expect(whoisOf(h)).to.not.have.property("bot");
+		});
+
+		it("keeps a 760 naming another nick out of that nick's next WHOIS", function () {
+			const h = welcomed();
+			h.transport.lines(":irc.test 760 alice carol status * :stale");
+			h.transport.lines(...BOB.slice(0, -1), BOB.at(-1)!);
+
+			expect(h.messages()).to.have.length(1);
+			expect(whoisOf(h)).to.not.have.property("metadata");
+		});
+
+		it("keeps a homepage as the one URL it is", function () {
+			const h = welcomed();
+			h.transport.lines(
+				...BOB.slice(0, -1),
+				":irc.test 760 alice bob homepage * :HTTPS://Bob.Example/docs.",
+				BOB.at(-1)!
+			);
+
+			expect(whoisOf(h)?.metadata).to.deep.equal({homepage: "https://bob.example/docs."});
+		});
+
+		it("says nothing they set in a WHOWAS", function () {
+			const h = welcomed();
+			h.transport.lines(
+				":irc.test 314 alice carol carol example.net * :Carol",
+				":irc.test 760 alice carol status * :Out sailing",
+				":irc.test 369 alice carol :End of WHOWAS"
+			);
+
+			expect(whoisOf(h)?.whowas).to.equal(true);
+			expect(whoisOf(h)).to.not.have.property("metadata");
 		});
 	});
 });

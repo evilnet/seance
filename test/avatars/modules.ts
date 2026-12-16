@@ -1,7 +1,7 @@
 import {expect} from "chai";
 import {computed, reactive} from "vue";
 import {casefold} from "../../client/js/irc/casemap";
-import {filehostHost, viewFor} from "../../client/js/avatars/view";
+import {accountFor, filehostHost, viewFor, whoisSubject} from "../../client/js/avatars/view";
 import type {TypedStore} from "../../client/js/store";
 import {AVATAR_MAX_BYTES, avatarLinkProblem, parseAvatarUrl} from "../../client/js/avatars/url";
 import {
@@ -104,6 +104,10 @@ describe("avatar URLs (avatars/url.ts)", function () {
 			"https://example.org/a/256/b.webp?s=256"
 		);
 		expect(avatarLinkProblem("https://example.org/a/{size}.webp")).to.equal(null);
+		// Fits as typed, not once its path is percent-encoded.
+		expect(avatarLinkProblem(`https://img.example/{size}/${"é".repeat(60)}.png`)).to.equal(
+			"tooLong"
+		);
 	});
 
 	it("names what is wrong with a typed link", function () {
@@ -220,6 +224,53 @@ describe("avatar view (avatars/view.ts)", function () {
 		state.networks[0].serverOptions.FILEHOST = "https://files.example/upload";
 		expect(filehostHost(store, uuid)).to.equal("files.example");
 		expect(kind.value).to.equal("image");
+	});
+});
+
+describe("a WHOIS's avatar (avatars/view.ts whoisSubject)", function () {
+	const uuid = "whois-view-net";
+	const reply = {nick: "bob", account: "mallory", metadata: {avatar: "https://i.example/m.png"}};
+
+	beforeEach(function () {
+		bindNetwork(uuid, (s) => s.toLowerCase());
+		clearAvatars(uuid);
+	});
+
+	it("trusts the reply's picture under the reply's account, never a former holder's", function () {
+		noteAccount(uuid, "bob", "bob");
+
+		expect(accountFor(whoisSubject(uuid, "bob", reply, false))).to.equal("mallory");
+		expect(
+			accountFor(whoisSubject(uuid, "bob", {...reply, account: undefined}, false))
+		).to.equal(null);
+	});
+
+	it("is ours only when it is the picture we set", function () {
+		setAvatarValue(uuid, "bob", "https://i.example/own.png");
+
+		expect(whoisSubject(uuid, "bob", reply, true).self).to.equal(false);
+		expect(
+			whoisSubject(
+				uuid,
+				"bob",
+				{...reply, metadata: {avatar: "https://i.example/own.png"}},
+				true
+			).self
+		).to.equal(true);
+	});
+
+	it("falls back to the registry without a picture in the reply, and for a WHOWAS", function () {
+		noteAccount(uuid, "bob", "bob");
+
+		expect(whoisSubject(uuid, "bob", {nick: "bob"}, false)).to.deep.equal({
+			uuid,
+			nick: "bob",
+			self: false,
+		});
+		expect(whoisSubject(uuid, "bob", {...reply, whowas: true}, false).value).to.equal(
+			undefined
+		);
+		expect(accountFor(whoisSubject(uuid, "bob", {nick: "bob"}, false))).to.equal("bob");
 	});
 });
 

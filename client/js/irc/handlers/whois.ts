@@ -104,6 +104,8 @@ function finish(client: IrcClient, msg: IrcMessage, whowas: boolean): void {
 	if (found) {
 		if (whowas) {
 			found.whowas = true;
+			// What someone set on themselves is said only of who is here now.
+			delete found.metadata;
 		}
 
 		stamp(found);
@@ -342,11 +344,17 @@ const METADATA_FIELDS = new Map<string, keyof WhoisMetadata>([
 	["homepage", "homepage"],
 ]);
 
-function isWebUrl(value: string): boolean {
+/** `value` as one http or https URL, normalized; null when it is not one. */
+function webUrl(value: string): string | null {
+	if (/\s/.test(value)) {
+		return null;
+	}
+
 	try {
-		return /^https?:$/.test(new URL(value).protocol);
+		const url = new URL(value);
+		return /^https?:$/.test(url.protocol) ? url.href : null;
 	} catch {
-		return false;
+		return null;
 	}
 }
 
@@ -357,27 +365,28 @@ function isWebUrl(value: string): boolean {
  * Only the keys in {@link METADATA_FIELDS} are kept, and only public ones (a
  * WHOIS of ourselves lists our private keys too, which are this client's own
  * state); the rest are dropped rather than printed raw. A homepage that is
- * not a web address and an avatar this client would never load are dropped.
+ * not a single web address and an avatar this client would never load are
+ * dropped; a homepage is kept as the URL it is, and shown as one link.
  */
 const whoisKeyValue: Handler = (client, msg) => {
-	const data = record(client, msg);
+	// Only into a reply under way: a 760 naming another nick would leave a
+	// record for the next WHOIS of it to inherit.
+	const data = pendingFor(client).get(client.casefold(msg.params[1] ?? ""));
 
-	if (!data || msg.params.length < 5 || msg.params[3] !== "*") {
+	if (!data || msg.params.length !== 5 || msg.params[3] !== "*") {
 		return;
 	}
 
-	const field = METADATA_FIELDS.get((msg.params[2] ?? "").toLowerCase());
-	const value = last(msg).trim();
+	const field = METADATA_FIELDS.get(msg.params[2].toLowerCase());
+	let value: string | null = msg.params[4].trim();
 
-	if (!field || value === "") {
-		return;
+	if (field === "homepage") {
+		value = webUrl(value);
+	} else if (field === "avatar" && !parseAvatarUrl(value)) {
+		value = null;
 	}
 
-	if (field === "homepage" && !isWebUrl(value)) {
-		return;
-	}
-
-	if (field === "avatar" && !parseAvatarUrl(value)) {
+	if (!field || !value) {
 		return;
 	}
 

@@ -41,16 +41,26 @@ export function filehostHost(store: TypedStore, uuid: string): string | null {
 	return url ? urlHost(url) : null;
 }
 
-/** The account a person's avatar trust is keyed on, when known. */
+/**
+ * The account a person's avatar trust is keyed on, when known. A subject
+ * that brings its own value brings the account that goes with it, or none:
+ * the registry's may be a former holder of the nick.
+ */
 export function accountFor(subject: AvatarSubject): string | null {
+	if (subject.value !== undefined) {
+		return subject.account || null;
+	}
+
 	return subject.account || avatarOf(subject.uuid, subject.nick)?.account || null;
 }
 
 /**
- * A person as a WHOIS shows them: the reply's own picture, the only word of
- * it for someone we share no channel with, else the registry's; trusted
- * under the account the chat draws them with, else the reply's. A WHOWAS
- * says nothing of the picture: the nick may be another's by now.
+ * A person as a WHOIS shows them. The reply's own picture, the only word of
+ * it for someone we share no channel with, is trusted under the reply's own
+ * account and is ours only if it is the one we have set: a kept whois line
+ * re-renders after its nick has passed to someone else, us included.
+ * Without one (another ircd, a WHOWAS, which says nothing of the picture),
+ * the registry's.
  */
 export function whoisSubject(
 	uuid: string,
@@ -58,14 +68,18 @@ export function whoisSubject(
 	whois: WhoisData | null | undefined,
 	self: boolean
 ): AvatarSubject {
-	const live = whois && !whois.whowas ? whois : null;
-	const base = {uuid, nick};
+	const value = whois && !whois.whowas ? whois.metadata?.avatar : undefined;
+
+	if (value === undefined) {
+		return {uuid, nick, self};
+	}
 
 	return {
-		...base,
-		value: live?.metadata?.avatar,
-		account: accountFor(base) ?? (live?.account || undefined),
-		self,
+		uuid,
+		nick,
+		value,
+		account: whois?.account || undefined,
+		self: self && value === avatarOf(uuid, nick)?.value,
 	};
 }
 

@@ -98,5 +98,10 @@ export function avatarLinkProblem(value: string): AvatarLinkProblem | null {
 		return "svg";
 	}
 
+	// What is set is the URL as written out, which encoding can lengthen.
+	if (new TextEncoder().encode(url.href).length > AVATAR_MAX_BYTES) {
+		return "tooLong";
+	}
+
 	return parseAvatarUrl(text) ? null : "invalid";
 }

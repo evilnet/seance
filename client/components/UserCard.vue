@@ -158,11 +158,26 @@
 			<!-- What they say of themselves (draft/metadata-2, in the WHOIS),
 			     apart from what the server says. -->
 			<section v-if="about.length" class="user-card-section user-card-about">
-				<h2>{{ t("whois.setBy", {nick: data.nick}) }}</h2>
+				<h2>
+					<I18nFrame :text="t('whois.setBy', {nick: KEEP})"
+						><template v-slot:nick
+							><bdi>{{ data.nick }}</bdi></template
+						></I18nFrame
+					>
+				</h2>
 				<dl>
 					<template v-for="row in about" :key="row.label">
 						<dt>{{ row.label }}</dt>
-						<dd v-if="row.parsed">
+						<dd v-if="row.link">
+							<a
+								:href="row.value"
+								dir="auto"
+								target="_blank"
+								rel="noopener noreferrer"
+								>{{ row.value }}</a
+							>
+						</dd>
+						<dd v-else-if="row.parsed">
 							<ParsedMessage :network="data.network" :text="row.value" />
 						</dd>
 						<dd v-else>
@@ -563,6 +578,7 @@ import {
 	trustPerson,
 	untrustPerson,
 } from "../js/avatars/prefs";
+import {avatarKnown} from "../js/avatars/registry";
 import {accountFor, viewFor, whoisSubject} from "../js/avatars/view";
 import eventbus from "../js/eventbus";
 import {channelByName} from "../js/helpers/channelByName";
@@ -618,11 +634,21 @@ export default defineComponent({
 		// What they set on themselves, from the WHOIS of someone here now;
 		// kept while a Refresh is on its way, so the picture does not blink.
 		const metadata = computed(() => (whois.value?.whowas ? undefined : whois.value?.metadata));
-		const subject = computed(() =>
-			data.value
-				? whoisSubject(data.value.network.uuid, data.value.nick, whois.value, self.value)
-				: null
-		);
+		// Someone the registry follows on this page is drawn from it, live,
+		// so a picture changed while the card is open shows; anyone else
+		// from the WHOIS.
+		const subject = computed(() => {
+			if (!data.value) {
+				return null;
+			}
+
+			const {uuid} = data.value.network;
+			const {nick} = data.value;
+
+			return avatarKnown(uuid, nick)
+				? {uuid, nick, self: self.value}
+				: whoisSubject(uuid, nick, whois.value, self.value);
+		});
 		const view = computed(() =>
 			subject.value ? viewFor(store, subject.value) : ({kind: "none"} as const)
 		);
@@ -709,7 +735,7 @@ export default defineComponent({
 
 		const about = computed(() => {
 			const m = metadata.value;
-			const list: {label: string; value: string; parsed?: boolean}[] = [];
+			const list: {label: string; value: string; parsed?: boolean; link?: boolean}[] = [];
 
 			if (m?.displayName) {
 				list.push({label: t("profile.displayName"), value: m.displayName});
@@ -724,7 +750,7 @@ export default defineComponent({
 			}
 
 			if (m?.homepage) {
-				list.push({label: t("profile.homepage"), value: m.homepage, parsed: true});
+				list.push({label: t("profile.homepage"), value: m.homepage, link: true});
 			}
 
 			return list;

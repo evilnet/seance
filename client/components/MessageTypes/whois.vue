@@ -190,7 +190,13 @@
 		<!-- What they say of themselves (draft/metadata-2), apart from what
 		     the server says above. -->
 		<template v-if="about">
-			<p class="whois-set-by">{{ t("whois.setBy", {nick: message.whois.nick}) }}</p>
+			<p class="whois-set-by">
+				<I18nFrame :text="t('whois.setBy', {nick: KEEP})"
+					><template v-slot:nick
+						><bdi>{{ message.whois.nick }}</bdi></template
+					></I18nFrame
+				>
+			</p>
 			<dl class="whois">
 				<div v-if="about.displayName">
 					<dt>{{ t("whois.displayName") }}</dt>
@@ -213,7 +219,15 @@
 
 				<div v-if="about.homepage">
 					<dt>{{ t("whois.homepage") }}</dt>
-					<dd><ParsedMessage :network="network" :text="about.homepage" /></dd>
+					<dd>
+						<a
+							:href="about.homepage"
+							dir="auto"
+							target="_blank"
+							rel="noopener noreferrer"
+							>{{ about.homepage }}</a
+						>
+					</dd>
 				</div>
 			</dl>
 		</template>
@@ -237,6 +251,7 @@ import {hasPriv, isOperOn} from "../../js/helpers/operMenu";
 import {formatDateTime} from "../../js/i18n/dates";
 import {ClientNetwork, ClientMessage} from "../../js/types";
 import Avatar from "../Avatar.vue";
+import I18nFrame from "../I18nFrame.vue";
 import ParsedMessage from "../ParsedMessage.vue";
 import Username from "../Username.vue";
 import {useI18n} from "../../js/i18n";
@@ -246,6 +261,7 @@ export default defineComponent({
 	name: "MessageTypeWhois",
 	components: {
 		Avatar,
+		I18nFrame,
 		ParsedMessage,
 		Username,
 	},
@@ -312,6 +328,7 @@ export default defineComponent({
 
 		return {
 			t,
+			KEEP,
 			fullTime: (date: number | Date) => formatDateTime(date),
 			self,
 			avatar,
