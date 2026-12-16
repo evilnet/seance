@@ -220,7 +220,7 @@ describe("settings backup (helpers/settingsBackup.ts)", function () {
 		);
 		expect(newer).to.be.instanceOf(BackupFormatError);
 		// The Vue-free module carries stable codes; the render site
-		// (Settings/General.vue) translates them.
+		// (Settings/Backup.vue) translates them.
 		expect((newer as BackupFormatError).code).to.equal("newer-version");
 
 		const damaged = await failure(new Uint8Array([0x1f, 0x8b, 1, 2, 3, 4]));

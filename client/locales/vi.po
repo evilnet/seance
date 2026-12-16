@@ -14123,7 +14123,7 @@ msgid "Avatars"
 msgstr "Ảnh đại diện"
 
 #. Settings → Avatar: explains why avatars from untrusted sites are not loaded by themselves.
-#: client/components/Settings/Avatars.vue
+#: client/components/Settings/AvatarLoad.vue
 msgctxt "settings.appearance.avatarsHelp"
 msgid "Loading someone's avatar tells the site it is stored on your IP address and that you are looking at the chat. Pictures from sites you don't trust show as an initial until you load them from the person's profile (tap their avatar)."
 msgstr "Tải ảnh đại diện của ai đó sẽ cho trang lưu ảnh biết địa chỉ IP của bạn và việc bạn đang xem cuộc trò chuyện. Ảnh từ những trang bạn không tin cậy sẽ hiện dưới dạng chữ cái đầu cho đến khi bạn tải chúng từ hồ sơ của người đó (chạm vào ảnh đại diện của họ)."
@@ -14165,19 +14165,19 @@ msgid "Enable colored nicknames"
 msgstr "Bật màu cho nick"
 
 #. Heading of the section in Settings > Appearance holding the user's own CSS. Keep the capitalization style of the source if possible.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/Tools.vue
 msgctxt "settings.appearance.customStylesheet"
 msgid "Custom Stylesheet"
 msgstr "Bảng định kiểu tùy chỉnh"
 
 #. Visually hidden label of the custom stylesheet text area in Settings > Appearance, where CSS rules overriding the app's own styles can be entered.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/Tools.vue
 msgctxt "settings.appearance.customStylesheetHelp"
 msgid "Custom stylesheet. You can override any style with CSS here."
 msgstr "Bảng định kiểu tùy chỉnh. Bạn có thể ghi đè mọi kiểu bằng CSS ở đây."
 
 #. Placeholder of the custom stylesheet text area in Settings > Appearance, written as a CSS comment. Keep the /* */ comment markers.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/Tools.vue
 msgctxt "settings.appearance.customStylesheetPlaceholder"
 msgid "/* You can override any style with CSS here */"
 msgstr "/* Bạn có thể ghi đè mọi kiểu bằng CSS ở đây */"
@@ -14243,7 +14243,7 @@ msgid "Match the system text size"
 msgstr "Theo cỡ chữ của hệ thống"
 
 #. Heading of the media preview section in Settings > Appearance, which controls how links to images, video and audio are shown in chat.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.mediaHeading"
 msgid "Media previews"
 msgstr "Xem trước phương tiện"
@@ -14589,61 +14589,61 @@ msgid "Theme"
 msgstr "Chủ đề giao diện"
 
 #. The name of the button on a media preview that marks its site, sender or channel as always allowed to load; the words appear quoted inside the always-shown list's help sentence in Settings > Appearance.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedButtonName"
 msgid "Always show"
 msgstr "Luôn hiển thị"
 
 #. Subheading in the always-shown media list of Settings > Appearance above the chat channel entries.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedChannels"
 msgid "Channels"
 msgstr "Các kênh"
 
 #. Button in Settings > Appearance beside the always-shown list heading; clicking removes every entry from that list.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedClear"
 msgid "Clear all"
 msgstr "Xóa tất cả"
 
 #. Shown under the always-shown media list in Settings > Appearance when it has no entries.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedEmpty"
 msgid "Nothing yet."
 msgstr "Vẫn chưa có gì."
 
 #. Heading of the list in Settings > Appearance of sites, people and channels whose media always loads without asking.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedHeading"
 msgid "Always shown"
 msgstr "Luôn hiển thị"
 
 #. Help line under the always-shown list in Settings > Appearance. {button} is the name of the preview button (settings.appearance.trustedButtonName, 'Always show'), rendered emphasized where the placeholder stands.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedHelp"
 msgid "Media in these scopes loads without asking. Add one with {button} on any preview."
 msgstr "Tệp phương tiện trong các phạm vi này được tải mà không hỏi. Thêm phạm vi bằng nút {button} trên bất kỳ bản xem trước nào."
 
 #. Subheading in the always-shown media list of Settings > Appearance above the user account entries.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedPeople"
 msgid "People"
 msgstr "Người"
 
 #. Subheading in the always-shown media list of Settings > Appearance above the website entries.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedSites"
 msgid "Sites"
 msgstr "Trang web"
 
 #. Tooltip and aria-label of the remove button on an entry of the always-shown media list in Settings > Appearance, for a website or a person. {name} is that site's host or the person's name. Clicking stops their media from loading automatically.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.untrustFrom"
 msgid "Stop always showing from {name}"
 msgstr "Ngừng luôn hiển thị từ {name}"
 
 #. Tooltip and aria-label of the remove button on an entry of the always-shown media list in Settings > Appearance, for a chat channel. {name} is that channel's name.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.untrustIn"
 msgid "Stop always showing in {name}"
 msgstr "Ngừng luôn hiển thị trong {name}"
@@ -14662,224 +14662,224 @@ msgid "Your avatar"
 msgstr "Ảnh đại diện của bạn"
 
 #. Sentence shown in the restore-confirmation dialog in Settings > General, saying when the backup file was made. {date} is that day written out in the reader's language (e.g. 9 September 2026). A whole sentence: the dialog puts the separating space in.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupExported"
 msgid "Exported {date}."
 msgstr "Đã xuất {date}."
 
 #. Body of the confirmation dialog before restoring a settings backup in Settings > General. {parts} is a comma-joined list ('your settings, 1 network, mutes and ignore lists'), {file} the chosen backup file's name.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupFrame"
 msgid "This replaces {parts} with the contents of {file}, then reloads."
 msgstr "Thao tác này sẽ thay thế {parts} bằng nội dung của {file}, rồi tải lại."
 
 #. Heading of the settings backup section in Settings > General, which exports preferences to a file and restores them.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupHeading"
 msgid "Backup and restore"
 msgstr "Sao lưu và khôi phục"
 
 #. Intro under the Backup and restore heading in Settings > General; says what exporting does, and that Lua scripts in a restored file come back switched off, as does the Enable scripting switch.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupIntro"
 msgid "Save your settings to a file. You can restore here or on another device. Scripts in an imported file arrive switched off, and so does scripting itself."
 msgstr "Lưu cài đặt của bạn vào một tệp. Bạn có thể khôi phục ở đây hoặc trên thiết bị khác. Các kịch bản trong tệp được nhập sẽ ở trạng thái tắt, và chính tính năng kịch bản cũng vậy."
 
 #. Part of the restore-confirmation sentence in Settings > General: fills the list of what the file replaces for muted users and ignored users. Comma-joined by position.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupMutes"
 msgid "mutes and ignore lists"
 msgstr "danh sách tắt tiếng và bỏ qua"
 
 #. Part of the settings-restore confirmation in Settings > General; fills the list of what a restore replaces with how many saved chat networks the file carries. The singular shows with exactly one network, the plural otherwise.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupNetworks"
 msgid "{count} network"
 msgid_plural "{count} networks"
 msgstr[0] "{count} mạng"
 
 #. Part of the restore-confirmation sentence in Settings > General: fills the list of what the file replaces for the app's own preferences. Comma-joined with the other parts by position.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupPartSettings"
 msgid "your settings"
 msgstr "cài đặt của bạn"
 
 #. Sentence shown in the restore-confirmation dialog in Settings > General when the backup file contains saved network passwords. It is a whole sentence: the dialog puts the separating space in, so the translation needs no padding of its own.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupPasswords"
 msgid "The file includes network passwords."
 msgstr "Tệp này bao gồm mật khẩu mạng."
 
 #. Button in Settings > General; downloads the settings backup file to the device. Ellipsis is part of the copy.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.export"
 msgid "Export settings…"
 msgstr "Xuất cài đặt…"
 
 #. Error message in Settings > General shown when exporting the settings backup failed and no file was produced.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.exportFailed"
 msgid "Couldn't create the file."
 msgstr "Không thể tạo tệp."
 
 #. Visually hidden but screen-reader-spoken label of the hidden file picker behind the Import settings button; it accepts a previously exported settings file.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.fileAria"
 msgid "Settings file to restore"
 msgstr "Tệp cài đặt để khôi phục"
 
 #. Button in Settings > General; opens a file picker to restore a previously exported settings backup file. Ellipsis is part of the copy.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.import"
 msgid "Import settings…"
 msgstr "Nhập cài đặt…"
 
 #. Confirmation button of the settings-restore dialog in Settings > General; clicking restores the file and reloads the app.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.importButton"
 msgid "Import and reload"
 msgstr "Nhập và tải lại"
 
 #. Error notice under the import control in Settings → General when the backup file is corrupt or truncated. Starts a short sentence.
-#: client/components/Settings/General.vue:259
+#: client/components/Settings/Backup.vue:259
 msgctxt "settings.general.importDamaged"
 msgid "This file is damaged."
 msgstr "Tệp này bị hỏng."
 
 #. Error message in Settings > General shown when the chosen file could not be read as a settings backup.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.importFailed"
 msgid "Couldn't read the file."
 msgstr "Không thể đọc tệp này."
 
 #. Error notice under the import control in Settings → General when the backup was written by a newer build of the app that this one cannot read. Starts a short sentence.
-#: client/components/Settings/General.vue:259
+#: client/components/Settings/Backup.vue:259
 msgctxt "settings.general.importNewer"
 msgid "This file was made by a newer version."
 msgstr "Tệp này được tạo bởi phiên bản mới hơn."
 
 #. Error notice under the import control in Settings → General when the browser lacks the DecompressionStream API the compressed backup needs. Starts a short sentence.
-#: client/components/Settings/General.vue:259
+#: client/components/Settings/Backup.vue:259
 msgctxt "settings.general.importNoDecompression"
 msgid "This browser can't read compressed files."
 msgstr "Trình duyệt này không thể đọc tệp nén."
 
 #. Settings → General → Backup and restore: the error shown when restoring a settings file fails because the device's storage is full; the restore was undone, so the device keeps its old settings.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.importNoRoom"
 msgid "There isn't room on this device to import that file. Nothing was changed."
 msgstr "Thiết bị này không đủ dung lượng để nhập tệp đó. Không có gì thay đổi."
 
 #. Error notice under the import control in Settings → General when the chosen file is not a settings backup (wrong shape, unparseable). Starts a short sentence.
-#: client/components/Settings/General.vue:259
+#: client/components/Settings/Backup.vue:259
 msgctxt "settings.general.importNotSettings"
 msgid "This isn't a settings file."
 msgstr "Đây không phải là tệp cài đặt."
 
 #. Title of the confirmation dialog shown before a settings backup file is restored from Settings > General.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.importTitle"
 msgid "Import settings?"
 msgstr "Nhập cài đặt?"
 
 #. Checkbox in Settings > General's backup section; when ticked, the exported settings file also contains the saved chat network passwords.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.includePasswords"
 msgid "Include network passwords"
 msgstr "Bao gồm mật khẩu mạng"
 
 #. Tooltip on the include-network-passwords checkbox in Settings > General; warns that the export keeps passwords in plain text.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.includePasswordsHelp"
 msgid "Passwords are stored in the file unencrypted."
 msgstr "Mật khẩu được lưu trong tệp mà không được mã hóa."
 
 #. Button in Settings > General; clicking shows the browser's prompt that installs this web app to the device's home screen or app list. {appName} is the chat app's display name.
-#: client/components/Settings/General.vue
+#: client/components/Settings/AppLinks.vue
 msgctxt "settings.general.installApp"
 msgid "Install {appName} as an app"
 msgstr "Cài đặt {appName} dưới dạng ứng dụng"
 
 #. Button in Settings → General: reopens the step-by-step guide to installing the app on this device. {appName} is the app's name.
-#: client/components/Settings/General.vue
+#: client/components/Settings/AppLinks.vue
 msgctxt "settings.general.installGuide"
 msgid "How to install {appName}"
 msgstr "Cách cài đặt {appName}"
 
 #. Switch in Settings, General, in the Windows and Linux apps: make this app the system's handler for irc:// and ircs:// links (taking them from any other IRC client). {appName} is the app's name.
-#: client/components/Settings/General.vue:31
+#: client/components/Settings/AppLinks.vue:31
 msgctxt "settings.general.ircLinks"
 msgid "Open irc:// and ircs:// links in {appName}"
 msgstr "Mở liên kết irc:// và ircs:// bằng {appName}"
 
 #. Switch label in Settings → General (Android app only).
-#: client/components/Settings/General.vue
+#: client/components/Settings/StayConnected.vue
 msgctxt "settings.general.keepAlive"
 msgid "Stay connected in the background"
 msgstr "Giữ kết nối khi chạy nền"
 
 #. Heading in Settings → General (Android app only): keeping the connections open while the app is in the background.
-#: client/components/Settings/General.vue
+#: client/components/Settings/StayConnected.vue
 msgctxt "settings.general.keepAliveHeading"
 msgid "Background connection"
 msgstr "Kết nối nền"
 
 #. Tooltip help of the 'Stay connected in the background' switch (Android app).
-#: client/components/Settings/General.vue
+#: client/components/Settings/StayConnected.vue
 msgctxt "settings.general.keepAliveHelp"
 msgid "Keeps your connections open while the app is not on screen, with a notification Android shows the whole time. Uses more battery."
 msgstr "Giữ các kết nối của bạn mở khi ứng dụng không hiển thị trên màn hình, kèm một thông báo Android hiển thị liên tục. Tốn pin hơn."
 
 #. Hint under the 'Stay connected in the background' switch when Android notifications are off for the app. {appName} is the app's name.
-#: client/components/Settings/General.vue
+#: client/components/Settings/StayConnected.vue
 msgctxt "settings.general.keepAliveNotificationsOff"
 msgid "Notifications are off for {appName} in Android's settings, so the connection notification is hidden. Android may still stop the app."
 msgstr "Thông báo của {appName} đang tắt trong cài đặt Android nên thông báo kết nối bị ẩn. Android vẫn có thể dừng ứng dụng."
 
 #. Label of a checkbox in Settings > General. When on, the recent lines of every channel and private conversation are stored in this browser, so each window shows them at once after a reload, even before the connection is back.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Privacy.vue
 msgctxt "settings.general.keepPrivate"
 msgid "Keep conversations on this device"
 msgstr "Lưu cuộc trò chuyện trên thiết bị này"
 
 #. Tooltip on the keep-conversations checkbox in Settings > General. {lines} is a number (1000 today). Make clear that turning the setting off deletes what is stored.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Privacy.vue
 msgctxt "settings.general.keepPrivateHelp"
 msgid "Channels and private conversations are there at once after a reload: the newest {lines} lines of each, stored in this browser. Turning this off deletes them from this device."
 msgstr "Các kênh và cuộc trò chuyện riêng hiện ra ngay sau khi tải lại: {lines} dòng mới nhất của mỗi nơi, lưu trong trình duyệt này. Tắt mục này sẽ xóa chúng khỏi thiết bị này."
 
 #. Heading of the Native app section in Settings > General; groups the install and link-handler options for using the chat app as an installed application.
-#: client/components/Settings/General.vue
+#: client/components/Settings/AppLinks.vue
 msgctxt "settings.general.nativeApp"
 msgid "Native app"
 msgstr "Ứng dụng gốc"
 
 #. Button in Settings > General; registers this web app as the handler for web+irc:// chat links so clicking one anywhere opens it in the app. Keep the web+irc:// scheme verbatim. {appName} is the chat app's display name.
-#: client/components/Settings/General.vue
+#: client/components/Settings/AppLinks.vue
 msgctxt "settings.general.openLinks"
 msgid "Open web+irc:// links with {appName}"
 msgstr "Mở các liên kết web+irc:// bằng {appName}"
 
 #. Section heading in Settings > General for whether private (one-to-one) conversations are kept in this browser between visits.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Privacy.vue
 msgctxt "settings.general.privateHeading"
 msgid "Private conversations"
 msgstr "Cuộc trò chuyện riêng"
 
 #. Checkbox in Settings > General; when ticked, other people in the channel are told while you are typing a message.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Privacy.vue
 msgctxt "settings.general.sendTyping"
 msgid "Send typing notifications"
 msgstr "Gửi thông báo đang gõ"
 
 #. Tooltip on the send-typing-notifications checkbox in Settings > General; mentions the IRCv3 +typing tag in parentheses.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Privacy.vue
 msgctxt "settings.general.sendTypingHelp"
 msgid "Lets people in the channel see when you are typing (IRCv3 +typing)."
 msgstr "Cho phép người trong kênh thấy khi bạn đang gõ (IRCv3 +typing)."
 
 #. Heading of the typing indicator section in Settings > General.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Privacy.vue
 msgctxt "settings.general.typingHeading"
 msgid "Typing notifications"
 msgstr "Thông báo đang gõ"
