@@ -343,6 +343,7 @@ export default defineComponent({
 		);
 		/** This mount has shown its media: `onPreviewReady` ran. */
 		let ready = false;
+		let unmounted = false;
 		/** The file animates (or is presumed to): it has a still to hold. */
 		const animates = ref(false);
 		const playedOnce = ref(false);
@@ -426,8 +427,10 @@ export default defineComponent({
 				naturalWidth: image.value.naturalWidth,
 				naturalHeight: image.value.naturalHeight,
 			};
+			// Not for a row gone or hidden while the file was read: its line
+			// may have been trimmed meanwhile, and nothing would forget it.
 			const keep = () => {
-				if (size && !failed.value) {
+				if (size && !failed.value && ready && !unmounted && revealed.value) {
 					imageCache.keep(url, size);
 				}
 			};
@@ -553,6 +556,11 @@ export default defineComponent({
 
 		const hide = () => {
 			ready = false;
+
+			if (props.link.type === "image") {
+				imageCache.forget(props.link.thumb);
+			}
+
 			clearPlay();
 			animates.value = false;
 			frozen.value = false;
@@ -626,6 +634,7 @@ export default defineComponent({
 		);
 
 		onUnmounted(() => {
+			unmounted = true;
 			stopFollowingMotion();
 			clearPlay();
 			unbindRow();

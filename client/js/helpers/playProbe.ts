@@ -58,7 +58,10 @@ export type ProbeReply = {id: number; timing: PlayTiming};
 
 let worker: Worker | null | undefined;
 let nextId = 1;
-const waiting = new Map<number, (timing: PlayTiming) => void>();
+/** A read the worker has not answered: the URL, for the page to read if it fails. */
+const waiting = new Map<number, {url: string; settle: (timing: PlayTiming) => void}>();
+/** A read the worker sits on longer than this counts as unreadable. */
+const PROBE_WAIT_MS = 30_000;
 
 function startWorker(): Worker | null {
 	try {
@@ -67,7 +70,7 @@ function startWorker(): Worker | null {
 		});
 
 		started.onmessage = (event: MessageEvent<ProbeReply>) => {
-			waiting.get(event.data.id)?.(event.data.timing);
+			waiting.get(event.data.id)?.settle(event.data.timing);
 			waiting.delete(event.data.id);
 		};
 		// It did not load (a deploy's Content-Security-Policy, a missing
@@ -76,9 +79,9 @@ function startWorker(): Worker | null {
 			worker = null;
 			started.terminate();
 
-			for (const [id, settle] of waiting) {
+			for (const [id, {url, settle}] of waiting) {
 				waiting.delete(id);
-				settle(undefined);
+				void readPlay(url).then(settle);
 			}
 		};
 
@@ -102,8 +105,18 @@ export function probePlay(url: string): Promise<PlayTiming> {
 
 	return new Promise<PlayTiming>((resolve) => {
 		const id = nextId++;
+		const timer = setTimeout(() => {
+			waiting.delete(id);
+			resolve(undefined);
+		}, PROBE_WAIT_MS);
 
-		waiting.set(id, resolve);
+		waiting.set(id, {
+			url,
+			settle(timing) {
+				clearTimeout(timer);
+				resolve(timing);
+			},
+		});
 		probe.postMessage({id, url} satisfies ProbeRequest);
 	});
 }
