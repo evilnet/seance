@@ -37,6 +37,7 @@ let gpu: GpuBudget | null = null;
  * question of what is downloaded waits for it (worker.ts `tidied`).
  */
 let sweeping: Promise<unknown> | null = null;
+const TIDY_WAIT_MS = 10_000;
 
 const modelBase = () => catalog?.modelBase;
 
@@ -84,7 +85,9 @@ serveEngines(
 	{
 		cache,
 		async tidied() {
-			await sweeping;
+			// Not past a while: a listing WebKit never answers would hold
+			// Settings' list of models with it.
+			await Promise.race([sweeping, new Promise((done) => setTimeout(done, TIDY_WAIT_MS))]);
 		},
 		configure(next, ortBase, budget) {
 			catalog = next;

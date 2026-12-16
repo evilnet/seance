@@ -3827,7 +3827,8 @@ describe("translate/service", () => {
 			function coveredRig(
 				status: Record<string, "installed" | "supported" | "unsupported">,
 				cached: string[],
-				shape: {catalog?: ModelCatalog} = {}
+				shape: {catalog?: ModelCatalog} = {},
+				routes: RouteTable = ROUTES
 			) {
 				const bridge = fakeBridge(status);
 				const consent = memoryConsent();
@@ -3835,7 +3836,7 @@ describe("translate/service", () => {
 				const r = rig(
 					"gpu",
 					true,
-					ROUTES,
+					routes,
 					{
 						apple: new AppleTranslator(bridge.deps),
 						askDownload: () => Promise.resolve(true),
@@ -3949,6 +3950,35 @@ describe("translate/service", () => {
 				expect(r.deleted).to.have.length(1);
 				expect(r.consent.has(id)).to.equal(false);
 				expect(r.removed.has(id)).to.equal(true);
+				r.service.dispose();
+			});
+
+			it("stay when Settings downloaded them on this page load", async () => {
+				const r = coveredRig({"de>en": "installed"}, []);
+
+				await r.service.download(opus("de-en"), "cpu");
+				await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
+				expect(r.deleted).to.deep.equal([]);
+				r.service.dispose();
+			});
+
+			it("stay when a route names them for another pair", async () => {
+				const routes: RouteTable = {...ROUTES, en: {...ROUTES.en, gsw: ["opus:de-en"]}};
+				const r = coveredRig({"de>en": "installed"}, [copy("de-en")], {}, routes);
+
+				await text(r.service.translate(base));
+				await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
+				expect(r.deleted).to.deep.equal([]);
+				r.service.dispose();
+			});
+
+			it("ask the system translator afresh: a pack deleted since stays a fallback", async () => {
+				const r = coveredRig({"de>en": "installed"}, [copy("de-en")]);
+
+				await text(r.service.translate(base));
+				r.bridge.status["de>en"] = "supported";
+				await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
+				expect(r.deleted).to.deep.equal([]);
 				r.service.dispose();
 			});
 

@@ -25,14 +25,12 @@
 
 import type {ModelRef} from "../engine";
 import {copyDevices, ModelCatalog} from "../models";
+import type {UrlStore} from "./seq2seqCache";
 import {modelBaseUrl} from "./splitManifest";
 import {appConfigFor, ModelRecord, smallBufferConfig} from "./webllm";
 
 /** One Cache Storage scope, as the URLs it holds. */
-export interface LeftoverCache {
-	keys(): Promise<string[]>;
-	delete(url: string): Promise<void>;
-}
+export type LeftoverCache = UrlStore;
 
 export interface LeftoverClaims {
 	/** The repos a seq2seq copy reads (`DeviceCopy.source`). */
@@ -79,14 +77,16 @@ function webllmClaims(
 				);
 			}
 		}
+
+		// The directory each file is fetched from: the base resolved as the
+		// reader resolves a file's name against it, so a query goes.
+		return {
+			models: records.map((record) => new URL(".", modelBaseUrl(record.model)).href),
+			libs: records.map((record) => new URL(record.model_lib, appRoot).href),
+		};
 	} catch {
 		return null;
 	}
-
-	return {
-		models: records.map((record) => modelBaseUrl(record.model)),
-		libs: records.map((record) => new URL(record.model_lib, appRoot).href),
-	};
 }
 
 /** How long a build's claims hold after its last start. */

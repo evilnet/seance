@@ -2627,8 +2627,8 @@ claims to a ledger (`seance/model-claims`, one entry a root, with when it
 last started), and a file any build seen in the last 30 days claims is kept
 (`claimsOnOrigin`). A build from before the ledger writes none, so its files
 can go while a newer build runs beside it. The worker's answer to what is downloaded waits for the sweep (`worker.ts`
-`tidied`): the page ends a worker it needs no more on the next tick, and
-would end the sweep with it. Tests: `test/translate/leftovers.ts`.
+`tidied`), for 10 seconds at most: the page ends a worker it needs no more
+on the next tick, and would end the sweep with it. Tests: `test/translate/leftovers.ts`.
 
 **Models the system translator covers.** Where Apple's pack for a pair is
 installed the router takes it ahead of the pair's OPUS-MT model, whose files
@@ -2637,7 +2637,11 @@ then serve no route. 30 seconds after the translation service is made
 deletes every downloaded OPUS-MT copy whose pairs are all covered: a repo that
 serves both directions stays until both packs are there. A pack that is only
 downloadable covers nothing, and nothing goes while the system translator is
-off or the language model is preferred. The look starts the worker, so the
+off or the language model is preferred. The packs are asked about afresh
+(`AppleTranslator.forget`), and all of it again once the copy is free to
+delete (`remove`'s `still`). A copy Settings downloaded on this page load
+stays, and so does one a route names for any other pair (a deploy's
+`translation.routes`). The look starts the worker, so the
 sweep above runs on a device where the system translator takes every line. It
 counts as a Remove in Settings (`translateRemoved`): should the pack go, or
 the system translator fail for a session, the pair asks before it downloads
