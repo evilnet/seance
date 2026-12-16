@@ -1,7 +1,7 @@
 <template>
 	<div>
 		<h2>{{ t("settings.appearance.theme") }}</h2>
-		<div>
+		<div data-settings-choice="theme">
 			<label for="theme-select" class="sr-only">{{ t("settings.appearance.theme") }}</label>
 			<select
 				id="theme-select"
@@ -14,7 +14,13 @@
 				</option>
 			</select>
 		</div>
-		<div v-if="themeModes" role="group" :aria-label="themeModeLabel" class="theme-modes">
+		<div
+			v-if="themeModes"
+			role="group"
+			:aria-label="themeModeLabel"
+			class="theme-modes"
+			data-settings-choice="theme"
+		>
 			<label v-for="mode in themeModes" :key="mode.value" class="opt">
 				<input
 					:checked="themeMode === mode.value"

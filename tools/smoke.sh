@@ -1,7 +1,8 @@
 #!/bin/sh
 # CI's smoke check, runnable locally (make web-test): serve the built
 # public/ on a port of its own (SMOKE_PORT, default 8790), run
-# tools/scenarios/smoke.mjs in Chromium ($CHROME_BIN, else one found on PATH,
+# tools/scenarios/smoke.mjs and the settings budget
+# (tools/scenarios/settings-count.mjs, against its pins) in Chromium ($CHROME_BIN, else one found on PATH,
 # in /Applications or from Playwright), stop the server.
 set -eu
 cd "$(dirname "$0")/.."
@@ -33,3 +34,4 @@ until answers; do
 done
 
 SEANCE_HTTP="$URL" node tools/browser-drive.mjs tools/scenarios/smoke.mjs --no-ws
+SEANCE_HTTP="$URL" node tools/browser-drive.mjs tools/scenarios/settings-count.mjs --no-ws
