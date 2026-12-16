@@ -18,7 +18,7 @@
 			v-if="themeModes"
 			role="group"
 			:aria-label="themeModeLabel"
-			class="theme-modes"
+			class="theme-modes settings-segmented"
 			data-settings-choice="theme"
 		>
 			<label v-for="mode in themeModes" :key="mode.value" class="opt">
@@ -32,6 +32,9 @@
 				{{ mode.label }}
 			</label>
 		</div>
+		<p v-if="themeModes" class="settings-hint">
+			{{ t("settings.appearance.themeModeHint") }}
+		</p>
 
 		<!-- A theme's own settings, shown while it is the theme. Only ps has
 		     any; another theme would add its block here, keyed by its name. -->
@@ -167,7 +170,7 @@
 				<button class="extra-help" />
 			</span>
 		</h2>
-		<div role="group" aria-labelledby="label-status-messages">
+		<div role="group" aria-labelledby="label-status-messages" class="settings-segmented">
 			<label class="opt">
 				<input
 					:checked="store.state.settings.statusMessages === 'shown'"
@@ -317,17 +320,14 @@
 <style>
 .own-messages-options .own-messages-hint,
 .scene-motion-options .opt-hint {
+	display: block;
 	color: var(--body-color-muted);
+	font-size: 0.875rem;
 }
 
 .theme-pair-hint {
 	color: var(--body-color-muted);
 	margin: 0.25rem 0 0;
-}
-
-.own-messages-options .own-messages-hint::before,
-.scene-motion-options .opt-hint::before {
-	content: " — ";
 }
 
 .font-size-setting {

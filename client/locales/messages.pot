@@ -14733,7 +14733,7 @@ msgstr ""
 #. Choice under the theme picker in Settings > Appearance for a light/dark pair of themes: show whichever half matches the device's light or dark mode, switching when it does. Em dash is part of the copy.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.themeModeAuto"
-msgid "Automatic — follows the system's light or dark mode"
+msgid "Automatic"
 msgstr ""
 
 #. Choice under the theme picker in Settings > Appearance for a light/dark pair of themes: always show the dark half.
@@ -14747,6 +14747,12 @@ msgstr ""
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.themeModeGroup"
 msgid "Light or dark"
+msgstr ""
+
+#. Settings → Appearance: the line under a paired theme's Automatic, Light and Dark choice
+#: client/components/Settings/Appearance.vue
+msgctxt "settings.appearance.themeModeHint"
+msgid "Automatic follows the system's light or dark mode."
 msgstr ""
 
 #. Choice under the theme picker in Settings > Appearance for a light/dark pair of themes: always show the light half.

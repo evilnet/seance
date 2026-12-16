@@ -8,80 +8,352 @@
 		:aria-label="dialogLabel"
 	>
 		<div class="settings-modal">
-			<div class="settings-modal-header">
-				<h1>
-					<span class="settings-title-plain">{{ t("windows.settings.title") }}</span>
-					<span v-if="activeTab" class="settings-title-in">
-						<I18nFrame :text="t('windows.settings.titleIn', {section: KEEP})"
-							><template v-slot:section
-								><span class="settings-title-section">{{
-									activeTab.label
-								}}</span></template
-							></I18nFrame
-						>
-					</span>
-					<span v-if="activeTab" class="settings-title-only">{{ activeTab.label }}</span>
-				</h1>
-				<button
-					class="settings-modal-close"
-					type="button"
-					:aria-label="closeAria"
-					@click="close"
-				>
-					✕
-				</button>
-			</div>
-			<Navigation />
-			<div class="settings-modal-body">
-				<div class="container" @change="onChange">
-					<router-view></router-view>
+			<div class="settings-frame">
+				<div class="settings-side">
+					<div class="settings-side-title" aria-hidden="true">
+						{{ t("windows.settings.title") }}
+					</div>
+					<Navigation />
 				</div>
-			</div>
-			<div class="settings-modal-footer">
-				<span class="settings-modal-note">{{ t("windows.settings.note") }}</span>
-				<button class="btn settings-modal-done" type="button" @click="close">
-					{{ t("windows.settings.done") }}
-				</button>
+				<div class="settings-modal-header">
+					<h1>
+						<span v-if="!activeTab" class="settings-title-plain">{{
+							t("windows.settings.title")
+						}}</span>
+						<span v-if="activeTab" class="settings-title-in">
+							<I18nFrame :text="t('windows.settings.titleIn', {section: KEEP})"
+								><template v-slot:section
+									><span class="settings-title-section">{{
+										activeTab.label
+									}}</span></template
+								></I18nFrame
+							>
+						</span>
+						<span v-if="activeTab" class="settings-title-only">{{
+							activeTab.label
+						}}</span>
+					</h1>
+					<button
+						class="settings-modal-close"
+						type="button"
+						:aria-label="closeAria"
+						@click="close"
+					>
+						✕
+					</button>
+				</div>
+				<div class="settings-modal-body">
+					<div class="container" @change="onChange">
+						<router-view></router-view>
+					</div>
+				</div>
+				<div class="settings-modal-footer">
+					<span class="settings-modal-note">{{ t("windows.settings.note") }}</span>
+					<button class="btn settings-modal-done" type="button" @click="close">
+						{{ t("windows.settings.done") }}
+					</button>
+				</div>
 			</div>
 		</div>
 	</div>
 </template>
 
 <style>
-/* A page's one named group (docs/resources/client-features.md § Settings
- * pages): the settings few change, folded under a summary that says what
- * it holds. One level down, never two. */
-#settings .settings-group {
-	margin-block: 1.875rem 0.625rem;
-	border-block-start: 1px solid currentcolor;
-	color: var(--window-heading-color);
+/* Settings' pane is wider than the other dialogs': its page list takes 14rem. */
+#settings .settings-modal {
+	width: min(60rem, 100%);
+	height: min(46rem, 100%);
 }
 
-#settings .settings-group > summary {
-	padding-block: 0.75rem;
+/* The pages themselves, in the settings mockups' style (every theme's own
+ * colours: the button colour is the accent, rgb(128 128 128 / x) the lines
+ * and fills, so light and dark themes both read). Section labels in small
+ * capitals; an on/off setting a row with its switch at the end; a choice of
+ * a few a stack of cards, or, marked .settings-segmented, one row of them;
+ * the page's one named group a card that unfolds. */
+#settings .settings-modal-body > .container {
+	width: min(42rem, 100%);
+	padding: 1.25rem 1.5rem 2rem;
+	margin: 0;
+}
+
+@container settings (min-width: 44rem) {
+	#settings .settings-modal-body > .container {
+		align-self: flex-start;
+		padding-inline: 2rem;
+	}
+}
+
+#settings .settings-modal-body h2 {
+	margin: 2rem 0 0.5rem;
+	padding: 0;
+	border: 0;
+	color: var(--body-color-muted);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+}
+
+#settings .settings-modal-body > .container > :first-child > h2:first-child,
+#settings .settings-modal-body > .container > :first-child > :first-child > h2:first-child,
+#settings .settings-modal-body .network-settings-heading h2 {
+	margin-top: 0;
+}
+
+/* Help under a setting, in the muted colour and a size smaller. */
+#settings .settings-modal-body .container p:not([role="alert"]) {
+	color: var(--body-color-muted);
+	font-size: 0.875rem;
+	line-height: 1.5;
+}
+
+/* Buttons inside a page are actions beside a setting, not the page's
+ * verdict: sentence case and a size smaller than the footer's Done. */
+#settings .settings-modal-body .btn {
+	margin-bottom: 0;
+	padding: 0.5rem 0.9rem;
+	border-width: 1px;
+	border-radius: 0.5rem;
+	font-size: 0.875rem;
+	font-weight: 600;
+	letter-spacing: normal;
+	word-spacing: normal;
+	text-transform: none;
+}
+
+#settings .settings-modal-body input[type="time"],
+#settings .settings-modal-body input.input,
+#settings .settings-modal-body textarea.input {
+	border-radius: 0.5rem;
+}
+
+/* The do-not-disturb hours: bordered fields like every other input here. */
+#settings .dnd-times label {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+#settings .dnd-times input[type="time"] {
+	height: 2.5rem;
+	padding: 0 0.625rem;
+	border: 1px solid rgb(127 127 127 / 35%);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+}
+
+/* Its days are chips: the checkbox stays for the keyboard and screen
+ * readers but is drawn as the chip's fill. */
+#settings .dnd-days label {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	padding: 0.375rem 0.75rem;
+	border: 1px solid rgb(127 127 127 / 35%);
+	border-radius: 999px;
+	font-size: 0.875rem;
 	cursor: pointer;
 }
 
+#settings .dnd-days label:has(> input:checked) {
+	border-color: var(--button-color);
+	background: color-mix(in srgb, var(--button-color) 15%, transparent);
+	font-weight: 600;
+}
+
+#settings .dnd-days label:has(> input:focus-visible) {
+	outline: 2px solid var(--button-color);
+	outline-offset: 2px;
+}
+
+#settings .dnd-days input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+#settings .dnd-days {
+	gap: 0.5rem;
+}
+
+/* The sound switch shares its row, and its hairline, with Play sound. */
+#settings .notification-sound {
+	flex-wrap: nowrap;
+	border-block-end: 1px solid rgb(128 128 128 / 16%);
+}
+
+#settings .notification-sound .opt:has(> input[type="checkbox"]) {
+	flex: 1 1 auto;
+	border-block-end: 0;
+}
+
+#settings .notification-sound .btn {
+	flex-shrink: 0;
+	padding-block: 0.375rem;
+}
+
+#settings .settings-modal-body h3 {
+	margin: 1.25rem 0 0.5rem;
+	color: var(--body-color);
+	font-size: 0.9375rem;
+	font-weight: 600;
+}
+
+#settings .settings-hint,
+#settings .opt-hint,
+#settings .own-messages-hint {
+	display: block;
+	margin: 0.25rem 0 0;
+	color: var(--body-color-muted);
+	font-size: 0.8125rem;
+	line-height: 1.45;
+}
+
+/* An on/off setting: the words at the start, the switch at the end, a
+ * hairline between rows. A float, not flex: the label's words are bare text
+ * beside a help button and a hint. */
+#settings .opt:has(> input[type="checkbox"]) {
+	display: flow-root;
+	padding-block: 0.75rem;
+	border-block-end: 1px solid rgb(128 128 128 / 16%);
+	cursor: pointer;
+}
+
+#settings .opt > input[type="checkbox"] {
+	float: inline-end;
+	margin-block: 0.05em 0;
+	margin-inline: 1rem 0;
+}
+
+/* A choice among a few: each a card, the chosen one in the accent. */
+#settings .opt:has(> input[type="radio"]) {
+	display: block;
+	margin-block: 0.375rem;
+	padding: 0.625rem 0.875rem;
+	border: 1px solid rgb(128 128 128 / 28%);
+	border-radius: 0.625rem;
+	cursor: pointer;
+	transition: border-color 0.15s, background-color 0.15s;
+}
+
+#settings .opt:has(> input[type="radio"]:hover) {
+	border-color: rgb(128 128 128 / 50%);
+}
+
+#settings .opt:has(> input[type="radio"]:checked) {
+	border-color: var(--button-color);
+	background: color-mix(in srgb, var(--button-color) 10%, transparent);
+}
+
+#settings .opt > input[type="radio"] {
+	margin-inline-end: 0.6em;
+}
+
+/* A short choice of a few words each sits in one row, the radio itself
+ * hidden (still the focus and what a screen reader reads). */
+#settings .settings-segmented {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+	margin-block: 0.5rem 0;
+}
+
+#settings .settings-segmented .opt:has(> input[type="radio"]) {
+	flex: 1 1 0;
+	min-width: max-content;
+	margin: 0;
+	padding: 0.55rem 0.75rem;
+	text-align: center;
+}
+
+#settings .settings-segmented .opt > input[type="radio"] {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+
+#settings .opt:has(> input[type="radio"]:focus-visible) {
+	outline: 2px solid var(--button-color);
+	outline-offset: 2px;
+}
+
+#settings .settings-modal-body .input {
+	border-radius: 0.5rem;
+}
+
+#settings .settings-modal-body select.input,
+#settings .settings-modal-body input.input {
+	height: 2.75rem;
+}
+
+/* A page's one named group (docs/resources/client-features.md § Settings
+ * pages): the settings few change, in a card that unfolds, its summary
+ * saying what it holds. One level down, never two. */
+#settings .settings-group {
+	margin-block: 2rem 0.5rem;
+	border: 1px solid rgb(128 128 128 / 28%);
+	border-radius: 0.75rem;
+	overflow: hidden;
+	overflow: clip;
+}
+
+#settings .settings-group > summary {
+	position: relative;
+	padding: 0.875rem 3rem 0.875rem 1.125rem;
+	list-style: none;
+	background: rgb(128 128 128 / 7%);
+	cursor: pointer;
+}
+
+#settings .settings-group > summary::-webkit-details-marker {
+	display: none;
+}
+
+#settings .settings-group > summary::after {
+	content: "";
+	position: absolute;
+	inset-inline-end: 1.25rem;
+	top: 50%;
+	width: 0.5rem;
+	height: 0.5rem;
+	border-inline-end: 2px solid var(--body-color-muted);
+	border-block-end: 2px solid var(--body-color-muted);
+	transform: translateY(-70%) rotate(45deg);
+	transition: transform 0.15s;
+}
+
+#settings .settings-group[open] > summary::after {
+	transform: translateY(-30%) rotate(-135deg);
+}
+
 #settings .settings-group-title {
-	font-size: 1.375rem;
+	display: block;
+	font-size: 1rem;
+	font-weight: 600;
 }
 
 #settings .settings-group-hint {
 	display: block;
 	margin-block-start: 0.125rem;
-	font-size: 0.875rem;
 	color: var(--body-color-muted);
-}
-
-#settings .settings-group[open] > summary {
-	margin-block-end: 0.5rem;
+	font-size: 0.8125rem;
 }
 
 #settings .settings-group > :not(summary) {
-	color: var(--body-color);
-	/* The page's border-box, which Chromium's details content slot does
-	 * not pass down (the time format's select ran past the page). */
 	box-sizing: border-box;
+	margin-inline: 1.125rem;
+}
+
+#settings .settings-group[open] > summary {
+	box-shadow: inset 0 -1px 0 rgb(128 128 128 / 22%);
+}
+
+#settings .settings-group > :last-child {
+	margin-block-end: 1rem;
 }
 
 /* The settings window is a modal (and the oper panel, Windows/OperPanel.vue,
@@ -137,8 +409,8 @@
 	width: min(52rem, 100%);
 	height: min(44rem, 100%);
 	background: var(--window-bg-color);
-	border-radius: 8px;
-	box-shadow: 0 8px 40px rgb(0 0 0 / 45%);
+	border-radius: 0.875rem;
+	box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 50%);
 	overflow: hidden;
 	overflow: clip;
 	/* stylelint-disable-next-line property-no-unknown */
@@ -159,11 +431,51 @@
 	font-size: 1.375em;
 }
 
-/* With the tab strip down to icons (Navigation.vue), the title names the
- * open tab: "Settings › Appearance", the "Settings ›" muted; at the
- * biggest text sizes on a phone, "Appearance" alone. */
-.settings-title-in {
+/* Settings' own layout (the other dialogs borrow only the pane): the page
+ * list down the start side and the open page's name over the body when the
+ * pane is wide enough, as in the settings mockups; on a narrow pane the list
+ * is an icon strip under a "Settings › Appearance" title. The grid is on a
+ * child of the pane because the pane is the size container it asks. */
+.settings-frame {
+	display: grid;
+	grid-template:
+		"head" auto
+		"nav" auto
+		"body" 1fr
+		"foot" auto / minmax(0, 1fr);
+	height: 100%;
+	min-height: 0;
+}
+
+.settings-frame > .settings-side {
+	grid-area: nav;
+	min-width: 0;
+}
+
+.settings-frame > .settings-modal-header {
+	grid-area: head;
+}
+
+.settings-frame > .settings-modal-body {
+	grid-area: body;
+	min-height: 0;
+}
+
+.settings-frame > .settings-modal-footer {
+	grid-area: foot;
+}
+
+.settings-side-title {
 	display: none;
+}
+
+/* The title names the open page: "Settings › Appearance", the "Settings ›"
+ * muted; at the biggest text sizes on a phone, "Appearance" alone. */
+.settings-title-only {
+	display: none;
+}
+
+.settings-title-in {
 	color: var(--body-color-muted);
 	font-weight: normal;
 }
@@ -173,22 +485,49 @@
 	font-weight: bold;
 }
 
-.settings-title-only {
-	display: none;
-}
+@container settings (min-width: 44rem) {
+	.settings-frame {
+		grid-template:
+			"nav head" auto
+			"nav body" 1fr
+			"nav foot" auto / 14rem minmax(0, 1fr);
+	}
 
-@container settings (max-width: 46rem) {
-	.settings-title-plain {
-		display: none;
+	.settings-frame > .settings-side {
+		display: flex;
+		flex-direction: column;
+		background: rgb(128 128 128 / 7%);
+		box-shadow: inset -1px 0 0 rgb(128 128 128 / 22%);
+		overflow-y: auto;
+	}
+
+	.settings-side-title {
+		display: block;
+		padding: 1.25rem 1.5rem 0.75rem;
+		font-size: 1.25rem;
+		font-weight: 600;
+	}
+
+	.settings-frame > .settings-modal-header {
+		padding-block: 0.75rem;
+		padding-inline: 2rem 1rem;
+		box-shadow: inset 0 -1px 0 rgb(128 128 128 / 22%);
 	}
 
 	.settings-title-in {
+		display: none;
+	}
+
+	.settings-title-only {
 		display: inline;
+		font-weight: 600;
+	}
+
+	.settings-frame > .settings-modal-footer {
+		padding-inline: 2rem 1rem;
 	}
 }
 
-/* A phone at the biggest text sizes: "Settings ›" would take a line of its
- * own, and the tab strip already says where you are. */
 @container settings (max-width: 16rem) {
 	.settings-title-in {
 		display: none;

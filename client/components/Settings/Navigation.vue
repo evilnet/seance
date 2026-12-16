@@ -98,10 +98,46 @@
 	cursor: default;
 }
 
-/* Six labelled tabs need roughly 50rem; below that every tab is its icon
- * alone (the names stay as aria-label and title, and the modal's title
- * names the open tab). */
-@container settings (max-width: 50.5rem) {
+/* A wide pane lists the pages down its start side, labels and all
+ * (Windows/Settings.vue lays it out); a narrow one keeps the strip of
+ * icons, the names staying as aria-label and title while the title over it
+ * names the open page. */
+@container settings (min-width: 44rem) {
+	.settings-menu ul {
+		flex-direction: column;
+		flex-wrap: nowrap;
+		gap: 0.125rem;
+		padding: 0.25rem 0.75rem 1rem;
+		box-shadow: none;
+	}
+
+	.settings-menu button {
+		display: flex;
+		align-items: center;
+		width: 100%;
+		padding: 0.6rem 0.75rem;
+		border-bottom: 0;
+		border-radius: 0.5rem;
+		text-align: start;
+	}
+
+	.settings-menu button::before {
+		margin-inline-end: 0.75em;
+		text-align: center;
+	}
+
+	.settings-menu button:hover {
+		background: rgb(128 128 128 / 12%);
+	}
+
+	.settings-menu button.active {
+		background: color-mix(in srgb, var(--button-color) 18%, transparent);
+		color: var(--body-color);
+		font-weight: 600;
+	}
+}
+
+@container settings (max-width: 43.99rem) {
 	.settings-menu button .tab-label {
 		display: none;
 	}

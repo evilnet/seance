@@ -10,7 +10,8 @@
 					:value="choice.value"
 					@change.stop="setLinkPreviews(choice.value)"
 				/>
-				<strong>{{ choice.label }}</strong> — {{ choice.hint }}
+				{{ choice.label }}
+				<span class="opt-hint">{{ choice.hint }}</span>
 			</label>
 			<div
 				v-if="store.state.settings.media && store.state.settings.mediaReveal === 'click'"

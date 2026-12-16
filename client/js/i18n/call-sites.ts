@@ -2373,6 +2373,7 @@ export const STATIC_CALL_SITES = new Set<string>([
 	"settings.appearance.themeModeAuto",
 	"settings.appearance.themeModeDark",
 	"settings.appearance.themeModeGroup",
+	"settings.appearance.themeModeHint",
 	"settings.appearance.themeModeLight",
 	"settings.appearance.timeFormat",
 	"settings.appearance.trustedButtonName",
