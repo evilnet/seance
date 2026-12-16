@@ -78,6 +78,13 @@ export interface UploadHost {
 	confirm(files: File[]): Promise<File[]>;
 	/** Progress of the upload in flight; `null` once the queue is empty. */
 	progress(state: UploadProgress | null): void;
+	/**
+	 * Whether a conversation is open to take a dropped or pasted file. The
+	 * chat stays mounted under Settings and the other dialogs (router.ts
+	 * chatUnderlay), and a file dropped or pasted there is not for it.
+	 * Absent means always.
+	 */
+	accepting?(): boolean;
 }
 
 /** The dialog's request on the event bus: `upload:confirm`. */
@@ -821,6 +828,7 @@ export function storeUploadHost(
 			};
 		},
 		isConnected: () => store.state.isConnected,
+		accepting: () => store.state.activeChannel !== undefined,
 		renderCanvas: () => store.state.settings.uploadCanvas,
 		showError: (message) => store.commit("currentUserVisibleError", message),
 		insertUrl: insertUploadUrl,
@@ -911,6 +919,10 @@ export class Uploader {
 	}
 
 	dragEnter(event: DragEvent) {
+		if (this.host?.accepting?.() === false) {
+			return;
+		}
+
 		// relatedTarget is the target where we entered the drag from
 		// when dragging from another window, the target is null, otherwise its a DOM element
 		if (!event.relatedTarget && event.dataTransfer?.types.includes("Files")) {
@@ -940,6 +952,10 @@ export class Uploader {
 		event.preventDefault();
 		this.overlay?.classList.remove("is-dragover");
 
+		if (this.host?.accepting?.() === false) {
+			return;
+		}
+
 		let files: (File | null)[];
 
 		if (event.dataTransfer.items) {
@@ -954,6 +970,10 @@ export class Uploader {
 	}
 
 	paste(event: ClipboardEvent) {
+		if (this.host?.accepting?.() === false) {
+			return;
+		}
+
 		const items = event.clipboardData?.items;
 		const files: (File | null)[] = [];
 
