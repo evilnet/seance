@@ -19,11 +19,9 @@ export const AVATAR_MAX_BYTES = 300;
  * the choices kept by URL (shown once, failed) hold wherever it is drawn.
  */
 export const AVATAR_SIZE_PX = 256;
-const SIZE_PLACEHOLDER = "{size}";
 
-/** Whether `value` asks the client to fill in a size. */
-export function hasAvatarSize(value: string): boolean {
-	return value.includes(SIZE_PLACEHOLDER);
+function withSize(text: string): string {
+	return text.replaceAll("{size}", String(AVATAR_SIZE_PX));
 }
 
 /** Extensions refused by path: SVG is a document, not a bitmap. */
@@ -52,7 +50,7 @@ export function parseAvatarUrl(value: string | null | undefined): AvatarUrl | nu
 	let url: URL;
 
 	try {
-		url = new URL(text.split(SIZE_PLACEHOLDER).join(String(AVATAR_SIZE_PX)));
+		url = new URL(withSize(text));
 	} catch {
 		return null;
 	}
@@ -87,7 +85,7 @@ export function avatarLinkProblem(value: string): AvatarLinkProblem | null {
 	let url: URL;
 
 	try {
-		url = new URL(text.split(SIZE_PLACEHOLDER).join(String(AVATAR_SIZE_PX)));
+		url = new URL(withSize(text));
 	} catch {
 		return "invalid";
 	}
