@@ -2730,12 +2730,6 @@ msgctxt "dnd.scheduleEndAria"
 msgid "Do not disturb until"
 msgstr "Không làm phiền đến"
 
-#. Help paragraph under the do-not-disturb schedule in Settings → Notifications. {appName} is the app's name. 'push' means push notifications.
-#: client/components/Settings/Notifications.vue
-msgctxt "dnd.scheduleHint"
-msgid "While do not disturb is on, you show as away and nothing alerts you here or through push. Push stops on all your devices signed in to the same account. If no {appName} is open when a scheduled window starts, push stops once one opens. Same start and end: all day."
-msgstr "Khi bật Không làm phiền, bạn hiển thị là vắng mặt và không có gì báo cho bạn ở đây hay qua thông báo đẩy. Thông báo đẩy dừng trên mọi thiết bị đăng nhập cùng tài khoản. Nếu không có {appName} nào đang mở khi khung giờ đã lên lịch bắt đầu, thông báo đẩy sẽ dừng khi có một cái được mở. Bắt đầu và kết thúc giống nhau: cả ngày."
-
 #. Screen-reader label of the do-not-disturb schedule's start time field.
 #: client/components/Settings/Notifications.vue
 msgctxt "dnd.scheduleStartAria"
@@ -14122,12 +14116,6 @@ msgctxt "settings.appearance.avatarsHeading"
 msgid "Avatars"
 msgstr "Ảnh đại diện"
 
-#. Settings → Avatar: explains why avatars from untrusted sites are not loaded by themselves.
-#: client/components/Settings/AvatarLoad.vue
-msgctxt "settings.appearance.avatarsHelp"
-msgid "Loading someone's avatar tells the site it is stored on your IP address and that you are looking at the chat. Pictures from sites you don't trust show as an initial until you load them from the person's profile (tap their avatar)."
-msgstr "Tải ảnh đại diện của ai đó sẽ cho trang lưu ảnh biết địa chỉ IP của bạn và việc bạn đang xem cuộc trò chuyện. Ảnh từ những trang bạn không tin cậy sẽ hiện dưới dạng chữ cái đầu cho đến khi bạn tải chúng từ hồ sơ của người đó (chạm vào ảnh đại diện của họ)."
-
 #. Avatar loading choice: no avatar pictures are loaded.
 msgctxt "settings.appearance.avatarsNone"
 msgid "Nowhere"
@@ -14605,12 +14593,6 @@ msgstr "Các kênh"
 msgctxt "settings.appearance.trustedClear"
 msgid "Clear all"
 msgstr "Xóa tất cả"
-
-#. Shown under the always-shown media list in Settings > Appearance when it has no entries.
-#: client/components/Settings/LinkPreviews.vue
-msgctxt "settings.appearance.trustedEmpty"
-msgid "Nothing yet."
-msgstr "Vẫn chưa có gì."
 
 #. Heading of the list in Settings > Appearance of sites, people and channels whose media always loads without asking.
 #: client/components/Settings/LinkPreviews.vue
@@ -18324,12 +18306,6 @@ msgstr "Ghi chú phát hành v{version}"
 msgctxt "windows.networkEdit.back"
 msgid "← Networks"
 msgstr "← Mạng"
-
-#. aria-label of the ✕ button at the top right of the settings window; clicking closes the settings and returns to the chat.
-#: client/components/Windows/Settings.vue
-msgctxt "windows.settings.close"
-msgid "Close settings"
-msgstr "Đóng cài đặt"
 
 #. Button in the footer of the settings window, and of the Help, release notes and Lua script editor windows that share its frame; clicking closes the window.
 #: client/components/Windows/Settings.vue

@@ -2,7 +2,6 @@
 	<div>
 		<h2 id="label-avatars">{{ t("settings.appearance.avatarsHeading") }}</h2>
 		<div role="group" aria-labelledby="label-avatars" class="avatar-load-options">
-			<p class="avatar-load-help">{{ t("settings.appearance.avatarsHelp") }}</p>
 			<label class="opt">
 				<input
 					:checked="avatarLoad === 'trusted'"

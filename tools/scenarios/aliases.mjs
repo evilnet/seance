@@ -65,11 +65,10 @@ export default async function run(page) {
 		label: "the Aliases row on the Tools tab",
 	});
 	await page.check(
-		"Lua is off, and the library under its switch is greyed out and inert",
+		"Lua is off with no scripts, so nothing waits under its switch",
 		(await page.evaluate(
 			`!document.querySelector('input[name="enableScripting"]').checked &&
-			document.querySelector(".scripts-library").inert &&
-			document.querySelector(".scripts-library").classList.contains("scripts-library-off")`
+			!document.querySelector(".scripts-library")`
 		)) === true
 	);
 	await page.check(

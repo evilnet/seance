@@ -14,7 +14,11 @@
 				<span class="opt-hint">{{ choice.hint }}</span>
 			</label>
 			<div
-				v-if="store.state.settings.media && store.state.settings.mediaReveal === 'click'"
+				v-if="
+					store.state.settings.media &&
+					store.state.settings.mediaReveal === 'click' &&
+					trustedCount > 0
+				"
 				class="trusted-hosts"
 			>
 				<div class="trusted-hosts-head">
@@ -61,9 +65,6 @@
 						</ul>
 					</div>
 				</template>
-				<p v-if="trustedCount === 0" class="trusted-hosts-empty">
-					{{ t("settings.appearance.trustedEmpty") }}
-				</p>
 			</div>
 		</div>
 	</div>

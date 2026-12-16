@@ -2790,12 +2790,6 @@ msgctxt "dnd.scheduleEndAria"
 msgid "Do not disturb until"
 msgstr "Nie przeszkadzać do"
 
-#. Help paragraph under the do-not-disturb schedule in Settings → Notifications. {appName} is the app's name. 'push' means push notifications.
-#: client/components/Settings/Notifications.vue
-msgctxt "dnd.scheduleHint"
-msgid "While do not disturb is on, you show as away and nothing alerts you here or through push. Push stops on all your devices signed in to the same account. If no {appName} is open when a scheduled window starts, push stops once one opens. Same start and end: all day."
-msgstr "Gdy tryb „Nie przeszkadzać” jest włączony, jesteś widoczny jako nieobecny i nic nie powiadamia cię ani tutaj, ani przez push. Push zostaje wstrzymany na wszystkich twoich urządzeniach zalogowanych na to samo konto. Jeśli w chwili rozpoczęcia zaplanowanego okna żadna aplikacja {appName} nie jest otwarta, push zostanie wstrzymany, gdy któraś się otworzy. Ten sam początek i koniec: cały dzień."
-
 #. Screen-reader label of the do-not-disturb schedule's start time field.
 #: client/components/Settings/Notifications.vue
 msgctxt "dnd.scheduleStartAria"
@@ -14302,12 +14296,6 @@ msgctxt "settings.appearance.avatarsHeading"
 msgid "Avatars"
 msgstr "Awatary"
 
-#. Settings → Avatar: explains why avatars from untrusted sites are not loaded by themselves.
-#: client/components/Settings/AvatarLoad.vue
-msgctxt "settings.appearance.avatarsHelp"
-msgid "Loading someone's avatar tells the site it is stored on your IP address and that you are looking at the chat. Pictures from sites you don't trust show as an initial until you load them from the person's profile (tap their avatar)."
-msgstr "Wczytanie czyjegoś awatara zdradza witrynie, na której jest przechowywany, twój adres IP i to, że patrzysz na czat. Obrazy z witryn, którym nie ufasz, są pokazywane jako inicjał, dopóki nie wczytasz ich z profilu danej osoby (dotknij jej awatara)."
-
 #. Avatar loading choice: no avatar pictures are loaded.
 msgctxt "settings.appearance.avatarsNone"
 msgid "Nowhere"
@@ -14785,12 +14773,6 @@ msgstr "Kanały"
 msgctxt "settings.appearance.trustedClear"
 msgid "Clear all"
 msgstr "Wyczyść wszystko"
-
-#. Shown under the always-shown media list in Settings > Appearance when it has no entries.
-#: client/components/Settings/LinkPreviews.vue
-msgctxt "settings.appearance.trustedEmpty"
-msgid "Nothing yet."
-msgstr "Jeszcze nic."
 
 #. Heading of the list in Settings > Appearance of sites, people and channels whose media always loads without asking.
 #: client/components/Settings/LinkPreviews.vue
@@ -18535,12 +18517,6 @@ msgstr "Informacje o wydaniu v{version}"
 msgctxt "windows.networkEdit.back"
 msgid "← Networks"
 msgstr "← Sieci"
-
-#. aria-label of the ✕ button at the top right of the settings window; clicking closes the settings and returns to the chat.
-#: client/components/Windows/Settings.vue
-msgctxt "windows.settings.close"
-msgid "Close settings"
-msgstr "Zamknij ustawienia"
 
 #. Button in the footer of the settings window, and of the Help, release notes and Lua script editor windows that share its frame; clicking closes the window.
 #: client/components/Windows/Settings.vue

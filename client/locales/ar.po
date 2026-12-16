@@ -2871,12 +2871,6 @@ msgctxt "dnd.scheduleEndAria"
 msgid "Do not disturb until"
 msgstr "عدم الإزعاج حتى"
 
-#. Help paragraph under the do-not-disturb schedule in Settings → Notifications. {appName} is the app's name. 'push' means push notifications.
-#: client/components/Settings/Notifications.vue
-msgctxt "dnd.scheduleHint"
-msgid "While do not disturb is on, you show as away and nothing alerts you here or through push. Push stops on all your devices signed in to the same account. If no {appName} is open when a scheduled window starts, push stops once one opens. Same start and end: all day."
-msgstr "أثناء تفعيل عدم الإزعاج تظهر كغائب، ولا ينبّهك شيء هنا ولا عبر الإشعارات الفورية (push). تتوقف الإشعارات الفورية على كل أجهزتك المسجّلة في الحساب نفسه. إن لم يكن {appName} مفتوحًا عند بدء فترة مجدولة، تتوقف الإشعارات الفورية فور فتحه. بداية ونهاية متطابقتان: طوال اليوم."
-
 #. Screen-reader label of the do-not-disturb schedule's start time field.
 #: client/components/Settings/Notifications.vue
 msgctxt "dnd.scheduleStartAria"
@@ -14554,12 +14548,6 @@ msgctxt "settings.appearance.avatarsHeading"
 msgid "Avatars"
 msgstr "الصور الرمزية"
 
-#. Settings → Avatar: explains why avatars from untrusted sites are not loaded by themselves.
-#: client/components/Settings/AvatarLoad.vue
-msgctxt "settings.appearance.avatarsHelp"
-msgid "Loading someone's avatar tells the site it is stored on your IP address and that you are looking at the chat. Pictures from sites you don't trust show as an initial until you load them from the person's profile (tap their avatar)."
-msgstr "تحميل الصورة الرمزية لشخص ما يكشف للموقع المخزنة عليه عنوان IP الخاص بك وأنك تتابع الدردشة. تظهر الصور من المواقع التي لا تثق بها كحرف أول حتى تحمّلها من الملف الشخصي للشخص (انقر على صورته الرمزية)."
-
 #. Avatar loading choice: no avatar pictures are loaded.
 msgctxt "settings.appearance.avatarsNone"
 msgid "Nowhere"
@@ -15037,12 +15025,6 @@ msgstr "القنوات"
 msgctxt "settings.appearance.trustedClear"
 msgid "Clear all"
 msgstr "مسح الكل"
-
-#. Shown under the always-shown media list in Settings > Appearance when it has no entries.
-#: client/components/Settings/LinkPreviews.vue
-msgctxt "settings.appearance.trustedEmpty"
-msgid "Nothing yet."
-msgstr "لا شيء بعد."
 
 #. Heading of the list in Settings > Appearance of sites, people and channels whose media always loads without asking.
 #: client/components/Settings/LinkPreviews.vue
@@ -18831,12 +18813,6 @@ msgstr "ملاحظات إصدار v{version}"
 msgctxt "windows.networkEdit.back"
 msgid "← Networks"
 msgstr "→ الشبكات"
-
-#. aria-label of the ✕ button at the top right of the settings window; clicking closes the settings and returns to the chat.
-#: client/components/Windows/Settings.vue
-msgctxt "windows.settings.close"
-msgid "Close settings"
-msgstr "إغلاق الإعدادات"
 
 #. Button in the footer of the settings window, and of the Help, release notes and Lua script editor windows that share its frame; clicking closes the window.
 #: client/components/Windows/Settings.vue

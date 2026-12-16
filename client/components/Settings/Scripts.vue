@@ -23,15 +23,17 @@
 			/>
 			{{ t("settings.scripts.enable") }}
 		</label>
-		<p v-if="!store.state.settings.enableScripting" class="scripts-intro">
+		<p v-if="!store.state.settings.enableScripting && scripts.length > 0" class="scripts-intro">
 			<I18nFrame :text="t('settings.scripts.offNote', {command: KEEP})"
 				><template v-slot:command><code>/lua</code></template></I18nFrame
 			>
 		</p>
 
-		<!-- With Lua off the library stays in sight, greyed out and inert: no
-		     script runs, opens or is added until the switch is on. -->
+		<!-- With Lua off, scripts already kept stay in sight, greyed out and
+		     inert: no script runs, opens or is added until the switch is on.
+		     With none, the library waits for the switch. -->
 		<div
+			v-if="store.state.settings.enableScripting || scripts.length > 0"
 			class="scripts-library"
 			:class="{'scripts-library-off': !store.state.settings.enableScripting}"
 			:inert="!store.state.settings.enableScripting"

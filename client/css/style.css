@@ -6108,18 +6108,14 @@ html[data-reduce-motion] #chat .media-veil-main:hover .media-veil-icon {
 	margin-inline-start: 8px;
 }
 
-/* The do-not-disturb schedule (Settings/Notifications.vue). Its fields are
- * dimmed and disabled while the schedule is off. */
+/* The do-not-disturb schedule (Settings/Notifications.vue). Its fields
+ * show only while the schedule is on. */
 #settings .dnd-schedule-fields {
 	min-inline-size: 0;
 	margin: 0;
 	padding: 0;
 	border: 0;
 	transition: opacity 0.2s;
-}
-
-#settings .dnd-schedule-fields.disabled {
-	opacity: 0.5;
 }
 
 #settings .dnd-schedule .dnd-times,
@@ -6176,12 +6172,6 @@ html[data-reduce-motion] #chat .media-veil-main:hover .media-veil-icon {
 }
 
 #settings .trusted-hosts-help,
-#settings .trusted-hosts-empty {
-	margin: 4px 0 0;
-	font-size: 0.875rem;
-	color: var(--body-color-muted);
-}
-
 #settings .trusted-group {
 	margin-top: 10px;
 }

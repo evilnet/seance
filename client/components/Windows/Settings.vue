@@ -34,24 +34,17 @@
 						}}</span>
 					</h1>
 					<button
-						class="settings-modal-close"
+						class="settings-modal-close settings-modal-done"
 						type="button"
-						:aria-label="closeAria"
 						@click="close"
 					>
-						✕
+						{{ t("windows.settings.done") }}
 					</button>
 				</div>
 				<div class="settings-modal-body">
 					<div class="container" @change="onChange">
 						<router-view></router-view>
 					</div>
-				</div>
-				<div class="settings-modal-footer">
-					<span class="settings-modal-note">{{ t("windows.settings.note") }}</span>
-					<button class="btn settings-modal-done" type="button" @click="close">
-						{{ t("windows.settings.done") }}
-					</button>
 				</div>
 			</div>
 		</div>
@@ -109,7 +102,7 @@
 }
 
 /* Buttons inside a page are actions beside a setting, not the page's
- * verdict: sentence case and a size smaller than the footer's Done. */
+ * verdict: sentence case and a size smaller than the header's Done. */
 #settings .settings-modal-body .btn {
 	margin-bottom: 0;
 	padding: 0.5rem 0.9rem;
@@ -126,6 +119,22 @@
 #settings .settings-modal-body input.input,
 #settings .settings-modal-body textarea.input {
 	border-radius: 0.5rem;
+}
+
+/* A problem with notifications is a callout, not a run of red text. */
+#settings .settings-modal-body .error {
+	margin-block: 0.75rem;
+	padding: 0.625rem 0.875rem;
+	border-radius: 0.625rem;
+	background: rgb(231 76 60 / 12%);
+	font-size: 0.875rem;
+	line-height: 1.45;
+}
+
+/* Diagnostics are for support, so they stay a quiet line until opened. */
+#settings .push-diagnostics > summary {
+	color: var(--body-color-muted);
+	font-size: 0.875rem;
 }
 
 /* The do-not-disturb hours: bordered fields like every other input here. */
@@ -399,7 +408,7 @@
 	z-index: 30;
 }
 
-/* A fixed height, not content-driven: the footer holds still when tabs of
+/* A fixed height, not content-driven: the pane holds still when tabs of
  * different lengths come and go, and the body scrolls inside. The pane is
  * the size container the tab strip asks for its icons-only switch
  * (Navigation.vue), replacing the old container on #settings. */
@@ -441,8 +450,7 @@
 	grid-template:
 		"head" auto
 		"nav" auto
-		"body" 1fr
-		"foot" auto / minmax(0, 1fr);
+		"body" 1fr / minmax(0, 1fr);
 	height: 100%;
 	min-height: 0;
 }
@@ -459,10 +467,6 @@
 .settings-frame > .settings-modal-body {
 	grid-area: body;
 	min-height: 0;
-}
-
-.settings-frame > .settings-modal-footer {
-	grid-area: foot;
 }
 
 .settings-side-title {
@@ -489,8 +493,7 @@
 	.settings-frame {
 		grid-template:
 			"nav head" auto
-			"nav body" 1fr
-			"nav foot" auto / 14rem minmax(0, 1fr);
+			"nav body" 1fr / 14rem minmax(0, 1fr);
 	}
 
 	.settings-frame > .settings-side {
@@ -522,10 +525,6 @@
 		display: inline;
 		font-weight: 600;
 	}
-
-	.settings-frame > .settings-modal-footer {
-		padding-inline: 2rem 1rem;
-	}
 }
 
 @container settings (max-width: 16rem) {
@@ -536,6 +535,22 @@
 	.settings-title-only {
 		display: inline;
 	}
+}
+
+/* Settings closes with Done at the header's end, where iOS and Android put
+ * it; changes save as they are made, so there is nothing to confirm. */
+#settings .settings-modal-header .settings-modal-done {
+	flex-shrink: 0;
+	padding: 0.5rem 0.75rem;
+	border-radius: 0.5rem;
+	color: var(--button-color);
+	font-size: 1rem;
+	font-weight: 600;
+}
+
+#settings .settings-modal-header .settings-modal-done:hover,
+#settings .settings-modal-header .settings-modal-done:focus-visible {
+	background: color-mix(in srgb, var(--button-color) 12%, transparent);
 }
 
 .settings-modal-close {
@@ -599,7 +614,8 @@
 		padding: 0;
 	}
 
-	.settings-modal {
+	.settings-modal,
+	#settings .settings-modal {
 		width: 100%;
 		height: 100%;
 		border-radius: 0;
@@ -629,7 +645,6 @@ export default defineComponent({
 		const route = useRoute();
 		const {t} = useI18n();
 		const dialogLabel = computed(() => t("windows.settings.title"));
-		const closeAria = computed(() => t("windows.settings.close"));
 		const {active: activeTab} = useSettingsTabs();
 
 		const onChange = (event: Event) => {
@@ -667,7 +682,6 @@ export default defineComponent({
 			KEEP,
 			activeTab,
 			dialogLabel,
-			closeAria,
 			onChange,
 			close,
 		};

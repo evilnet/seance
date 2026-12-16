@@ -2738,10 +2738,10 @@ msgctxt "dnd.scheduleEndAria"
 msgid "Do not disturb until"
 msgstr ""
 
-#. Help paragraph under the do-not-disturb schedule in Settings → Notifications. {appName} is the app's name. 'push' means push notifications.
+#. One-line help under the do-not-disturb hours in Settings → Notifications, shown while the schedule is on.
 #: client/components/Settings/Notifications.vue
-msgctxt "dnd.scheduleHint"
-msgid "While do not disturb is on, you show as away and nothing alerts you here or through push. Push stops on all your devices signed in to the same account. If no {appName} is open when a scheduled window starts, push stops once one opens. Same start and end: all day."
+msgctxt "dnd.scheduleNote"
+msgid "During these hours you show as away and nothing alerts you on any of your devices. Same start and end: all day."
 msgstr ""
 
 #. Screen-reader label of the do-not-disturb schedule's start time field.
@@ -14212,12 +14212,6 @@ msgctxt "settings.appearance.avatarsHeading"
 msgid "Avatars"
 msgstr ""
 
-#. Settings → Avatar: explains why avatars from untrusted sites are not loaded by themselves.
-#: client/components/Settings/AvatarLoad.vue
-msgctxt "settings.appearance.avatarsHelp"
-msgid "Loading someone's avatar tells the site it is stored on your IP address and that you are looking at the chat. Pictures from sites you don't trust show as an initial until you load them from the person's profile (tap their avatar)."
-msgstr ""
-
 #. Avatar loading choice: no avatar pictures are loaded.
 msgctxt "settings.appearance.avatarsNone"
 msgid "Nowhere"
@@ -14786,12 +14780,6 @@ msgctxt "settings.appearance.trustedClear"
 msgid "Clear all"
 msgstr ""
 
-#. Shown under the always-shown media list in Settings > Appearance when it has no entries.
-#: client/components/Settings/LinkPreviews.vue
-msgctxt "settings.appearance.trustedEmpty"
-msgid "Nothing yet."
-msgstr ""
-
 #. Heading of the list in Settings > Appearance of sites, people and channels whose media always loads without asking.
 #: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedHeading"
@@ -15173,10 +15161,10 @@ msgctxt "settings.notifications.aboutHighlights"
 msgid "Highlights and private messages"
 msgstr ""
 
-#. Hint under the 'Notify me about' choices in Settings > Notifications. {appName} is the chat app's display name.
+#. One-line help under 'Notify me about' in Settings → Notifications. {appName} is the app's name.
 #: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.aboutHint"
-msgid "Highlights are your nickname, your extra highlight words and invites. Every message adds everything else said in your channels. While {appName} is closed, push covers private messages and your nickname only."
+msgctxt "settings.notifications.aboutNote"
+msgid "Highlights are your nickname, your highlight words and invites. While {appName} is closed, only private messages and your nickname notify you."
 msgstr ""
 
 #. Switch on a network's row in Settings > Notifications and in a network's settings: notifications for this network while the app is open (browser or system notifications). {appName} is the chat app's display name.
@@ -18653,12 +18641,6 @@ msgstr ""
 #: client/components/Windows/NetworkEdit.vue
 msgctxt "windows.networkEdit.back"
 msgid "← Networks"
-msgstr ""
-
-#. aria-label of the ✕ button at the top right of the settings window; clicking closes the settings and returns to the chat.
-#: client/components/Windows/Settings.vue
-msgctxt "windows.settings.close"
-msgid "Close settings"
 msgstr ""
 
 #. Button in the footer of the settings window, and of the Help, release notes and Lua script editor windows that share its frame; clicking closes the window.

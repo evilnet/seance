@@ -75,8 +75,8 @@ export default async function run(page) {
 	page.check("no scripting icon in the footer", (await page.count("#footer .scripts")) === 0);
 	page.check("fengari not loaded while disabled", (await page.evaluate(FENGARI_RESOURCES)) === 0);
 
-	// The tab is there with scripting off: the switch, and the library under
-	// it greyed out and inert. (By URL: on the phone layout the sidebar, and
+	// The tab is there with scripting off: the switch, and with no scripts
+	// yet nothing under it. (By URL: on the phone layout the sidebar, and
 	// its cog, start closed.)
 	await page.evaluate(`location.hash = "#/settings"`);
 	await page.waitFor(`!!document.querySelector(".settings-menu button.tools")`, {
@@ -96,10 +96,9 @@ export default async function run(page) {
 			false
 	);
 	page.check(
-		"the library is inert while off",
+		"with no scripts yet, nothing waits under the switch while off",
 		(await page.evaluate(
-			`document.querySelector(".scripts-library")?.inert === true &&
-			document.querySelector(".scripts-actions .btn")?.closest("[inert]") !== null`
+			`!document.querySelector(".scripts-library") && !document.querySelector(".scripts-actions")`
 		)) === true
 	);
 	await page.screenshot("scripts-off");

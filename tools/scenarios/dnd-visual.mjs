@@ -993,24 +993,21 @@ export default async function run(page) {
 			);
 			await page.sleep(400);
 			await shot("schedule-disabled", ["#settings .dnd-schedule"], 12);
-			const fieldsOff = await page.evaluate(`(() => {
-				const f = document.querySelector("#settings .dnd-schedule-fields");
-				return {disabled: f.disabled, opacity: getComputedStyle(f).opacity};
-			})()`);
 			record(
 				theme,
-				"schedule off: its fields are disabled and dimmed",
-				fieldsOff.disabled === true && Number(fieldsOff.opacity) < 1,
-				JSON.stringify(fieldsOff)
+				"schedule off: its hours and days are hidden",
+				(await page.evaluate(
+					`!document.querySelector("#settings .dnd-schedule-fields")`
+				)) === true
 			);
 			await page.click("#settings .dnd-schedule > label.opt input");
 			await page.sleep(300);
 			record(
 				theme,
-				"schedule on: its fields are enabled",
+				"schedule on: its hours and days show",
 				(await page.evaluate(
-					`document.querySelector("#settings .dnd-schedule-fields").disabled`
-				)) === false
+					`!!document.querySelector("#settings .dnd-schedule-fields:not([disabled])")`
+				)) === true
 			);
 			record(
 				theme,

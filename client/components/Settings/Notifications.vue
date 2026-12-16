@@ -20,7 +20,7 @@
 				/>
 				{{ t("settings.notifications.aboutEverything") }}
 			</label>
-			<p class="push-networks-hint">{{ t("settings.notifications.aboutHint", {appName}) }}</p>
+			<p class="push-networks-hint">{{ t("settings.notifications.aboutNote", {appName}) }}</p>
 		</div>
 		<div class="notification-sound">
 			<label class="opt">
@@ -47,11 +47,8 @@
 					/>
 					{{ t("dnd.scheduleToggle") }}
 				</label>
-				<!-- Inactive while the schedule is off: dimmed and disabled. -->
-				<fieldset
-					:class="['dnd-schedule-fields', {disabled: !schedule.enabled}]"
-					:disabled="!schedule.enabled"
-				>
+				<!-- Its hours and days show only while the schedule is on. -->
+				<fieldset v-if="schedule.enabled" class="dnd-schedule-fields">
 					<!-- One sentence, "From [start] until [end]", cut around its two
 					     fields (frameSegments): each label holds the words before
 					     its field. -->
@@ -87,8 +84,8 @@
 						</label>
 					</div>
 				</fieldset>
-				<p class="dnd-schedule-hint">
-					{{ t("dnd.scheduleHint", {appName}) }}
+				<p v-if="schedule.enabled" class="dnd-schedule-hint">
+					{{ t("dnd.scheduleNote") }}
 				</p>
 			</div>
 		</div>
@@ -199,8 +196,13 @@
 				>:
 				{{ t("settings.notifications.noHttps") }}
 			</div>
+			<!-- Push's denied note says this and more: say it once. -->
 			<div
-				v-if="!nativeShell && store.state.desktopNotificationState === 'blocked'"
+				v-if="
+					!nativeShell &&
+					store.state.desktopNotificationState === 'blocked' &&
+					store.state.pushNotificationState !== 'denied'
+				"
 				class="error"
 			>
 				<strong>{{ t("settings.notifications.warning") }}</strong
