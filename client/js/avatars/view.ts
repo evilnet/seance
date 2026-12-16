@@ -8,6 +8,7 @@
 import {isTrustedHost} from "../helpers/mediaTrust";
 import {urlHost} from "../helpers/urlHost";
 import type {TypedStore} from "../store";
+import type {WhoisData} from "../../../shared/types/whois";
 import {avatarView, normalizeAvatarLoad, type AvatarView} from "./policy";
 import {avatarsEnabled, hasFailed, isLoadedOnce, isPersonTrusted} from "./prefs";
 import {avatarOf} from "./registry";
@@ -43,6 +44,29 @@ export function filehostHost(store: TypedStore, uuid: string): string | null {
 /** The account a person's avatar trust is keyed on, when known. */
 export function accountFor(subject: AvatarSubject): string | null {
 	return subject.account || avatarOf(subject.uuid, subject.nick)?.account || null;
+}
+
+/**
+ * A person as a WHOIS shows them: the reply's own picture, the only word of
+ * it for someone we share no channel with, else the registry's; trusted
+ * under the account the chat draws them with, else the reply's. A WHOWAS
+ * says nothing of the picture: the nick may be another's by now.
+ */
+export function whoisSubject(
+	uuid: string,
+	nick: string,
+	whois: WhoisData | null | undefined,
+	self: boolean
+): AvatarSubject {
+	const live = whois && !whois.whowas ? whois : null;
+	const base = {uuid, nick};
+
+	return {
+		...base,
+		value: live?.metadata?.avatar,
+		account: accountFor(base) ?? (live?.account || undefined),
+		self,
+	};
 }
 
 export function viewFor(store: TypedStore, subject: AvatarSubject): AvatarView {

@@ -563,7 +563,7 @@ import {
 	trustPerson,
 	untrustPerson,
 } from "../js/avatars/prefs";
-import {accountFor, viewFor} from "../js/avatars/view";
+import {accountFor, viewFor, whoisSubject} from "../js/avatars/view";
 import eventbus from "../js/eventbus";
 import {channelByName} from "../js/helpers/channelByName";
 import colorClass from "../js/helpers/colorClass";
@@ -615,28 +615,14 @@ export default defineComponent({
 		const self = computed(
 			() => !!data.value && sameNick(data.value.nick, data.value.network.nick)
 		);
-		// The WHOIS of someone here now: what they set on themselves.
-		// Kept while a Refresh is on its way, so the picture does not blink.
-		const present = computed(() => (whois.value && !whois.value.whowas ? whois.value : null));
-		const metadata = computed(() => present.value?.metadata);
-		// The picture the WHOIS names, which is the only word of it for
-		// someone we share no channel with; until it answers, and where a
-		// server lists none, what the registry knows. Trusted under the
-		// account it is drawn with elsewhere, or the WHOIS one for a stranger.
-		const subject = computed(() => {
-			if (!data.value) {
-				return null;
-			}
-
-			const base = {uuid: data.value.network.uuid, nick: data.value.nick};
-
-			return {
-				...base,
-				value: metadata.value?.avatar,
-				account: (accountFor(base) ?? present.value?.account) || undefined,
-				self: self.value,
-			};
-		});
+		// What they set on themselves, from the WHOIS of someone here now;
+		// kept while a Refresh is on its way, so the picture does not blink.
+		const metadata = computed(() => (whois.value?.whowas ? undefined : whois.value?.metadata));
+		const subject = computed(() =>
+			data.value
+				? whoisSubject(data.value.network.uuid, data.value.nick, whois.value, self.value)
+				: null
+		);
 		const view = computed(() =>
 			subject.value ? viewFor(store, subject.value) : ({kind: "none"} as const)
 		);

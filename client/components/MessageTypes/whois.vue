@@ -22,8 +22,8 @@
 				<Avatar
 					:uuid="network.uuid"
 					:nick="message.whois.nick"
-					:value="avatarValue"
-					:account="avatarAccount"
+					:value="subject.value"
+					:account="subject.account"
 					:self="self"
 					size="card"
 				/>
@@ -228,7 +228,7 @@
 
 <script lang="ts">
 import {computed, defineComponent, PropType} from "vue";
-import {accountFor, viewFor} from "../../js/avatars/view";
+import {viewFor, whoisSubject} from "../../js/avatars/view";
 import eventbus from "../../js/eventbus";
 import {namesEqual} from "../../js/irc/casemap";
 import socket from "../../js/socket";
@@ -279,22 +279,14 @@ export default defineComponent({
 			)
 		);
 
-		// The reply's own picture; without one (a server that lists no
-		// metadata in a WHOIS) what the registry knows of the nick. A WHOWAS
-		// is about someone gone: the nick may be another's by now.
-		const subject = computed(() => {
-			const whois = props.message.whois;
-			const base = {uuid: props.network.uuid, nick: String(whois.nick)};
-
-			return {
-				...base,
-				value: whois.metadata?.avatar,
-				// The account the picture is trusted under wherever else it
-				// is drawn; the reply's for someone the registry does not hold.
-				account: accountFor(base) ?? whois.account,
-				self: self.value,
-			};
-		});
+		const subject = computed(() =>
+			whoisSubject(
+				props.network.uuid,
+				String(props.message.whois.nick),
+				props.message.whois,
+				self.value
+			)
+		);
 		const avatar = computed(() =>
 			props.message.whois.whowas ? ({kind: "none"} as const) : viewFor(store, subject.value)
 		);
@@ -323,8 +315,7 @@ export default defineComponent({
 			fullTime: (date: number | Date) => formatDateTime(date),
 			self,
 			avatar,
-			avatarValue: computed(() => subject.value.value),
-			avatarAccount: computed(() => subject.value.account ?? undefined),
+			subject,
 			about,
 			openProfile,
 			canCheck,
