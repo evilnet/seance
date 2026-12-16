@@ -46,6 +46,18 @@ export function onnxDtype(url: string): string | null {
 }
 
 /**
+ * Whether `url` is one of repo `id`'s files: the id, then the hub's
+ * `resolve/<revision>/` (a mirror has none), then a file or `onnx/` and a
+ * file, and nothing more. Not merely the id anywhere in the URL: a mirror's
+ * own path may spell another repo's name.
+ */
+export function isRepoFile(url: string, id: string): boolean {
+	const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+	return new RegExp(`/${escaped}/(resolve/[^/]+/)?(onnx/)?[^/]+$`).test(url.split(/[?#]/)[0]);
+}
+
+/**
  * The repo a copy's files are cached under: its `source`, which a pair that
  * shares its repo with another has apart from its catalog id
  * (models.ts `sharedPairId`).
@@ -75,7 +87,7 @@ export function seq2seqCacheApi(store: UrlStore): CacheApi {
 
 		return listing;
 	};
-	const inRepo = (urls: string[], id: string) => urls.filter((url) => url.includes(`/${id}/`));
+	const inRepo = (urls: string[], id: string) => urls.filter((url) => isRepoFile(url, id));
 
 	return {
 		async has(ref, device: Device) {

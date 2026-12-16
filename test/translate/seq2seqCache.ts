@@ -1,5 +1,9 @@
 import {expect} from "chai";
-import {onnxDtype, seq2seqCacheApi} from "../../client/js/translate/engines/seq2seqCache";
+import {
+	isRepoFile,
+	onnxDtype,
+	seq2seqCacheApi,
+} from "../../client/js/translate/engines/seq2seqCache";
 import {buildCatalog, cacheStates} from "../../client/js/translate/models";
 
 // OPUS-MT and NLLB-200 with their GPU copies (off in the shipped catalog,
@@ -48,6 +52,24 @@ describe("translate/engines/seq2seqCache", () => {
 		expect(onnxDtype(`${repo}/onnx/encoder_model.onnx`)).to.equal("fp32");
 		expect(onnxDtype(`${repo}/tokenizer.json`)).to.equal(null);
 		expect(onnxDtype(`${repo}/config.json?download=1`)).to.equal(null);
+	});
+
+	it("knows a repo's files by where the repo sits in the URL, not by its name anywhere", () => {
+		const mirror = "https://example.test/models/example/oped-en";
+
+		expect(
+			isRepoFile(`${repo}/onnx/encoder_model_quantized.onnx`, "Xenova/opus-mt-en-nl")
+		).to.equal(true);
+		expect(isRepoFile(`${mirror}/example/oped-en/config.json`, "example/oped-en")).to.equal(
+			true
+		);
+		expect(
+			isRepoFile(
+				`${mirror}/example/nllb/onnx/encoder_model_quantized.onnx`,
+				"example/oped-en"
+			)
+		).to.equal(false);
+		expect(isRepoFile(`${repo}/config.json`, "Xenova/opus-mt-en")).to.equal(false);
 	});
 
 	it("which models are downloaded is one listing, however many pairs ask", async () => {

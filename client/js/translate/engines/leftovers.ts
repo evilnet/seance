@@ -25,7 +25,7 @@
 
 import type {ModelRef} from "../engine";
 import {copyDevices, ModelCatalog} from "../models";
-import type {UrlStore} from "./seq2seqCache";
+import {isRepoFile, type UrlStore} from "./seq2seqCache";
 import {modelBaseUrl} from "./splitManifest";
 import {appConfigFor, ModelRecord, smallBufferConfig} from "./webllm";
 
@@ -150,7 +150,7 @@ export function mergeClaims(all: LeftoverClaims[]): LeftoverClaims {
 
 /** Whether `url` is one of `repos`' files, by the rule seq2seqCache.ts looks them up with. */
 function inRepo(url: string, repos: string[]): boolean {
-	return repos.some((repo) => url.includes(`/${repo}/`));
+	return repos.some((repo) => isRepoFile(url, repo));
 }
 
 function webllmClaimed(url: string, claims: NonNullable<LeftoverClaims["webllm"]>): boolean {

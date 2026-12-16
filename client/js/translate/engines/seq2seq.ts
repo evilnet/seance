@@ -323,11 +323,15 @@ export class Seq2seqEngine implements Engine {
 	}
 
 	async unload(): Promise<void> {
-		await Promise.allSettled([...this.loaded.values()].map((pipe) => pipe.dispose()));
+		// Forgotten before the disposal is awaited: a request arriving
+		// meanwhile loads afresh instead of picking a pipeline being disposed.
+		const pipes = [...this.loaded.values()];
+
 		this.loaded.clear();
 		this.devices.clear();
 		this.inUse.clear();
 		this.state = "cold";
+		await Promise.allSettled(pipes.map((pipe) => pipe.dispose()));
 	}
 
 	status(): EngineStatus {
