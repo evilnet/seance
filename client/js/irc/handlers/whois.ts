@@ -12,7 +12,8 @@ import type {IrcClient} from "../client";
 import type {IrcMessage} from "../message";
 import {t} from "../../i18n/core";
 import type {Handler} from "../types";
-import type {WhoisData} from "../../../../shared/types/whois";
+import type {WhoisData, WhoisMetadata} from "../../../../shared/types/whois";
+import {parseAvatarUrl} from "../../avatars/url";
 import {AWAY_STAR} from "../presence";
 import {isIp} from "../profiles/report";
 import {pendingLabelSpent} from "../pending";
@@ -103,6 +104,8 @@ function finish(client: IrcClient, msg: IrcMessage, whowas: boolean): void {
 	if (found) {
 		if (whowas) {
 			found.whowas = true;
+			// What someone set on themselves is said only of who is here now.
+			delete found.metadata;
 		}
 
 		stamp(found);
@@ -332,6 +335,64 @@ const whoisKill: Handler = (client, msg) => {
 	}
 };
 
+/** The metadata keys a WHOIS shows (the IRCv3 registry's user keys), by the field each fills. */
+const METADATA_FIELDS = new Map<string, keyof WhoisMetadata>([
+	["avatar", "avatar"],
+	["display-name", "displayName"],
+	["pronouns", "pronouns"],
+	["status", "status"],
+	["homepage", "homepage"],
+]);
+
+/** `value` as one http or https URL, normalized; null when it is not one. */
+function webUrl(value: string): string | null {
+	if (/\s/.test(value)) {
+		return null;
+	}
+
+	try {
+		const url = new URL(value);
+		return /^https?:$/.test(url.protocol) ? url.href : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * RPL_WHOISKEYVALUE (draft/metadata-2): <me> <nick> <key> <visibility>
+ * :<value>, one per key the user has set that we may see. nefarious2 sends
+ * them to a client with the capability, for anyone, a shared channel or not.
+ * Only the keys in {@link METADATA_FIELDS} are kept, and only public ones (a
+ * WHOIS of ourselves lists our private keys too, which are this client's own
+ * state); the rest are dropped rather than printed raw. A homepage that is
+ * not a single web address and an avatar this client would never load are
+ * dropped; a homepage is kept as the URL it is, and shown as one link.
+ */
+const whoisKeyValue: Handler = (client, msg) => {
+	// Only into a reply under way: a 760 naming another nick would leave a
+	// record for the next WHOIS of it to inherit.
+	const data = pendingFor(client).get(client.casefold(msg.params[1] ?? ""));
+
+	if (!data || msg.params.length !== 5 || msg.params[3] !== "*") {
+		return;
+	}
+
+	const field = METADATA_FIELDS.get(msg.params[2].toLowerCase());
+	let value: string | null = msg.params[4].trim();
+
+	if (field === "homepage") {
+		value = webUrl(value);
+	} else if (field === "avatar" && !parseAvatarUrl(value)) {
+		value = null;
+	}
+
+	if (!field || !value) {
+		return;
+	}
+
+	data.metadata = {...data.metadata, [field]: value};
+};
+
 // RPL_WHOISCOUNTRY: <me> <nick> [<code>] :<country>
 const whoisCountry: Handler = (client, msg) => {
 	const data = record(client, msg);
@@ -432,6 +493,7 @@ const handlers = {
 	"616": whoisCertfp,
 	"671": whoisSecure,
 	"672": whoisWebsocket,
+	"760": whoisKeyValue,
 };
 
 /**

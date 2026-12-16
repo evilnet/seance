@@ -58,6 +58,8 @@ export default defineComponent({
 	props: {
 		uuid: {type: String, required: true},
 		nick: {type: String, required: true},
+		/** The value to draw instead of the registry's: a WHOIS reply's, a channel's LIST row's. */
+		value: {type: String, required: false},
 		/** The line's account-tag, when shown beside a line. */
 		account: {type: String, required: false},
 		self: Boolean,
@@ -72,6 +74,7 @@ export default defineComponent({
 			viewFor(store, {
 				uuid: props.uuid,
 				nick: props.nick,
+				value: props.value,
 				account: props.account,
 				self: props.self,
 			})

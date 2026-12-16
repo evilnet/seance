@@ -9,6 +9,27 @@
 			>
 		</p>
 
+		<!-- Their picture, when they have one (the WHOIS names it, a shared
+		     channel or not): the profile opens from it, where the choices
+		     about loading it are. -->
+		<p v-if="avatar.kind !== 'none'" class="whois-avatar">
+			<button
+				type="button"
+				:aria-label="t('whois.openProfile', {nick: message.whois.nick})"
+				:title="t('whois.openProfile', {nick: message.whois.nick})"
+				@click="openProfile"
+			>
+				<Avatar
+					:uuid="network.uuid"
+					:nick="message.whois.nick"
+					:value="subject.value"
+					:account="subject.account"
+					:self="self"
+					size="card"
+				/>
+			</button>
+		</p>
+
 		<!-- Each dt/dd pair is wrapped in a div (valid in a dl) so the label
 		     can be positioned into the empty gutter column, right-aligned
 		     against the row separator like a nick (style.css `.whois`). -->
@@ -165,6 +186,51 @@
 				<dd>{{ fullTime(message.whois.idleTime) }}</dd>
 			</div>
 		</dl>
+
+		<!-- What they say of themselves (draft/metadata-2), apart from what
+		     the server says above. -->
+		<template v-if="about">
+			<p class="whois-set-by">
+				<I18nFrame :text="t('whois.setBy', {nick: KEEP})"
+					><template v-slot:nick
+						><bdi>{{ message.whois.nick }}</bdi></template
+					></I18nFrame
+				>
+			</p>
+			<dl class="whois">
+				<div v-if="about.displayName">
+					<dt>{{ t("whois.displayName") }}</dt>
+					<dd>
+						<bdi>{{ about.displayName }}</bdi>
+					</dd>
+				</div>
+
+				<div v-if="about.pronouns">
+					<dt>{{ t("whois.pronouns") }}</dt>
+					<dd>
+						<bdi>{{ about.pronouns }}</bdi>
+					</dd>
+				</div>
+
+				<div v-if="about.status">
+					<dt>{{ t("whois.status") }}</dt>
+					<dd><ParsedMessage :network="network" :text="about.status" /></dd>
+				</div>
+
+				<div v-if="about.homepage">
+					<dt>{{ t("whois.homepage") }}</dt>
+					<dd>
+						<a
+							:href="about.homepage"
+							dir="auto"
+							target="_blank"
+							rel="noopener noreferrer"
+							>{{ about.homepage }}</a
+						>
+					</dd>
+				</div>
+			</dl>
+		</template>
 		<p v-if="canCheck && !message.whois.whowas" class="whois-oper-actions">
 			<button type="button" class="btn btn-small" @click="check">
 				{{ checkParts[0] }}<bdi>{{ message.whois.nick }}</bdi
@@ -176,11 +242,16 @@
 
 <script lang="ts">
 import {computed, defineComponent, PropType} from "vue";
+import {viewFor, whoisSubject} from "../../js/avatars/view";
+import eventbus from "../../js/eventbus";
+import {namesEqual} from "../../js/irc/casemap";
 import socket from "../../js/socket";
 import {useStore} from "../../js/store";
 import {hasPriv, isOperOn} from "../../js/helpers/operMenu";
 import {formatDateTime} from "../../js/i18n/dates";
 import {ClientNetwork, ClientMessage} from "../../js/types";
+import Avatar from "../Avatar.vue";
+import I18nFrame from "../I18nFrame.vue";
 import ParsedMessage from "../ParsedMessage.vue";
 import Username from "../Username.vue";
 import {useI18n} from "../../js/i18n";
@@ -189,6 +260,8 @@ import {frameSegments, KEEP} from "../../js/i18n/core";
 export default defineComponent({
 	name: "MessageTypeWhois",
 	components: {
+		Avatar,
+		I18nFrame,
 		ParsedMessage,
 		Username,
 	},
@@ -214,6 +287,40 @@ export default defineComponent({
 			frameSegments(t("whois.checkNick", {nick: KEEP}), ["nick"])
 		);
 
+		const self = computed(() =>
+			namesEqual(
+				String(props.message.whois.nick),
+				props.network.nick,
+				props.network.serverOptions.CASEMAPPING
+			)
+		);
+
+		const subject = computed(() =>
+			whoisSubject(
+				props.network.uuid,
+				String(props.message.whois.nick),
+				props.message.whois,
+				self.value
+			)
+		);
+		const avatar = computed(() =>
+			props.message.whois.whowas ? ({kind: "none"} as const) : viewFor(store, subject.value)
+		);
+
+		const about = computed(() => {
+			const {avatar: _picture, ...rest} = props.message.whois.metadata ?? {};
+			return Object.keys(rest).length ? rest : null;
+		});
+
+		const openProfile = (event: MouseEvent) => {
+			eventbus.emit("contextmenu:user", {
+				card: true,
+				event,
+				user: {nick: String(props.message.whois.nick), modes: []},
+				network: props.network,
+			});
+		};
+
 		const check = () => {
 			const target = store.state.activeChannel?.channel.id ?? props.network.channels[0].id;
 			socket.emit("input", {target, text: `/check ${String(props.message.whois.nick)}`});
@@ -221,7 +328,13 @@ export default defineComponent({
 
 		return {
 			t,
+			KEEP,
 			fullTime: (date: number | Date) => formatDateTime(date),
+			self,
+			avatar,
+			subject,
+			about,
+			openProfile,
 			canCheck,
 			check,
 			checkParts,

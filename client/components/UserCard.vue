@@ -36,10 +36,24 @@
 					:title="t('avatar.view')"
 					@click="viewAvatar"
 				>
-					<Avatar :uuid="data.network.uuid" :nick="data.nick" :self="self" size="card" />
+					<Avatar
+						:uuid="data.network.uuid"
+						:nick="data.nick"
+						:value="subject?.value"
+						:account="subject?.account"
+						:self="self"
+						size="card"
+					/>
 				</button>
 				<span v-else class="user-card-avatar">
-					<Avatar :uuid="data.network.uuid" :nick="data.nick" :self="self" size="card" />
+					<Avatar
+						:uuid="data.network.uuid"
+						:nick="data.nick"
+						:value="subject?.value"
+						:account="subject?.account"
+						:self="self"
+						size="card"
+					/>
 				</span>
 				<div class="user-card-who">
 					<strong id="user-card-nick" :class="['user', 'user-card-nick', nickColor]">{{
@@ -139,6 +153,38 @@
 				<p v-if="channels.others.length" class="user-card-also">
 					{{ t("profile.alsoIn", {channels: channels.others.join(", ")}) }}
 				</p>
+			</section>
+
+			<!-- What they say of themselves (draft/metadata-2, in the WHOIS),
+			     apart from what the server says. -->
+			<section v-if="about.length" class="user-card-section user-card-about">
+				<h2>
+					<I18nFrame :text="t('whois.setBy', {nick: KEEP})"
+						><template v-slot:nick
+							><bdi>{{ data.nick }}</bdi></template
+						></I18nFrame
+					>
+				</h2>
+				<dl>
+					<template v-for="row in about" :key="row.label">
+						<dt>{{ row.label }}</dt>
+						<dd v-if="row.link">
+							<a
+								:href="row.value"
+								dir="auto"
+								target="_blank"
+								rel="noopener noreferrer"
+								>{{ row.value }}</a
+							>
+						</dd>
+						<dd v-else-if="row.parsed">
+							<ParsedMessage :network="data.network" :text="row.value" />
+						</dd>
+						<dd v-else>
+							<bdi>{{ row.value }}</bdi>
+						</dd>
+					</template>
+				</dl>
 			</section>
 
 			<section
@@ -532,7 +578,8 @@ import {
 	trustPerson,
 	untrustPerson,
 } from "../js/avatars/prefs";
-import {accountFor, viewFor} from "../js/avatars/view";
+import {avatarKnown} from "../js/avatars/registry";
+import {accountFor, viewFor, whoisSubject} from "../js/avatars/view";
 import eventbus from "../js/eventbus";
 import {channelByName} from "../js/helpers/channelByName";
 import colorClass from "../js/helpers/colorClass";
@@ -553,6 +600,7 @@ import type {ClientChan, ClientNetwork} from "../js/types";
 import {imageViewerKey} from "./App.vue";
 import Avatar from "./Avatar.vue";
 import I18nFrame from "./I18nFrame.vue";
+import ParsedMessage from "./ParsedMessage.vue";
 
 type CardData = {
 	network: ClientNetwork;
@@ -565,7 +613,7 @@ type Row = {label: string; value: string; ltr?: boolean; mono?: boolean};
 
 export default defineComponent({
 	name: "UserCard",
-	components: {Avatar, I18nFrame},
+	components: {Avatar, I18nFrame, ParsedMessage},
 	setup() {
 		const store = useStore();
 		const router = useRouter();
@@ -583,16 +631,29 @@ export default defineComponent({
 		const self = computed(
 			() => !!data.value && sameNick(data.value.nick, data.value.network.nick)
 		);
-		const subject = computed(() =>
-			data.value
-				? {uuid: data.value.network.uuid, nick: data.value.nick, self: self.value}
-				: null
-		);
+		// What they set on themselves, from the WHOIS of someone here now;
+		// kept while a Refresh is on its way, so the picture does not blink.
+		const metadata = computed(() => (whois.value?.whowas ? undefined : whois.value?.metadata));
+		// Someone the registry follows on this page is drawn from it, live,
+		// so a picture changed while the card is open shows; anyone else
+		// from the WHOIS.
+		const subject = computed(() => {
+			if (!data.value) {
+				return null;
+			}
+
+			const {uuid} = data.value.network;
+			const {nick} = data.value;
+
+			return avatarKnown(uuid, nick)
+				? {uuid, nick, self: self.value}
+				: whoisSubject(uuid, nick, whois.value, self.value);
+		});
 		const view = computed(() =>
 			subject.value ? viewFor(store, subject.value) : ({kind: "none"} as const)
 		);
-		// The account the avatar is trusted and loaded under (avatars/view.ts);
-		// the WHOIS one, when there is one, is only shown.
+		// The account the avatar is trusted and loaded under (avatars/view.ts:
+		// the one it is drawn with in the chat, else the WHOIS one).
 		const avatarAccount = computed(() => (subject.value ? accountFor(subject.value) : null));
 		const account = computed(
 			() => (whois.value?.whowas ? undefined : whois.value?.account) ?? avatarAccount.value
@@ -670,6 +731,29 @@ export default defineComponent({
 			}
 
 			return {shared, others};
+		});
+
+		const about = computed(() => {
+			const m = metadata.value;
+			const list: {label: string; value: string; parsed?: boolean; link?: boolean}[] = [];
+
+			if (m?.displayName) {
+				list.push({label: t("profile.displayName"), value: m.displayName});
+			}
+
+			if (m?.pronouns) {
+				list.push({label: t("profile.pronouns"), value: m.pronouns});
+			}
+
+			if (m?.status) {
+				list.push({label: t("profile.status"), value: m.status, parsed: true});
+			}
+
+			if (m?.homepage) {
+				list.push({label: t("profile.homepage"), value: m.homepage, link: true});
+			}
+
+			return list;
 		});
 
 		const rows = computed(() => {
@@ -966,7 +1050,9 @@ export default defineComponent({
 			formatRelativeTime,
 			badges,
 			channels,
+			about,
 			rows,
+			subject,
 			close,
 			onTab,
 			lookUp,
