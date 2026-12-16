@@ -287,6 +287,21 @@ export function installNativeHooks(): void {
 	const theme = document.getElementById("theme") as HTMLLinkElement | null;
 	theme?.addEventListener("load", styleStatusBar);
 
+	// Following the system with a paired theme, both halves stay linked and
+	// a change of mode loads nothing (loadTheme in settings.ts): the bar is
+	// restyled on the change itself, and when the other half's link
+	// (#theme-partner, added after this) finishes loading.
+	window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", styleStatusBar);
+	document.addEventListener(
+		"load",
+		(event) => {
+			if ((event.target as Element | null)?.id === "theme-partner") {
+				styleStatusBar();
+			}
+		},
+		true
+	);
+
 	// A theme with a scene recolours the page as the hours pass: ps writes
 	// the sky's colour into --canvas-bg-color on <html> every minute, so a
 	// bar styled once at load kept dark text on a sky that had turned to

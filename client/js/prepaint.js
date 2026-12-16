@@ -25,6 +25,29 @@
  */
 
 (function () {
+	// iOS gets its own default, `resizes-visual`: Safari 27.3 is the first to
+	// honour interactive-widget, and the `resizes-content` index.html asks
+	// for (for Android) shrinks the layout with the keyboard, where
+	// helpers/viewport.ts sizes the app from the visual viewport instead.
+	// Every iOS browser is WebKit; the probe is style.css's.
+	try {
+		const meta = document.querySelector('meta[name="viewport"]');
+
+		if (meta && window.CSS && CSS.supports("-webkit-touch-callout", "none")) {
+			meta.setAttribute(
+				"content",
+				(meta.getAttribute("content") || "").replace(
+					"interactive-widget=resizes-content",
+					"interactive-widget=resizes-visual"
+				)
+			);
+		}
+	} catch (e) {
+		/* the tag as written */
+	}
+})();
+
+(function () {
 	try {
 		const stored = JSON.parse(localStorage.getItem("settings") || "{}");
 		const available = "__AVAILABLE_LOCALES__".split(",");

@@ -14,8 +14,8 @@ import {setConversationsEnabled} from "./irc/conversationStore";
 import {setClosedQueriesKept} from "./irc/closedQueries";
 import {forgetPrivateTerms, loadAll} from "./translate/channelStore";
 import {setKeepAlive} from "./helpers/keepAlive";
-import {effectiveTheme} from "./helpers/themeAppearance";
-import {themeHref} from "./helpers/themeHref";
+import {effectiveTheme, heldHalf, pairMedia, themePartner} from "./helpers/themeAppearance";
+import {themeHref, themeNameOf} from "./helpers/themeHref";
 import {currentPlatform, PLATFORM_DEFAULTS} from "./helpers/platformDefaults";
 import {setMatchSystemTextSize} from "./helpers/systemTextSize";
 import {setScriptingEnabled} from "./irc/scripting/enabled";
@@ -87,7 +87,6 @@ function loadTheme(store: TypedStore): void {
 	void themeScene.setTheme(value);
 
 	const themeEl = document.getElementById("theme");
-	const themeUrl = themeHref(value);
 
 	if (!(themeEl instanceof HTMLLinkElement)) {
 		throw new Error("theme element is not a link");
@@ -99,6 +98,39 @@ function loadTheme(store: TypedStore): void {
 		throw new Error("theme is missing href attribute");
 	}
 
+	// Following the system with a paired theme, both halves are linked, each
+	// under its own media query, and #theme keeps whichever it holds
+	// (heldHalf): the browser switches between them in the frame the mode
+	// changes, with nothing to load. Otherwise #theme alone, for all media.
+	const partner = store.state.settings.matchSystemAppearance ? themePartner(value) : null;
+	let linked = value;
+
+	if (partner) {
+		linked = heldHalf(themeNameOf(hrefAttr.value), value, partner);
+		const other = linked === value ? partner : value;
+		const found = document.getElementById("theme-partner");
+		const partnerEl = found instanceof HTMLLinkElement ? found : document.createElement("link");
+
+		if (partnerEl !== found) {
+			partnerEl.id = "theme-partner";
+			partnerEl.rel = "stylesheet";
+			themeEl.after(partnerEl);
+		}
+
+		themeEl.media = pairMedia(linked) ?? "";
+
+		if (partnerEl.getAttribute("href") !== themeHref(other)) {
+			partnerEl.setAttribute("href", themeHref(other));
+		}
+
+		partnerEl.media = pairMedia(other) ?? "";
+	} else {
+		themeEl.removeAttribute("media");
+		document.getElementById("theme-partner")?.remove();
+	}
+
+	const themeUrl = themeHref(linked);
+
 	// Nothing to do when the theme on screen is already this one: applyAll,
 	// the matchSystemAppearance toggle and a mode change that leaves an
 	// unpaired theme alone all land here, and rewriting theme-color each time
@@ -106,7 +138,7 @@ function loadTheme(store: TypedStore): void {
 	// (loading-error-handlers.js) has usually set the href already, so the
 	// first call is measured against what this function last applied, not
 	// the href: the browser chrome's colour is still this function's to set.
-	if (value === appliedTheme) {
+	if (value === appliedTheme && hrefAttr.value === themeUrl) {
 		applyMessageLayout(store, value);
 		return;
 	}

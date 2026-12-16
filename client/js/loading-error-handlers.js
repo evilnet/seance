@@ -203,6 +203,28 @@
 			themeEl.setAttribute("href", href);
 		}
 
+		// Following the system, both halves of a pair are linked, each under
+		// its own media query, so the browser shows the right one in the
+		// frame the mode changes and never paints the other while it loads:
+		// iOS 27.3 starts a home-screen app as light for a moment and then
+		// turns it dark. loadTheme (settings.ts, heldHalf in
+		// helpers/themeAppearance.ts) keeps the two links from here on.
+		const pair = matchSystem ? pairOf(chosen) : undefined;
+
+		if (theme && pair) {
+			const other = pair[0] === theme ? pair[1] : pair[0];
+			const media = (/** @type {string} */ half) =>
+				`(prefers-color-scheme: ${half === pair[0] ? "dark" : "light"})`;
+			const partnerEl = document.createElement("link");
+
+			themeEl.setAttribute("media", media(theme));
+			partnerEl.id = "theme-partner";
+			partnerEl.rel = "stylesheet";
+			partnerEl.media = media(other);
+			partnerEl.href = `themes/${other}.css${version}`;
+			themeEl.after(partnerEl);
+		}
+
 		if (
 			typeof userSettings.userStyles === "string" &&
 			!/[?&]nocss/.test(window.location.search)
