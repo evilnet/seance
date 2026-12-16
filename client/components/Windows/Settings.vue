@@ -394,30 +394,67 @@
 	text-align: center;
 }
 
+/* Choices you see rather than read: a row of pictures (OptionPicture.vue),
+ * each with its name under it. The radio covers the whole card, unseen, so
+ * a tap anywhere picks it and the keyboard still moves between them. */
+#settings .settings-pictures {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0.5rem;
+	margin-block: 0.5rem;
+}
+
+#settings .settings-pictures .opt:has(> input[type="radio"]) {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	margin: 0;
+	padding: 0.375rem;
+	border: 1px solid rgb(128 128 128 / 28%);
+	border-radius: 0.625rem;
+	background: none;
+	text-align: center;
+}
+
+#settings .settings-pictures .opt:has(> input[type="radio"]:checked) {
+	border-color: var(--button-color);
+	box-shadow: 0 0 0 1px var(--button-color);
+	background: color-mix(in srgb, var(--button-color) 10%, transparent);
+}
+
+#settings .settings-pictures .opt > input[type="radio"] {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+/* Under a row of pictures whose choice has a cost, that cost in words. */
+#settings .settings-picked-hint {
+	min-height: 2.6em;
+	margin-block-start: 0.25rem;
+}
+
+#settings .settings-picture-label {
+	font-size: 0.875rem;
+	line-height: 1.25;
+}
+
+#settings .settings-pictures .opt:has(> input:checked) .settings-picture-label {
+	font-weight: 600;
+}
+
 /* A choice's one-line description starts with a capital, like a sentence,
  * whatever the catalog's case. */
+#settings .settings-picked-hint::first-letter,
 #settings .opt-hint::first-letter,
 #settings .own-messages-hint::first-letter {
 	text-transform: uppercase;
-}
-
-/* Inside Message details the choices are rows, not cards in a card. */
-#settings .settings-group .opt:has(> input[type="radio"]) {
-	margin: 0;
-	padding: 0.625rem 0;
-	padding-inline-start: 1.75rem;
-	position: relative;
-	border: 0;
-	border-block-end: 1px solid rgb(128 128 128 / 16%);
-	border-radius: 0;
-	background: none;
-}
-
-#settings .settings-group .opt > input[type="radio"] {
-	position: absolute;
-	inset-inline-start: 0;
-	top: 0.875rem;
-	margin: 0;
 }
 
 #settings .settings-group h3 {

@@ -2,12 +2,49 @@
 	<div>
 		<h2>{{ t("settings.appearance.theme") }}</h2>
 		<div data-settings-choice="theme">
-			<label for="theme-select" class="sr-only">{{ t("settings.appearance.theme") }}</label>
+			<!-- Each theme as a small picture of its chat in its own colours,
+			     a pair (while following the system) as its dark and light
+			     halves side by side. The row scrolls sideways on a phone. -->
+			<div
+				ref="swatchRow"
+				class="theme-swatches settings-pictures"
+				role="radiogroup"
+				:aria-label="t('settings.appearance.theme')"
+			>
+				<label
+					v-for="choice in themeChoiceList"
+					:key="choice.value"
+					class="opt theme-swatch"
+					:data-theme-choice="choice.value"
+				>
+					<input
+						:checked="store.state.settings.theme === choice.value"
+						type="radio"
+						name="theme"
+						:value="choice.value"
+					/>
+					<span class="theme-swatch-art" aria-hidden="true">
+						<span
+							v-for="half in swatchHalves(choice.value)"
+							:key="half.name"
+							class="theme-swatch-half"
+							:style="half.style"
+							><i /><i /><i
+						/></span>
+					</span>
+					<span class="settings-picture-label">{{ choice.label }}</span>
+				</label>
+			</div>
+			<!-- The same choice as a list, out of sight and out of the tab
+			     order: the browser scenarios read and set the theme through
+			     it (tools/scenarios/themes.mjs and others). -->
 			<select
 				id="theme-select"
 				:value="store.state.settings.theme"
 				name="theme"
-				class="input"
+				class="sr-only"
+				tabindex="-1"
+				aria-hidden="true"
 			>
 				<option v-for="choice in themeChoiceList" :key="choice.value" :value="choice.value">
 					{{ choice.label }}
@@ -76,18 +113,25 @@
 		<template v-if="offersLooks || isPs">
 			<h2 id="label-message-layout">{{ t("settings.appearance.psLayoutHeading") }}</h2>
 			<div role="group" aria-labelledby="label-message-layout" class="scene-motion-options">
-				<template v-if="offersLooks">
-					<label v-for="layout in messageLayouts" :key="layout" class="opt">
+				<div v-if="offersLooks" class="settings-pictures">
+					<label
+						v-for="layout in messageLayouts"
+						:key="layout"
+						class="opt"
+						:title="messageLayoutHints[layout]"
+					>
 						<input
 							:checked="messageLayout === layout"
 							type="radio"
 							name="messageLayout"
 							:value="layout"
 						/>
-						{{ messageLayoutLabels[layout] }}
-						<span class="opt-hint">{{ messageLayoutHints[layout] }}</span>
+						<OptionPicture kind="layout" :value="layout" />
+						<span class="settings-picture-label">{{
+							messageLayoutLabels[layout]
+						}}</span>
 					</label>
-				</template>
+				</div>
 				<label v-if="isPs || messageLayout !== 'lines'" class="opt">
 					<input
 						v-switch
@@ -170,7 +214,7 @@
 		<div
 			role="group"
 			aria-labelledby="label-status-messages"
-			class="settings-segmented"
+			class="settings-pictures"
 			data-settings-choice="status-messages"
 		>
 			<label class="opt">
@@ -180,7 +224,10 @@
 					name="statusMessages"
 					value="shown"
 				/>
-				{{ t("settings.appearance.statusShownShort") }}
+				<OptionPicture kind="status" value="shown" />
+				<span class="settings-picture-label">{{
+					t("settings.appearance.statusShownShort")
+				}}</span>
 			</label>
 			<label class="opt">
 				<input
@@ -189,7 +236,10 @@
 					name="statusMessages"
 					value="condensed"
 				/>
-				{{ t("settings.appearance.statusCondensedShort") }}
+				<OptionPicture kind="status" value="condensed" />
+				<span class="settings-picture-label">{{
+					t("settings.appearance.statusCondensedShort")
+				}}</span>
 			</label>
 			<label class="opt">
 				<input
@@ -198,7 +248,10 @@
 					name="statusMessages"
 					value="hidden"
 				/>
-				{{ t("settings.appearance.statusHiddenShort") }}
+				<OptionPicture kind="status" value="hidden" />
+				<span class="settings-picture-label">{{
+					t("settings.appearance.statusHiddenShort")
+				}}</span>
 			</label>
 		</div>
 		<!-- Message details: the settings few change, one level down
@@ -226,16 +279,25 @@
 				</select>
 			</div>
 			<h3 id="label-own-messages">{{ t("settings.appearance.ownMessagesHeading") }}</h3>
-			<div role="group" aria-labelledby="label-own-messages" class="own-messages-options">
-				<label v-for="style in ownMessageStyles" :key="style" class="opt">
+			<div
+				role="group"
+				aria-labelledby="label-own-messages"
+				class="own-messages-options settings-pictures"
+			>
+				<label
+					v-for="style in ownMessageStyles"
+					:key="style"
+					class="opt"
+					:title="ownMessageHints[style]"
+				>
 					<input
 						:checked="ownMessages === style"
 						type="radio"
 						name="ownMessages"
 						:value="style"
 					/>
-					{{ ownMessageStyleLabels[style] }}
-					<span class="own-messages-hint">{{ ownMessageHints[style] }}</span>
+					<OptionPicture kind="own" :value="style" />
+					<span class="settings-picture-label">{{ ownMessageStyleLabels[style] }}</span>
 				</label>
 			</div>
 			<div>
@@ -326,6 +388,63 @@
 	font-size: 0.875rem;
 }
 
+/* Themes: a sideways row of small chat windows in each theme's colours. */
+#settings .theme-swatches {
+	display: flex;
+	gap: 0.5rem;
+	overflow-x: auto;
+	scroll-snap-type: x proximity;
+	scrollbar-width: thin;
+	padding-block-end: 0.375rem;
+}
+
+#settings .theme-swatches .theme-swatch {
+	flex: 0 0 6.5rem;
+	scroll-snap-align: start;
+}
+
+.theme-swatch-art {
+	display: flex;
+	height: 3.75rem;
+	border-radius: 0.375rem;
+	overflow: hidden;
+	box-shadow: inset 0 0 0 1px rgb(128 128 128 / 30%);
+}
+
+.theme-swatch-half {
+	--sw-bg: var(--window-bg-color);
+	--sw-fg: var(--body-color);
+	--sw-accent: var(--button-color);
+
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	justify-content: center;
+	gap: 0.3rem;
+	padding: 0.4rem 0.5rem;
+	background: var(--sw-bg);
+}
+
+.theme-swatch-half i {
+	display: block;
+	height: 0.3rem;
+	border-radius: 0.15rem;
+	background: color-mix(in srgb, var(--sw-fg) 70%, transparent);
+}
+
+.theme-swatch-half i:first-child {
+	width: 40%;
+	background: var(--sw-accent);
+}
+
+.theme-swatch-half i:nth-child(2) {
+	width: 85%;
+}
+
+.theme-swatch-half i:nth-child(3) {
+	width: 60%;
+}
+
 .theme-pair-hint {
 	color: var(--body-color-muted);
 	margin: 0.25rem 0 0;
@@ -405,11 +524,13 @@
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, ref} from "vue";
+import {computed, defineComponent, onMounted, ref} from "vue";
 import {useStore} from "../../js/store";
 import {useI18n} from "../../js/i18n";
 import {KEEP} from "../../js/i18n/core";
 import I18nFrame from "../I18nFrame.vue";
+import OptionPicture from "./OptionPicture.vue";
+import {THEMES} from "../../js/themeRegistry";
 import {normalizeSceneMotion, SCENE_MOTIONS, type SceneMotion} from "../../js/themeScene";
 import {normalizePsWords, psWords, type PsWords} from "../../js/helpers/psWords";
 import {themeAppearance, themeChoices, themePartner} from "../../js/helpers/themeAppearance";
@@ -438,7 +559,7 @@ type ThemeMode = "auto" | "light" | "dark";
 
 export default defineComponent({
 	name: "AppearanceSettings",
-	components: {I18nFrame},
+	components: {I18nFrame, OptionPicture},
 	setup() {
 		const store = useStore();
 		const {t} = useI18n();
@@ -582,6 +703,41 @@ export default defineComponent({
 
 		// The list: one entry per light/dark pair while following the system,
 		// every theme on its own otherwise (helpers/themeAppearance.ts).
+		// A theme's picture: its own colours (themeRegistry.ts `swatch`); a
+		// light/dark pair listed as one choice shows both halves, dark first.
+		// A deploy's theme the registry does not know draws in the page's.
+		const swatchHalves = (value: string) => {
+			const pairs = store.state.settings.matchSystemAppearance ? themePartner(value) : null;
+			const names = pairs
+				? themeAppearance(value) === "dark"
+					? [value, pairs]
+					: [pairs, value]
+				: [value];
+
+			return names.map((name) => {
+				const swatch = THEMES.find((theme) => theme.name === name)?.swatch;
+
+				return {
+					name,
+					style: swatch
+						? {"--sw-bg": swatch.bg, "--sw-fg": swatch.fg, "--sw-accent": swatch.accent}
+						: {},
+				};
+			});
+		};
+
+		// The chosen theme in sight when the page opens, however far along
+		// the row it sits.
+		const swatchRow = ref<HTMLElement | null>(null);
+		onMounted(() => {
+			const chosen = swatchRow.value?.querySelector<HTMLElement>(
+				".theme-swatch:has(> input:checked)"
+			);
+			if (chosen && swatchRow.value) {
+				swatchRow.value.scrollLeft = chosen.offsetLeft - swatchRow.value.offsetLeft - 8;
+			}
+		});
+
 		const themeChoiceList = computed(() =>
 			themeChoices(
 				store.state.serverConfiguration?.themes ?? [],
@@ -708,6 +864,8 @@ export default defineComponent({
 			timeFormat,
 			setTimeFormat,
 			themeChoiceList,
+			swatchHalves,
+			swatchRow,
 			fontSizes,
 			fontSizeLabels,
 			ownMessages,
