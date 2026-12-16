@@ -2,17 +2,26 @@
 	<div>
 		<h2 id="label-media-previews">{{ t("settings.appearance.mediaHeading") }}</h2>
 		<div role="group" aria-labelledby="label-media-previews">
-			<label v-for="choice in linkPreviewChoices" :key="choice.value" class="opt">
-				<input
-					:checked="linkPreviews === choice.value"
-					type="radio"
-					name="linkPreviews"
-					:value="choice.value"
-					@change.stop="setLinkPreviews(choice.value)"
-				/>
-				{{ choice.label }}
-				<span class="opt-hint">{{ choice.hint }}</span>
-			</label>
+			<div class="settings-pictures">
+				<label
+					v-for="choice in linkPreviewChoices"
+					:key="choice.value"
+					class="opt"
+					:title="choice.hint"
+				>
+					<input
+						:checked="linkPreviews === choice.value"
+						type="radio"
+						name="linkPreviews"
+						:value="choice.value"
+						@change.stop="setLinkPreviews(choice.value)"
+					/>
+					<OptionPicture kind="preview" :value="choice.value" />
+					<span class="settings-picture-label">{{ choice.label }}</span>
+				</label>
+			</div>
+			<!-- The picked choice says what it costs, in words. -->
+			<p class="settings-hint settings-picked-hint">{{ pickedHint }}</p>
 			<div
 				v-if="
 					store.state.settings.media &&
@@ -78,6 +87,7 @@ import {useStore} from "../../js/store";
 import {useI18n} from "../../js/i18n";
 import {KEEP} from "../../js/i18n/core";
 import I18nFrame from "../I18nFrame.vue";
+import OptionPicture from "./OptionPicture.vue";
 import {
 	clearTrusted,
 	splitKey,
@@ -91,7 +101,7 @@ type LinkPreviews = "off" | "click" | "always";
 
 export default defineComponent({
 	name: "LinkPreviews",
-	components: {I18nFrame},
+	components: {I18nFrame, OptionPicture},
 	setup() {
 		const store = useStore();
 		const {t} = useI18n();
@@ -164,6 +174,9 @@ export default defineComponent({
 				hint: t("settings.appearance.previewsAutoHint"),
 			},
 		]);
+		const pickedHint = computed(
+			() => linkPreviewChoices.value.find((c) => c.value === linkPreviews.value)?.hint ?? ""
+		);
 		const setLinkPreviews = (choice: LinkPreviews) => {
 			const media = choice !== "off";
 
@@ -187,6 +200,7 @@ export default defineComponent({
 			untrustLabel,
 			linkPreviews,
 			linkPreviewChoices,
+			pickedHint,
 			setLinkPreviews,
 			trustedGroups,
 			trustedCount,
