@@ -67,8 +67,6 @@ export interface UploadHost {
 	/** The current network's upload host, when it advertises one (takes precedence). */
 	filehost?(): FilehostSource | undefined;
 	isConnected(): boolean;
-	/** Re-encode images through a canvas before upload (strips EXIF). */
-	renderCanvas(): boolean;
 	showError(message: string): void;
 	insertUrl(url: string): void;
 	/**
@@ -711,14 +709,15 @@ export async function uploadFilehost(
 }
 
 /**
- * What the "remove metadata" setting will do to `file`: `strip` (redrawn
- * through a canvas), `off` (setting off), `animated` (an animated WebP, APNG
- * or AVIF: the canvas would keep one frame, so it goes up whole),
- * `unsupported` (GIF and SVG, likewise sent as they are) or `not-image`.
+ * What happens to `file`'s metadata on upload: `strip` (redrawn through a
+ * canvas, which drops location and camera details; always, with no setting),
+ * `animated` (an animated WebP, APNG or AVIF: the canvas would keep one
+ * frame, so it goes up whole), `unsupported` (GIF and SVG, likewise sent as
+ * they are) or `not-image`.
  */
-export type MetadataPlan = "strip" | "off" | "animated" | "unsupported" | "not-image";
+export type MetadataPlan = "strip" | "animated" | "unsupported" | "not-image";
 
-export async function metadataPlan(file: File, stripSetting: boolean): Promise<MetadataPlan> {
+export async function metadataPlan(file: File): Promise<MetadataPlan> {
 	const type = file.type.toLowerCase();
 
 	if (!type.startsWith("image/")) {
@@ -733,7 +732,7 @@ export async function metadataPlan(file: File, stripSetting: boolean): Promise<M
 		return "animated";
 	}
 
-	return stripSetting ? "strip" : "off";
+	return "strip";
 }
 
 /** Extensions a canvas-encoded blob's type can come back as, first is canonical. */
@@ -829,7 +828,6 @@ export function storeUploadHost(
 		},
 		isConnected: () => store.state.isConnected,
 		accepting: () => store.state.activeChannel !== undefined,
-		renderCanvas: () => store.state.settings.uploadCanvas,
 		showError: (message) => store.commit("currentUserVisibleError", message),
 		insertUrl: insertUploadUrl,
 		confirm: (files) =>
@@ -1117,7 +1115,7 @@ export class Uploader {
 		try {
 			report("preparing", 0, 0);
 
-			if ((await metadataPlan(file, host.renderCanvas())) === "strip") {
+			if ((await metadataPlan(file)) === "strip") {
 				file = await this.renderImage(file);
 			}
 

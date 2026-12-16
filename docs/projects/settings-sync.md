@@ -336,13 +336,13 @@ device notes what it holds instead (`l` on the entry in its own copy,
 `sync/document.ts` `reconcile`), so the difference is not read as a change
 made on that device and uploaded over the other devices' value.
 
-- **Roams (27)**: `autocomplete`, `nickPostfix`, `coloredNicks`,
+- **Roams (26)**: `autocomplete`, `nickPostfix`, `coloredNicks`,
   `highlightMessages`, `highlights`, `highlightExceptions`,
   `locale`, `markdown`, `motd`, `showSeconds`, `use12hClock`,
   `statusMessages`, `translateInto`, `translateAlsoRead`,
   `translateFormality`, `ownMessages`, `theme`, `messageLayout`,
   `psGroupMessages`, `psWords`, `media`, `mediaReveal`, `avatarLoad`,
-  `uploadCanvas`, `sendTypingNotifications`,
+  `sendTypingNotifications`,
   `notifyAllMessages`, `pushKeyChange`.
 - **Stays on the device (20)**: the UI scale and text (`fontSize`,
   `matchSystemTextSize`, `matchSystemAppearance`), the notification sound
@@ -362,7 +362,8 @@ for good: `awayMessage` (TheLounge's server set it on the user once their
 last client left; Seance has no server to do that), `links` and `advanced`
 (nothing read them any more) and `searchEnabled` (no switch since the
 history search became always available), all removed on 2026-12-16 with
-the settings plan's first step. The store needs no list: it ignores a
+the settings plan's first step, and `uploadCanvas` (photos always lose
+their location and camera details now), removed the same day. The store needs no list: it ignores a
 stored key it does not know and drops it at its next write, and a backup
 restored from an older file goes the same way.
 
