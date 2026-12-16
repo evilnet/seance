@@ -520,7 +520,20 @@ export default defineComponent({
 		watch(
 			image,
 			(el) => {
-				if (!el || ready) {
+				// The media went with the row mounted (collapsed, its scope no
+				// longer trusted): what was shown and held starts over with
+				// the element that comes back.
+				if (!el) {
+					if (ready) {
+						ready = false;
+						clearPlay();
+						frozen.value = false;
+					}
+
+					return;
+				}
+
+				if (ready) {
 					return;
 				}
 

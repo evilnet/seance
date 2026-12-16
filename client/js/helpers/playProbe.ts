@@ -40,6 +40,8 @@ export async function readPlay(url: string): Promise<PlayTiming> {
 			mode: "cors",
 			credentials: "omit",
 			cache: "force-cache",
+			// A worker has its own referrer policy, not the page's no-referrer.
+			referrerPolicy: "no-referrer",
 		});
 		const length = Number(response.headers.get("content-length") ?? 0);
 
@@ -47,10 +49,50 @@ export async function readPlay(url: string): Promise<PlayTiming> {
 			return undefined;
 		}
 
-		return playOfBytes(new Uint8Array(await response.arrayBuffer()));
+		const bytes = await readCapped(response);
+		return bytes ? playOfBytes(bytes) : undefined;
 	} catch {
 		return undefined;
 	}
+}
+
+/** The body, or null past {@link MAX_PROBE_BYTES}: a host may send no length. */
+async function readCapped(response: Response): Promise<Uint8Array | null> {
+	const reader = response.body?.getReader();
+
+	if (!reader) {
+		return new Uint8Array(await response.arrayBuffer());
+	}
+
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+
+	for (;;) {
+		const {done, value} = await reader.read();
+
+		if (done) {
+			break;
+		}
+
+		total += value.byteLength;
+
+		if (total > MAX_PROBE_BYTES) {
+			await reader.cancel();
+			return null;
+		}
+
+		chunks.push(value);
+	}
+
+	const bytes = new Uint8Array(total);
+	let at = 0;
+
+	for (const chunk of chunks) {
+		bytes.set(chunk, at);
+		at += chunk.byteLength;
+	}
+
+	return bytes;
 }
 
 export type ProbeRequest = {id: number; url: string};
