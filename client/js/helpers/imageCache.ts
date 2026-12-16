@@ -61,7 +61,6 @@ export type ImageCache = {
 	/** The play timing kept with a picture, `{timing}` once it is known. */
 	playOf(url: string): {timing: PlayTiming} | undefined;
 	setPlay(url: string, timing: PlayTiming): void;
-	clear(): void;
 	readonly size: number;
 	readonly pixels: number;
 };
@@ -129,10 +128,6 @@ export function createImageCache(options: ImageCacheOptions = {}): ImageCache {
 			if (entry) {
 				entry.play = {timing};
 			}
-		},
-		clear() {
-			entries.clear();
-			pixels = 0;
 		},
 		get size() {
 			return entries.size;
