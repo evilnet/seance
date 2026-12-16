@@ -365,6 +365,65 @@
 	margin-block-end: 1rem;
 }
 
+/* A label with its control at the row's end (time format, nick postfix),
+ * on the same hairline as the switch rows. */
+#settings .settings-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin: 0;
+	padding-block: 0.5rem;
+	border-block-end: 1px solid rgb(128 128 128 / 16%);
+}
+
+#settings .settings-row > label {
+	flex: 1 1 auto;
+	margin: 0;
+}
+
+#settings .settings-row > .input {
+	flex: 0 0 auto;
+	width: auto;
+	max-width: 55%;
+	margin: 0;
+}
+
+#settings .nick-postfix > .input {
+	width: 5rem;
+	text-align: center;
+}
+
+/* A choice's one-line description starts with a capital, like a sentence,
+ * whatever the catalog's case. */
+#settings .opt-hint::first-letter,
+#settings .own-messages-hint::first-letter {
+	text-transform: uppercase;
+}
+
+/* Inside Message details the choices are rows, not cards in a card. */
+#settings .settings-group .opt:has(> input[type="radio"]) {
+	margin: 0;
+	padding: 0.625rem 0;
+	padding-inline-start: 1.75rem;
+	position: relative;
+	border: 0;
+	border-block-end: 1px solid rgb(128 128 128 / 16%);
+	border-radius: 0;
+	background: none;
+}
+
+#settings .settings-group .opt > input[type="radio"] {
+	position: absolute;
+	inset-inline-start: 0;
+	top: 0.875rem;
+	margin: 0;
+}
+
+#settings .settings-group h3 {
+	margin-block: 1.25rem 0;
+}
+
 /* The settings window is a modal (and the oper panel, Windows/OperPanel.vue,
  * Help and the release notes, Windows/Help.vue and Windows/Changelog.vue,
  * borrow the same frame): a dimmed backdrop over the whole app

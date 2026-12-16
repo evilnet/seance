@@ -32,9 +32,6 @@
 				{{ mode.label }}
 			</label>
 		</div>
-		<p v-if="themeModes" class="settings-hint">
-			{{ t("settings.appearance.themeModeHint") }}
-		</p>
 
 		<!-- A theme's own settings, shown while it is the theme. Only ps has
 		     any; another theme would add its block here, keyed by its name. -->
@@ -170,7 +167,12 @@
 				<button class="extra-help" />
 			</span>
 		</h2>
-		<div role="group" aria-labelledby="label-status-messages" class="settings-segmented">
+		<div
+			role="group"
+			aria-labelledby="label-status-messages"
+			class="settings-segmented"
+			data-settings-choice="status-messages"
+		>
 			<label class="opt">
 				<input
 					:checked="store.state.settings.statusMessages === 'shown'"
@@ -178,7 +180,7 @@
 					name="statusMessages"
 					value="shown"
 				/>
-				{{ t("settings.appearance.statusShown") }}
+				{{ t("settings.appearance.statusShownShort") }}
 			</label>
 			<label class="opt">
 				<input
@@ -187,7 +189,7 @@
 					name="statusMessages"
 					value="condensed"
 				/>
-				{{ t("settings.appearance.statusCondensed") }}
+				{{ t("settings.appearance.statusCondensedShort") }}
 			</label>
 			<label class="opt">
 				<input
@@ -196,7 +198,7 @@
 					name="statusMessages"
 					value="hidden"
 				/>
-				{{ t("settings.appearance.statusHidden") }}
+				{{ t("settings.appearance.statusHiddenShort") }}
 			</label>
 		</div>
 		<!-- Message details: the settings few change, one level down
@@ -206,9 +208,11 @@
 				<span class="settings-group-title">{{
 					t("settings.appearance.detailsHeading")
 				}}</span>
-				<span class="settings-group-hint">{{ t("settings.appearance.detailsHint") }}</span>
+				<span class="settings-group-hint">{{
+					t("settings.appearance.detailsSummary")
+				}}</span>
 			</summary>
-			<div class="time-format">
+			<div class="time-format settings-row">
 				<label for="time-format">{{ t("settings.appearance.timeFormat") }}</label>
 				<select
 					id="time-format"
@@ -253,7 +257,7 @@
 						type="checkbox"
 						name="coloredNicks"
 					/>
-					{{ t("settings.appearance.coloredNicks") }}
+					{{ t("settings.appearance.coloredNicksSwitch") }}
 				</label>
 				<label class="opt">
 					<input
@@ -262,30 +266,27 @@
 						type="checkbox"
 						name="autocomplete"
 					/>
-					{{ t("settings.appearance.autocomplete") }}
+					{{ t("settings.appearance.autocompleteSwitch") }}
 				</label>
 			</div>
-			<div>
-				<label class="opt">
-					<label for="nickPostfix" class="opt">
-						{{ t("settings.appearance.nickPostfix") }}
-						<span
-							class="tooltipped tooltipped-n tooltipped-no-delay"
-							:aria-label="nickPostfixHelp"
-						>
-							<button class="extra-help" />
-						</span>
-					</label>
-					<input
-						id="nickPostfix"
-						dir="auto"
-						:value="store.state.settings.nickPostfix"
-						type="text"
-						name="nickPostfix"
-						class="input"
-						:placeholder="nickPostfixPlaceholder"
-					/>
+			<div class="nick-postfix settings-row">
+				<label for="nickPostfix">
+					{{ t("settings.appearance.nickPostfixRow") }}
+					<span
+						class="tooltipped tooltipped-n tooltipped-no-delay"
+						:aria-label="nickPostfixHelp"
+					>
+						<button class="extra-help" />
+					</span>
 				</label>
+				<input
+					id="nickPostfix"
+					dir="auto"
+					:value="store.state.settings.nickPostfix"
+					type="text"
+					name="nickPostfix"
+					class="input"
+				/>
 			</div>
 			<div>
 				<label class="opt">
@@ -295,7 +296,7 @@
 						type="checkbox"
 						name="markdown"
 					/>
-					{{ t("settings.appearance.markdown") }}
+					{{ t("settings.appearance.markdownSwitch") }}
 				</label>
 			</div>
 			<div>
@@ -344,8 +345,8 @@
  * and the page takes the scale when the slider is let go.
  */
 .font-size-setting .font-size-slider {
-	flex: 0 0 auto;
-	width: 256px;
+	flex: 1 1 160px;
+	min-width: 0;
 	height: 24px;
 }
 
@@ -359,8 +360,10 @@
 }
 
 .font-size-setting .font-size-value {
-	min-width: 90px;
+	flex: 0 0 auto;
+	min-width: 5.5em;
 	color: var(--body-color-muted);
+	text-align: end;
 }
 
 /* A few lines of chat at the step under the slider. Everything in it is em,
@@ -368,9 +371,9 @@
  * whatever the page is at — is the whole preview. */
 .font-size-sample {
 	margin-top: 10px;
-	padding: 0.4em 0.6em;
-	border: 1px solid var(--body-color-muted);
-	border-radius: 0.3em;
+	padding: 0.5em 0.75em;
+	border: 1px solid rgb(127 127 127 / 30%);
+	border-radius: 0.625rem;
 	background: var(--window-bg-color);
 	line-height: 1.4;
 	overflow: hidden;
@@ -443,9 +446,6 @@ export default defineComponent({
 		const motdTitle = computed(() => t("settings.appearance.motdTitle"));
 		const statusHelpLabel = computed(() => t("settings.appearance.statusHelp"));
 		const nickPostfixHelp = computed(() => t("settings.appearance.nickPostfixHelp"));
-		const nickPostfixPlaceholder = computed(() =>
-			t("settings.appearance.nickPostfixPlaceholder")
-		);
 		const fontSizeAriaLabel = computed(() => t("settings.appearance.fontSizeAria"));
 
 		const fontSize = computed(() => normalizeFontSize(store.state.settings.fontSize));
@@ -696,7 +696,6 @@ export default defineComponent({
 			motdTitle,
 			statusHelpLabel,
 			nickPostfixHelp,
-			nickPostfixPlaceholder,
 			fontSizeAriaLabel,
 			systemTextSize,
 			matchingSystemTextSize,
