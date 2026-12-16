@@ -197,7 +197,7 @@
 									v-if="hasAvatars && network"
 									:uuid="network.uuid"
 									:nick="row.name"
-									:value="row.avatar"
+									:value="row.avatar ?? ''"
 									size="browse"
 								/>
 								<bdi>{{ row.name }}</bdi>
@@ -284,7 +284,7 @@
 									v-if="hasAvatars && network"
 									:uuid="network.uuid"
 									:nick="row.name"
-									:value="row.avatar"
+									:value="row.avatar ?? ''"
 									size="browse"
 								/>
 								<span class="browse-row-main">
@@ -1167,6 +1167,7 @@ export default defineComponent({
 			() =>
 				!!network.value &&
 				avatarsEnabled(network.value.uuid) &&
+				store.state.settings.avatarLoad !== "none" &&
 				list.value.rows.some((r) => !!r.avatar)
 		);
 
@@ -1263,9 +1264,10 @@ export default defineComponent({
 			)
 		);
 
+		// Another network's list is another wait, though its status may read the same.
 		watch(
-			() => list.value.status,
-			(status) => {
+			() => [network.value?.uuid, list.value.status] as const,
+			([, status]) => {
 				if (status === "delayed") {
 					delayedAt.value = Date.now();
 				}
@@ -1481,6 +1483,14 @@ export default defineComponent({
 			() => network.value?.uuid,
 			(uuid, was) => {
 				if (uuid && was && uuid !== was) {
+					// What was typed or refused there is not this network's:
+					// a key sent on would go to the wrong server.
+					query.value = "";
+					chanKey.value = "";
+					keyShown.value = false;
+					refusal.value = null;
+					asked.clear();
+					shown.value = PAGE;
 					askIfStale();
 				}
 			}
