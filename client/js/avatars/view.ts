@@ -15,14 +15,15 @@ import {avatarOf} from "./registry";
 export type AvatarSubject = {
 	uuid: string;
 	nick: string;
+	/**
+	 * The `avatar` value to draw instead of the registry's, for what the
+	 * registry does not hold: a WHOIS reply's (handlers/whois.ts), or a
+	 * channel's in the channel browser, from its LIST row.
+	 */
+	value?: string;
 	/** The sender's account from the line's tag, when the caller has it. */
 	account?: string;
 	self?: boolean;
-	/**
-	 * The `avatar` value itself, for a subject the registry does not hold: a
-	 * channel in the channel browser, whose value came with its LIST row.
-	 */
-	value?: string;
 };
 
 /**
@@ -45,7 +46,7 @@ export function accountFor(subject: AvatarSubject): string | null {
 }
 
 export function viewFor(store: TypedStore, subject: AvatarSubject): AvatarView {
-	const entry = subject.value === undefined ? avatarOf(subject.uuid, subject.nick) : undefined;
+	const entry = avatarOf(subject.uuid, subject.nick);
 	const config = store.state.branding.avatars;
 	const account = accountFor(subject);
 
