@@ -252,6 +252,7 @@ export class ChannelList {
 			at: this.at,
 			loaded: this.loaded,
 			waitSeconds: this.waitSeconds,
+			delayedUntil: this.delayedUntil,
 			note: this.note,
 			featured: this.featured,
 		};

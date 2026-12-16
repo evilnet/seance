@@ -371,9 +371,18 @@ export function noteTypedLine(client: IrcClient, line: string): void {
 	}
 }
 
-/** We subscribe (or unsubscribe) the avatar key: its answer is ours. */
+/**
+ * We subscribe (or unsubscribe) the avatar key: its answer is ours. A
+ * channel list fetched before it was told no channel's avatar (nefarious2
+ * tags a 322 only for a subscriber), so the browser asks again when next
+ * opened, as it would once the list had aged.
+ */
 export function expectAvatarSub(client: IrcClient): void {
 	track(client, SUB_TARGET, request("sub"));
+
+	if (client.channelList.status === "done") {
+		client.channelList.at = 0;
+	}
 }
 
 /**

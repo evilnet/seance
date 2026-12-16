@@ -1,5 +1,6 @@
 import {expect} from "chai";
 import sinon from "sinon";
+import {expectAvatarSub} from "../../client/js/irc/avatars";
 import socket from "../../client/js/socket";
 import storage from "../../client/js/localStorage";
 import {IrcClient, IrcClientOptions} from "../../client/js/irc/client";
@@ -678,6 +679,22 @@ describe("irc commands", function () {
 				{name: "#plain", users: 3, topic: ""},
 				{name: "#empty", users: 1, topic: ""},
 			]);
+		});
+
+		it("a list from before the avatar SUB counts as aged: its rows could carry no avatar", function () {
+			const h = setup();
+			const id = joined(h);
+			h.client.input(id, "/list");
+			h.transport.lines(
+				":irc.test 321 alice Channel :Users  Name",
+				":irc.test 322 alice #art 7 :pictures",
+				":irc.test 323 alice :End of /LIST"
+			);
+			expect(h.client.channelList.at).to.be.greaterThan(0);
+
+			expectAvatarSub(h.client);
+			expect(h.client.channelList.status).to.equal("done");
+			expect(h.client.channelList.at).to.equal(0);
 		});
 
 		it("asks for the full MOTD once when the connect's had no featured lines, and shows it nowhere", function () {

@@ -42,6 +42,8 @@ export interface SharedChannelList {
 	/** Rows received so far in the list under way. */
 	loaded: number;
 	waitSeconds: number;
+	/** When that wait is over (ms since the epoch); 0 when there is none. */
+	delayedUntil: number;
 	note: string;
 	featured: FeaturedChannel[];
 }

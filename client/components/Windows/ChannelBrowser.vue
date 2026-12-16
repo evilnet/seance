@@ -1070,6 +1070,7 @@ const EMPTY: SharedChannelList = {
 	at: 0,
 	loaded: 0,
 	waitSeconds: 0,
+	delayedUntil: 0,
 	note: "",
 	featured: [],
 };
@@ -1256,26 +1257,12 @@ export default defineComponent({
 			return name && !byName.value.has(fold(name)) ? name : "";
 		});
 
-		const delayedAt = ref(0);
+		// From the network's own deadline: a return to a network whose wait
+		// is over, or to another network's, counts from what the server said.
 		const waitLeft = computed(() =>
-			Math.max(
-				0,
-				Math.ceil((list.value.waitSeconds * 1000 - (now.value - delayedAt.value)) / 1000)
-			)
+			Math.max(0, Math.ceil((list.value.delayedUntil - now.value) / 1000))
 		);
 
-		// Another network's list is another wait, though its status may read the same.
-		watch(
-			() => [network.value?.uuid, list.value.status] as const,
-			([, status]) => {
-				if (status === "delayed") {
-					delayedAt.value = Date.now();
-				}
-			},
-			{immediate: true}
-		);
-
-		/** The server named a wait that is not over: no list to show yet. */
 		const waiting = computed(() => list.value.status === "delayed" && waitLeft.value > 0);
 
 		const canRefresh = computed(
@@ -1309,7 +1296,9 @@ export default defineComponent({
 
 			if (
 				connected.value &&
-				(l.status === "idle" || (l.status === "done" && Date.now() - l.at > STALE_AFTER_MS))
+				(l.status === "idle" ||
+					(l.status === "done" && Date.now() - l.at > STALE_AFTER_MS) ||
+					(l.status === "delayed" && Date.now() >= l.delayedUntil))
 			) {
 				ask();
 			}
