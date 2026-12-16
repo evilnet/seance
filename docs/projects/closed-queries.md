@@ -90,7 +90,7 @@ All of it is `client/js/irc/closedQueries.ts` (`ClosedQueries`,
   IRC operators can still read it** (nefarious2 shows private metadata to
   opers, in WHOIS, GET and LIST): it is a list of the people the user closed
   conversations with in the last 30 days.
-- **With private conversations not kept** (Settings → General,
+- **With private conversations not kept** (Settings → Privacy,
   `keepPrivateConversations` off) tombstones live in memory for the page only
   and are never shared. Turning it off deletes this device's copy and, from
   every connected network, the account's shared list

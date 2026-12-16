@@ -8,7 +8,7 @@
 //   (also --mobile --width=390 --height=844)
 //
 // The claims under test are what `pnpm test` cannot see: the Aliases row
-// heads Settings → Scripts and works with Lua off (the library under the
+// heads Settings → Tools and works with Lua off (the library under the
 // switch greyed out and inert), it opens the aliases as a layer over the
 // settings that Escape and Done close back to the list, the page renders
 // and edits, a row persists to localStorage as soon as it is valid,
@@ -50,19 +50,19 @@ export default async function run(page) {
 		label: `${CHANNEL} in the sidebar`,
 	});
 
-	// --- Settings → Scripts → Aliases ------------------------------------------
+	// --- Settings → Tools → Aliases ------------------------------------------
 	// By URL: on the phone layout the sidebar, and its cog, start closed.
 	await page.evaluate(`location.hash = "#/settings"`);
-	await page.waitFor(`!!document.querySelector(".settings-menu .scripts")`, {
-		label: "the Scripts tab in the settings menu",
+	await page.waitFor(`!!document.querySelector(".settings-menu .tools")`, {
+		label: "the Tools tab in the settings menu",
 	});
 	await page.check(
 		"no Aliases tab of its own",
 		(await page.count(".settings-menu .aliases")) === 0
 	);
-	await page.click(".settings-menu .scripts");
+	await page.click(".settings-menu .tools");
 	await page.waitFor(`!!document.querySelector(${JSON.stringify(ROW)})`, {
-		label: "the Aliases row on the Scripts tab",
+		label: "the Aliases row on the Tools tab",
 	});
 	await page.check(
 		"Lua is off, and the library under its switch is greyed out and inert",
@@ -90,9 +90,9 @@ export default async function run(page) {
 		label: "the aliases page",
 	});
 	await page.check(
-		"the aliases open as a layer at /settings/scripts/aliases, Scripts still lit",
+		"the aliases open as a layer at /settings/tools/aliases, Tools still lit",
 		(await page.evaluate(
-			`location.hash === "#/settings/scripts/aliases" &&
+			`location.hash === "#/settings/tools/aliases" &&
 			!!document.querySelector("#aliases-overlay.settings-layer ${PAGE}") &&
 			document.querySelector(".settings-menu button.active")?.classList.contains("scripts")`
 		)) === true
@@ -180,7 +180,7 @@ export default async function run(page) {
 	await page.check(
 		"Escape went back to the Scripts list, settings still open",
 		(await page.evaluate(
-			`location.hash === "#/settings/scripts" && !!document.querySelector("#settings")`
+			`location.hash === "#/settings/tools" && !!document.querySelector("#settings")`
 		)) === true
 	);
 	await page.check(

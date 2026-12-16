@@ -64,10 +64,6 @@
 	content: "\f108"; /* http://fontawesome.io/icon/desktop/ */
 }
 
-.settings-menu .avatars::before {
-	content: "\f2bd"; /* https://fontawesome.com/icons/circle-user?style=solid */
-}
-
 .settings-menu .messages::before {
 	content: "\f0e0"; /* http://fontawesome.io/icon/envelope/ */
 }
@@ -80,16 +76,16 @@
 	content: "\f1ab"; /* https://fontawesome.com/icons/language?style=solid */
 }
 
-.settings-menu .general::before {
-	content: "\f013"; /* http://fontawesome.io/icon/cog/ */
+.settings-menu .privacy::before {
+	content: "\f023"; /* https://fontawesome.com/icons/lock?style=solid */
 }
 
 .settings-menu .networks::before {
-	content: "\f233"; /* https://fontawesome.com/icons/server */
+	content: "\f2bd"; /* https://fontawesome.com/icons/circle-user?style=solid */
 }
 
-.settings-menu .scripts::before {
-	content: "\f121"; /* https://fontawesome.com/icons/code */
+.settings-menu .tools::before {
+	content: "\f0ad"; /* https://fontawesome.com/icons/wrench?style=solid */
 }
 
 .settings-menu button:hover,
@@ -102,7 +98,7 @@
 	cursor: default;
 }
 
-/* Seven labelled tabs need roughly 50rem; below that every tab is its icon
+/* Six labelled tabs need roughly 50rem; below that every tab is its icon
  * alone (the names stay as aria-label and title, and the modal's title
  * names the open tab). */
 @container settings (max-width: 50.5rem) {

@@ -42,14 +42,14 @@ ship one.
   connections. Without this, every launch was a reload.
 - **`web+irc:` links.** `protocol_handlers` in the manifest registers the app
   for the scheme at install time (Chrome asks once, on first use). The
-  Settings → General "Open web+irc:// links with …" button is the pre-install
+  Settings → Tools "Open web+irc:// links with …" button is the pre-install
   equivalent (`navigator.registerProtocolHandler`) and still works in a tab.
   We deliberately do not claim `irc:`/`ircs:` — those name a TCP port we
   cannot dial, and a web app may only register `web+…` schemes of its own; see
   `irc-links.md`.
 - **Install entry point.** Chrome shows its own install icon in the address
   bar; in addition, when `beforeinstallprompt` fires, `pwa.ts` sets
-  `store.state.installPromptAvailable` and Settings → General shows
+  `store.state.installPromptAvailable` and Settings → Tools shows
   "Install _App_ as an app". The button disappears once the prompt is shown
   or the app is installed (`appinstalled`).
 - **Offline cold start.** On install the service worker precaches the shell:
@@ -130,7 +130,7 @@ in a browser that can install the app is a short guide to doing that
 is a modal over the connect form: an introduction, then the platform's own
 route as two or three illustrated steps, and a "Don't show this again"
 checkbox that is honoured on every way out (Done, ✕, Escape, the backdrop).
-Without the box ticked it opens again on the next start; Settings → General
+Without the box ticked it opens again on the next start; Settings → Tools
 → "How to install …" brings it back after a dismissal.
 
 What it shows is decided in `client/js/helpers/installGuide.ts` (Vue-free,

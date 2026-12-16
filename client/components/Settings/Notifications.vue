@@ -93,6 +93,8 @@
 			</div>
 		</div>
 
+		<StayConnected />
+
 		<h2>{{ t("settings.notifications.networksHeading") }}</h2>
 		<div>
 			<p v-if="networkRows.length === 0" class="push-networks-hint">
@@ -224,25 +226,9 @@
 			</details>
 		</div>
 
-		<h2>{{ t("settings.notifications.highlightsHeading") }}</h2>
-		<div>
-			<label class="opt">
-				<input
-					v-switch
-					:checked="store.state.settings.highlightMessages"
-					type="checkbox"
-					name="highlightMessages"
-				/>
-				{{ t("settings.notifications.highlight") }}
-				<span
-					class="tooltipped tooltipped-n tooltipped-no-delay"
-					:aria-label="highlightHelp"
-				>
-					<button class="extra-help" />
-				</span>
-			</label>
-		</div>
-
+		<h2 v-if="!store.state.serverConfiguration?.public">
+			{{ t("settings.notifications.highlightsHeading") }}
+		</h2>
 		<div v-if="!store.state.serverConfiguration?.public">
 			<label class="opt">
 				<label for="highlights" class="opt">
@@ -305,14 +291,15 @@ import {isAndroidShell, isDesktopShell} from "../../js/helpers/shell";
 import {askNativeAlertPermission, nativeAlertsAvailable} from "../../js/helpers/nativeAlerts";
 import {playNotificationSound} from "../../js/helpers/notificationSound";
 import * as saved from "../../js/irc/saved-networks";
+import StayConnected from "./StayConnected.vue";
 
 export default defineComponent({
 	name: "NotificationSettings",
+	components: {StayConnected},
 	setup() {
 		const store = useStore();
 		const {t, locale} = useI18n();
 
-		const highlightHelp = computed(() => t("settings.notifications.highlightHelp"));
 		const highlightsHelp = computed(() => t("settings.notifications.highlightsHelp"));
 		const highlightExceptionsHelp = computed(() =>
 			t("settings.notifications.highlightExceptionsHelp")
@@ -482,7 +469,6 @@ export default defineComponent({
 		return {
 			store,
 			t,
-			highlightHelp,
 			highlightsHelp,
 			highlightExceptionsHelp,
 			commaListPlaceholder,

@@ -14288,12 +14288,6 @@ msgctxt "settings.appearance.messageLayoutWorkspaceHint"
 msgid "each person's lines grouped under their name and picture, at full width"
 msgstr ""
 
-#. Heading of the message display section in Settings > Appearance.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.messagesHeading"
-msgid "Messages"
-msgstr "메시지"
-
 #. Expansion of the acronym MOTD, shown as the abbreviation's hover tooltip on the Message Of The Day checkbox in Settings > Appearance.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.motdTitle"
@@ -14654,12 +14648,6 @@ msgstr "{name}의 미디어 항상 표시 중지"
 msgctxt "settings.appearance.untrustIn"
 msgid "Stop always showing in {name}"
 msgstr "{name}에서 항상 표시 중지"
-
-#. Heading of the section in Settings > Appearance holding readability helpers such as nickname colors and autocomplete. Keep the capitalization style of the source if possible.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.visualAids"
-msgid "Visual Aids"
-msgstr "시각 보조"
 
 #. Settings → Avatar, when no network is connected.
 #: client/components/Settings/Avatars.vue
@@ -15037,12 +15025,6 @@ msgctxt "settings.notifications.diagnosticsHelp"
 msgid "What this device knows about push: its permission, each network's subscription, and what the browser and the server answered. Copy it and paste it where someone can read it — nothing in it lets anyone push to this device. Subscribe now asks for this device's subscription again, on every connected network."
 msgstr "이 기기가 푸시에 대해 알고 있는 정보: 권한, 각 네트워크의 구독, 브라우저와 서버의 응답. 복사해서 다른 사람이 읽을 수 있는 곳에 붙여 넣으세요 — 이 내용으로는 누구도 이 기기에 푸시를 보낼 수 없습니다. 지금 구독하기 버튼은 연결된 모든 네트워크에서 이 기기의 구독을 다시 요청합니다."
 
-#. Checkbox in Settings > Notifications; when ticked, messages mentioning you are drawn with a colored background and can notify.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.highlight"
-msgid "Highlight messages that mention you"
-msgstr "나를 언급한 메시지 강조"
-
 #. Label of the text field in Settings > Notifications for words that suppress highlights.
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.highlightExceptions"
@@ -15054,12 +15036,6 @@ msgstr "강조 예외"
 msgctxt "settings.notifications.highlightExceptionsHelp"
 msgid "If a message contains any of these comma-separated expressions, it will not trigger a highlight even if it contains your nickname or expressions defined in custom highlights."
 msgstr "메시지에 쉼표로 구분된 이 표현 중 하나라도 있으면, 닉네임이나 사용자 지정 강조 표현이 들어 있어도 강조되지 않습니다."
-
-#. Tooltip on the highlight checkbox in Settings > Notifications; explains the visual effect of highlights.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.highlightHelp"
-msgid "Messages that mention you or match a custom highlight get a colored background and border in the channel."
-msgstr "나를 언급하거나 사용자 지정 강조 단어와 일치하는 메시지는 채널에서 색 배경과 테두리로 표시됩니다."
 
 #. Label of the text field in Settings > Notifications for extra words that count as mentions of you.
 #: client/components/Settings/Notifications.vue
@@ -15600,31 +15576,11 @@ msgctxt "settings.tabs.aria"
 msgid "Settings tabs"
 msgstr "설정 탭"
 
-#. Settings tab holding your own avatar and the choice of whose avatars load.
-#: client/js/hooks/use-settings-tabs.ts
-msgctxt "settings.tabs.avatar"
-msgid "Avatar"
-msgstr "아바타"
-
-#. Label of the Settings modal's General tab (tab strip); switching tabs navigates to the General settings pane.
-#: client/js/hooks/use-settings-tabs.ts
-#: client/components/Settings/SettingTabItem.vue
-msgctxt "settings.tabs.general"
-msgid "General"
-msgstr "일반"
-
 #. Name of the Translation tab in the Settings tab strip while translation is switched off: the tab then holds only the interface-language picker (and the switch that turns translation on). As short as the other tab labels.
 #: client/js/hooks/use-settings-tabs.ts
 msgctxt "settings.tabs.language"
 msgid "Language"
 msgstr "언어"
-
-#. Label of the Settings modal's Networks tab (tab strip); switching tabs navigates to the Networks settings pane.
-#: client/js/hooks/use-settings-tabs.ts
-#: client/components/Settings/SettingTabItem.vue
-msgctxt "settings.tabs.networks"
-msgid "Networks"
-msgstr "네트워크"
 
 #. Label of the Settings modal's Notifications tab (tab strip); switching tabs navigates to the Notifications settings pane.
 #: client/js/hooks/use-settings-tabs.ts
@@ -15632,18 +15588,6 @@ msgstr "네트워크"
 msgctxt "settings.tabs.notifications"
 msgid "Notifications"
 msgstr "알림"
-
-#. Label of the Settings modal's Scripts tab (tab strip); opens the pane where the user turns Lua scripting on and manages their Lua scripts.
-#: client/js/hooks/use-settings-tabs.ts
-msgctxt "settings.tabs.scripts"
-msgid "Scripts"
-msgstr "스크립트"
-
-#. Name of the Translation tab in the Settings tab strip: on-device translation of messages.
-#: client/js/hooks/use-settings-tabs.ts
-msgctxt "settings.tabs.translation"
-msgid "Translation"
-msgstr "번역"
 
 #. Tooltip of the developer badge next to the sidebar logo, shown only in development builds; {app} is the app's display name.
 #: client/components/Sidebar.vue:8

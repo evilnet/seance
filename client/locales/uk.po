@@ -14458,12 +14458,6 @@ msgctxt "settings.appearance.messageLayoutWorkspaceHint"
 msgid "each person's lines grouped under their name and picture, at full width"
 msgstr ""
 
-#. Heading of the message display section in Settings > Appearance.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.messagesHeading"
-msgid "Messages"
-msgstr "Повідомлення"
-
 #. Expansion of the acronym MOTD, shown as the abbreviation's hover tooltip on the Message Of The Day checkbox in Settings > Appearance.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.motdTitle"
@@ -14824,12 +14818,6 @@ msgstr "Більше не показувати завжди медіа від {n
 msgctxt "settings.appearance.untrustIn"
 msgid "Stop always showing in {name}"
 msgstr "Більше не показувати завжди медіа в {name}"
-
-#. Heading of the section in Settings > Appearance holding readability helpers such as nickname colors and autocomplete. Keep the capitalization style of the source if possible.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.visualAids"
-msgid "Visual Aids"
-msgstr "Візуальні підказки"
 
 #. Settings → Avatar, when no network is connected.
 #: client/components/Settings/Avatars.vue
@@ -15209,12 +15197,6 @@ msgctxt "settings.notifications.diagnosticsHelp"
 msgid "What this device knows about push: its permission, each network's subscription, and what the browser and the server answered. Copy it and paste it where someone can read it — nothing in it lets anyone push to this device. Subscribe now asks for this device's subscription again, on every connected network."
 msgstr "Що цей пристрій знає про push: його дозвіл, підписка в кожній мережі та відповіді браузера й сервера. Скопіюйте звіт і вставте туди, де його зможуть прочитати, — ніщо в ньому не дає змоги надсилати push на цей пристрій. Кнопка «Підписатися зараз» знову запитує підписку цього пристрою в усіх підключених мережах."
 
-#. Checkbox in Settings > Notifications; when ticked, messages mentioning you are drawn with a colored background and can notify.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.highlight"
-msgid "Highlight messages that mention you"
-msgstr "Виділяти повідомлення, у яких вас згадують"
-
 #. Label of the text field in Settings > Notifications for words that suppress highlights.
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.highlightExceptions"
@@ -15226,12 +15208,6 @@ msgstr "Винятки для згадок"
 msgctxt "settings.notifications.highlightExceptionsHelp"
 msgid "If a message contains any of these comma-separated expressions, it will not trigger a highlight even if it contains your nickname or expressions defined in custom highlights."
 msgstr "Якщо повідомлення містить будь-який із цих виразів (через кому), воно не вважатиметься згадкою, навіть якщо містить ваш нік або вирази з власних слів-згадок."
-
-#. Tooltip on the highlight checkbox in Settings > Notifications; explains the visual effect of highlights.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.highlightHelp"
-msgid "Messages that mention you or match a custom highlight get a colored background and border in the channel."
-msgstr "Повідомлення, у яких вас згадують або які збігаються з власними словами-згадками, отримують у каналі кольорове тло й рамку."
 
 #. Label of the text field in Settings > Notifications for extra words that count as mentions of you.
 #: client/components/Settings/Notifications.vue
@@ -15776,31 +15752,11 @@ msgctxt "settings.tabs.aria"
 msgid "Settings tabs"
 msgstr "Вкладки налаштувань"
 
-#. Settings tab holding your own avatar and the choice of whose avatars load.
-#: client/js/hooks/use-settings-tabs.ts
-msgctxt "settings.tabs.avatar"
-msgid "Avatar"
-msgstr "Аватар"
-
-#. Label of the Settings modal's General tab (tab strip); switching tabs navigates to the General settings pane.
-#: client/js/hooks/use-settings-tabs.ts
-#: client/components/Settings/SettingTabItem.vue
-msgctxt "settings.tabs.general"
-msgid "General"
-msgstr "Загальні"
-
 #. Name of the Translation tab in the Settings tab strip while translation is switched off: the tab then holds only the interface-language picker (and the switch that turns translation on). As short as the other tab labels.
 #: client/js/hooks/use-settings-tabs.ts
 msgctxt "settings.tabs.language"
 msgid "Language"
 msgstr "Мова"
-
-#. Label of the Settings modal's Networks tab (tab strip); switching tabs navigates to the Networks settings pane.
-#: client/js/hooks/use-settings-tabs.ts
-#: client/components/Settings/SettingTabItem.vue
-msgctxt "settings.tabs.networks"
-msgid "Networks"
-msgstr "Мережі"
 
 #. Label of the Settings modal's Notifications tab (tab strip); switching tabs navigates to the Notifications settings pane.
 #: client/js/hooks/use-settings-tabs.ts
@@ -15808,18 +15764,6 @@ msgstr "Мережі"
 msgctxt "settings.tabs.notifications"
 msgid "Notifications"
 msgstr "Сповіщення"
-
-#. Label of the Settings modal's Scripts tab (tab strip); opens the pane where the user turns Lua scripting on and manages their Lua scripts.
-#: client/js/hooks/use-settings-tabs.ts
-msgctxt "settings.tabs.scripts"
-msgid "Scripts"
-msgstr "Скрипти"
-
-#. Name of the Translation tab in the Settings tab strip: on-device translation of messages.
-#: client/js/hooks/use-settings-tabs.ts
-msgctxt "settings.tabs.translation"
-msgid "Translation"
-msgstr "Переклад"
 
 #. Tooltip of the developer badge next to the sidebar logo, shown only in development builds; {app} is the app's display name.
 #: client/components/Sidebar.vue:8

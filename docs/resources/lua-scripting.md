@@ -11,7 +11,7 @@ limits and pitfalls, for users — is [`docs/areas/scripting/`](../areas/scripti
 
 ### Off Unless Enabled (the master switch)
 
-Scripting is gated by **Settings → Scripts → Enable Lua** (setting
+Scripting is gated by **Settings → Tools → Enable Lua** (setting
 `enableScripting`, default off). The flag lives in
 `client/js/irc/scripting/enabled.ts`; `settings.ts` writes it and the script
 manager subscribes to it.
@@ -22,7 +22,7 @@ While it is off:
   **never downloaded** — the manager never creates its sandbox (not at boot,
   not for `/lua`, not for a syntax check), so there is 0 byte impact.
 - No script handler fires, no script command is known, `/lua` answers that
-  scripting is disabled, and the Scripts tab shows only the switch.
+  scripting is disabled, and the scripts list on Tools shows only the switch.
 - Scripts and their data are kept; turning the switch back on reloads the
   enabled scripts.
 
@@ -282,7 +282,7 @@ seance.storage.set("last_seen", seance.current_channel)
 
 ## User Interface & Commands
 
-1. **Settings → Scripts** (`Settings/Scripts.vue` at `/settings/scripts`,
+1. **Settings → Tools** (`Settings/Scripts.vue` at `/settings/scripts`,
    one tab of the settings modal like the others; nothing in the sidebar):
 
    - The tab opens with the Aliases row (command aliases, which are not

@@ -152,7 +152,7 @@ export default async function run(page) {
 	await page.check("the guide stays away after that", (await page.evaluate(PROBE)) === null);
 
 	// Settings brings it back on request.
-	await page.goto(`${page.url}#/settings`, {waitForSelector: "#show-install-guide"});
+	await page.goto(`${page.url}#/settings/tools`, {waitForSelector: "#show-install-guide"});
 	await page.click("#show-install-guide");
 	await page.sleep(300);
 	p = await page.evaluate(PROBE);

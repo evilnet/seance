@@ -65,7 +65,7 @@
 </template>
 
 <style>
-/* A live network's row links to its avatar on the Avatar tab. */
+/* A live network's row links to its avatar on the Avatar page. */
 .network-settings-item {
 	flex-wrap: wrap;
 }

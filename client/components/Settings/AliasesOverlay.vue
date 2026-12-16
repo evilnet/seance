@@ -75,7 +75,7 @@ export default defineComponent({
 		);
 
 		const close = () => {
-			void navigate("Scripts");
+			void navigate("Tools");
 		};
 
 		const onEscape = (layer: string | null) => {

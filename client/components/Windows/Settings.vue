@@ -48,6 +48,42 @@
 </template>
 
 <style>
+/* A page's one named group (docs/resources/client-features.md § Settings
+ * pages): the settings few change, folded under a summary that says what
+ * it holds. One level down, never two. */
+#settings .settings-group {
+	margin-block: 1.875rem 0.625rem;
+	border-block-start: 1px solid currentcolor;
+	color: var(--window-heading-color);
+}
+
+#settings .settings-group > summary {
+	padding-block: 0.75rem;
+	cursor: pointer;
+}
+
+#settings .settings-group-title {
+	font-size: 1.375rem;
+}
+
+#settings .settings-group-hint {
+	display: block;
+	margin-block-start: 0.125rem;
+	font-size: 0.875rem;
+	color: var(--body-color-muted);
+}
+
+#settings .settings-group[open] > summary {
+	margin-block-end: 0.5rem;
+}
+
+#settings .settings-group > :not(summary) {
+	color: var(--body-color);
+	/* The page's border-box, which Chromium's details content slot does
+	 * not pass down (the time format's select ran past the page). */
+	box-sizing: border-box;
+}
+
 /* The settings window is a modal (and the oper panel, Windows/OperPanel.vue,
  * Help and the release notes, Windows/Help.vue and Windows/Changelog.vue,
  * borrow the same frame): a dimmed backdrop over the whole app

@@ -2,7 +2,7 @@
 
 ## Turn scripting on
 
-Open **Settings → Scripts** and switch on **Enable Lua**. The library
+Open **Settings → Tools** and switch on **Enable Lua**. The library
 under the switch, greyed out until now, comes to life. (The Aliases row
 above the switch is not Lua: aliases work with the switch on or off.)
 
@@ -102,7 +102,7 @@ library.
 
 ## The library
 
-The Scripts tab lists every script by name, each with its state —
+Settings → Tools lists every script by name, each with its state —
 **Running**, **Off** or **Error** — and an on/off switch. Click a script to
 open it. Once you have more than six, a search box appears that looks
 through names, descriptions and code. To keep related scripts together,

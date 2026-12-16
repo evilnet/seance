@@ -509,7 +509,7 @@ export default defineComponent({
 	components: {Avatar, AvatarCrop},
 	props: {
 		uuid: {type: String, required: true},
-		/** Replaces "Your avatar" as the heading (the network's name, on the Avatar tab). */
+		/** Replaces "Your avatar" as the heading (the network's name, on the Avatar page). */
 		heading: {type: String, required: false},
 		/** The channel whose avatar this sets, instead of our own. */
 		channel: {type: String, required: false},

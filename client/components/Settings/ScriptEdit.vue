@@ -600,7 +600,7 @@ export default defineComponent({
 				persistNow();
 			}
 
-			void navigate("Scripts");
+			void navigate("Tools");
 		};
 
 		const onEscape = (layer: string | null) => {
@@ -742,7 +742,7 @@ export default defineComponent({
 					deleteScript(id);
 					script.value = undefined;
 					void scriptManager.reload();
-					void navigate("Scripts");
+					void navigate("Tools");
 				}
 			);
 		};
