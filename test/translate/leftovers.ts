@@ -1,6 +1,10 @@
 import {expect} from "chai";
 import {
+	type ClaimLedger,
+	claimsOnOrigin,
+	LEDGER_DAYS,
 	type LeftoverCache,
+	type LeftoverClaims,
 	leftoverClaims,
 	sweepLeftovers,
 } from "../../client/js/translate/engines/leftovers";
@@ -172,5 +176,82 @@ describe("translate/engines/leftovers", () => {
 		await sweepLeftovers(claims(), {webllm: [broken], seq2seq: files});
 
 		expect([...files.held]).to.deep.equal([]);
+	});
+
+	describe("builds sharing an origin", () => {
+		const DEVELOP = "https://example.github.io/seance/develop/";
+		const DAY = 86_400_000;
+
+		function ledger(): ClaimLedger & {held: Map<string, {at: number; claims: LeftoverClaims}>} {
+			const held = new Map<string, {at: number; claims: LeftoverClaims}>();
+
+			return {
+				held,
+				read: () => Promise.resolve([...held].map(([root, entry]) => ({root, ...entry}))),
+				write(root, at, entry) {
+					held.set(root, {at, claims: entry});
+					return Promise.resolve();
+				},
+				forget(root) {
+					held.delete(root);
+					return Promise.resolve();
+				},
+			};
+		}
+
+		it("keeps the files another build on the origin claims", async () => {
+			const book = ledger();
+			const release = new URL(QWEN3_1_7B_SPLIT_LIB, APP).href;
+			const retiredRepo = `${HF}/Xenova/opus-mt-xx-yy/resolve/main/tokenizer.json`;
+			const releaseClaims = claims();
+			releaseClaims.seq2seq.push("Xenova/opus-mt-xx-yy");
+			await claimsOnOrigin(book, APP, releaseClaims, 0);
+
+			const merged = await claimsOnOrigin(
+				book,
+				DEVELOP,
+				leftoverClaims(buildCatalog(), prebuilt, DEVELOP),
+				DAY
+			);
+			const wasm = cache([release]);
+			const seq = cache([retiredRepo]);
+			await sweepLeftovers(merged!, {webllm: [wasm], seq2seq: seq});
+
+			expect([...wasm.held]).to.deep.equal([release]);
+			expect([...seq.held]).to.deep.equal([retiredRepo]);
+		});
+
+		it("forgets a build not seen for a while, and sweeps what only it claimed", async () => {
+			const book = ledger();
+			const release = new URL(QWEN3_1_7B_SPLIT_LIB, APP).href;
+			await claimsOnOrigin(book, APP, claims(), 0);
+
+			const merged = await claimsOnOrigin(
+				book,
+				DEVELOP,
+				leftoverClaims(buildCatalog(), prebuilt, DEVELOP),
+				(LEDGER_DAYS + 1) * DAY
+			);
+			const wasm = cache([release]);
+			await sweepLeftovers(merged!, {webllm: [wasm]});
+
+			expect([...book.held.keys()]).to.deep.equal([DEVELOP]);
+			expect([...wasm.held]).to.deep.equal([]);
+		});
+
+		it("a build whose language models are unknown keeps all of the WebLLM files", async () => {
+			const book = ledger();
+			await claimsOnOrigin(book, APP, {seq2seq: [], webllm: null}, 0);
+			const merged = await claimsOnOrigin(book, DEVELOP, claims(), 0);
+
+			expect(merged?.webllm).to.equal(null);
+		});
+
+		it("sweeps nothing when the ledger cannot be read", async () => {
+			const book = ledger();
+			book.read = () => Promise.reject(new Error("gone"));
+
+			expect(await claimsOnOrigin(book, APP, claims(), 0)).to.equal(null);
+		});
 	});
 });

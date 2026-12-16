@@ -24,7 +24,6 @@ import {
 	seq2seqStore,
 } from "./engines/seq2seq.real";
 import {sweepLeftovers} from "./engines/leftovers";
-import {sharedListing} from "./engines/seq2seqCache";
 import {languageName} from "./languages";
 import {CPU_CONTEXT_WINDOW, CacheApi, GpuBudget, ModelCatalog} from "./models";
 import {setBufferCap, takeDeviceLoss} from "./engines/gpuLimits";
@@ -64,7 +63,7 @@ const llmGpuCache = webllmCache(
 	() => gpu
 );
 const llmCpuCache = cpuLlmCache(modelBase);
-const seqStore = sharedListing(seq2seqStore());
+const seqStore = seq2seqStore();
 const seqCache = seq2seqCache(seqStore);
 
 // `apple` never reaches the worker (engine.ts `EngineName`).
@@ -102,10 +101,13 @@ serveEngines(
 			configureTransformers({modelBase: next.modelBase, ortBase});
 			// The files no model of this build reads: nothing lists them to
 			// delete (engines/leftovers.ts).
-			sweeping ??= sweepLeftovers(claimsOf(next), {
-				webllm: webllmStores(),
-				seq2seq: seqStore,
-			}).catch(() => undefined);
+			sweeping ??= claimsOf(next)
+				.then(
+					(claims) =>
+						claims &&
+						sweepLeftovers(claims, {webllm: webllmStores(), seq2seq: seqStore})
+				)
+				.catch(() => undefined);
 		},
 	}
 );

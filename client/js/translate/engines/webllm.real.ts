@@ -15,7 +15,13 @@ import {MlcLike, ModelRecord, ReloadOptions, WebLlmDeps} from "./webllm";
 import {webllmCacheApi} from "./webllmCache";
 import {installBufferLimits} from "./gpuLimits";
 import {SeedDeps, seedSplitManifest} from "./splitManifest";
-import {type LeftoverClaims, type LeftoverCache, leftoverClaims} from "./leftovers";
+import {
+	type ClaimLedger,
+	claimsOnOrigin,
+	type LeftoverClaims,
+	type LeftoverCache,
+	leftoverClaims,
+} from "./leftovers";
 
 // Before any reload: WebLLM's device asks for what the adapter can give
 // (gpuLimits.ts). A worker without WebGPU has no GPUAdapter at all.
@@ -130,9 +136,44 @@ export function webllmCache(
 /** WebLLM's Cache Storage scopes: the weights, tokenizer and manifest; the model config; the library. */
 const WEBLLM_CACHES = ["webllm/model", "webllm/config", "webllm/wasm"];
 
-/** What `catalog`'s models claim, resolved against this library's records and the app's root. */
-export function claimsOf(catalog: ModelCatalog): LeftoverClaims {
-	return leftoverClaims(catalog, prebuilt, appRoot);
+/** The ledger of what each build on this origin claims (leftovers.ts), one entry a root. */
+const LEDGER_CACHE = "seance/model-claims";
+
+const ledger: ClaimLedger = {
+	async read() {
+		const cache = await caches.open(LEDGER_CACHE);
+		const entries: Awaited<ReturnType<ClaimLedger["read"]>> = [];
+
+		for (const request of await cache.keys()) {
+			const response = await cache.match(request);
+			const body = response
+				? ((await response.json()) as {at: number; claims: LeftoverClaims})
+				: null;
+
+			if (body) {
+				entries.push({root: request.url, at: body.at, claims: body.claims});
+			}
+		}
+
+		return entries;
+	},
+	async write(root, at, claims) {
+		await (
+			await caches.open(LEDGER_CACHE)
+		).put(root, new Response(JSON.stringify({at, claims})));
+	},
+	async forget(root) {
+		await (await caches.open(LEDGER_CACHE)).delete(root);
+	},
+};
+
+/**
+ * What every build on this origin seen lately claims, `catalog`'s models
+ * resolved against this library's records and the app's root among them;
+ * null when the ledger cannot be read.
+ */
+export function claimsOf(catalog: ModelCatalog): Promise<LeftoverClaims | null> {
+	return claimsOnOrigin(ledger, appRoot, leftoverClaims(catalog, prebuilt, appRoot), Date.now());
 }
 
 /** WebLLM's caches as the URLs they hold, for the sweep of files no model reads (leftovers.ts). */

@@ -16,42 +16,6 @@ export interface UrlStore {
 	delete(url: string): Promise<void>;
 }
 
-/**
- * `store`, listed once for everyone asking at the same time. WebKit reads
- * every cached file back, weights and all, to list a cache, and the question
- * "which models are downloaded" (models.ts `cacheStates`) lists it once a
- * pair: 24 readings of 670 MB took 7 s on a Mac. Only a
- * listing still running is shared, and none from before a delete.
- */
-export function sharedListing(store: UrlStore): UrlStore {
-	let listing: Promise<string[]> | null = null;
-
-	return {
-		keys() {
-			if (!listing) {
-				const mine = store.keys().finally(() => {
-					if (listing === mine) {
-						listing = null;
-					}
-				});
-
-				listing = mine;
-			}
-
-			return listing;
-		},
-		async delete(url) {
-			listing = null;
-
-			try {
-				await store.delete(url);
-			} finally {
-				listing = null;
-			}
-		},
-	};
-}
-
 /** transformers.js's file suffix per dtype; a file with none is fp32. */
 const SUFFIXES: [string, string][] = [
 	["_quantized", "q8"],
@@ -91,8 +55,27 @@ function sourceOf(ref: ModelRef, device: Device): string {
 }
 
 export function seq2seqCacheApi(store: UrlStore): CacheApi {
-	const urlsOf = async (id: string) =>
-		(await store.keys()).filter((url) => url.includes(`/${id}/`));
+	// One listing for every `has` asked at the same time: WebKit reads every
+	// cached file back, weights and all, to list a cache, and "which models
+	// are downloaded" (models.ts `cacheStates`) asks once a pair (24 readings
+	// of 670 MB took 7 s on a Mac). A delete lists afresh, since a listing
+	// under way may predate a download's last file, and a `has` after it
+	// does not join one from before it.
+	let listing: Promise<string[]> | null = null;
+	const shared = () => {
+		if (!listing) {
+			const mine = store.keys().finally(() => {
+				if (listing === mine) {
+					listing = null;
+				}
+			});
+
+			listing = mine;
+		}
+
+		return listing;
+	};
+	const inRepo = (urls: string[], id: string) => urls.filter((url) => url.includes(`/${id}/`));
 
 	return {
 		async has(ref, device: Device) {
@@ -102,7 +85,9 @@ export function seq2seqCacheApi(store: UrlStore): CacheApi {
 				return false;
 			}
 
-			return (await urlsOf(sourceOf(ref, device))).some((url) => onnxDtype(url) === dtype);
+			return inRepo(await shared(), sourceOf(ref, device)).some(
+				(url) => onnxDtype(url) === dtype
+			);
 		},
 		// The copy's own weights go; the shared files go with the last copy,
 		// so deleting one device's copy leaves the other's loadable.
@@ -113,17 +98,22 @@ export function seq2seqCacheApi(store: UrlStore): CacheApi {
 				return;
 			}
 
-			const urls = await urlsOf(sourceOf(ref, device));
+			listing = null;
+			const urls = inRepo(await store.keys(), sourceOf(ref, device));
 			const own = urls.filter((url) => onnxDtype(url) === dtype);
 			const othersRemain = urls.some((url) => {
 				const kind = onnxDtype(url);
 
 				return kind !== null && kind !== dtype;
 			});
-			const shared = othersRemain ? [] : urls.filter((url) => onnxDtype(url) === null);
+			const common = othersRemain ? [] : urls.filter((url) => onnxDtype(url) === null);
 
-			for (const url of [...own, ...shared]) {
-				await store.delete(url);
+			try {
+				for (const url of [...own, ...common]) {
+					await store.delete(url);
+				}
+			} finally {
+				listing = null;
 			}
 		},
 	};

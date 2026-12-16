@@ -1,9 +1,5 @@
 import {expect} from "chai";
-import {
-	onnxDtype,
-	seq2seqCacheApi,
-	sharedListing,
-} from "../../client/js/translate/engines/seq2seqCache";
+import {onnxDtype, seq2seqCacheApi} from "../../client/js/translate/engines/seq2seqCache";
 import {buildCatalog, cacheStates} from "../../client/js/translate/models";
 
 // OPUS-MT and NLLB-200 with their GPU copies (off in the shipped catalog,
@@ -25,6 +21,24 @@ function store(urls: string[]) {
 	};
 }
 
+/** `s`, whose listings answer (with what was held when asked) only on `release`. */
+function gated(s: ReturnType<typeof store>) {
+	const waiting: (() => void)[] = [];
+
+	return {
+		store: {
+			...s,
+			keys() {
+				const snapshot = [...s.held];
+				return new Promise<string[]>((resolve) => waiting.push(() => resolve(snapshot)));
+			},
+		},
+		release() {
+			waiting.splice(0).forEach((answer) => answer());
+		},
+	};
+}
+
 describe("translate/engines/seq2seqCache", () => {
 	it("reads a weights file's dtype from transformers.js's suffix", () => {
 		expect(onnxDtype(`${repo}/onnx/encoder_model_quantized.onnx`)).to.equal("q8");
@@ -39,15 +53,13 @@ describe("translate/engines/seq2seqCache", () => {
 	it("which models are downloaded is one listing, however many pairs ask", async () => {
 		const s = store([`${repo}/onnx/encoder_model_quantized.onnx`]);
 		let listings = 0;
-		const api = seq2seqCacheApi(
-			sharedListing({
-				...s,
-				keys() {
-					listings++;
-					return s.keys();
-				},
-			})
-		);
+		const api = seq2seqCacheApi({
+			...s,
+			keys() {
+				listings++;
+				return s.keys();
+			},
+		});
 		const states = await cacheStates(catalog, api);
 
 		expect(states.filter((state) => state.cached)).to.have.length(1);
@@ -56,29 +68,54 @@ describe("translate/engines/seq2seqCache", () => {
 		expect(listings).to.equal(2);
 	});
 
-	it("a listing started before a delete is not the answer after it", async () => {
-		const s = store(["a", "b"]);
-		const shared = sharedListing(s);
-		const before = shared.keys();
+	it("a delete lists afresh: a listing under way may predate a download's last file", async () => {
+		const weights = `${other}/onnx/encoder_model_quantized.onnx`;
+		const s = store([`${other}/config.json`]);
+		const gate = gated(s);
+		const api = seq2seqCacheApi(gate.store);
+		const ref = catalog.opus["nl-en"];
+		const listing = api.has(ref, "cpu");
 
-		await shared.delete("a");
-		expect(await shared.keys()).to.deep.equal(["b"]);
-		expect(await before).to.deep.equal(["a", "b"]);
+		s.held.add(weights);
+		const removed = api.delete(ref, "cpu");
+		gate.release();
+		await listing;
+		await removed;
+
+		expect([...s.held]).to.deep.equal([]);
+	});
+
+	it("a listing started before a delete is not the answer after it", async () => {
+		const s = store([`${repo}/onnx/encoder_model_quantized.onnx`, `${repo}/config.json`]);
+		const gate = gated(s);
+		const api = seq2seqCacheApi(gate.store);
+		const ref = catalog.opus["en-nl"];
+		const before = api.has(ref, "cpu");
+		const removed = api.delete(ref, "cpu");
+
+		gate.release();
+		await removed;
+		const after = api.has(ref, "cpu");
+		gate.release();
+
+		expect(await before).to.equal(true);
+		expect(await after).to.equal(false);
 	});
 
 	it("a listing that failed is asked again", async () => {
-		const s = store(["a"]);
+		const s = store([`${repo}/onnx/encoder_model_quantized.onnx`]);
 		let fail = true;
-		const shared = sharedListing({
+		const api = seq2seqCacheApi({
 			...s,
 			keys() {
 				return fail ? Promise.reject(new Error("gone")) : s.keys();
 			},
 		});
+		const ref = catalog.opus["en-nl"];
 
-		expect(await shared.keys().catch((e: Error) => e.message)).to.equal("gone");
+		expect(await api.has(ref, "cpu").catch((e: Error) => e.message)).to.equal("gone");
 		fail = false;
-		expect(await shared.keys()).to.deep.equal(["a"]);
+		expect(await api.has(ref, "cpu")).to.equal(true);
 	});
 
 	it("a pair that shares its repo is answered from the repo, not its catalog id", async () => {

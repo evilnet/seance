@@ -16,6 +16,11 @@
 // alone: a file kept by mistake costs space, one deleted by mistake costs a
 // gigabyte's download.
 //
+// Cache Storage belongs to the origin, not the page: the release, develop
+// and each PR preview on one Pages origin share it. So each build writes
+// what it claims to a ledger under its own root (`ClaimLedger`), and a
+// file any build seen in the last `LEDGER_DAYS` claims is kept.
+//
 // Vue-free and library-free: the caches arrive from worker-entry.ts.
 
 import type {ModelRef} from "../engine";
@@ -81,6 +86,65 @@ function webllmClaims(
 	return {
 		models: records.map((record) => modelBaseUrl(record.model)),
 		libs: records.map((record) => new URL(record.model_lib, appRoot).href),
+	};
+}
+
+/** How long a build's claims hold after its last start. */
+export const LEDGER_DAYS = 30;
+
+/** What every build on this origin claims, by its root; kept in Cache Storage (webllm.real.ts). */
+export interface ClaimLedger {
+	/** Every build's claims and when it last started, this one's included. */
+	read(): Promise<{root: string; at: number; claims: LeftoverClaims}[]>;
+	write(root: string, at: number, claims: LeftoverClaims): Promise<void>;
+	forget(root: string): Promise<void>;
+}
+
+/**
+ * Write this build's claims, forget builds not seen in {@link LEDGER_DAYS},
+ * and resolve to what the rest claim with it. A ledger that cannot be read
+ * claims everything: nothing is swept.
+ */
+export async function claimsOnOrigin(
+	ledger: ClaimLedger,
+	root: string,
+	own: LeftoverClaims,
+	now: number
+): Promise<LeftoverClaims | null> {
+	try {
+		await ledger.write(root, now, own);
+		const all = [own];
+
+		for (const entry of await ledger.read()) {
+			if (entry.root === root) {
+				continue;
+			}
+
+			if (now - entry.at > LEDGER_DAYS * 86_400_000) {
+				await ledger.forget(entry.root);
+			} else {
+				all.push(entry.claims);
+			}
+		}
+
+		return mergeClaims(all);
+	} catch {
+		return null;
+	}
+}
+
+/** Every file any of `all` claims; one whose language models are unknown keeps all of theirs. */
+export function mergeClaims(all: LeftoverClaims[]): LeftoverClaims {
+	const llm = all.map((claims) => claims.webllm);
+
+	return {
+		seq2seq: [...new Set(all.flatMap((claims) => claims.seq2seq))],
+		webllm: llm.every((claims) => claims !== null)
+			? {
+					models: [...new Set(llm.flatMap((claims) => claims!.models))],
+					libs: [...new Set(llm.flatMap((claims) => claims!.libs))],
+			  }
+			: null,
 	};
 }
 

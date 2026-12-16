@@ -2621,7 +2621,12 @@ claims every build of every choice, its directory as WebLLM resolves it
 does not run is still Settings' to remove. A choice that cannot be resolved
 (an unknown WebLLM id) leaves the WebLLM caches untouched. The CPU copy of
 the language model (wllama's OPFS cache, one pinned file) is not swept.
-The worker's answer to what is downloaded waits for the sweep (`worker.ts`
+Cache Storage is the origin's, not the page's, and the release, develop
+and every PR preview share one Pages origin: so each build writes what it
+claims to a ledger (`seance/model-claims`, one entry a root, with when it
+last started), and a file any build seen in the last 30 days claims is kept
+(`claimsOnOrigin`). A build from before the ledger writes none, so its files
+can go while a newer build runs beside it. The worker's answer to what is downloaded waits for the sweep (`worker.ts`
 `tidied`): the page ends a worker it needs no more on the next tick, and
 would end the sweep with it. Tests: `test/translate/leftovers.ts`.
 

@@ -2198,6 +2198,7 @@ export class TranslateService {
 			for (const device of copyDevices(ref)) {
 				const view = this.view(ref, device);
 
+				// Asked again after the wait: removing a sharer marks this one gone.
 				if (view.cached && (await this.covered(ref, device)) && view.cached) {
 					await this.remove(ref, device);
 				}
