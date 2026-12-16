@@ -192,9 +192,16 @@
 							:class="{joined: row.joined}"
 							@click="open(row.name)"
 						>
-							<span class="browse-card-name"
-								><bdi>{{ row.name }}</bdi></span
-							>
+							<span class="browse-card-name">
+								<Avatar
+									v-if="hasAvatars && network"
+									:uuid="network.uuid"
+									:nick="row.name"
+									:value="row.avatar ?? ''"
+									size="browse"
+								/>
+								<bdi>{{ row.name }}</bdi>
+							</span>
 							<span class="browse-card-blurb"
 								><bdi>{{
 									row.blurb || row.topic || t("browse.noTopic")
@@ -266,9 +273,20 @@
 							<button
 								type="button"
 								class="browse-row"
-								:class="{joined: row.joined, featured: row.featured}"
+								:class="{
+									joined: row.joined,
+									featured: row.featured,
+									'with-avatar': hasAvatars,
+								}"
 								@click="open(row.name)"
 							>
+								<Avatar
+									v-if="hasAvatars && network"
+									:uuid="network.uuid"
+									:nick="row.name"
+									:value="row.avatar ?? ''"
+									size="browse"
+								/>
 								<span class="browse-row-main">
 									<span class="browse-row-name">
 										<bdi>{{ row.name }}</bdi>
@@ -615,9 +633,17 @@ html[data-reduce-motion] .browse-card:hover {
 }
 
 .browse-card-name {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-width: 0;
 	font-size: 1.0625rem;
 	font-weight: 600;
 	overflow-wrap: anywhere;
+}
+
+.browse-card-name bdi {
+	min-width: 0;
 }
 
 .browse-card-blurb {
@@ -769,6 +795,12 @@ html[data-reduce-motion] .browse-card:hover {
 	font: inherit;
 	text-align: start;
 	cursor: pointer;
+}
+
+/* The list carried at least one channel's avatar: every row leads with
+ * one, a picture or the channel's initial, so the names stay in a column. */
+.browse-row.with-avatar {
+	grid-template-columns: auto minmax(0, 1fr) auto auto;
 }
 
 .browse-row:hover,
@@ -980,6 +1012,17 @@ html[data-reduce-motion] .browse-skeleton-topic {
 		row-gap: 0.25rem;
 	}
 
+	.browse-row.with-avatar {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-areas:
+			"avatar main people"
+			"avatar main action";
+	}
+
+	.browse-row > .avatar {
+		grid-area: avatar;
+	}
+
 	.browse-row-main {
 		grid-area: main;
 	}
@@ -1011,6 +1054,8 @@ import {BUSY_USERS, REFRESH_AFTER_MS, STALE_AFTER_MS} from "../../js/irc/channel
 import {ChanState, ChanType} from "../../../shared/types/chan";
 import {MessageType, type SharedMsg} from "../../../shared/types/msg";
 import type {SharedChannelList} from "../../../shared/types/channel-list";
+import {avatarsEnabled} from "../../js/avatars/prefs";
+import Avatar from "../Avatar.vue";
 import SidebarToggle from "../SidebarToggle.vue";
 
 type Filter = "all" | "featured" | "busy" | "topic";
@@ -1025,6 +1070,7 @@ const EMPTY: SharedChannelList = {
 	at: 0,
 	loaded: 0,
 	waitSeconds: 0,
+	delayedUntil: 0,
 	note: "",
 	featured: [],
 };
@@ -1035,6 +1081,8 @@ interface Row {
 	topic: string;
 	joined: boolean;
 	featured: boolean;
+	/** The channel's avatar, when its LIST row carried one. */
+	avatar?: string;
 }
 
 /** A join sent from this window that the server refused, in its words. */
@@ -1048,7 +1096,7 @@ interface Refusal {
 
 export default defineComponent({
 	name: "ChannelBrowser",
-	components: {SidebarToggle},
+	components: {Avatar, SidebarToggle},
 	setup() {
 		const store = useStore();
 		const route = useRoute();
@@ -1104,11 +1152,25 @@ export default defineComponent({
 					topic: r.topic,
 					joined: joinedNames.value.has(key),
 					featured: featuredNames.value.has(key),
+					avatar: r.avatar,
 				});
 			}
 
 			return map;
 		});
+
+		/**
+		 * The list carried a channel's avatar and this network shows avatars:
+		 * every row and card then leads with one (the channel's initial where
+		 * it has none). A server that sends none leaves the browser as it was.
+		 */
+		const hasAvatars = computed(
+			() =>
+				!!network.value &&
+				avatarsEnabled(network.value.uuid) &&
+				store.state.settings.avatarLoad !== "none" &&
+				list.value.rows.some((r) => !!r.avatar)
+		);
 
 		/** Featured cards: the MOTD's blurb, the list's count and topic when it has them. */
 		const featuredRows = computed(() =>
@@ -1119,6 +1181,7 @@ export default defineComponent({
 					blurb: f.blurb,
 					topic: row?.topic ?? "",
 					users: row?.users,
+					avatar: row?.avatar,
 					joined: joinedNames.value.has(fold(f.name)),
 				};
 			})
@@ -1194,25 +1257,12 @@ export default defineComponent({
 			return name && !byName.value.has(fold(name)) ? name : "";
 		});
 
-		const delayedAt = ref(0);
+		// From the network's own deadline: a return to a network whose wait
+		// is over, or to another network's, counts from what the server said.
 		const waitLeft = computed(() =>
-			Math.max(
-				0,
-				Math.ceil((list.value.waitSeconds * 1000 - (now.value - delayedAt.value)) / 1000)
-			)
+			Math.max(0, Math.ceil((list.value.delayedUntil - now.value) / 1000))
 		);
 
-		watch(
-			() => list.value.status,
-			(status) => {
-				if (status === "delayed") {
-					delayedAt.value = Date.now();
-				}
-			},
-			{immediate: true}
-		);
-
-		/** The server named a wait that is not over: no list to show yet. */
 		const waiting = computed(() => list.value.status === "delayed" && waitLeft.value > 0);
 
 		const canRefresh = computed(
@@ -1246,7 +1296,9 @@ export default defineComponent({
 
 			if (
 				connected.value &&
-				(l.status === "idle" || (l.status === "done" && Date.now() - l.at > STALE_AFTER_MS))
+				(l.status === "idle" ||
+					(l.status === "done" && Date.now() - l.at > STALE_AFTER_MS) ||
+					(l.status === "delayed" && Date.now() >= l.delayedUntil))
 			) {
 				ask();
 			}
@@ -1413,6 +1465,26 @@ export default defineComponent({
 			}
 		});
 
+		// From one network's browser straight to another's (its Browse
+		// channels line in the sidebar): the window stays mounted, so the
+		// ask on opening has to be made again for the network now shown.
+		watch(
+			() => network.value?.uuid,
+			(uuid, was) => {
+				if (uuid && was && uuid !== was) {
+					// What was typed or refused there is not this network's:
+					// a key sent on would go to the wrong server.
+					query.value = "";
+					chanKey.value = "";
+					keyShown.value = false;
+					refusal.value = null;
+					asked.clear();
+					shown.value = PAGE;
+					askIfStale();
+				}
+			}
+		);
+
 		onMounted(() => {
 			socket.on("msg", onMsg);
 			askIfStale();
@@ -1453,6 +1525,7 @@ export default defineComponent({
 			filter,
 			sort,
 			featuredRows,
+			hasAvatars,
 			shownRows,
 			visibleRows,
 			waitLeft,

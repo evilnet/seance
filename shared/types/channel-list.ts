@@ -9,6 +9,11 @@ export interface ChannelListEntry {
 	/** Visible users, as the server counts them. */
 	users: number;
 	topic: string;
+	/**
+	 * The channel's avatar (its public `avatar` metadata, a URL), when the
+	 * server put it on the row (`LIST_AVATAR_TAG`, irc/channelList.ts).
+	 */
+	avatar?: string;
 }
 
 /** A channel the MOTD marks out (`  #name  blurb`): shown first. */
@@ -37,6 +42,8 @@ export interface SharedChannelList {
 	/** Rows received so far in the list under way. */
 	loaded: number;
 	waitSeconds: number;
+	/** When that wait is over (ms since the epoch); 0 when there is none. */
+	delayedUntil: number;
 	note: string;
 	featured: FeaturedChannel[];
 }
