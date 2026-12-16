@@ -191,6 +191,7 @@ function rig(
 	let failDelete: Error | null = null;
 	let failConfigure: Error | null = null;
 	let hangDelete = false;
+	let tidied: Promise<void> = Promise.resolve();
 	let probes = 0;
 	/** Every copy delete the worker was asked for, as `<id>@<device>`. */
 	const deleted: string[] = [];
@@ -245,6 +246,7 @@ function rig(
 				{llm, seq2seq},
 				{
 					cache,
+					tidied: () => tidied,
 					configure() {
 						if (failConfigure) {
 							const error = failConfigure;
@@ -313,6 +315,14 @@ function rig(
 		},
 		hangNextDelete() {
 			hangDelete = true;
+		},
+		/** The worker is deleting files no model reads until the returned function is called. */
+		tidy(): () => void {
+			let done!: () => void;
+
+			tidied = new Promise((resolve) => (done = resolve));
+
+			return done;
 		},
 	};
 }
@@ -3648,6 +3658,22 @@ describe("translate/service", () => {
 		});
 	});
 
+	it("a worker nothing needs any more finishes deleting the files no model reads first", async () => {
+		const r = rig();
+
+		clock = r.clock;
+		r.service.setInUse(() => false);
+		const done = r.tidy();
+		const asked = r.service.models();
+
+		await r.clock.tickAsync(1000);
+		expect(r.workers[0].terminated).to.equal(false);
+		done();
+		await asked;
+		await r.clock.tickAsync(10);
+		expect(r.workers[0].terminated).to.equal(true);
+	});
+
 	describe("system translator", () => {
 		// The language model's download needs a yes (it is 1 GB, far past a
 		// quiet download), which this rig gives whenever it is asked: what
@@ -3829,10 +3855,9 @@ describe("translate/service", () => {
 			const copy = (pairKey: string) =>
 				`${opus(pairKey).copies.cpu?.source ?? opus(pairKey).id}@cpu`;
 
-			it("go, a while after it first takes a line", async () => {
+			it("go a while after the page starts, before anything was translated", async () => {
 				const r = coveredRig({"de>en": "installed"}, [copy("de-en")]);
 
-				await text(r.service.translate(base));
 				expect(r.workers).to.have.length(0);
 				await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
 				expect(r.deleted).to.deep.equal([`${opus("de-en").id}@cpu`]);
@@ -3849,6 +3874,19 @@ describe("translate/service", () => {
 				await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
 				expect(r.workers).to.have.length(1);
 				expect(r.deleted).to.deep.equal([]);
+				r.service.dispose();
+			});
+
+			it("start no worker with the system translator switched off", async () => {
+				const r = coveredRig({"de>en": "installed"}, [copy("de-en")]);
+
+				r.service.setSettings({
+					switches: {llm: true, opus: true, nllb: true},
+					devices: AUTO,
+					system: false,
+				});
+				await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
+				expect(r.workers).to.have.length(0);
 				r.service.dispose();
 			});
 
@@ -4006,7 +4044,7 @@ describe("translate/service", () => {
 			const de = r.service.route("de", "en");
 			const fr = r.service.route("fr", "en");
 
-			for (let i = 0; i < 20; i++) {
+			for (let i = 0; i < 50; i++) {
 				await Promise.resolve();
 			}
 			r.service.setSettings({
@@ -4036,7 +4074,7 @@ describe("translate/service", () => {
 			const de = r.service.route("de", "en");
 			const fr = r.service.route("fr", "en");
 
-			for (let i = 0; i < 20; i++) {
+			for (let i = 0; i < 50; i++) {
 				await Promise.resolve();
 			}
 			r.service.dispose();

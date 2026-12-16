@@ -2621,12 +2621,14 @@ claims every build of every choice, its directory as WebLLM resolves it
 does not run is still Settings' to remove. A choice that cannot be resolved
 (an unknown WebLLM id) leaves the WebLLM caches untouched. The CPU copy of
 the language model (wllama's OPFS cache, one pinned file) is not swept.
-Tests: `test/translate/leftovers.ts`.
+The worker's answer to what is downloaded waits for the sweep (`worker.ts`
+`tidied`): the page ends a worker it needs no more on the next tick, and
+would end the sweep with it. Tests: `test/translate/leftovers.ts`.
 
 **Models the system translator covers.** Where Apple's pack for a pair is
 installed the router takes it ahead of the pair's OPUS-MT model, whose files
-then serve no route. 30 seconds after the system translator first takes a
-line (`COVERED_SWEEP_MS`, once a page load), `service.ts` `removeCovered`
+then serve no route. 30 seconds after the translation service is made
+(`COVERED_SWEEP_MS`, once a page load), `service.ts` `removeCovered`
 deletes every downloaded OPUS-MT copy whose pairs are all covered: a repo that
 serves both directions stays until both packs are there. A pack that is only
 downloadable covers nothing, and nothing goes while the system translator is

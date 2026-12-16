@@ -95,7 +95,7 @@ export const QUIET_DOWNLOAD_BYTES = 128_000_000;
 export const CACHE_WAIT_MS = 60 * 1000;
 
 /**
- * How long after the system translator first takes a line the small models it
+ * How long after the service is made the small models the system translator
  * covers are looked for (`removeCovered`): past the page's own start, since
  * the look starts the worker, which the system translator alone never does.
  */
@@ -401,9 +401,8 @@ export class TranslateService {
 	/** Whether translation is wanted anywhere (reader.ts `translationInUse`); unset, it always is. */
 	private inUse: (() => boolean) | null = null;
 	private usageTimer: unknown = null;
-	/** The sweep of models the system translator covers, waiting its turn; asked for once a page load. */
+	/** The sweep of models the system translator covers, waiting its turn. */
 	private coveredTimer: unknown = null;
-	private coveredAsked = false;
 	/** The download question (consent.ts); null when no dialog was wired. */
 	private consent: DownloadConsent | null;
 	/** Settings (or a route) has asked the worker what is downloaded: asked again once the probe lands. */
@@ -462,6 +461,10 @@ export class TranslateService {
 
 		if (deps.removed) {
 			carryRemovals(deps.removed, options.catalog);
+		}
+
+		if (deps.apple && options.enabled) {
+			this.sweepCoveredSoon();
 		}
 	}
 
@@ -981,7 +984,6 @@ export class TranslateService {
 		if (apple === "installed") {
 			// Installed since a line offered it: no line offers it any more.
 			this.deps.onApplePackInstalled?.((from ?? hint) as string, to);
-			this.sweepCoveredSoon();
 
 			return {route: APPLE_ROUTE, refused: null, refusedDevice: null};
 		}
@@ -2165,17 +2167,15 @@ export class TranslateService {
 		}
 	}
 
-	/** Once a page load, a while after the system translator first takes a line. */
+	/** Once a page load, a while after its start. */
 	private sweepCoveredSoon(): void {
-		if (this.coveredAsked) {
-			return;
-		}
-
-		this.coveredAsked = true;
 		this.coveredTimer = this.deps.setTimeout(() => {
 			this.coveredTimer = null;
+
 			// What could not be deleted waits for the next page load.
-			void this.removeCovered().catch(() => undefined);
+			if (this.settings.system !== false && this.settings.prefer !== "llm") {
+				void this.removeCovered().catch(() => undefined);
+			}
 		}, COVERED_SWEEP_MS);
 	}
 

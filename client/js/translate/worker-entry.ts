@@ -35,6 +35,8 @@ let catalog: ModelCatalog | null = null;
 let gpu: GpuBudget | null = null;
 /** Whether this worker has swept the files no model reads (once, on the first catalog). */
 let swept = false;
+/** That sweep, for the question that waits for it (worker.ts `tidied`). */
+let sweeping: Promise<void> = Promise.resolve();
 
 const modelBase = () => catalog?.modelBase;
 
@@ -81,6 +83,7 @@ serveEngines(
 	},
 	{
 		cache,
+		tidied: () => sweeping,
 		configure(next, ortBase, budget) {
 			catalog = next;
 
@@ -98,10 +101,13 @@ serveEngines(
 			// delete (engines/leftovers.ts).
 			if (!swept) {
 				swept = true;
-				void sweepLeftovers(claimsOf(next), {
+				sweeping = sweepLeftovers(claimsOf(next), {
 					webllm: webllmStores(),
 					seq2seq: seqStore,
-				}).catch(() => undefined);
+				}).then(
+					() => undefined,
+					() => undefined
+				);
 			}
 		},
 	}
