@@ -2213,7 +2213,8 @@ export class TranslateService {
 			}
 		}
 
-		return !this.disposed && this.settings.prefer !== "llm";
+		// The preference may have changed while the system translator answered.
+		return this.settings.prefer !== "llm";
 	}
 
 	/**

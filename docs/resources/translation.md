@@ -2637,8 +2637,7 @@ sweep above runs on a device where the system translator takes every line. It
 counts as a Remove in Settings (`translateRemoved`): should the pack go, or
 the system translator fail for a session, the pair asks before it downloads
 again instead of fetching quietly what the next page load would delete.
-NLLB-200 and the language
-models are never deleted this way. Tests: `test/translate/service.ts`.
+NLLB-200 and the language models are never deleted this way. Tests: `test/translate/service.ts`.
 
 WebLLM caches under its own Cache Storage keys (`webllm/model` -- where the
 worker also seeds the small-buffer build's rewritten manifest --

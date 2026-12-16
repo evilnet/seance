@@ -33,10 +33,11 @@ import {serveEngines} from "./worker";
 
 let catalog: ModelCatalog | null = null;
 let gpu: GpuBudget | null = null;
-/** Whether this worker has swept the files no model reads (once, on the first catalog). */
-let swept = false;
-/** That sweep, for the question that waits for it (worker.ts `tidied`). */
-let sweeping: Promise<void> = Promise.resolve();
+/**
+ * The sweep of files no model reads, once, on the first catalog; the
+ * question of what is downloaded waits for it (worker.ts `tidied`).
+ */
+let sweeping: Promise<unknown> | null = null;
 
 const modelBase = () => catalog?.modelBase;
 
@@ -83,7 +84,9 @@ serveEngines(
 	},
 	{
 		cache,
-		tidied: () => sweeping,
+		async tidied() {
+			await sweeping;
+		},
 		configure(next, ortBase, budget) {
 			catalog = next;
 
@@ -99,16 +102,10 @@ serveEngines(
 			configureTransformers({modelBase: next.modelBase, ortBase});
 			// The files no model of this build reads: nothing lists them to
 			// delete (engines/leftovers.ts).
-			if (!swept) {
-				swept = true;
-				sweeping = sweepLeftovers(claimsOf(next), {
-					webllm: webllmStores(),
-					seq2seq: seqStore,
-				}).then(
-					() => undefined,
-					() => undefined
-				);
-			}
+			sweeping ??= sweepLeftovers(claimsOf(next), {
+				webllm: webllmStores(),
+				seq2seq: seqStore,
+			}).catch(() => undefined);
 		},
 	}
 );
