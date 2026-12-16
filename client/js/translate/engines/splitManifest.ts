@@ -237,13 +237,22 @@ export function largestRecordBytes(manifest: TensorManifest): number {
  * revision. The seeded manifest must sit under exactly this key.
  */
 export function manifestUrl(modelUrl: string): string {
+	return new URL("tensor-cache.json", modelBaseUrl(modelUrl)).href;
+}
+
+/**
+ * The directory WebLLM fetches a model's files from, and so the prefix of
+ * every key it caches them under (its `cleanModelUrl`): `modelUrl` with a
+ * trailing slash, and `resolve/main/` when it names no revision.
+ */
+export function modelBaseUrl(modelUrl: string): string {
 	let url = modelUrl.endsWith("/") ? modelUrl : `${modelUrl}/`;
 
 	if (!/.+\/resolve\/.+\//.test(url)) {
 		url += "resolve/main/";
 	}
 
-	return new URL("tensor-cache.json", new URL(url).href).href;
+	return new URL(url).href;
 }
 
 /** The Cache Storage scope WebLLM keeps a model's manifest, tokenizer and shards in. */

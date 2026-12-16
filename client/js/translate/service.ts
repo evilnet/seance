@@ -59,6 +59,7 @@ import {
 	EnginePreference,
 	Route,
 	RouteTable,
+	classesOf,
 	explainRoute,
 	mergeRoutes,
 	routeInput,
@@ -93,6 +94,13 @@ export const QUIET_DOWNLOAD_BYTES = 128_000_000;
  * of the multi-MiB worker on a slow phone line can take a while.
  */
 export const CACHE_WAIT_MS = 60 * 1000;
+
+/**
+ * How long after the service is made the small models the system translator
+ * covers are looked for (`removeCovered`): past the page's own start, since
+ * the look starts the worker, which the system translator alone never does.
+ */
+export const COVERED_SWEEP_MS = 30 * 1000;
 /**
  * How far before the latest moment `keepAlive` aims its last tick: a timer
  * fires late, and a tick past that moment is not given.
@@ -394,6 +402,10 @@ export class TranslateService {
 	/** Whether translation is wanted anywhere (reader.ts `translationInUse`); unset, it always is. */
 	private inUse: (() => boolean) | null = null;
 	private usageTimer: unknown = null;
+	/** The sweep of models the system translator covers, waiting its turn. */
+	private coveredTimer: unknown = null;
+	/** The copies Settings downloaded on this page load: never removed as covered. */
+	private downloadedHere = new Set<string>();
 	/** The download question (consent.ts); null when no dialog was wired. */
 	private consent: DownloadConsent | null;
 	/** Settings (or a route) has asked the worker what is downloaded: asked again once the probe lands. */
@@ -452,6 +464,10 @@ export class TranslateService {
 
 		if (deps.removed) {
 			carryRemovals(deps.removed, options.catalog);
+		}
+
+		if (deps.apple && options.enabled) {
+			this.sweepCoveredSoon();
 		}
 	}
 
@@ -1969,6 +1985,7 @@ export class TranslateService {
 
 		// Settings' Download, which shows the size: the user's yes.
 		this.consent?.grant(this.consentId(ref, device));
+		this.downloadedHere.add(copyKey(ref, device));
 
 		view.status = "downloading";
 		view.fraction = 0;
@@ -2091,7 +2108,11 @@ export class TranslateService {
 	 * copy -- its files, and the model in memory when it runs there -- is
 	 * left alone.
 	 */
-	async remove(ref: ModelRef, device: Device): Promise<void> {
+	/**
+	 * `still`, when given, is asked once the copy is free to delete, after
+	 * the waits: false leaves it (the automatic removal of `removeCovered`).
+	 */
+	async remove(ref: ModelRef, device: Device, still?: () => Promise<boolean>): Promise<void> {
 		// The system translator's packs are the system's: downloaded from
 		// its own sheet (engines/apple.ts `prepare`), never by the worker.
 		if (ref.engine === "apple") {
@@ -2108,6 +2129,10 @@ export class TranslateService {
 				await this.releaseLlmForDelete(ref.id, device);
 			} else {
 				await this.releaseEngineForDelete(ref.engine, device);
+			}
+
+			if (still && !(await still())) {
+				return;
 			}
 
 			await this.client().deleteModel(ref, device);
@@ -2152,6 +2177,87 @@ export class TranslateService {
 			this.scheduleIdle();
 			this.publish();
 		}
+	}
+
+	/** Once a page load, a while after its start. */
+	private sweepCoveredSoon(): void {
+		this.coveredTimer = this.deps.setTimeout(() => {
+			this.coveredTimer = null;
+
+			// What could not be deleted waits for the next page load.
+			if (this.settings.system !== false && this.settings.prefer !== "llm") {
+				void this.removeCovered().catch(() => undefined);
+			}
+		}, COVERED_SWEEP_MS);
+	}
+
+	/**
+	 * Delete the downloaded OPUS-MT pairs the system translator covers:
+	 * `resolve` takes it ahead of them wherever its pack is installed, so
+	 * their files serve no route. A repo several pairs read goes only when
+	 * every one is covered. Gone as if the user had removed it (`remove`): one
+	 * line the system translator fails takes it out for the session, and the
+	 * table would otherwise fetch every pair back unasked, for the next page
+	 * load to delete again. With the language model preferred they stay: it
+	 * goes ahead of the system translator, and falls back on the table they
+	 * are in. NLLB-200 and the language model serve far more than one pair
+	 * and are the user's to remove.
+	 */
+	private async removeCovered(): Promise<void> {
+		// A pack the user deleted in the system's settings since it was
+		// last asked about is no longer kept as installed.
+		this.deps.apple?.forget();
+		await this.models();
+
+		for (const ref of Object.values(this.options.catalog.opus)) {
+			for (const device of copyDevices(ref)) {
+				const view = this.view(ref, device);
+				// Downloaded in Settings on this page load: the user wants it.
+				const wanted = () =>
+					view.status === "downloading" || this.downloadedHere.has(copyKey(ref, device));
+
+				// Asked again after the wait: removing a sharer marks this one gone.
+				if (view.cached && !wanted() && (await this.covered(ref, device)) && view.cached) {
+					// And once more when the delete is ready, after the waits.
+					await this.remove(
+						ref,
+						device,
+						async () => !wanted() && this.covered(ref, device)
+					);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Whether the system translator takes every pair `ref`'s copy for
+	 * `device` serves, now, and no route names it for another pair.
+	 */
+	private async covered(ref: ModelRef, device: Device): Promise<boolean> {
+		const users = [ref, ...this.sharers(ref, device)];
+		const candidates = new Set(users.map(candidateOf));
+
+		for (const [to, froms] of Object.entries(this.table)) {
+			for (const [from, entry] of Object.entries(froms)) {
+				const named = classesOf(entry)
+					.flat()
+					.some((candidate) => candidates.has(candidate));
+				const own = users.some(({pair}) => pair?.[0] === from && pair[1] === to);
+
+				if (named && !own) {
+					return false;
+				}
+			}
+		}
+
+		for (const {pair} of users) {
+			if (!pair || (await this.appleStatus(pair[0], pair[1], null)) !== "installed") {
+				return false;
+			}
+		}
+
+		// The settings may have changed while the system translator answered.
+		return this.settings.system !== false && this.settings.prefer !== "llm";
 	}
 
 	/**
@@ -2263,6 +2369,11 @@ export class TranslateService {
 		if (this.usageTimer !== null) {
 			this.deps.clearTimeout(this.usageTimer);
 			this.usageTimer = null;
+		}
+
+		if (this.coveredTimer !== null) {
+			this.deps.clearTimeout(this.coveredTimer);
+			this.coveredTimer = null;
 		}
 
 		this.teardown();
@@ -2504,9 +2615,10 @@ export class TranslateService {
 			return [];
 		}
 
+		// By the entry, not its id: both directions may name one bare repo.
 		return catalogModels(this.options.catalog).filter(
 			(other) =>
-				other.id !== ref.id &&
+				other !== ref &&
 				other.engine === "seq2seq" &&
 				other.copies[device]?.source === source
 		);

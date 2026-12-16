@@ -17,6 +17,12 @@ export interface EngineSet {
 export interface WorkerDeps {
 	/** The libraries' global configuration (mirror base, ORT wasm path, the GPU's budget). */
 	configure(catalog: ModelCatalog, ortBase: string, gpu?: GpuBudget): void;
+	/**
+	 * Resolves once the files no model reads are deleted (engines/leftovers.ts).
+	 * `models` waits for it: the page ends a worker it asks nothing of on the
+	 * next tick (service.ts `usageChanged`), and the deleting with it.
+	 */
+	tidied?(): Promise<void>;
 	cache: CacheApi;
 }
 
@@ -200,6 +206,7 @@ export function serveEngines(port: WorkerPort, engines: EngineSet, deps: WorkerD
 				break;
 			case "models":
 				try {
+					await deps.tidied?.();
 					port.postMessage({
 						type: "models",
 						models: catalog ? await cacheStates(catalog, deps.cache) : [],

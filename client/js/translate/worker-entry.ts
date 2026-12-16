@@ -11,7 +11,7 @@
  * transformers.js on either. Only the GPU instances read the GPU's losses.
  */
 import {WebLlmEngine} from "./engines/webllm";
-import {realWebLlmDeps, webllmCache} from "./engines/webllm.real";
+import {claimsOf, realWebLlmDeps, webllmCache, webllmStores} from "./engines/webllm.real";
 import {createCpuMlc} from "./engines/cpuLlm";
 import {cpuLlmCache, wllamaBackend} from "./engines/cpuLlm.real";
 import {OnDevice} from "./engines/onDevice";
@@ -23,15 +23,21 @@ import {
 	seq2seqCache,
 	seq2seqStore,
 } from "./engines/seq2seq.real";
-import {dropRepos} from "./engines/seq2seqCache";
+import {sweepLeftovers} from "./engines/leftovers";
 import {languageName} from "./languages";
-import {CPU_CONTEXT_WINDOW, CacheApi, GpuBudget, ModelCatalog, retiredRepos} from "./models";
+import {CPU_CONTEXT_WINDOW, CacheApi, GpuBudget, ModelCatalog} from "./models";
 import {setBufferCap, takeDeviceLoss} from "./engines/gpuLimits";
 import {WorkerPort} from "./protocol";
 import {serveEngines} from "./worker";
 
 let catalog: ModelCatalog | null = null;
 let gpu: GpuBudget | null = null;
+/**
+ * The sweep of files no model reads, once, on the first catalog; the
+ * question of what is downloaded waits for it (worker.ts `tidied`).
+ */
+let sweeping: Promise<unknown> | null = null;
+const TIDY_WAIT_MS = 10_000;
 
 const modelBase = () => catalog?.modelBase;
 
@@ -78,6 +84,11 @@ serveEngines(
 	},
 	{
 		cache,
+		async tidied() {
+			// Not past a while: a listing WebKit never answers would hold
+			// Settings' list of models with it.
+			await Promise.race([sweeping, new Promise((done) => setTimeout(done, TIDY_WAIT_MS))]);
+		},
 		configure(next, ortBase, budget) {
 			catalog = next;
 
@@ -91,8 +102,15 @@ serveEngines(
 			webllmGpu.configure(next, budget);
 			webllmCpu.configure(next);
 			configureTransformers({modelBase: next.modelBase, ortBase});
-			// The files of models this build replaced: nothing lists them to delete.
-			void dropRepos(seqStore, retiredRepos(next)).catch(() => undefined);
+			// The files no model of this build reads: nothing lists them to
+			// delete (engines/leftovers.ts).
+			sweeping ??= claimsOf(next)
+				.then(
+					(claims) =>
+						claims &&
+						sweepLeftovers(claims, {webllm: webllmStores(), seq2seq: seqStore})
+				)
+				.catch(() => undefined);
 		},
 	}
 );

@@ -24,6 +24,7 @@ import {DEFAULT_ROUTES} from "../../client/js/translate/routes.default";
 import {TranslateClient, WORKER_DISPOSED} from "../../client/js/translate/client";
 import {
 	CACHE_WAIT_MS,
+	COVERED_SWEEP_MS,
 	CPU_IDLE_UNLOAD_MS,
 	GPU_IDLE_UNLOAD_MS,
 	QUIET_DOWNLOAD_BYTES,
@@ -190,6 +191,7 @@ function rig(
 	let failDelete: Error | null = null;
 	let failConfigure: Error | null = null;
 	let hangDelete = false;
+	let tidied: Promise<void> = Promise.resolve();
 	let probes = 0;
 	/** Every copy delete the worker was asked for, as `<id>@<device>`. */
 	const deleted: string[] = [];
@@ -244,6 +246,7 @@ function rig(
 				{llm, seq2seq},
 				{
 					cache,
+					tidied: () => tidied,
 					configure() {
 						if (failConfigure) {
 							const error = failConfigure;
@@ -312,6 +315,14 @@ function rig(
 		},
 		hangNextDelete() {
 			hangDelete = true;
+		},
+		/** The worker is deleting files no model reads until the returned function is called. */
+		tidy(): () => void {
+			let done!: () => void;
+
+			tidied = new Promise((resolve) => (done = resolve));
+
+			return done;
 		},
 	};
 }
@@ -3647,6 +3658,22 @@ describe("translate/service", () => {
 		});
 	});
 
+	it("a worker nothing needs any more finishes deleting the files no model reads first", async () => {
+		const r = rig();
+
+		clock = r.clock;
+		r.service.setInUse(() => false);
+		const done = r.tidy();
+		const asked = r.service.models();
+
+		await r.clock.tickAsync(1000);
+		expect(r.workers[0].terminated).to.equal(false);
+		done();
+		await asked;
+		await r.clock.tickAsync(10);
+		expect(r.workers[0].terminated).to.equal(true);
+	});
+
 	describe("system translator", () => {
 		// The language model's download needs a yes (it is 1 GB, far past a
 		// quiet download), which this rig gives whenever it is asked: what
@@ -3792,6 +3819,180 @@ describe("translate/service", () => {
 			s.service.dispose();
 		});
 
+		describe("the small models its installed packs cover", () => {
+			const marian = buildCatalog({
+				cpu: {opus: {"en-fr": {model: "x/marian-fr"}, "fr-en": {model: "x/marian-fr"}}},
+			});
+
+			function coveredRig(
+				status: Record<string, "installed" | "supported" | "unsupported">,
+				cached: string[],
+				shape: {catalog?: ModelCatalog} = {},
+				routes: RouteTable = ROUTES
+			) {
+				const bridge = fakeBridge(status);
+				const consent = memoryConsent();
+				const removed = memoryConsent();
+				const r = rig(
+					"gpu",
+					true,
+					routes,
+					{
+						apple: new AppleTranslator(bridge.deps),
+						askDownload: () => Promise.resolve(true),
+						consent,
+						removed,
+					} as Partial<ServiceDeps>,
+					shape
+				);
+
+				clock = r.clock;
+				cached.forEach((id) => r.cached.add(id));
+
+				return {...r, bridge, consent, removed};
+			}
+
+			const opus = (pairKey: string) => catalog.opus[pairKey];
+			const copy = (pairKey: string) =>
+				`${opus(pairKey).copies.cpu?.source ?? opus(pairKey).id}@cpu`;
+
+			it("go a while after the page starts, before anything was translated", async () => {
+				const r = coveredRig({"de>en": "installed"}, [copy("de-en")]);
+
+				expect(r.workers).to.have.length(0);
+				await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
+				expect(r.deleted).to.deep.equal([`${opus("de-en").id}@cpu`]);
+				r.service.dispose();
+			});
+
+			it("stay where the pack is only downloadable, or there is none", async () => {
+				const r = coveredRig(
+					{"de>en": "installed", "fr>en": "supported", "es>en": "unsupported"},
+					[copy("fr-en"), copy("es-en")]
+				);
+
+				await text(r.service.translate(base));
+				await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
+				expect(r.workers).to.have.length(1);
+				expect(r.deleted).to.deep.equal([]);
+				r.service.dispose();
+			});
+
+			it("start no worker with the system translator switched off", async () => {
+				const r = coveredRig({"de>en": "installed"}, [copy("de-en")]);
+
+				r.service.setSettings({
+					switches: {llm: true, opus: true, nllb: true},
+					devices: AUTO,
+					system: false,
+				});
+				await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
+				expect(r.workers).to.have.length(0);
+				r.service.dispose();
+			});
+
+			it("never take the language model or NLLB-200 with them", async () => {
+				const r = coveredRig({"de>en": "installed"}, [QWEN3_1_7B_ID, catalog.nllb.id]);
+
+				await text(r.service.translate(base));
+				await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
+				expect(r.deleted).to.deep.equal([]);
+				r.service.dispose();
+			});
+
+			it("a repo that serves both directions stays until both are covered", async () => {
+				const one = coveredRig({"fr>en": "installed"}, ["x/marian-fr"], {catalog: marian});
+
+				await text(one.service.translate({...base, from: "fr"}));
+				await one.clock.tickAsync(COVERED_SWEEP_MS + 10);
+				expect(one.deleted).to.deep.equal([]);
+				one.service.dispose();
+				one.clock.restore();
+
+				const both = coveredRig(
+					{"fr>en": "installed", "en>fr": "installed"},
+					["x/marian-fr"],
+					{catalog: marian}
+				);
+
+				await text(both.service.translate({...base, from: "fr"}));
+				await both.clock.tickAsync(COVERED_SWEEP_MS + 10);
+				expect(both.deleted).to.have.length(1);
+				both.service.dispose();
+			});
+
+			for (const [what, settings] of [
+				["the system translator is switched off", {system: false}],
+				["the language model is preferred", {prefer: "llm" as const}],
+			] as const) {
+				it(`stay when ${what} before the sweep`, async () => {
+					const r = coveredRig({"de>en": "installed"}, [copy("de-en")]);
+
+					await text(r.service.translate(base));
+					r.service.setSettings({
+						switches: {llm: true, opus: true, nllb: true},
+						devices: AUTO,
+						...settings,
+					});
+					await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
+					expect(r.deleted).to.deep.equal([]);
+					r.service.dispose();
+				});
+			}
+
+			it("are asked about before they download again, as after a Remove", async () => {
+				const r = coveredRig({"de>en": "installed"}, [copy("de-en")]);
+				const id = opus("de-en").id;
+
+				r.consent.grant(id);
+				await text(r.service.translate(base));
+				await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
+				expect(r.deleted).to.have.length(1);
+				expect(r.consent.has(id)).to.equal(false);
+				expect(r.removed.has(id)).to.equal(true);
+				r.service.dispose();
+			});
+
+			it("stay when Settings downloaded them on this page load", async () => {
+				const r = coveredRig({"de>en": "installed"}, []);
+
+				await r.service.download(opus("de-en"), "cpu");
+				await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
+				expect(r.deleted).to.deep.equal([]);
+				r.service.dispose();
+			});
+
+			it("stay when a route names them for another pair", async () => {
+				const routes: RouteTable = {...ROUTES, en: {...ROUTES.en, gsw: ["opus:de-en"]}};
+				const r = coveredRig({"de>en": "installed"}, [copy("de-en")], {}, routes);
+
+				await text(r.service.translate(base));
+				await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
+				expect(r.deleted).to.deep.equal([]);
+				r.service.dispose();
+			});
+
+			it("ask the system translator afresh: a pack deleted since stays a fallback", async () => {
+				const r = coveredRig({"de>en": "installed"}, [copy("de-en")]);
+
+				await text(r.service.translate(base));
+				r.bridge.status["de>en"] = "supported";
+				await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
+				expect(r.deleted).to.deep.equal([]);
+				r.service.dispose();
+			});
+
+			it("a service disposed before the sweep starts no worker", async () => {
+				const r = coveredRig({"de>en": "installed"}, [copy("de-en")]);
+
+				await text(r.service.translate(base));
+				r.service.dispose();
+				await r.clock.tickAsync(COVERED_SWEEP_MS + 10);
+				expect(r.workers).to.have.length(0);
+				expect(r.deleted).to.deep.equal([]);
+			});
+		});
+
 		it("an installed pack tells whatever offered it", async () => {
 			const installed: string[] = [];
 			const r = appleRig(
@@ -3873,7 +4074,7 @@ describe("translate/service", () => {
 			const de = r.service.route("de", "en");
 			const fr = r.service.route("fr", "en");
 
-			for (let i = 0; i < 20; i++) {
+			for (let i = 0; i < 50; i++) {
 				await Promise.resolve();
 			}
 			r.service.setSettings({
@@ -3903,7 +4104,7 @@ describe("translate/service", () => {
 			const de = r.service.route("de", "en");
 			const fr = r.service.route("fr", "en");
 
-			for (let i = 0; i < 20; i++) {
+			for (let i = 0; i < 50; i++) {
 				await Promise.resolve();
 			}
 			r.service.dispose();
