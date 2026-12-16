@@ -322,6 +322,21 @@ describe("settings sync entries (sync/entries.ts)", function () {
 		expect(local.owns("widget:1")).to.equal(false);
 	});
 
+	it("owns a setting taken away without reading or writing it", function () {
+		const d = device();
+		const local = collect(d.ctx);
+
+		expect(local.owns("set:awayMessage")).to.equal(true);
+		expect(local.retired?.("set:awayMessage")).to.equal(true);
+		expect(local.retired?.("set:theme")).to.equal(false);
+		expect(local.current).to.not.have.property("set:awayMessage");
+
+		const {changes} = apply(d.ctx, {"set:awayMessage": {t: 5, v: "brb"}});
+
+		expect(changes).to.deep.equal([]);
+		expect(d.settings).to.not.have.property("awayMessage");
+	});
+
 	it("leaves the translation choices alone until the blob is this version's", function () {
 		const d = device();
 		d.put("thelounge.translate", {[`${HOME}/#old`]: {read: true, write: "de"}});

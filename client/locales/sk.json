@@ -2647,8 +2647,6 @@
   "settings.appearance.visualAids": "Vizuálne pomôcky",
   "settings.avatars.connectFirst": "Pripojte sa k sieti a nastavte si v nej avatar.",
   "settings.avatars.yours": "Váš avatar",
-  "settings.general.awayHeading": "Automatická správa o neprítomnosti",
-  "settings.general.awayPlaceholder": "Správa o neprítomnosti, keď {appName} nie je otvorený",
   "settings.general.backupExported": "Exportované {date}.",
   "settings.general.backupFrame": "Týmto sa {parts} nahradí obsahom súboru {file} a stránka sa znova načíta.",
   "settings.general.backupHeading": "Záloha a obnovenie",

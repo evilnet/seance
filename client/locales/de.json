@@ -2517,8 +2517,6 @@
   "settings.appearance.visualAids": "Visuelle Hilfen",
   "settings.avatars.connectFirst": "Verbinden Sie sich mit einem Netzwerk, um dort Ihren Avatar festzulegen.",
   "settings.avatars.yours": "Ihr Avatar",
-  "settings.general.awayHeading": "Automatische Abwesenheitsnachricht",
-  "settings.general.awayPlaceholder": "Abwesenheitsnachricht, wenn {appName} nicht geöffnet ist",
   "settings.general.backupExported": "Exportiert {date}.",
   "settings.general.backupFrame": "Dies ersetzt {parts} durch den Inhalt von {file} und lädt dann neu.",
   "settings.general.backupHeading": "Sicherung und Wiederherstellung",

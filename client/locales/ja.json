@@ -2500,8 +2500,6 @@
   "settings.appearance.visualAids": "視覚的補助",
   "settings.avatars.connectFirst": "アバターを設定するには、ネットワークに接続してください。",
   "settings.avatars.yours": "自分のアバター",
-  "settings.general.awayHeading": "自動離席メッセージ",
-  "settings.general.awayPlaceholder": "{appName} が開いていないときの離席メッセージ",
   "settings.general.backupExported": "{date} にエクスポートしました。",
   "settings.general.backupFrame": "これにより {parts} が {file} の内容に置き換えられ、その後再読み込みされます。",
   "settings.general.backupHeading": "バックアップと復元",

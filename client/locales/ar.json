@@ -2922,8 +2922,6 @@
   "settings.appearance.visualAids": "مساعدات بصرية",
   "settings.avatars.connectFirst": "اتصل بشبكة لتعيين صورتك الرمزية عليها.",
   "settings.avatars.yours": "صورتك الرمزية",
-  "settings.general.awayHeading": "رسالة الغياب التلقائية",
-  "settings.general.awayPlaceholder": "رسالة الغياب عندما لا يكون {appName} مفتوحًا",
   "settings.general.backupExported": "صُدّر في {date}.",
   "settings.general.backupFrame": "سيستبدل هذا {parts} بمحتوى {file}، ثم تُعاد تحميل الصفحة.",
   "settings.general.backupHeading": "النسخ الاحتياطي والاستعادة",

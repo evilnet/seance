@@ -2749,8 +2749,6 @@
   "settings.appearance.visualAids": "Візуальні підказки",
   "settings.avatars.connectFirst": "Підключіться до мережі, щоб установити там аватар.",
   "settings.avatars.yours": "Ваш аватар",
-  "settings.general.awayHeading": "Автоматичне повідомлення про відсутність",
-  "settings.general.awayPlaceholder": "Повідомлення про відсутність, коли {appName} не відкрито",
   "settings.general.backupExported": "Експортовано {date}.",
   "settings.general.backupFrame": "Буде замінено {parts} вмістом файлу {file}, потім сторінку буде перезавантажено.",
   "settings.general.backupHeading": "Резервна копія та відновлення",

@@ -336,13 +336,13 @@ device notes what it holds instead (`l` on the entry in its own copy,
 `sync/document.ts` `reconcile`), so the difference is not read as a change
 made on that device and uploaded over the other devices' value.
 
-- **Roams (29)**: `autocomplete`, `nickPostfix`, `coloredNicks`,
-  `highlightMessages`, `highlights`, `highlightExceptions`, `awayMessage`,
+- **Roams (27)**: `autocomplete`, `nickPostfix`, `coloredNicks`,
+  `highlightMessages`, `highlights`, `highlightExceptions`,
   `locale`, `markdown`, `motd`, `showSeconds`, `use12hClock`,
   `statusMessages`, `translateInto`, `translateAlsoRead`,
   `translateFormality`, `ownMessages`, `theme`, `messageLayout`,
   `psGroupMessages`, `psWords`, `media`, `mediaReveal`, `avatarLoad`,
-  `uploadCanvas`, `sendTypingNotifications`, `searchEnabled`,
+  `uploadCanvas`, `sendTypingNotifications`,
   `notifyAllMessages`, `pushKeyChange`.
 - **Stays on the device (20)**: the UI scale and text (`fontSize`,
   `matchSystemTextSize`, `matchSystemAppearance`), the notification sound
@@ -354,7 +354,25 @@ made on that device and uploaded over the other devices' value.
   `translateLlmDevice`, `translateOpusDevice`, `translateNllbDevice`,
   `translateLlmModel`, `psAnimation`, `psPauseWhenAway`), and what does not
   roam anyway (`userStyles`, `enableScripting`).
-- **Neither (2)**: `links` and `advanced`, which nothing reads any more.
+
+### Settings taken away
+
+A setting the app no longer has is named in `helpers/retiredSettings.ts`,
+for good: `awayMessage` (TheLounge's server set it on the user once their
+last client left; Seance has no server to do that), `links` and `advanced`
+(nothing read them any more) and `searchEnabled` (no switch since the
+history search became always available), all removed on 2026-12-16 with
+the settings plan's first step. The store needs no list: it ignores a
+stored key it does not know and drops it at its next write, and a backup
+restored from an older file goes the same way.
+
+Sync does: an older build still writes the entry, and every newer one would
+keep it as received (§ The merge). The settings codec owns a retired name
+without reading or writing it (`sync/entries.ts`), and `diff` replaces any
+value held for it with a removal marker, even one the device could not
+take: an older build takes the marker as the default, and the entry leaves
+the file with the marker's 90 days. A device that brings the value back
+after that is answered with a new marker.
 
 ## Applying what arrives
 

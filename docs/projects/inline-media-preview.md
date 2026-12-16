@@ -23,7 +23,8 @@ want a chatty, media-rich feel — and cover the links people actually paste
   images full-screen; `LinkPreviewToggle.vue` collapses per preview and
   `msg:preview:toggle` state is local.
 - Settings (`client/js/settings.ts`): `links` (show link previews at all) and
-  `media` (show media inline). Both default **on**.
+  `media` (show media inline). Both default **on**. (`links` was never
+  read, and was removed in 2026-12: `helpers/retiredSettings.ts`.)
 - An `ExternalPreviewResolver` hook was left in `mediaPreview.ts` for a
   deploy-time preview service (the thing TheLounge's server used to do:
   fetch the page, read OpenGraph/oEmbed, proxy the thumbnail). Nothing

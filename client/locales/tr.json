@@ -2577,8 +2577,6 @@
   "settings.appearance.visualAids": "Görsel yardımcılar",
   "settings.avatars.connectFirst": "Orada avatarını ayarlamak için bir ağa bağlan.",
   "settings.avatars.yours": "Avatarın",
-  "settings.general.awayHeading": "Otomatik uzakta mesajı",
-  "settings.general.awayPlaceholder": "{appName} açık değilken uzakta mesajı",
   "settings.general.backupExported": "Dışa aktarıldı: {date}.",
   "settings.general.backupFrame": "Bu, {parts} öğelerini {file} içeriğiyle değiştirir, ardından yeniden yükler.",
   "settings.general.backupHeading": "Yedekleme ve geri yükleme",

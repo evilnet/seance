@@ -2733,8 +2733,6 @@
   "settings.appearance.visualAids": "Ułatwienia wizualne",
   "settings.avatars.connectFirst": "Połącz się z siecią, aby ustawić w niej awatar.",
   "settings.avatars.yours": "Twój awatar",
-  "settings.general.awayHeading": "Automatyczny komunikat nieobecności",
-  "settings.general.awayPlaceholder": "Komunikat nieobecności, gdy {appName} nie jest otwarty",
   "settings.general.backupExported": "Wyeksportowano {date}.",
   "settings.general.backupFrame": "To zastąpi {parts} zawartością pliku {file}, a następnie przeładuje stronę.",
   "settings.general.backupHeading": "Kopia zapasowa i przywracanie",

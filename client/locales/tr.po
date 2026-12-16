@@ -14831,18 +14831,6 @@ msgctxt "settings.avatars.yours"
 msgid "Your avatar"
 msgstr "Avatarın"
 
-#. Heading of the away section in Settings > General, and the visually hidden label of the away-message input beneath it; names the setting that marks you away with a message when the app is closed.
-#: client/components/Settings/General.vue
-msgctxt "settings.general.awayHeading"
-msgid "Automatic away message"
-msgstr "Otomatik uzakta mesajı"
-
-#. Placeholder of the away-message field in Settings > General; shows the message that is sent automatically while the app is not open. {appName} is the chat app's display name.
-#: client/components/Settings/General.vue
-msgctxt "settings.general.awayPlaceholder"
-msgid "Away message if {appName} is not open"
-msgstr "{appName} açık değilken uzakta mesajı"
-
 #. Sentence shown in the restore-confirmation dialog in Settings > General, saying when the backup file was made. {date} is that day written out in the reader's language (e.g. 9 September 2026). A whole sentence: the dialog puts the separating space in.
 #: client/components/Settings/General.vue
 msgctxt "settings.general.backupExported"

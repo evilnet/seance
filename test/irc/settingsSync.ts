@@ -316,8 +316,8 @@ describe("which settings roam (settings.ts `sync`)", function () {
 		roams: /^\t\tsync: true,$/m.test(m[2]),
 	}));
 
-	it("marks 29 settings as roaming and leaves 22 on the device", function () {
-		expect(names).to.have.length(51);
+	it("marks 27 settings as roaming and leaves 20 on the device", function () {
+		expect(names).to.have.length(47);
 		expect(names.filter((s) => s.roams).map((s) => s.name)).to.deep.equal([
 			"autocomplete",
 			"nickPostfix",
@@ -325,7 +325,6 @@ describe("which settings roam (settings.ts `sync`)", function () {
 			"highlightMessages",
 			"highlights",
 			"highlightExceptions",
-			"awayMessage",
 			"locale",
 			"markdown",
 			"motd",
@@ -347,7 +346,6 @@ describe("which settings roam (settings.ts `sync`)", function () {
 			"avatarLoad",
 			"uploadCanvas",
 			"sendTypingNotifications",
-			"searchEnabled",
 		]);
 	});
 

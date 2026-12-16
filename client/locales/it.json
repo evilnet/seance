@@ -2485,8 +2485,6 @@
   "settings.appearance.visualAids": "Aiuti visivi",
   "settings.avatars.connectFirst": "Connettiti a una rete per impostare lì il tuo avatar.",
   "settings.avatars.yours": "Il tuo avatar",
-  "settings.general.awayHeading": "Messaggio di assenza automatico",
-  "settings.general.awayPlaceholder": "Messaggio di assenza se {appName} non è aperto",
   "settings.general.backupExported": "Esportato il {date}.",
   "settings.general.backupFrame": "Questo sostituisce {parts} con il contenuto di {file}, poi ricarica.",
   "settings.general.backupHeading": "Backup e ripristino",

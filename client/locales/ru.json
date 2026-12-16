@@ -2749,8 +2749,6 @@
   "settings.appearance.visualAids": "Визуальные подсказки",
   "settings.avatars.connectFirst": "Подключитесь к сети, чтобы установить там аватар.",
   "settings.avatars.yours": "Ваш аватар",
-  "settings.general.awayHeading": "Автоматическое сообщение об отсутствии",
-  "settings.general.awayPlaceholder": "Сообщение об отсутствии, когда {appName} не открыт",
   "settings.general.backupExported": "Экспортировано {date}.",
   "settings.general.backupFrame": "Будут заменены {parts} содержимым файла {file}, затем страница перезагрузится.",
   "settings.general.backupHeading": "Резервная копия и восстановление",
