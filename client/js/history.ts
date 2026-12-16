@@ -8,6 +8,7 @@
 import {closePast} from "./pastView";
 import socket from "./socket";
 import {store} from "./store";
+import {forgetImagesOf} from "./helpers/imageCache";
 import {forgetTranslations} from "./translate/reader";
 
 export function clearHistory(target: number): void {
@@ -22,6 +23,7 @@ export function clearHistory(target: number): void {
 
 	store.commit("translationRemoveMany", ids);
 	forgetTranslations(ids);
+	forgetImagesOf(channel.messages);
 	channel.messages = [];
 	channel.unread = 0;
 	channel.highlight = 0;

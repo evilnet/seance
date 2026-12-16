@@ -494,6 +494,12 @@ export default defineConfig({
 		pushWorker(),
 		translateWorker(),
 	],
+	// The page's own small workers (helpers/playProbeWorker.ts) sit in js/
+	// with the chunks, not in Vite's default assets/.
+	worker: {
+		format: "es",
+		rolldownOptions: {output: {entryFileNames: "js/[name].[hash].js"}},
+	},
 	build: {
 		outDir: "public",
 		emptyOutDir: true,

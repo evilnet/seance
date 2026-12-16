@@ -4,6 +4,7 @@
 // resolved to a store id, so a miss here means the message was trimmed from
 // the buffer and there is nothing to update.
 import socket from "../socket";
+import {forgetImagesOf} from "../helpers/imageCache";
 import {store} from "../store";
 import {
 	applyEdit,
@@ -51,6 +52,8 @@ socket.on("msg:redact", function (data) {
 
 		if (message) {
 			applyRedaction(message, {by: data.by, reason: data.reason, time: data.time});
+			// Its pictures too: kept decoded, a reveal would show them at once.
+			forgetImagesOf([message]);
 		}
 
 		// A deleted message keeps its text for click-to-reveal, but its

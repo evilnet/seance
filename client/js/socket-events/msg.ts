@@ -14,6 +14,7 @@ import * as saved from "../irc/saved-networks";
 import {SAID_TYPES} from "../irc/channel";
 import {insertMessage} from "../helpers/messageUpdates";
 import {forgetTranslations} from "../translate/reader";
+import {forgetImagesOf} from "../helpers/imageCache";
 import {nativeAlertsAvailable, requestAttention, showNativeAlert} from "../helpers/nativeAlerts";
 import {alertSound, playNotificationSound} from "../helpers/notificationSound";
 import {hasVirtualKeyboard} from "../helpers/device";
@@ -188,6 +189,7 @@ socket.on("msg", function (data) {
 
 		store.commit("translationRemoveMany", droppedIds);
 		forgetTranslations(droppedIds);
+		forgetImagesOf(dropped);
 		channel.moreHistoryAvailable = true;
 		// The IRC layer must stop counting them as shown (bus-contract § 2).
 		socket.emit("history:trim", {target: channel.id, ids: droppedIds});

@@ -1,5 +1,6 @@
 import socket from "../socket";
 import {store} from "../store";
+import {forgetImagesOf} from "../helpers/imageCache";
 import {switchToChannel} from "../router";
 import {forgetIfLastChannel} from "../helpers/lastChannel";
 import {dismissConversation} from "../mentions";
@@ -17,6 +18,7 @@ socket.on("part", function (data) {
 	}
 
 	forgetIfLastChannel(channel.network.uuid, channel.channel.name);
+	forgetImagesOf(channel.channel.messages);
 
 	channel.network.channels.splice(
 		channel.network.channels.findIndex((c) => c.id === data.chan),

@@ -17,6 +17,7 @@ import OperPanel from "../components/Windows/OperPanel.vue";
 import BouncerPanel from "../components/Windows/BouncerPanel.vue";
 import RoutedChat from "../components/RoutedChat.vue";
 import {store} from "./store";
+import {forgetImagesOf} from "./helpers/imageCache";
 import socket from "./socket";
 
 import AppearanceSettings from "../components/Settings/Appearance.vue";
@@ -455,6 +456,7 @@ router.afterEach((to, from) => {
 
 				store.commit("translationRemoveMany", droppedIds);
 				forgetTranslations(droppedIds);
+				forgetImagesOf(dropped);
 				// The IRC layer must stop counting them as shown (bus-contract § 2).
 				socket.emit("history:trim", {target: channel.id, ids: droppedIds});
 			}

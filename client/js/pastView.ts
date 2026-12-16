@@ -3,6 +3,7 @@
 // stays what it was and goes on taking live lines. Nothing here is kept: leaving
 // the channel closes it.
 import socket from "./socket";
+import {forgetImagesOf} from "./helpers/imageCache";
 import {store} from "./store";
 import {pageEdge} from "./helpers/pastRows";
 import type {ClientChan, ClientNetwork} from "./types";
@@ -96,5 +97,6 @@ export function closePast(channel: ClientChan): void {
 		store.commit("jumpTarget", null);
 	}
 
+	forgetImagesOf(channel.past?.rows ?? []);
 	channel.past = null;
 }
