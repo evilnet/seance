@@ -17,9 +17,9 @@ export type AvatarSubject = {
 	uuid: string;
 	nick: string;
 	/**
-	 * The `avatar` value to draw instead of the registry's: a WHOIS reply's
-	 * (handlers/whois.ts), which names it for people we share no channel
-	 * with, whom the registry never holds.
+	 * The `avatar` value to draw instead of the registry's, for what the
+	 * registry does not hold: a WHOIS reply's (handlers/whois.ts), or a
+	 * channel's in the channel browser, from its LIST row.
 	 */
 	value?: string;
 	/** The sender's account from the line's tag, when the caller has it. */
