@@ -14527,12 +14527,6 @@ msgctxt "settings.aliases.variablesHeading"
 msgid "Variables"
 msgstr "المتغيرات"
 
-#. Checkbox in Settings > Appearance; when ticked, typing in the message input suggests completions for names, emoji and commands.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.autocomplete"
-msgid "Enable autocomplete"
-msgstr "تفعيل الإكمال التلقائي"
-
 #. Avatar loading choice.
 msgctxt "settings.appearance.avatarsAny"
 msgid "Any site"
@@ -14577,12 +14571,6 @@ msgstr "المواقع الموثوقة فقط (موصى به)"
 msgctxt "settings.appearance.avatarsTrustedHint"
 msgid "The network's own image host, sites your network lists, and the sites and people you trust."
 msgstr "خادم الصور الخاص بالشبكة، والمواقع التي تدرجها شبكتك، والمواقع والأشخاص الذين تثق بهم."
-
-#. Checkbox in Settings > Appearance; when ticked, each user's name in chat is drawn in its own consistent color.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.coloredNicks"
-msgid "Enable colored nicknames"
-msgstr "تفعيل تلوين الأسماء المستعارة"
 
 #. Heading of the section in Settings > Appearance holding the user's own CSS. Keep the capitalization style of the source if possible.
 #: client/components/Settings/Tools.vue
@@ -14650,12 +14638,6 @@ msgctxt "settings.appearance.fontSizeXlarge"
 msgid "Extra large"
 msgstr "كبير جدًا"
 
-#. Checkbox in Settings > Appearance; when ticked, chat messages are rendered with Markdown styling such as bold text, code blocks and spoiler marks. Ellipsis is part of the copy.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.markdown"
-msgid "Render Markdown formatting (bold, code, spoilers…)"
-msgstr "عرض تنسيق Markdown (الغامق، الشيفرة، المحتوى المخفي…)"
-
 #. Settings → Appearance, switch under the Font size heading, in the native apps only: when on, the app's text size follows the phone's own text-size setting and the slider is hidden.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.matchSystemTextSize"
@@ -14713,23 +14695,11 @@ msgctxt "settings.appearance.motdTitle"
 msgid "Message Of The Day"
 msgstr "رسالة اليوم"
 
-#. Label of the text field in Settings > Appearance that sets the character(s) inserted after a completed user's name, for example a comma.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.nickPostfix"
-msgid "Nick autocomplete postfix"
-msgstr "لاحقة الإكمال التلقائي للاسم المستعار"
-
 #. Tooltip on the nick autocomplete postfix field in Settings > Appearance; explains what the field sets.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.nickPostfixHelp"
 msgid "Nick autocomplete postfix (for example a comma)"
 msgstr "لاحقة الإكمال التلقائي للاسم المستعار (مثلًا فاصلة)"
-
-#. Placeholder of the nick autocomplete postfix field in Settings > Appearance; keep the example punctuation (the quoted comma) as it shows what would be typed.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.nickPostfixPlaceholder"
-msgid "Nick autocomplete postfix (e.g. ', ')"
-msgstr "لاحقة الإكمال التلقائي للاسم المستعار (مثلًا ', ')"
 
 #. Settings → Appearance → Your own messages, radio option: your own messages sit on a lighter or darker background band.
 #: client/components/Settings/Appearance.vue
@@ -14960,12 +14930,6 @@ msgctxt "settings.appearance.showMotd"
 msgid "Show {motd}"
 msgstr "إظهار {motd}"
 
-#. Radio option in Settings > Appearance; joins and parts are compressed into one summary line to keep the chat short.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.statusCondensed"
-msgid "Condense status messages together"
-msgstr "دمج رسائل الحالة معًا"
-
 #. Heading of the section in Settings > Appearance that controls how join, part and similar service notices are shown in chat.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.statusHeading"
@@ -14977,18 +14941,6 @@ msgstr "رسائل الحالة"
 msgctxt "settings.appearance.statusHelp"
 msgid "Joins, parts, quits, kicks, nick changes, and mode changes"
 msgstr "الانضمام والمغادرة والخروج والطرد وتغيير الأسماء المستعارة والأوضاع"
-
-#. Radio option in Settings > Appearance; joins, parts and similar service notices are not shown at all.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.statusHidden"
-msgid "Hide all status messages"
-msgstr "إخفاء جميع رسائل الحالة"
-
-#. Radio option in Settings > Appearance; every join, part or similar notice appears as its own line in the chat.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.statusShown"
-msgid "Show all status messages individually"
-msgstr "إظهار كل رسالة حالة على حدة"
 
 #. Hint in Settings → Appearance (Android app) while the text size follows the system: where Android sets it. Use the names Android's own Settings app shows in this language.
 #: client/components/Settings/Appearance.vue

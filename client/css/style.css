@@ -6130,16 +6130,6 @@ html[data-reduce-motion] #chat .media-veil-main:hover .media-veil-icon {
 	margin-inline-end: 0.4em;
 }
 
-/* Time format: its label above the select (Settings/Appearance.vue) */
-#settings .time-format {
-	margin-block-start: 0.5rem;
-}
-
-#settings .time-format label {
-	display: block;
-	margin-block-end: 0.25rem;
-}
-
 /* Media previews: trusted hosts (Settings/Appearance.vue) */
 
 #settings .trusted-hosts {
