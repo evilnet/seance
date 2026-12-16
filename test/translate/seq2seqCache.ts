@@ -1,6 +1,10 @@
 import {expect} from "chai";
-import {onnxDtype, seq2seqCacheApi} from "../../client/js/translate/engines/seq2seqCache";
-import {buildCatalog} from "../../client/js/translate/models";
+import {
+	onnxDtype,
+	seq2seqCacheApi,
+	sharedListing,
+} from "../../client/js/translate/engines/seq2seqCache";
+import {buildCatalog, cacheStates} from "../../client/js/translate/models";
 
 // OPUS-MT and NLLB-200 with their GPU copies (off in the shipped catalog,
 // models.ts CatalogOptions `seq2seqGpu`), so the per-device logic is covered.
@@ -30,6 +34,51 @@ describe("translate/engines/seq2seqCache", () => {
 		expect(onnxDtype(`${repo}/onnx/encoder_model.onnx`)).to.equal("fp32");
 		expect(onnxDtype(`${repo}/tokenizer.json`)).to.equal(null);
 		expect(onnxDtype(`${repo}/config.json?download=1`)).to.equal(null);
+	});
+
+	it("which models are downloaded is one listing, however many pairs ask", async () => {
+		const s = store([`${repo}/onnx/encoder_model_quantized.onnx`]);
+		let listings = 0;
+		const api = seq2seqCacheApi(
+			sharedListing({
+				...s,
+				keys() {
+					listings++;
+					return s.keys();
+				},
+			})
+		);
+		const states = await cacheStates(catalog, api);
+
+		expect(states.filter((state) => state.cached)).to.have.length(1);
+		expect(listings).to.equal(1);
+		await cacheStates(catalog, api);
+		expect(listings).to.equal(2);
+	});
+
+	it("a listing started before a delete is not the answer after it", async () => {
+		const s = store(["a", "b"]);
+		const shared = sharedListing(s);
+		const before = shared.keys();
+
+		await shared.delete("a");
+		expect(await shared.keys()).to.deep.equal(["b"]);
+		expect(await before).to.deep.equal(["a", "b"]);
+	});
+
+	it("a listing that failed is asked again", async () => {
+		const s = store(["a"]);
+		let fail = true;
+		const shared = sharedListing({
+			...s,
+			keys() {
+				return fail ? Promise.reject(new Error("gone")) : s.keys();
+			},
+		});
+
+		expect(await shared.keys().catch((e: Error) => e.message)).to.equal("gone");
+		fail = false;
+		expect(await shared.keys()).to.deep.equal(["a"]);
 	});
 
 	it("a pair that shares its repo is answered from the repo, not its catalog id", async () => {

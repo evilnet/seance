@@ -16,6 +16,42 @@ export interface UrlStore {
 	delete(url: string): Promise<void>;
 }
 
+/**
+ * `store`, listed once for everyone asking at the same time. WebKit reads
+ * every cached file back, weights and all, to list a cache, and the question
+ * "which models are downloaded" (models.ts `cacheStates`) lists it once a
+ * pair: 24 readings of 670 MB took 7 s on a Mac. Only a
+ * listing still running is shared, and none from before a delete.
+ */
+export function sharedListing(store: UrlStore): UrlStore {
+	let listing: Promise<string[]> | null = null;
+
+	return {
+		keys() {
+			if (!listing) {
+				const mine = store.keys().finally(() => {
+					if (listing === mine) {
+						listing = null;
+					}
+				});
+
+				listing = mine;
+			}
+
+			return listing;
+		},
+		async delete(url) {
+			listing = null;
+
+			try {
+				await store.delete(url);
+			} finally {
+				listing = null;
+			}
+		},
+	};
+}
+
 /** transformers.js's file suffix per dtype; a file with none is fp32. */
 const SUFFIXES: [string, string][] = [
 	["_quantized", "q8"],

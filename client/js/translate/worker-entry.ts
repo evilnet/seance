@@ -24,6 +24,7 @@ import {
 	seq2seqStore,
 } from "./engines/seq2seq.real";
 import {sweepLeftovers} from "./engines/leftovers";
+import {sharedListing} from "./engines/seq2seqCache";
 import {languageName} from "./languages";
 import {CPU_CONTEXT_WINDOW, CacheApi, GpuBudget, ModelCatalog} from "./models";
 import {setBufferCap, takeDeviceLoss} from "./engines/gpuLimits";
@@ -60,7 +61,7 @@ const llmGpuCache = webllmCache(
 	() => gpu
 );
 const llmCpuCache = cpuLlmCache(modelBase);
-const seqStore = seq2seqStore();
+const seqStore = sharedListing(seq2seqStore());
 const seqCache = seq2seqCache(seqStore);
 
 // `apple` never reaches the worker (engine.ts `EngineName`).
