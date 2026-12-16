@@ -2928,12 +2928,6 @@ msgctxt "form.autoconnect"
 msgid "Connect automatically when the app starts"
 msgstr ""
 
-#. Checkbox on the network edit form: show desktop notifications for this network's messages; the browser's permission ask fires when first saved.
-#: client/components/NetworkForm.vue:260
-msgctxt "form.browserNotifications"
-msgid "Browser notifications for this network"
-msgstr ""
-
 #. Tooltip of the question-mark icon next to the browser notifications checkbox on the network edit form.
 #: client/components/NetworkForm.vue:263
 msgctxt "form.browserNotificationsHelp"
@@ -3100,12 +3094,6 @@ msgstr ""
 #: client/components/NetworkForm.vue:225
 msgctxt "form.pushHelp"
 msgid "Register this device for push notifications on this network. The server must support the draft/webpush capability. Push needs authentication, so this only appears with SASL configured. Each network is set up independently."
-msgstr ""
-
-#. Checkbox on the network edit form: register this device for this network's push notifications.
-#: client/components/NetworkForm.vue:222
-msgctxt "form.pushNotifications"
-msgid "Push notifications for this network"
 msgstr ""
 
 #. Button on the network edit form next to the stale-push warning: re-subscribes this device for the network.
@@ -13148,6 +13136,12 @@ msgctxt "push.no"
 msgid "No"
 msgstr ""
 
+#. Switch in the prompt that asks to renew push notifications after a server's push key changed: from now on, renew such subscriptions automatically.
+#: client/components/PushPrompt.vue
+msgctxt "push.renewAuto"
+msgid "Renew without asking next time"
+msgstr ""
+
 #. Body of the push-renewal prompt; explains why the subscription broke and that re-subscribing can be done later from that network's settings.
 #: client/components/PushPrompt.vue
 msgctxt "push.renewBody"
@@ -15167,22 +15161,41 @@ msgctxt "settings.networks.open"
 msgid "Open"
 msgstr ""
 
+#. Choice under 'Notify me about' in Settings > Notifications: also be notified of everything else said in your channels, while the app is open.
+#: client/components/Settings/Notifications.vue
+msgctxt "settings.notifications.aboutEverything"
+msgid "Every message"
+msgstr ""
+
+#. Heading in Settings > Notifications over two choices: be notified of highlights and private messages, or of every message.
+#: client/components/Settings/Notifications.vue
+msgctxt "settings.notifications.aboutHeading"
+msgid "Notify me about"
+msgstr ""
+
+#. Choice under 'Notify me about' in Settings > Notifications (the default): be notified when your nickname or an extra highlight word appears, when you are invited, and of private messages.
+#: client/components/Settings/Notifications.vue
+msgctxt "settings.notifications.aboutHighlights"
+msgid "Highlights and private messages"
+msgstr ""
+
+#. Hint under the 'Notify me about' choices in Settings > Notifications. {appName} is the chat app's display name.
+#: client/components/Settings/Notifications.vue
+msgctxt "settings.notifications.aboutHint"
+msgid "Highlights are your nickname, your extra highlight words and invites. Every message adds everything else said in your channels. While {appName} is closed, push covers private messages and your nickname only."
+msgstr ""
+
+#. Switch on a network's row in Settings > Notifications and in a network's settings: notifications for this network while the app is open (browser or system notifications). {appName} is the chat app's display name.
+#: client/components/Settings/Notifications.vue
+#: client/components/NetworkForm.vue
+msgctxt "settings.notifications.alertsOpen"
+msgid "Alerts while {appName} is open"
+msgstr ""
+
 #. Warning line in Settings > Notifications when notification permission has been denied in the browser.
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.browserBlocked"
 msgid "Notifications are blocked by your browser."
-msgstr ""
-
-#. Heading of the section in Settings > Notifications about the browser's own notifications while the app is open.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.browserHeading"
-msgid "Browser Notifications"
-msgstr ""
-
-#. Intro line of the browser notifications section in Settings > Notifications; the quoted phrase names the toggle in each network's edit form. Keep the curly quotes.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.browserPerNetwork"
-msgid "Browser notifications are also per network — enabled by default, toggled in each network's settings (Edit network → “Browser notifications for this network”)."
 msgstr ""
 
 #. Warning line in Settings > Notifications when the browser cannot show notifications at all.
@@ -15257,6 +15270,12 @@ msgctxt "settings.notifications.highlights"
 msgid "Custom highlights"
 msgstr ""
 
+#. Heading in Settings > Notifications over the highlight switches and the extra highlight words and exceptions.
+#: client/components/Settings/Notifications.vue
+msgctxt "settings.notifications.highlightsHeading"
+msgid "Highlights"
+msgstr ""
+
 #. Tooltip on the custom highlights field in Settings > Notifications; explains the field's comma-separated format.
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.highlightsHelp"
@@ -15269,28 +15288,28 @@ msgctxt "settings.notifications.iosNotInstalled"
 msgid "On iOS, push notifications are only available after installing the app to the Home Screen (Share → Add to Home Screen)."
 msgstr ""
 
-#. Radio choice in Settings > Notifications for the server's push-identity change behaviour: show a confirmation prompt before the device re-subscribes. Em dash is part of the copy.
+#. Button after a line in Settings > Notifications about what happens when a server's push key changes: go back to asking each time.
 #: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.keyChangeAsk"
-msgid "Wary — ask before renewing the subscription"
+msgctxt "settings.notifications.keyPolicyAsk"
+msgid "Ask me instead"
 msgstr ""
 
-#. Radio choice in Settings > Notifications for the server's push-identity change behaviour: do nothing, so push stays off for that server until renewed from its network settings. Em dash is part of the copy.
+#. Line under the network rows in Settings > Notifications, shown after someone answered Never to the push renewal prompt; a button after it goes back to asking.
 #: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.keyChangeIgnore"
-msgid "Suspicious — leave it alone; push from that server stays off until you renew from the network settings"
+msgctxt "settings.notifications.keyPolicyIgnore"
+msgid "When a server's push key changes, this device leaves push for it off until you renew it here."
 msgstr ""
 
-#. Heading-like line in Settings > Notifications introducing the three radio choices for what to do when a chat server's push identity changes; the colon leads into the choices.
+#. Line under the network rows in Settings > Notifications, shown after someone chose 'Renew without asking next time' in the push renewal prompt; a button after it goes back to asking.
 #: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.keyChangeIntro"
-msgid "When a server's push identity (its key) changes, this device's subscription for it stops working. Then:"
+msgctxt "settings.notifications.keyPolicyTrust"
+msgid "When a server's push key changes, this device renews its subscription without asking."
 msgstr ""
 
-#. Radio choice in Settings > Notifications for the server's push-identity change behaviour: re-subscribe immediately and silently. Em dash is part of the copy.
+#. Heading in Settings > Notifications over one row per saved network, each with its own alert and push switches.
 #: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.keyChangeTrust"
-msgid "Naive — renew it on the spot, without asking"
+msgctxt "settings.notifications.networksHeading"
+msgid "Each network"
 msgstr ""
 
 #. Warning line in Settings > Notifications when the page is not served over a secure connection, which browsers require for notifications.
@@ -15299,10 +15318,10 @@ msgctxt "settings.notifications.noHttps"
 msgid "Notifications are only supported over HTTPS connections."
 msgstr ""
 
-#. Checkbox in Settings > Notifications; when ticked, every chat message notifies, not only mentions and highlights.
+#. Shown under 'Each network' in Settings > Notifications when no network is saved.
 #: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.notifyAll"
-msgid "Enable notification for all messages"
+msgctxt "settings.notifications.noNetworks"
+msgid "No saved networks yet."
 msgstr ""
 
 #. Button in Settings > Notifications beside the notification-sound checkbox; clicking plays the notification sound once as a preview.
@@ -15317,6 +15336,13 @@ msgctxt "settings.notifications.pushBlocked"
 msgid "The server refused the push subscription. It may require logging in (SASL) before subscribing."
 msgstr ""
 
+#. Switch on a network's row in Settings > Notifications and in a network's settings: push notifications for this network while the app is closed. {appName} is the chat app's display name.
+#: client/components/Settings/Notifications.vue
+#: client/components/NetworkForm.vue
+msgctxt "settings.notifications.pushClosed"
+msgid "Push when {appName} is closed"
+msgstr ""
+
 #. Warning line in Settings > Notifications when notification permission was denied; points at the browser's site settings to re-enable.
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.pushDenied"
@@ -15327,18 +15353,6 @@ msgstr ""
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.pushDeniedAndroid"
 msgid "Notifications are turned off for this app. Allow them in Android's settings for the app, then try again."
-msgstr ""
-
-#. Heading of the push notification section in Settings > Notifications; push wakes the app on new messages while it is closed.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.pushHeading"
-msgid "Push Notifications"
-msgstr ""
-
-#. Intro line of the push section in Settings > Notifications; explains that push is enabled per chat network from that network's edit form (the quoted phrase names that setting) and that each server decides whether to support it. Keep the curly quotes and the arrow.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.pushPerNetwork"
-msgid "Push is set up per network — turn it on or off in each network's settings (Edit network → “Push notifications for this network”), where the enrollment status is also shown. The browser delivers the notifications; each push-capable server decides whether to wake this app."
 msgstr ""
 
 #. Button in the push diagnostics fold: builds the diagnostics report again.
@@ -15353,10 +15367,10 @@ msgctxt "settings.notifications.serverUnsupported"
 msgid "Push notifications need a connected server that supports the draft/webpush capability and you to be logged in to an account."
 msgstr ""
 
-#. Checkbox in Settings > Notifications; when ticked, a sound plays alongside a notification.
+#. Switch in Settings > Notifications: a notification also plays the alert sound. A button beside it plays the sound once.
 #: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.sound"
-msgid "Enable notification sound"
+msgctxt "settings.notifications.soundSwitch"
+msgid "Play a sound"
 msgstr ""
 
 #. Warning line in Settings > Notifications shown after a chat server changed its push identity; tells the reader to re-subscribe from that network's edit form, whose control is named in the quoted phrase.

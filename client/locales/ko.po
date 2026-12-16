@@ -2922,12 +2922,6 @@ msgctxt "form.autoconnect"
 msgid "Connect automatically when the app starts"
 msgstr "앱 시작 시 자동 연결"
 
-#. Checkbox on the network edit form: show desktop notifications for this network's messages; the browser's permission ask fires when first saved.
-#: client/components/NetworkForm.vue:260
-msgctxt "form.browserNotifications"
-msgid "Browser notifications for this network"
-msgstr "이 네트워크에 대한 브라우저 알림"
-
 #. Tooltip of the question-mark icon next to the browser notifications checkbox on the network edit form.
 #: client/components/NetworkForm.vue:263
 msgctxt "form.browserNotificationsHelp"
@@ -3095,12 +3089,6 @@ msgstr "자리 비움 없음."
 msgctxt "form.pushHelp"
 msgid "Register this device for push notifications on this network. The server must support the draft/webpush capability. Push needs authentication, so this only appears with SASL configured. Each network is set up independently."
 msgstr "이 기기를 이 네트워크의 푸시 알림에 등록합니다. 서버가 draft/webpush 기능을 지원해야 합니다. 푸시에는 인증이 필요하므로 SASL이 설정된 경우에만 표시됩니다. 네트워크마다 따로 설정합니다."
-
-#. Checkbox on the network edit form: register this device for this network's push notifications.
-#: client/components/NetworkForm.vue:222
-msgctxt "form.pushNotifications"
-msgid "Push notifications for this network"
-msgstr "이 네트워크의 푸시 알림"
 
 #. Button on the network edit form next to the stale-push warning: re-subscribes this device for the network.
 #: client/components/NetworkForm.vue:244
@@ -15023,18 +15011,6 @@ msgctxt "settings.notifications.browserBlocked"
 msgid "Notifications are blocked by your browser."
 msgstr "브라우저가 알림을 차단하고 있습니다."
 
-#. Heading of the section in Settings > Notifications about the browser's own notifications while the app is open.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.browserHeading"
-msgid "Browser Notifications"
-msgstr "브라우저 알림"
-
-#. Intro line of the browser notifications section in Settings > Notifications; the quoted phrase names the toggle in each network's edit form. Keep the curly quotes.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.browserPerNetwork"
-msgid "Browser notifications are also per network — enabled by default, toggled in each network's settings (Edit network → “Browser notifications for this network”)."
-msgstr "브라우저 알림도 네트워크별로 설정됩니다 — 기본적으로 켜져 있으며, 각 네트워크 설정(네트워크 편집 → “이 네트워크에 대한 브라우저 알림”)에서 켜고 끌 수 있습니다."
-
 #. Warning line in Settings > Notifications when the browser cannot show notifications at all.
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.browserUnsupported"
@@ -15121,41 +15097,11 @@ msgctxt "settings.notifications.iosNotInstalled"
 msgid "On iOS, push notifications are only available after installing the app to the Home Screen (Share → Add to Home Screen)."
 msgstr "iOS에서는 앱을 홈 화면에 설치한 후(공유 → 홈 화면에 추가)에만 푸시 알림을 사용할 수 있습니다."
 
-#. Radio choice in Settings > Notifications for the server's push-identity change behaviour: show a confirmation prompt before the device re-subscribes. Em dash is part of the copy.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.keyChangeAsk"
-msgid "Wary — ask before renewing the subscription"
-msgstr "신중 — 구독을 갱신하기 전에 묻기"
-
-#. Radio choice in Settings > Notifications for the server's push-identity change behaviour: do nothing, so push stays off for that server until renewed from its network settings. Em dash is part of the copy.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.keyChangeIgnore"
-msgid "Suspicious — leave it alone; push from that server stays off until you renew from the network settings"
-msgstr "의심 — 그대로 두기. 네트워크 설정에서 갱신할 때까지 그 서버의 푸시는 꺼진 상태로 유지됩니다"
-
-#. Heading-like line in Settings > Notifications introducing the three radio choices for what to do when a chat server's push identity changes; the colon leads into the choices.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.keyChangeIntro"
-msgid "When a server's push identity (its key) changes, this device's subscription for it stops working. Then:"
-msgstr "서버의 푸시 식별자(키)가 바뀌면 이 기기의 구독이 더 이상 작동하지 않습니다. 이때:"
-
-#. Radio choice in Settings > Notifications for the server's push-identity change behaviour: re-subscribe immediately and silently. Em dash is part of the copy.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.keyChangeTrust"
-msgid "Naive — renew it on the spot, without asking"
-msgstr "단순 — 묻지 않고 즉시 갱신"
-
 #. Warning line in Settings > Notifications when the page is not served over a secure connection, which browsers require for notifications.
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.noHttps"
 msgid "Notifications are only supported over HTTPS connections."
 msgstr "알림은 HTTPS 연결에서만 지원됩니다."
-
-#. Checkbox in Settings > Notifications; when ticked, every chat message notifies, not only mentions and highlights.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.notifyAll"
-msgid "Enable notification for all messages"
-msgstr "모든 메시지에 대해 알림 사용"
 
 #. Button in Settings > Notifications beside the notification-sound checkbox; clicking plays the notification sound once as a preview.
 #: client/components/Settings/Notifications.vue
@@ -15181,18 +15127,6 @@ msgctxt "settings.notifications.pushDeniedAndroid"
 msgid "Notifications are turned off for this app. Allow them in Android's settings for the app, then try again."
 msgstr "이 앱의 알림이 꺼져 있습니다. Android의 앱 설정에서 알림을 허용한 다음 다시 시도하세요."
 
-#. Heading of the push notification section in Settings > Notifications; push wakes the app on new messages while it is closed.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.pushHeading"
-msgid "Push Notifications"
-msgstr "푸시 알림"
-
-#. Intro line of the push section in Settings > Notifications; explains that push is enabled per chat network from that network's edit form (the quoted phrase names that setting) and that each server decides whether to support it. Keep the curly quotes and the arrow.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.pushPerNetwork"
-msgid "Push is set up per network — turn it on or off in each network's settings (Edit network → “Push notifications for this network”), where the enrollment status is also shown. The browser delivers the notifications; each push-capable server decides whether to wake this app."
-msgstr "푸시는 네트워크별로 설정합니다 — 각 네트워크 설정(네트워크 편집 → “이 네트워크의 푸시 알림”)에서 켜거나 끌 수 있으며, 그곳에 등록 상태도 표시됩니다. 알림은 브라우저가 전달하고, 이 앱을 깨울지는 푸시를 지원하는 각 서버가 결정합니다."
-
 # reused-from: oper.investigate.card.refresh oper.me.refresh
 #. Button in the push diagnostics fold: builds the diagnostics report again.
 #: client/components/Settings/Notifications.vue:130
@@ -15205,12 +15139,6 @@ msgstr "새로고침"
 msgctxt "settings.notifications.serverUnsupported"
 msgid "Push notifications need a connected server that supports the draft/webpush capability and you to be logged in to an account."
 msgstr "푸시 알림을 사용하려면 draft/webpush 기능을 지원하는 서버에 연결되어 있고 계정에 로그인해 있어야 합니다."
-
-#. Checkbox in Settings > Notifications; when ticked, a sound plays alongside a notification.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.sound"
-msgid "Enable notification sound"
-msgstr "알림 소리 활성화"
 
 #. Warning line in Settings > Notifications shown after a chat server changed its push identity; tells the reader to re-subscribe from that network's edit form, whose control is named in the quoted phrase.
 #: client/components/Settings/Notifications.vue

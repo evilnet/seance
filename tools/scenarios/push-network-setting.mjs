@@ -106,15 +106,16 @@ export default async function run(page) {
 	page.check("disabling a network persists as pushEnabled: false", true);
 	await page.screenshot("2-disabled-persisted");
 
-	// The old Settings rows are gone; only the hint remains.
+	// The network's row in Settings → Notifications shows the same flag.
 	await page.evaluate(`location.hash = "#/settings/notifications"`);
-	await page.waitFor(`!!document.querySelector(".push-networks-hint")`, {
-		label: "the notifications settings hint to render",
+	await page.waitFor(`!!document.querySelector(".network-alerts")`, {
+		label: "the network rows in Settings",
 	});
 	page.check(
-		"Settings no longer lists per-network push rows",
-		(await page.evaluate(`document.querySelectorAll(".push-network-state").length`)) === 0 &&
-			(await page.evaluate(`!document.querySelector("#pushState")`)) === true
+		"the network's row shows push off",
+		(await page.evaluate(
+			`[...document.querySelectorAll(".network-alerts input[type=checkbox]")].map((i) => i.checked).join()`
+		)) === "true,false"
 	);
 	await page.screenshot("2-settings-slimmed");
 
