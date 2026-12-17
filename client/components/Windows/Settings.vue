@@ -1055,14 +1055,18 @@
 
 .settings-modal-header h1 {
 	flex: 1 1 auto;
+	min-width: 0;
 	margin: 0;
 	font-size: 1.375em;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 /* Settings' own layout (the other dialogs borrow only the pane): the page
  * list down the start side and the open page's name over the body when the
  * pane is wide enough, as in the settings mockups; on a narrow pane the list
- * is an icon strip under a "Settings › Appearance" title. The grid is on a
+ * is an icon strip under the page's name. The grid is on a
  * child of the pane because the pane is the size container it asks. */
 .settings-frame {
 	display: grid;
@@ -1093,7 +1097,7 @@
 }
 
 /* The title names the open page: "Settings › Appearance", the "Settings ›"
- * muted; at the biggest text sizes on a phone, "Appearance" alone. */
+ * muted, where there is room; on a phone, "Appearance" alone. */
 .settings-title-only {
 	display: none;
 }
@@ -1146,13 +1150,23 @@
 	}
 }
 
-@container settings (max-width: 16rem) {
+/* A phone's pane: the page's name alone, on one line. "Settings ›" before
+ * it wrapped the title onto two lines in the wider themes' fonts and at
+ * the bigger text sizes, and the icon strip under it already says where
+ * this is. */
+@container settings (max-width: 30rem) {
 	.settings-title-in {
 		display: none;
 	}
 
 	.settings-title-only {
 		display: inline;
+	}
+
+	/* At the biggest text sizes the name shrinks to the pane's width
+	 * rather than lose its end to the ellipsis. */
+	.settings-modal-header h1 {
+		font-size: min(1.375em, 7cqi);
 	}
 }
 
@@ -1163,7 +1177,8 @@
 	padding: 0.5rem 0.75rem;
 	border-radius: 0.5rem;
 	color: var(--button-color);
-	font-size: 1rem;
+	/* As the title, the pane's width caps it at the biggest text sizes. */
+	font-size: min(1rem, 5cqi);
 	font-weight: 600;
 }
 
