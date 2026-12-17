@@ -105,9 +105,11 @@
  * verdict: sentence case and a size smaller than the header's Done. */
 #settings .settings-modal-body .btn {
 	margin-bottom: 0;
-	padding: 0.5rem 0.9rem;
+	padding: 0.6rem 1rem;
 	border-width: 1px;
-	border-radius: 0.5rem;
+	border-color: color-mix(in srgb, var(--button-color) 45%, transparent);
+	border-radius: 0.75rem;
+	background: color-mix(in srgb, var(--button-color) 14%, transparent);
 	font-size: 0.875rem;
 	font-weight: 600;
 	letter-spacing: normal;
@@ -191,18 +193,24 @@
 
 /* The sound switch shares its row, and its hairline, with Play sound. */
 #settings .notification-sound {
+	display: flex;
 	flex-wrap: nowrap;
-	border-block-end: 1px solid rgb(128 128 128 / 16%);
+	padding-block: 0.5rem;
 }
 
 #settings .notification-sound .opt:has(> input[type="checkbox"]) {
-	flex: 1 1 auto;
-	border-block-end: 0;
+	flex: 1 0 auto;
+	margin: 0;
+	padding: 0.375rem 0;
+	border: 0;
+	background: none;
 }
 
-#settings .notification-sound .btn {
+#settings .settings-modal-body .notification-sound .btn {
 	flex-shrink: 0;
-	padding-block: 0.375rem;
+	margin-inline-start: 0.75rem;
+	padding: 0.375rem 0.75rem;
+	font-size: 0.8125rem;
 }
 
 #settings .settings-modal-body h3 {
@@ -222,14 +230,35 @@
 	line-height: 1.45;
 }
 
-/* An on/off setting: the words at the start, the switch at the end, a
- * hairline between rows. A float, not flex: the label's words are bare text
- * beside a help button and a hint. */
+/* Every control on a page sits on the same card as the pictures: a soft
+ * fill a step off the page, a hairline border, round corners. */
+#settings {
+	--settings-card-bg: color-mix(in srgb, var(--body-color) 5%, var(--window-bg-color));
+	--settings-card-line: rgb(128 128 128 / 26%);
+}
+
+/* An on/off setting: a card, the words at the start, the switch at the end.
+ * A float, not flex: the label's words are bare text beside a help button
+ * and a hint. */
 #settings .opt:has(> input[type="checkbox"]) {
 	display: flow-root;
-	padding-block: 0.75rem;
-	border-block-end: 1px solid rgb(128 128 128 / 16%);
+	margin-block: 0.5rem;
+	padding: 0.875rem 1rem;
+	border: 1px solid var(--settings-card-line);
+	border-radius: 0.75rem;
+	background: var(--settings-card-bg);
 	cursor: pointer;
+}
+
+/* A row that holds a switch beside a button, or a label beside a field,
+ * is the same card (laid out by its own rule). */
+#settings .settings-row,
+#settings .notification-sound {
+	margin-block: 0.5rem;
+	padding-inline: 1rem;
+	border: 1px solid var(--settings-card-line);
+	border-radius: 0.75rem;
+	background: var(--settings-card-bg);
 }
 
 #settings .opt > input[type="checkbox"] {
@@ -267,16 +296,28 @@
 #settings .settings-segmented {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.375rem;
+	gap: 0.25rem;
 	margin-block: 0.5rem 0;
+	padding: 0.25rem;
+	border: 1px solid var(--settings-card-line);
+	border-radius: 0.75rem;
+	background: var(--settings-card-bg);
 }
 
 #settings .settings-segmented .opt:has(> input[type="radio"]) {
 	flex: 1 1 0;
 	min-width: max-content;
 	margin: 0;
-	padding: 0.55rem 0.75rem;
+	padding: 0.6rem 0.75rem;
+	border-color: transparent;
+	border-radius: 0.5rem;
 	text-align: center;
+}
+
+#settings .settings-segmented .opt:has(> input[type="radio"]:checked) {
+	border-color: var(--button-color);
+	background: color-mix(in srgb, var(--button-color) 22%, transparent);
+	font-weight: 600;
 }
 
 #settings .settings-segmented .opt > input[type="radio"] {
@@ -291,12 +332,36 @@
 }
 
 #settings .settings-modal-body .input {
-	border-radius: 0.5rem;
+	border: 1px solid var(--settings-card-line);
+	border-radius: 0.75rem;
+	background-color: var(--settings-card-bg);
+	color: var(--body-color);
+}
+
+#settings .settings-modal-body .input:focus {
+	border-color: var(--button-color);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--button-color) 30%, transparent);
 }
 
 #settings .settings-modal-body select.input,
 #settings .settings-modal-body input.input {
-	height: 2.75rem;
+	height: 3rem;
+	padding-inline: 1rem;
+}
+
+/* A list draws its own chevron, the same on every system. */
+#settings .settings-modal-body select.input {
+	padding-inline-end: 2.5rem;
+	appearance: none;
+	background-image: linear-gradient(45deg, transparent 50%, var(--body-color-muted) 50%),
+		linear-gradient(-45deg, transparent 50%, var(--body-color-muted) 50%);
+	background-position: calc(100% - 1.25rem) 50%, calc(100% - 0.95rem) 50%;
+	background-size: 0.3rem 0.3rem;
+	background-repeat: no-repeat;
+}
+
+[dir="rtl"] #settings .settings-modal-body select.input {
+	background-position: 1rem 50%, 1.3rem 50%;
 }
 
 /* A page's one named group (docs/resources/client-features.md § Settings
@@ -304,17 +369,15 @@
  * saying what it holds. One level down, never two. */
 #settings .settings-group {
 	margin-block: 2rem 0.5rem;
-	border: 1px solid rgb(128 128 128 / 28%);
-	border-radius: 0.75rem;
-	overflow: hidden;
-	overflow: clip;
 }
 
 #settings .settings-group > summary {
 	position: relative;
-	padding: 0.875rem 3rem 0.875rem 1.125rem;
+	padding: 0.875rem 3rem 0.875rem 1rem;
+	border: 1px solid var(--settings-card-line);
+	border-radius: 0.75rem;
 	list-style: none;
-	background: rgb(128 128 128 / 7%);
+	background: var(--settings-card-bg);
 	cursor: pointer;
 }
 
@@ -352,17 +415,16 @@
 	font-size: 0.8125rem;
 }
 
+/* Open, its settings follow under it as cards of their own, set in a
+ * little so they read as its contents. */
 #settings .settings-group > :not(summary) {
 	box-sizing: border-box;
-	margin-inline: 1.125rem;
+	margin-inline-start: 0.75rem;
 }
 
 #settings .settings-group[open] > summary {
-	box-shadow: inset 0 -1px 0 rgb(128 128 128 / 22%);
-}
-
-#settings .settings-group > :last-child {
-	margin-block-end: 1rem;
+	margin-block-end: 0.75rem;
+	border-color: color-mix(in srgb, var(--button-color) 45%, transparent);
 }
 
 /* A label with its control at the row's end (time format, nick postfix),
@@ -372,9 +434,8 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 1rem;
-	margin: 0;
 	padding-block: 0.5rem;
-	border-block-end: 1px solid rgb(128 128 128 / 16%);
+	cursor: default;
 }
 
 #settings .settings-row > label {
@@ -386,11 +447,12 @@
 	flex: 0 0 auto;
 	width: auto;
 	max-width: 55%;
+	height: 2.5rem;
 	margin: 0;
 }
 
 #settings .nick-postfix > .input {
-	width: 5rem;
+	width: 3.5rem;
 	text-align: center;
 }
 
