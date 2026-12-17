@@ -33,6 +33,7 @@
 						</label>
 						<textarea
 							id="user-specified-css-input"
+							ref="field"
 							dir="ltr"
 							spellcheck="false"
 							:value="store.state.settings.userStyles"
@@ -90,9 +91,7 @@ import {useLayerFocus} from "../../js/hooks/use-layer-focus";
  * The custom stylesheet, opened from its row on Settings → Tools: a layer
  * over the settings, as the aliases are, so an empty text area no longer
  * takes a third of the page. It is teleported out of the settings' own
- * container, so it saves its change itself; Done, ✕, Escape and the
- * backdrop just close it (a textarea's change fires as it loses focus,
- * before any of them).
+ * container, so it saves its change itself, and again as it closes.
  */
 export default defineComponent({
 	name: "StylesheetOverlay",
@@ -104,14 +103,20 @@ export default defineComponent({
 			document.querySelector<HTMLElement>("#settings .tools-stylesheet")
 		);
 
-		const save = (event: Event) =>
-			void store.dispatch("settings/update", {
-				name: "userStyles",
-				value: (event.target as HTMLTextAreaElement).value,
-				sync: true,
-			});
+		const field = ref<HTMLTextAreaElement>();
 
+		const save = () => {
+			const value = field.value?.value;
+
+			if (value !== undefined && value !== store.state.settings.userStyles) {
+				void store.dispatch("settings/update", {name: "userStyles", value, sync: true});
+			}
+		};
+
+		// Saved on the way out too, whatever closes the layer: a field taken
+		// out of the page while focused fires no change.
 		const close = () => {
+			save();
 			void navigate("Tools");
 		};
 
@@ -129,7 +134,7 @@ export default defineComponent({
 			eventbus.off("escapekey", onEscape);
 		});
 
-		return {store, t, pane, onTab, save, close};
+		return {store, t, pane, field, onTab, save, close};
 	},
 });
 </script>

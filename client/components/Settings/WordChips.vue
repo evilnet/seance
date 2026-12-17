@@ -94,6 +94,11 @@ export default defineComponent({
 		const remove = (word: string) => save(words.value.filter((w) => w !== word));
 
 		const onKeydown = (event: KeyboardEvent) => {
+			// Enter that confirms an input method's composition is not an add.
+			if (event.isComposing) {
+				return;
+			}
+
 			if (event.key === "Enter" || event.key === ",") {
 				event.preventDefault();
 				commit();
