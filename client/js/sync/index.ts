@@ -74,7 +74,8 @@ const settingsPort: SettingsPort = {
 			return false;
 		}
 
-		void store.dispatch("settings/update", {name, value});
+		// `source` names it in the theme record (helpers/themeTrace.ts).
+		void store.dispatch("settings/update", {name, value, source: "sync"});
 		return true;
 	},
 };
