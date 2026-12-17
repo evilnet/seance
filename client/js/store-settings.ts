@@ -1,4 +1,5 @@
 import storage from "./localStorage";
+import {noteTheme} from "./helpers/themeTrace";
 import {config, createState} from "./settings";
 import {migrateStoredSettings, readStoredSettings} from "./helpers/settingsMigration";
 import {
@@ -56,7 +57,7 @@ export function createSettingsStore(store: Store<State>) {
 					storage.set("settings", JSON.stringify(migrated));
 				}
 			},
-			update({state, commit}, {name, value}) {
+			update({state, commit}, {name, value, source}) {
 				if (state[name] === value) {
 					return;
 				}
@@ -66,6 +67,10 @@ export function createSettingsStore(store: Store<State>) {
 				// Trying to update a non existing setting (e.g. a stale key)
 				if (!settingConfig) {
 					return;
+				}
+
+				if (name === "theme") {
+					noteTheme(typeof source === "string" ? source : "update", state.theme, value);
 				}
 
 				commit("set", {name, value});
@@ -106,6 +111,10 @@ export function createSettingsStore(store: Store<State>) {
 					// All set before any is applied: an apply() can read
 					// another setting (the theme reads matchSystemAppearance).
 					for (const [name, value] of changes) {
+						if (name === "theme") {
+							noteTheme("other-tab", state.theme, value);
+						}
+
 						commit("set", {name, value});
 					}
 
