@@ -804,6 +804,24 @@
 	background: var(--window-bg-color);
 }
 
+/* A field scrolled into view keeps clear of the pinned bar. */
+#settings .settings-modal-body:has(.network-form-save) {
+	scroll-padding-block-end: 6rem;
+}
+
+/* While a field is being typed in on a touch screen the keyboard takes
+ * half the screen, and a pinned bar would cover the field it brought into
+ * view: the bar goes back to the form's end until the typing stops (the
+ * keyboard's own Return still saves). */
+@media (pointer: coarse) {
+	#settings
+		#connect.network-form-embedded
+		form:has(:is(input:not([type="checkbox"], [type="radio"]), textarea, select):focus)
+		.network-form-save {
+		position: static;
+	}
+}
+
 @container settings (min-width: 44rem) {
 	#settings #connect.network-form-embedded .network-form-save {
 		margin-inline: -2rem;
