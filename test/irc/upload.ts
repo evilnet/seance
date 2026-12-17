@@ -455,6 +455,31 @@ describe("upload", function () {
 			expect(fetchStub.called).to.be.false;
 		});
 
+		it("leaves a paste alone while no conversation is open to take it", async function () {
+			stubFetch(jsonResponse({results: [{success: true, filePath: "/img/img_1.png"}]}));
+			const host = fakeHost(BOXLABS);
+			let open = false;
+			host.accepting = () => open;
+			const uploader = new Uploader(host);
+			let prevented = 0;
+			const paste = () =>
+				({
+					clipboardData: {items: [{kind: "file", getAsFile: () => imageFile()}]},
+					preventDefault: () => prevented++,
+				} as unknown as ClipboardEvent);
+
+			// Settings open over the chat: the paste is the field's, not an upload.
+			uploader.paste(paste());
+			expect(prevented).to.equal(0);
+			expect(host.confirmed).to.deep.equal([]);
+
+			open = true;
+			uploader.paste(paste());
+			expect(prevented).to.equal(1);
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			expect(host.confirmed.length).to.equal(1);
+		});
+
 		it("uploads a pasted image end to end", async function () {
 			const fetchStub = stubFetch(
 				jsonResponse({results: [{success: true, filePath: "/img/img_1.png"}]})

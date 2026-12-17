@@ -1,8 +1,10 @@
 import {isPhoneLayout} from "./helpers/device";
 
+import {computed, ref} from "vue";
 import {
 	createRouter,
 	createWebHashHistory,
+	type RouteLocationNormalizedLoaded,
 	type RouteLocationRaw,
 	type RouteRecordName,
 } from "vue-router";
@@ -380,7 +382,7 @@ router.beforeEach((to, from) => {
  * The conversation last shown: what "back" means (Escape on Help, the Android
  * back button) now that there is no history to step through.
  */
-let lastConversationId: number | undefined;
+const lastConversation = ref<number | undefined>(undefined);
 
 /**
  * Leave a page the user opened on purpose (settings, help, a network's form)
@@ -389,9 +391,9 @@ let lastConversationId: number | undefined;
  */
 function leavePage(): boolean {
 	const previous =
-		lastConversationId === undefined
+		lastConversation.value === undefined
 			? undefined
-			: store.getters.findChannel(lastConversationId);
+			: store.getters.findChannel(lastConversation.value);
 
 	if (previous) {
 		switchToChannel(previous.channel);
@@ -415,7 +417,7 @@ function leavePage(): boolean {
 
 router.afterEach((to, from) => {
 	if (showsChat(to.name)) {
-		lastConversationId = Number(to.params.id);
+		lastConversation.value = Number(to.params.id);
 	}
 
 	if (store.state.appLoaded) {
@@ -462,6 +464,53 @@ router.afterEach((to, from) => {
 			}
 		}
 	}
+});
+
+/** The pages drawn as a dialog over the conversation (Windows/Settings.vue's
+ * frame): Settings and everything under it, Help, the release notes, the
+ * oper panel and soju's networks. */
+const DIALOG_PAGES: ReadonlySet<RouteRecordName> = new Set([
+	"Help",
+	"Changelog",
+	"OperPanel",
+	"BouncerPanel",
+]);
+
+function isDialogPage(route: RouteLocationNormalizedLoaded): boolean {
+	return (
+		route.matched[0]?.path === "/settings" ||
+		(route.name !== undefined && route.name !== null && DIALOG_PAGES.has(route.name))
+	);
+}
+
+/**
+ * The conversation drawn under a dialog page, so Settings and the other
+ * dialogs open over the chat instead of in place of it (App.vue). It is the
+ * conversation last shown, as its plain RoutedChat route (search closes
+ * under a dialog), and the same component instance stays mounted, so
+ * closing the dialog shows it as it was. `null` on any other page, or when
+ * there is no conversation to show (the page loaded on Settings, or the
+ * channel has gone). Nobody reads it meanwhile: the router says "open 0"
+ * as it does for any page (below), and RoutedChat says "open" again when
+ * the dialog closes.
+ */
+const chatUnderlay = computed<RouteLocationNormalizedLoaded | null>(() => {
+	const id = lastConversation.value;
+
+	if (id === undefined || !isDialogPage(router.currentRoute.value)) {
+		return null;
+	}
+
+	if (!store.getters.findChannel(id)) {
+		return null;
+	}
+
+	// A resolved location carries everything a router-view reads to draw it
+	// (matched, params, name); it lacks only what a finished navigation adds.
+	return router.resolve({
+		name: "RoutedChat",
+		params: {id: String(id)},
+	}) as unknown as RouteLocationNormalizedLoaded;
 });
 
 /** The routes that show a conversation: the search panel opens beside it. */
@@ -521,6 +570,9 @@ if ("serviceWorker" in navigator) {
 
 export {
 	router,
+	chatUnderlay,
+	isDialogPage,
+	showsChat,
 	navigate,
 	switchToChannel,
 	onStandalonePage,

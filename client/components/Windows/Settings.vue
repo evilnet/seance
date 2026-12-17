@@ -55,7 +55,8 @@
  * z-index 10, so it never fights the hamburger or the swipe) with the
  * settings in their own pane on top. The route is still /settings/…, so
  * deep links, reloads and leavePage() behave exactly as before; only the
- * rendering is an overlay. */
+ * rendering is an overlay, and the conversation stays drawn under it
+ * (App.vue, router.ts chatUnderlay). */
 #settings.window,
 #oper.window,
 #help.window,

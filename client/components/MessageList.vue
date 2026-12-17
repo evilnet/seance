@@ -1069,7 +1069,8 @@ export default defineComponent({
 				!props.channel.past &&
 				props.channel.scrolledToBottom,
 			(atBottom) => {
-				if (atBottom) {
+				// Not under a dialog (router.ts chatUnderlay): nobody reads it there.
+				if (atBottom && store.state.activeChannel?.channel === props.channel) {
 					setReadHold(props.channel, false);
 					socket.emit("open", props.channel.id);
 				}

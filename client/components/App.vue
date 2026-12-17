@@ -12,13 +12,23 @@
 		     the running app (a shell's appUrlOpen, a PWA launch) while it is
 		     open, or Cancel on a link back to the plain form, has to mount a
 		     new one. Every other route keeps its component. -->
-		<router-view v-slot:default="{Component, route}">
+		<!-- A dialog page (Settings, Help, …) opens over the conversation:
+		     the first view keeps the conversation last shown, the same
+		     instance, inert under the dialog (router.ts chatUnderlay), and the
+		     second draws the dialog. Anywhere else the first is the page. -->
+		<router-view
+			v-if="chatUnderlay || !onDialogPage"
+			v-slot:default="{Component, route}"
+			:route="chatUnderlay ?? undefined"
+		>
 			<component
 				:is="Component"
 				ref="loungeWindow"
 				:key="route.name === 'Connect' ? route.fullPath : undefined"
+				v-bind="chatUnderlay ? {covered: true} : {}"
 			/>
 		</router-view>
+		<router-view v-if="onDialogPage" />
 		<Mentions />
 		<ImageViewer ref="imageViewer" />
 		<ContextMenu ref="contextMenu" />
@@ -45,6 +55,8 @@ import {throttle} from "../js/helpers/throttle";
 import storage from "../js/localStorage";
 import isIgnoredKeybind from "../js/helpers/isIgnoredKeybind";
 
+import {useRoute} from "vue-router";
+import {chatUnderlay, isDialogPage} from "../js/router";
 import Sidebar from "./Sidebar.vue";
 import ImageViewer from "./ImageViewer.vue";
 import UserCard from "./UserCard.vue";
@@ -97,6 +109,8 @@ export default defineComponent({
 		InstallGuide,
 	},
 	setup() {
+		const route = useRoute();
+		const onDialogPage = computed(() => isDialogPage(route));
 		const store = useStore();
 		const overlay = ref(null);
 		const loungeWindow = ref(null);
@@ -271,6 +285,8 @@ export default defineComponent({
 			imageViewer,
 			contextMenu,
 			confirmDialog,
+			chatUnderlay,
+			onDialogPage,
 		};
 	},
 });

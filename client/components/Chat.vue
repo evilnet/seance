@@ -1,5 +1,12 @@
 <template>
-	<div id="chat-container" class="window" :data-current-channel="channel.name" lang="">
+	<div
+		id="chat-container"
+		class="window"
+		:data-current-channel="channel.name"
+		lang=""
+		:inert="covered || undefined"
+		:aria-hidden="covered ? 'true' : undefined"
+	>
 		<div
 			id="chat"
 			ref="chatPane"
@@ -209,6 +216,9 @@ export default defineComponent({
 		network: {type: Object as PropType<ClientNetwork>, required: true},
 		channel: {type: Object as PropType<ClientChan>, required: true},
 		focused: Number,
+		/** Under a dialog page (Settings, Help, …; router.ts chatUnderlay):
+		 * drawn, inert, and not the conversation being read. */
+		covered: {type: Boolean, default: false},
 	},
 	setup(props) {
 		// The nick column makes room for the avatars (style.css .avatars-on).
@@ -426,6 +436,16 @@ export default defineComponent({
 			() => props.channel,
 			() => {
 				channelChanged();
+			}
+		);
+
+		// The dialog over it closed: the user has this conversation again.
+		watch(
+			() => props.covered,
+			(covered) => {
+				if (!covered) {
+					channelChanged();
+				}
 			}
 		);
 
