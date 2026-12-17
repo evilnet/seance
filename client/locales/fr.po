@@ -14331,47 +14331,17 @@ msgctxt "settings.appearance.markdown"
 msgid "Render Markdown formatting (bold, code, spoilers…)"
 msgstr "Afficher la mise en forme Markdown (gras, code, texte masqué…)"
 
-#. Settings → Appearance, switch above the theme picker: when on, a theme that has a light and a dark version shows the one matching the device's light or dark mode.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.matchSystemAppearance"
-msgid "Match the system's light or dark mode"
-msgstr "Suivre le mode clair ou sombre du système"
-
 #. Settings → Appearance, switch under the Font size heading, in the native apps only: when on, the app's text size follows the phone's own text-size setting and the slider is hidden.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.matchSystemTextSize"
 msgid "Match the system text size"
 msgstr "Suivre la taille du texte du système"
 
-#. Checkbox in Settings > Appearance; when ticked, links to media are shown as an inline playable preview inside the chat instead of a plain link.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.media"
-msgid "Preview images, video and audio links inline"
-msgstr "Afficher dans le fil les aperçus des liens d'images, de vidéos et d'audio"
-
-#. Radio option in Settings > Appearance; media previews load on their own as soon as a message contains one, which exposes your address to the media site. Em dash is part of the copy.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.mediaAlways"
-msgid "Show automatically — the media site sees your address as soon as a link appears"
-msgstr "Afficher automatiquement — le site média voit votre adresse dès qu'un lien apparaît"
-
-#. Radio option in Settings > Appearance; media previews stay behind a placeholder until you click them, so nothing is loaded from the media site before that. Em dash is part of the copy.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.mediaClick"
-msgid "Click to reveal — nothing is fetched from the media site until you ask to see it"
-msgstr "Cliquer pour afficher — rien n'est récupéré du site média tant que vous ne demandez pas à le voir"
-
 #. Heading of the media preview section in Settings > Appearance, which controls how links to images, video and audio are shown in chat.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.mediaHeading"
 msgid "Media previews"
 msgstr "Aperçus des médias"
-
-#. Visually hidden group label of the two radio choices in Settings > Appearance that decide when media previews are fetched from their site.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.mediaRevealGroup"
-msgid "When to load previews"
-msgstr "Quand charger les aperçus"
 
 # reused-from: settings.appearance.psWordsBubbles
 #. Option in Settings > Appearance > Look: each sender's messages grouped in bubbles beside their picture, and a private conversation drawn as a two-sided chat, as in a messaging app. The name of a look, not of a program.
@@ -14671,12 +14641,6 @@ msgctxt "settings.appearance.showMotd"
 msgid "Show {motd}"
 msgstr "Afficher le {motd}"
 
-#. Checkbox in Settings > Appearance; when ticked, message timestamps include the seconds as well as hours and minutes.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.showSeconds"
-msgid "Include seconds in timestamp"
-msgstr "Inclure les secondes dans l'horodatage"
-
 #. Radio option in Settings > Appearance; joins and parts are compressed into one summary line to keep the chat short.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.statusCondensed"
@@ -14724,24 +14688,6 @@ msgstr "Réglez-la dans Réglages iOS → Luminosité et affichage → Taille du
 msgctxt "settings.appearance.theme"
 msgid "Theme"
 msgstr "Thème"
-
-#. Hint under the theme picker in Settings → Appearance, about the 'match the system's light/dark mode' switch. Theme names stay as they are. {dark} and {light} are the names of the pair's two themes.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.themePairHalves"
-msgid "{dark} in dark mode, {light} in light mode."
-msgstr "{dark} en mode sombre, {light} en mode clair."
-
-#. Hint under the theme picker in Settings → Appearance, about the 'match the system's light/dark mode' switch. Theme names stay as they are. The chosen theme has no light/dark partner: {theme} is its name, {pairs} a list of the paired themes ('Coffee / Creama, Cobalt / Frost, and Morning / Day').
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.themePairNone"
-msgid "{theme} looks the same in light and dark mode; {pairs} follow the system."
-msgstr "{theme} est identique en mode clair et sombre ; {pairs} suivent le système."
-
-#. Hint under the theme picker in Settings → Appearance, about the 'match the system's light/dark mode' switch. Theme names stay as they are. Shown while the switch is off.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.themePairOff"
-msgid "When on, each light/dark pair is one entry that shows the half matching the system."
-msgstr "Lorsque cette option est activée, chaque paire clair/sombre devient une seule entrée qui affiche la moitié correspondant au système."
 
 #. The name of the button on a media preview that marks its site, sender or channel as always allowed to load; the words appear quoted inside the always-shown list's help sentence in Settings > Appearance.
 #: client/components/Settings/Appearance.vue
@@ -14802,12 +14748,6 @@ msgstr "Ne plus toujours afficher depuis {name}"
 msgctxt "settings.appearance.untrustIn"
 msgid "Stop always showing in {name}"
 msgstr "Ne plus toujours afficher dans {name}"
-
-#. Checkbox in Settings > Appearance; when ticked, message timestamps use a 12-hour clock (am/pm) instead of a 24-hour clock.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.use12hClock"
-msgid "Use 12-hour timestamps"
-msgstr "Utiliser l'horodatage au format 12 heures"
 
 #. Heading of the section in Settings > Appearance holding readability helpers such as nickname colors and autocomplete. Keep the capitalization style of the source if possible.
 #: client/components/Settings/Appearance.vue

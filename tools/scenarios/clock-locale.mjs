@@ -1,6 +1,6 @@
 // The 12/24-hour default comes from the browser's locale on first run:
-// Appearance's "Use 12-hour timestamps" is already ticked in an en-US browser
-// and already clear in a de-DE one, nothing is written to localStorage until
+// Appearance's Time format already reads 2:05 PM in an en-US browser and
+// 14:05 in a de-DE one, nothing is written to localStorage until
 // the reader touches a setting, and a stored value always wins afterwards
 // (client/js/helpers/hourCycle.ts, settings.ts, store-settings.ts).
 //
@@ -20,8 +20,10 @@ const BASE = "http://localhost:8031/";
 
 export const url = `${BASE}#/settings/appearance`;
 
-const CHECKBOX = `input[name="use12hClock"]`;
-const CHECKED = `document.querySelector(${JSON.stringify(CHECKBOX)}).checked`;
+// The Time format select (helpers/timeFormat.ts): "12h" and "12h-seconds" are
+// the 12-hour clock.
+const CHECKBOX = `#time-format`;
+const CHECKED = `document.querySelector(${JSON.stringify(CHECKBOX)}).value.startsWith("12h")`;
 const LOCALE = `Intl.DateTimeFormat().resolvedOptions().locale`;
 const HOUR_CYCLE = `Intl.DateTimeFormat(undefined, {hour: "numeric"}).resolvedOptions().hourCycle`;
 const STORED = `localStorage.getItem("settings")`;
@@ -65,9 +67,9 @@ export default async function run(page) {
 	const checked = await page.evaluate(CHECKED);
 
 	page.check(
-		`the browser is ${locale} (${hourCycle}), so the box starts ${
-			wants12h ? "ticked" : "clear"
-		} — and it is ${checked ? "ticked" : "clear"}`,
+		`the browser is ${locale} (${hourCycle}), so the clock starts ${
+			wants12h ? "12-hour" : "24-hour"
+		} — and it is ${checked ? "12-hour" : "24-hour"}`,
 		checked === wants12h
 	);
 
@@ -76,8 +78,12 @@ export default async function run(page) {
 	page.check("nothing stored yet", (await page.evaluate(STORED)) === null);
 
 	// Flipping it stores the opposite, and that is what survives a reload.
-	await page.click(CHECKBOX);
-	await page.waitFor(`${CHECKED} === ${!wants12h}`, {label: "the box flips"});
+	await page.evaluate(`(() => {
+		const select = document.querySelector(${JSON.stringify(CHECKBOX)});
+		select.value = ${JSON.stringify(wants12h ? "24h" : "12h")};
+		select.dispatchEvent(new Event("change", {bubbles: true}));
+	})()`);
+	await page.waitFor(`${CHECKED} === ${!wants12h}`, {label: "the clock flips"});
 	page.check(
 		"the flip is stored",
 		JSON.parse(await page.evaluate(STORED)).use12hClock === !wants12h

@@ -27,27 +27,13 @@
 				{{ t("settings.appearance.markdown") }}
 			</label>
 		</div>
-		<div>
-			<label class="opt">
-				<input
-					v-switch
-					:checked="store.state.settings.showSeconds"
-					type="checkbox"
-					name="showSeconds"
-				/>
-				{{ t("settings.appearance.showSeconds") }}
-			</label>
-		</div>
-		<div>
-			<label class="opt">
-				<input
-					v-switch
-					:checked="store.state.settings.use12hClock"
-					type="checkbox"
-					name="use12hClock"
-				/>
-				{{ t("settings.appearance.use12hClock") }}
-			</label>
+		<div class="time-format">
+			<label for="time-format">{{ t("settings.appearance.timeFormat") }}</label>
+			<select id="time-format" class="input" :value="timeFormat" @change.stop="setTimeFormat">
+				<option v-for="format in timeFormats" :key="format.value" :value="format.value">
+					{{ format.label }}
+				</option>
+			</select>
 		</div>
 		<h2 id="label-own-messages">{{ t("settings.appearance.ownMessagesHeading") }}</h2>
 		<div role="group" aria-labelledby="label-own-messages" class="own-messages-options">
@@ -95,41 +81,16 @@
 		</template>
 		<h2 id="label-media-previews">{{ t("settings.appearance.mediaHeading") }}</h2>
 		<div role="group" aria-labelledby="label-media-previews">
-			<label class="opt">
+			<label v-for="choice in linkPreviewChoices" :key="choice.value" class="opt">
 				<input
-					v-switch
-					:checked="store.state.settings.media"
-					type="checkbox"
-					name="media"
+					:checked="linkPreviews === choice.value"
+					type="radio"
+					name="linkPreviews"
+					:value="choice.value"
+					@change.stop="setLinkPreviews(choice.value)"
 				/>
-				{{ t("settings.appearance.media") }}
+				<strong>{{ choice.label }}</strong> — {{ choice.hint }}
 			</label>
-			<div
-				role="group"
-				:aria-label="mediaRevealGroupLabel"
-				:class="['media-reveal-options', {disabled: !store.state.settings.media}]"
-			>
-				<label class="opt">
-					<input
-						:checked="store.state.settings.mediaReveal === 'click'"
-						:disabled="!store.state.settings.media"
-						type="radio"
-						name="mediaReveal"
-						value="click"
-					/>
-					{{ t("settings.appearance.mediaClick") }}
-				</label>
-				<label class="opt">
-					<input
-						:checked="store.state.settings.mediaReveal === 'always'"
-						:disabled="!store.state.settings.media"
-						type="radio"
-						name="mediaReveal"
-						value="always"
-					/>
-					{{ t("settings.appearance.mediaAlways") }}
-				</label>
-			</div>
 			<div
 				v-if="store.state.settings.media && store.state.settings.mediaReveal === 'click'"
 				class="trusted-hosts"
@@ -325,17 +286,6 @@
 
 		<h2>{{ t("settings.appearance.theme") }}</h2>
 		<div>
-			<label class="opt">
-				<input
-					v-switch
-					:checked="store.state.settings.matchSystemAppearance"
-					type="checkbox"
-					name="matchSystemAppearance"
-				/>
-				{{ t("settings.appearance.matchSystemAppearance") }}
-			</label>
-		</div>
-		<div>
 			<label for="theme-select" class="sr-only">{{ t("settings.appearance.theme") }}</label>
 			<select
 				id="theme-select"
@@ -347,7 +297,18 @@
 					{{ choice.label }}
 				</option>
 			</select>
-			<p class="theme-pair-hint">{{ themePairHint }}</p>
+		</div>
+		<div v-if="themeModes" role="group" :aria-label="themeModeLabel" class="theme-modes">
+			<label v-for="mode in themeModes" :key="mode.value" class="opt">
+				<input
+					:checked="themeMode === mode.value"
+					type="radio"
+					name="themeMode"
+					:value="mode.value"
+					@change.stop="setThemeMode(mode.value)"
+				/>
+				{{ mode.label }}
+			</label>
 		</div>
 
 		<!-- A theme's own settings, shown while it is the theme. Only ps has
@@ -502,12 +463,9 @@ import {KEEP} from "../../js/i18n/core";
 import I18nFrame from "../I18nFrame.vue";
 import {normalizeSceneMotion, SCENE_MOTIONS, type SceneMotion} from "../../js/themeScene";
 import {normalizePsWords, psWords, type PsWords} from "../../js/helpers/psWords";
-import {
-	describeThemePairs,
-	effectiveTheme,
-	themeChoices,
-	themePartner,
-} from "../../js/helpers/themeAppearance";
+import {themeAppearance, themeChoices, themePartner} from "../../js/helpers/themeAppearance";
+import {clockTime} from "../../js/helpers/messageTime";
+import {clockOf, TIME_FORMATS, timeFormatOf, type TimeFormat} from "../../js/helpers/timeFormat";
 import {isIOSShell} from "../../js/helpers/shell";
 import {systemTextSizeAvailable} from "../../js/helpers/systemTextSize";
 import {
@@ -536,6 +494,8 @@ import {
 } from "../../js/helpers/mediaTrust";
 
 type TrustedEntry = {key: string; name: string; network: string};
+type ThemeMode = "auto" | "light" | "dark";
+type LinkPreviews = "off" | "click" | "always";
 
 export default defineComponent({
 	name: "AppearanceSettings",
@@ -545,7 +505,6 @@ export default defineComponent({
 		const {t} = useI18n();
 
 		const motdTitle = computed(() => t("settings.appearance.motdTitle"));
-		const mediaRevealGroupLabel = computed(() => t("settings.appearance.mediaRevealGroup"));
 		const statusHelpLabel = computed(() => t("settings.appearance.statusHelp"));
 		const nickPostfixHelp = computed(() => t("settings.appearance.nickPostfixHelp"));
 		const nickPostfixPlaceholder = computed(() =>
@@ -740,35 +699,118 @@ export default defineComponent({
 			)
 		);
 
-		// What the toggle does for the theme picked: which half of its pair
-		// shows when, or that it has none.
-		const themePairHint = computed(() => {
-			const themes = store.state.serverConfiguration?.themes ?? [];
-			const label = (name: string) =>
-				themes.find((theme) => theme.name === name)?.displayName ?? name;
-			const chosen = store.state.settings.theme;
-			const partner = chosen ? themePartner(chosen) : null;
-
-			if (!store.state.settings.matchSystemAppearance) {
-				return t("settings.appearance.themePairOff");
+		// A light/dark pair's three ways to show: following the system
+		// (matchSystemAppearance), or one half held. They write today's two
+		// keys; a theme with no partner listed has no choice to make.
+		const themeModeLabel = computed(() => t("settings.appearance.themeModeGroup"));
+		const themeMode = computed((): ThemeMode => {
+			if (store.state.settings.matchSystemAppearance) {
+				return "auto";
 			}
 
-			if (!partner) {
-				return t("settings.appearance.themePairNone", {
-					theme: label(chosen),
-					pairs: describeThemePairs(label),
+			return themeAppearance(store.state.settings.theme) ?? "auto";
+		});
+		const themeModes = computed(() => {
+			const chosen = store.state.settings.theme;
+			const partner = themePartner(chosen);
+			const listed = store.state.serverConfiguration?.themes ?? [];
+
+			if (!partner || !listed.some((theme) => theme.name === partner)) {
+				return null;
+			}
+
+			return [
+				{value: "auto" as const, label: t("settings.appearance.themeModeAuto")},
+				{value: "light" as const, label: t("settings.appearance.themeModeLight")},
+				{value: "dark" as const, label: t("settings.appearance.themeModeDark")},
+			];
+		});
+		const setThemeMode = (mode: ThemeMode) => {
+			if (mode === "auto") {
+				void store.dispatch("settings/update", {
+					name: "matchSystemAppearance",
+					value: true,
+					sync: true,
+				});
+				return;
+			}
+
+			const chosen = store.state.settings.theme;
+			const half = themeAppearance(chosen) === mode ? chosen : themePartner(chosen);
+			void store.dispatch("settings/update", {
+				name: "matchSystemAppearance",
+				value: false,
+				sync: true,
+			});
+
+			if (half && half !== chosen) {
+				void store.dispatch("settings/update", {name: "theme", value: half, sync: true});
+			}
+		};
+
+		// Time format: one choice over today's two switches (use12hClock,
+		// showSeconds), each shown as the clock it gives.
+		const timeFormats = computed(() => {
+			const sample = new Date(2026, 0, 1, 14, 5, 9);
+			return TIME_FORMATS.map((value) => ({
+				value,
+				label: clockTime(sample, clockOf(value)),
+			}));
+		});
+		const timeFormat = computed(() =>
+			timeFormatOf(store.state.settings.use12hClock, store.state.settings.showSeconds)
+		);
+		const setTimeFormat = (event: Event) => {
+			const clock = clockOf((event.target as HTMLSelectElement).value as TimeFormat);
+
+			for (const name of ["use12hClock", "showSeconds"] as const) {
+				if (store.state.settings[name] !== clock[name]) {
+					void store.dispatch("settings/update", {name, value: clock[name], sync: true});
+				}
+			}
+		};
+
+		// Link previews: one choice over `media` (off) and `mediaReveal`
+		// (ask first, or automatic). Off leaves mediaReveal as it was.
+		const linkPreviews = computed((): LinkPreviews => {
+			if (!store.state.settings.media) {
+				return "off";
+			}
+
+			return store.state.settings.mediaReveal === "always" ? "always" : "click";
+		});
+		const linkPreviewChoices = computed(() => [
+			{
+				value: "off" as const,
+				label: t("settings.appearance.previewsOff"),
+				hint: t("settings.appearance.previewsOffHint"),
+			},
+			{
+				value: "click" as const,
+				label: t("settings.appearance.previewsAsk"),
+				hint: t("settings.appearance.previewsAskHint"),
+			},
+			{
+				value: "always" as const,
+				label: t("settings.appearance.previewsAuto"),
+				hint: t("settings.appearance.previewsAutoHint"),
+			},
+		]);
+		const setLinkPreviews = (choice: LinkPreviews) => {
+			const media = choice !== "off";
+
+			if (store.state.settings.media !== media) {
+				void store.dispatch("settings/update", {name: "media", value: media, sync: true});
+			}
+
+			if (media && store.state.settings.mediaReveal !== choice) {
+				void store.dispatch("settings/update", {
+					name: "mediaReveal",
+					value: choice,
+					sync: true,
 				});
 			}
-
-			const [dark, light] =
-				effectiveTheme(chosen, true, true) === chosen
-					? [chosen, partner]
-					: [partner, chosen];
-			return t("settings.appearance.themePairHalves", {
-				dark: label(dark),
-				light: label(light),
-			});
-		});
+		};
 
 		// In the native shells the system's text size can stand in for the
 		// slider (helpers/systemTextSize.ts); while it does, the slider and
@@ -803,7 +845,6 @@ export default defineComponent({
 			store,
 			t,
 			motdTitle,
-			mediaRevealGroupLabel,
 			statusHelpLabel,
 			nickPostfixHelp,
 			nickPostfixPlaceholder,
@@ -813,7 +854,16 @@ export default defineComponent({
 			systemTextSize,
 			matchingSystemTextSize,
 			systemTextSizeHint,
-			themePairHint,
+			themeModeLabel,
+			themeMode,
+			themeModes,
+			setThemeMode,
+			timeFormats,
+			timeFormat,
+			setTimeFormat,
+			linkPreviews,
+			linkPreviewChoices,
+			setLinkPreviews,
 			themeChoiceList,
 			trustedGroups,
 			trustedCount,

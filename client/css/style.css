@@ -6126,15 +6126,17 @@ html[data-reduce-motion] #chat .media-veil-main:hover .media-veil-icon {
 	margin-inline-end: 0.4em;
 }
 
-/* Media previews: reveal policy and trusted hosts (Settings/Appearance.vue) */
-#settings .media-reveal-options {
-	margin-inline-start: 22px;
-	transition: opacity 0.2s;
+/* Time format: its label above the select (Settings/Appearance.vue) */
+#settings .time-format {
+	margin-block-start: 0.5rem;
 }
 
-#settings .media-reveal-options.disabled {
-	opacity: 0.5;
+#settings .time-format label {
+	display: block;
+	margin-block-end: 0.25rem;
 }
+
+/* Media previews: trusted hosts (Settings/Appearance.vue) */
 
 #settings .trusted-hosts {
 	margin-block: 8px 0;

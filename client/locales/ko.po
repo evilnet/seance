@@ -14249,47 +14249,17 @@ msgctxt "settings.appearance.markdown"
 msgid "Render Markdown formatting (bold, code, spoilers…)"
 msgstr "마크다운 서식 표시 (굵게, 코드, 스포일러…)"
 
-#. Settings → Appearance, switch above the theme picker: when on, a theme that has a light and a dark version shows the one matching the device's light or dark mode.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.matchSystemAppearance"
-msgid "Match the system's light or dark mode"
-msgstr "시스템의 라이트/다크 모드 따르기"
-
 #. Settings → Appearance, switch under the Font size heading, in the native apps only: when on, the app's text size follows the phone's own text-size setting and the slider is hidden.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.matchSystemTextSize"
 msgid "Match the system text size"
 msgstr "시스템 글자 크기 따르기"
 
-#. Checkbox in Settings > Appearance; when ticked, links to media are shown as an inline playable preview inside the chat instead of a plain link.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.media"
-msgid "Preview images, video and audio links inline"
-msgstr "이미지, 동영상 및 오디오 링크를 바로 표시"
-
-#. Radio option in Settings > Appearance; media previews load on their own as soon as a message contains one, which exposes your address to the media site. Em dash is part of the copy.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.mediaAlways"
-msgid "Show automatically — the media site sees your address as soon as a link appears"
-msgstr "자동으로 표시 — 링크가 나타나는 즉시 미디어 사이트에 내 주소가 노출됩니다"
-
-#. Radio option in Settings > Appearance; media previews stay behind a placeholder until you click them, so nothing is loaded from the media site before that. Em dash is part of the copy.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.mediaClick"
-msgid "Click to reveal — nothing is fetched from the media site until you ask to see it"
-msgstr "클릭하여 표시 — 보기를 요청할 때까지 미디어 사이트에서 아무것도 가져오지 않습니다"
-
 #. Heading of the media preview section in Settings > Appearance, which controls how links to images, video and audio are shown in chat.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.mediaHeading"
 msgid "Media previews"
 msgstr "미디어 미리보기"
-
-#. Visually hidden group label of the two radio choices in Settings > Appearance that decide when media previews are fetched from their site.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.mediaRevealGroup"
-msgid "When to load previews"
-msgstr "미리보기를 불러올 시점"
 
 # reused-from: settings.appearance.psWordsBubbles
 #. Option in Settings > Appearance > Look: each sender's messages grouped in bubbles beside their picture, and a private conversation drawn as a two-sided chat, as in a messaging app. The name of a look, not of a program.
@@ -14589,12 +14559,6 @@ msgctxt "settings.appearance.showMotd"
 msgid "Show {motd}"
 msgstr "{motd} 표시"
 
-#. Checkbox in Settings > Appearance; when ticked, message timestamps include the seconds as well as hours and minutes.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.showSeconds"
-msgid "Include seconds in timestamp"
-msgstr "타임스탬프에 초 포함"
-
 #. Radio option in Settings > Appearance; joins and parts are compressed into one summary line to keep the chat short.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.statusCondensed"
@@ -14642,24 +14606,6 @@ msgstr "iOS 설정 → 디스플레이 및 밝기 → 텍스트 크기에서 설
 msgctxt "settings.appearance.theme"
 msgid "Theme"
 msgstr "테마"
-
-#. Hint under the theme picker in Settings → Appearance, about the 'match the system's light/dark mode' switch. Theme names stay as they are. {dark} and {light} are the names of the pair's two themes.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.themePairHalves"
-msgid "{dark} in dark mode, {light} in light mode."
-msgstr "다크 모드에서는 {dark}, 라이트 모드에서는 {light}."
-
-#. Hint under the theme picker in Settings → Appearance, about the 'match the system's light/dark mode' switch. Theme names stay as they are. The chosen theme has no light/dark partner: {theme} is its name, {pairs} a list of the paired themes ('Coffee / Creama, Cobalt / Frost, and Morning / Day').
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.themePairNone"
-msgid "{theme} looks the same in light and dark mode; {pairs} follow the system."
-msgstr "{theme}은(는) 라이트와 다크 모드에서 같아 보입니다. {pairs}은(는) 시스템을 따릅니다."
-
-#. Hint under the theme picker in Settings → Appearance, about the 'match the system's light/dark mode' switch. Theme names stay as they are. Shown while the switch is off.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.themePairOff"
-msgid "When on, each light/dark pair is one entry that shows the half matching the system."
-msgstr "켜면 각 라이트/다크 쌍이 하나의 항목이 되어 시스템에 맞는 쪽을 표시합니다."
 
 #. The name of the button on a media preview that marks its site, sender or channel as always allowed to load; the words appear quoted inside the always-shown list's help sentence in Settings > Appearance.
 #: client/components/Settings/Appearance.vue
@@ -14720,12 +14666,6 @@ msgstr "{name}의 미디어 항상 표시 중지"
 msgctxt "settings.appearance.untrustIn"
 msgid "Stop always showing in {name}"
 msgstr "{name}에서 항상 표시 중지"
-
-#. Checkbox in Settings > Appearance; when ticked, message timestamps use a 12-hour clock (am/pm) instead of a 24-hour clock.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.use12hClock"
-msgid "Use 12-hour timestamps"
-msgstr "12시간 형식 타임스탬프 사용"
 
 #. Heading of the section in Settings > Appearance holding readability helpers such as nickname colors and autocomplete. Keep the capitalization style of the source if possible.
 #: client/components/Settings/Appearance.vue

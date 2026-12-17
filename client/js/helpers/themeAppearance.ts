@@ -28,6 +28,11 @@ for (const [dark, light] of THEME_PAIRS) {
 	PAIRS.set(light, {appearance: "light", partner: dark});
 }
 
+/** Which half of its pair a theme is, or null for one with no partner. */
+export function themeAppearance(theme: string): Appearance | null {
+	return PAIRS.get(theme)?.appearance ?? null;
+}
+
 /** The partner of a paired theme, or null. */
 export function themePartner(theme: string): string | null {
 	return PAIRS.get(theme)?.partner ?? null;

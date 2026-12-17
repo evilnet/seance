@@ -5,6 +5,7 @@ import {
 	heldHalf,
 	pairLabel,
 	pairMedia,
+	themeAppearance,
 	themeChoices,
 	themePartner,
 	THEME_PAIRS,
@@ -25,6 +26,12 @@ describe("themeAppearance", function () {
 		}
 
 		expect(themePartner("ps")).to.equal(null);
+	});
+
+	it("names which half of its pair a theme is, for the Light and Dark choices", function () {
+		expect(themeAppearance("coffee")).to.equal("dark");
+		expect(themeAppearance("creama")).to.equal("light");
+		expect(themeAppearance("ps")).to.equal(null);
 	});
 
 	it("shows the chosen theme when not following the system", function () {
