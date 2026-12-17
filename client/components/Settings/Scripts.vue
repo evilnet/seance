@@ -4,7 +4,7 @@
 
 		<!-- Aliases are no script, and work with Lua off: their row sits
 		     above the switch, which reads as governing only what is under it. -->
-		<router-link class="scripts-aliases" to="/settings/scripts/aliases">
+		<router-link class="scripts-aliases" to="/settings/tools/aliases">
 			<span class="scripts-aliases-icon" aria-hidden="true" />
 			<span class="scripts-aliases-text">
 				<span class="scripts-aliases-name">{{ t("settings.scripts.aliases") }}</span>
@@ -87,7 +87,7 @@
 					class="scripts-item"
 					:class="{'has-error': !!script.lastError}"
 				>
-					<router-link class="scripts-summary" :to="`/settings/scripts/${script.id}`">
+					<router-link class="scripts-summary" :to="`/settings/tools/${script.id}`">
 						<span class="scripts-name">{{ script.name }}</span>
 						<span v-if="script.description" class="scripts-desc">{{
 							script.description
@@ -315,7 +315,7 @@ export default defineComponent({
 		watch(
 			() => route.name,
 			(name) => {
-				if (name === "Scripts") {
+				if (name === "Tools") {
 					scripts.value = loadScripts().sort(compareScripts);
 					aliases.value = aliasNames();
 				}

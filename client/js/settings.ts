@@ -533,7 +533,7 @@ const defaultConfig = {
 	// Lua scripting (Settings → Scripts → Enable Lua). Off by
 	// default: while off the script manager never creates its sandbox, so
 	// the Fengari chunk — the Lua parser/interpreter — is never fetched,
-	// no script handler or /lua command can run, and the Scripts tab shows
+	// no script handler or /lua command can run, and the scripts list on Tools shows
 	// only the switch. applyAll runs this at boot, before networks dial.
 	enableScripting: {
 		default: false,

@@ -1,6 +1,6 @@
 # Command aliases
 
-User-defined slash commands: a name and a body, edited in Settings → Scripts →
+User-defined slash commands: a name and a body, edited in Settings → Tools →
 Aliases (the first row of the Scripts list),
 stored in `thelounge.aliases` (one JSON list of `{name, body}`, order kept),
 carried by the settings backup.
@@ -71,7 +71,7 @@ does not live-reload the list; reopen it to see a command-line change.
 
 ## The editor
 
-Aliases are no tab of their own. Settings → Scripts opens with an Aliases row
+Aliases are no tab of their own. Settings → Tools opens with an Aliases row
 (`Settings/Scripts.vue`: the alias names on its second line), above the
 "Enable Lua" switch, which governs only the Lua scripts under it: aliases
 work with Lua off, and their row never greys out. The row opens

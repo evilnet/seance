@@ -408,7 +408,7 @@ export default async function run(page) {
 			(await page.evaluate(KEPT_VERSION)) === 2
 	);
 
-	// Switched on: the rest of the tab appears, named for translation, and
+	// Switched on: the rest of the tab appears (still named Language), and
 	// asking what is downloaded starts the worker -- the positive control.
 	await flipSwitch(page, true);
 	await page.waitFor(`document.querySelectorAll("#settings .translate-model").length > 0`, {
@@ -419,8 +419,8 @@ export default async function run(page) {
 
 	console.log("tab (on)", JSON.stringify(on));
 	page.check(
-		`on: the tab is "${EN["settings.tabs.translation"]}"`,
-		on.tab === EN["settings.tabs.translation"]
+		`on: the tab is still "${EN["settings.tabs.language"]}"`,
+		on.tab === EN["settings.tabs.language"]
 	);
 	page.check(
 		`on: the heading is "${EN["translate.settings.heading"]}"`,

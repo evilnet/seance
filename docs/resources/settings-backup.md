@@ -1,6 +1,6 @@
 # Settings backup
 
-Settings → General → Backup and restore lets a person download everything they have set
+Settings → Tools → Backup and restore lets a person download everything they have set
 up in this browser as one file and restore it on another device or hand it
 to a friend who wants the same setup. Code: `client/js/helpers/settingsBackup.ts`
 (Vue-free, `test/helpers/settingsBackup.ts`) and the Backup section of
@@ -59,12 +59,12 @@ do-not-disturb branch.
 | `thelounge.favorites.collapsed`   | the favorites block folded                                                                                                                    |
 | `thelounge.media.trusted`         | trusted media hosts / channels / accounts                                                                                                     |
 | `thelounge.reactions.recent`      | the reaction picker's recents                                                                                                                 |
-| `thelounge.aliases`               | command aliases (Settings → Scripts → Aliases)                                                                                                |
+| `thelounge.aliases`               | command aliases (Settings → Tools → Aliases)                                                                                                  |
 | `thelounge.translate`             | per-channel translation state (what each channel reads and writes, its formality, variant, languages and terms; a query's terms are left out) |
 | `thelounge.oper`                  | oper notice routing and snomask                                                                                                               |
 | `thelounge.dnd`                   | do not disturb: the switch and its window                                                                                                     |
 | `thelounge.avatars`               | the networks with avatars switched off, and the people whose avatars always load                                                              |
-| `thelounge.scripts`               | Lua scripts (Settings → Scripts), restored switched off                                                                                       |
+| `thelounge.scripts`               | Lua scripts (Settings → Tools), restored switched off                                                                                         |
 | `thelounge.ignore.<uuid>`         | ignore list per network                                                                                                                       |
 | `thelounge.script_storage.<name>` | each script's own data (`seance.storage`)                                                                                                     |
 

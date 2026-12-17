@@ -58,7 +58,7 @@ rules hold, plus:
 
 Who receives them: the phones claim all four schemes in their manifests,
 macOS declares `irc`/`ircs` in its bundle, and Windows and Linux take them
-only from Settings → General → "Open irc:// and ircs:// links", because
+only from Settings → Tools → "Open irc:// and ircs:// links", because
 claiming a scheme there takes it from HexChat or Konversation
 (`shells/tauri/README.md` § Links).
 

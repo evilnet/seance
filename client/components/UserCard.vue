@@ -564,7 +564,7 @@ button.user-card-avatar {
 // the chat), the choices about loading their picture in plain sentences, and
 // Message / Mention / the user menu. Opened by a click on an avatar
 // (Username.vue) or from the user menu (helpers/contextMenu.ts
-// `openUserCard`); our own offers "Change your avatar" (Settings → Avatar).
+// `openUserCard`); our own offers "Change your avatar" (the Avatar page under Settings → Account).
 // Its avatar shows by the same rules as everywhere else (avatars/policy.ts):
 // a veiled picture loads only when asked.
 import {computed, defineComponent, inject, nextTick, onMounted, onUnmounted, ref} from "vue";

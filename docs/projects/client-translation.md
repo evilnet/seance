@@ -203,7 +203,7 @@ Plan 3 (composer):
   placeholder, a mark or a tag (Turkish and Korean first-token copy 28% and
   52% to under 2%), and the bare retry stays as the net. Hindi and Greek scored 24% and 22% and belong on the CPU
   models in plan 4's route table.
-- The Check button and its Settings → Translation choice were removed on
+- The Check button and its Settings → Language choice were removed on
   the user's direction: the round trip always runs, so there was nothing
   left to offer a choice about.
 - Term memory takes term-sized pairs only: a one-line draft of at most
@@ -835,7 +835,7 @@ shows in the tooltip.
 
 - **User settings** (`store-settings.ts`, `thelounge.settings`):
   `translateTo` (default from `navigator.language`), `translateFormality`
-  (`auto | formal | casual`), `translateEngines` (`{llm: boolean, cpu: boolean}`). Settings → Translation
+  (`auto | formal | casual`), `translateEngines` (`{llm: boolean, cpu: boolean}`). Settings → Language
   holds them and the model manager: every known model with size, cached or
   not, download with progress, delete; below the GPU tier the LLM row shows
   the probe's reason.
@@ -919,7 +919,7 @@ the app usable without the next:
 
 1. **Engine layer**: `capability.ts`, `engine.ts`, the worker and its
    protocol, the two engines, `router.ts` with a provisional default table,
-   `spans.ts`, the `FakeEngine`, and Settings → Translation with the model
+   `spans.ts`, the `FakeEngine`, and Settings → Language with the model
    manager. Verifiable from Settings alone: download a model, see it cached.
    Plan: docs/superpowers/plans/2026-09-11-client-translation-1-engine-layer.md
    (gitignored, local).

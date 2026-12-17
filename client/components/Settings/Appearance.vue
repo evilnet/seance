@@ -1,53 +1,68 @@
 <template>
 	<div>
-		<h2>{{ t("settings.appearance.messagesHeading") }}</h2>
+		<h2>{{ t("settings.appearance.theme") }}</h2>
 		<div>
-			<label class="opt">
-				<input
-					v-switch
-					:checked="store.state.settings.motd"
-					type="checkbox"
-					name="motd"
-				/>{{ " "
-				}}<I18nFrame :text="t('settings.appearance.showMotd', {motd: KEEP})"
-					><template v-slot:motd
-						><abbr :title="motdTitle">MOTD</abbr></template
-					></I18nFrame
-				>
-			</label>
-		</div>
-		<div>
-			<label class="opt">
-				<input
-					v-switch
-					:checked="store.state.settings.markdown"
-					type="checkbox"
-					name="markdown"
-				/>
-				{{ t("settings.appearance.markdown") }}
-			</label>
-		</div>
-		<div class="time-format">
-			<label for="time-format">{{ t("settings.appearance.timeFormat") }}</label>
-			<select id="time-format" class="input" :value="timeFormat" @change.stop="setTimeFormat">
-				<option v-for="format in timeFormats" :key="format.value" :value="format.value">
-					{{ format.label }}
+			<label for="theme-select" class="sr-only">{{ t("settings.appearance.theme") }}</label>
+			<select
+				id="theme-select"
+				:value="store.state.settings.theme"
+				name="theme"
+				class="input"
+			>
+				<option v-for="choice in themeChoiceList" :key="choice.value" :value="choice.value">
+					{{ choice.label }}
 				</option>
 			</select>
 		</div>
-		<h2 id="label-own-messages">{{ t("settings.appearance.ownMessagesHeading") }}</h2>
-		<div role="group" aria-labelledby="label-own-messages" class="own-messages-options">
-			<label v-for="style in ownMessageStyles" :key="style" class="opt">
+		<div v-if="themeModes" role="group" :aria-label="themeModeLabel" class="theme-modes">
+			<label v-for="mode in themeModes" :key="mode.value" class="opt">
 				<input
-					:checked="ownMessages === style"
+					:checked="themeMode === mode.value"
 					type="radio"
-					name="ownMessages"
-					:value="style"
+					name="themeMode"
+					:value="mode.value"
+					@change.stop="setThemeMode(mode.value)"
 				/>
-				{{ ownMessageStyleLabels[style] }}
-				<span class="own-messages-hint">{{ ownMessageHints[style] }}</span>
+				{{ mode.label }}
 			</label>
 		</div>
+
+		<!-- A theme's own settings, shown while it is the theme. Only ps has
+		     any; another theme would add its block here, keyed by its name. -->
+		<template v-if="isPs">
+			<h3 id="label-ps-animation">{{ t("settings.appearance.psAnimationHeading") }}</h3>
+			<div role="group" aria-labelledby="label-ps-animation" class="scene-motion-options">
+				<label v-for="level in sceneMotions" :key="level" class="opt">
+					<input
+						:checked="psAnimation === level"
+						type="radio"
+						name="psAnimation"
+						:value="level"
+					/>
+					{{ sceneMotionLabels[level] }}
+					<span class="opt-hint">{{ sceneMotionHints[level] }}</span>
+				</label>
+				<label class="opt">
+					<input
+						v-switch
+						:checked="store.state.settings.psPauseWhenAway"
+						type="checkbox"
+						name="psPauseWhenAway"
+					/>
+					{{ t("settings.appearance.psPauseWhenAway") }}
+					<span class="opt-hint">{{ t("settings.appearance.psPauseWhenAwayHint") }}</span>
+				</label>
+			</div>
+			<h3 id="label-ps-words">{{ t("settings.appearance.psWordsHeading") }}</h3>
+			<div role="group" aria-labelledby="label-ps-words" class="scene-motion-options">
+				<label v-for="w in psWords" :key="w" class="opt">
+					<input :checked="psWordsValue === w" type="radio" name="psWords" :value="w" />
+					{{ psWordsLabels[w] }}
+					<span class="opt-hint">{{ psWordsHints[w] }}</span>
+				</label>
+			</div>
+		</template>
+
 		<!-- The look (Classic, Messenger or Workspace), in the themes that
 		     offer the choice (helpers/messageLayout.ts); ps lays out its own
 		     rows (its words are Words over the plains, below), so it shows only
@@ -79,150 +94,6 @@
 				</label>
 			</div>
 		</template>
-		<h2 id="label-media-previews">{{ t("settings.appearance.mediaHeading") }}</h2>
-		<div role="group" aria-labelledby="label-media-previews">
-			<label v-for="choice in linkPreviewChoices" :key="choice.value" class="opt">
-				<input
-					:checked="linkPreviews === choice.value"
-					type="radio"
-					name="linkPreviews"
-					:value="choice.value"
-					@change.stop="setLinkPreviews(choice.value)"
-				/>
-				<strong>{{ choice.label }}</strong> — {{ choice.hint }}
-			</label>
-			<div
-				v-if="store.state.settings.media && store.state.settings.mediaReveal === 'click'"
-				class="trusted-hosts"
-			>
-				<div class="trusted-hosts-head">
-					<span class="trusted-hosts-title">{{
-						t("settings.appearance.trustedHeading")
-					}}</span>
-					<button
-						v-if="trustedCount > 0"
-						type="button"
-						class="trusted-hosts-clear"
-						@click="clearTrusted()"
-					>
-						{{ t("settings.appearance.trustedClear") }}
-					</button>
-				</div>
-				<p class="trusted-hosts-help">
-					<I18nFrame :text="t('settings.appearance.trustedHelp', {button: KEEP})"
-						><template v-slot:button
-							><em>{{ t("settings.appearance.trustedButtonName") }}</em></template
-						></I18nFrame
-					>
-				</p>
-				<template v-for="group in trustedGroups" :key="group.kind">
-					<div v-if="group.entries.length > 0" class="trusted-group">
-						<span class="trusted-group-title">{{ group.title }}</span>
-						<ul class="trusted-host-list">
-							<li
-								v-for="entry in group.entries"
-								:key="entry.key"
-								:class="['trusted-host', 'trusted-' + group.kind]"
-							>
-								<span class="trusted-host-name">{{ entry.name }}</span>
-								<span v-if="entry.network" class="trusted-host-network">{{
-									entry.network
-								}}</span>
-								<button
-									type="button"
-									class="trusted-host-remove"
-									:aria-label="untrustLabel(group.kind, entry.name)"
-									:title="untrustLabel(group.kind, entry.name)"
-									@click="untrust(group.kind, entry.key)"
-								></button>
-							</li>
-						</ul>
-					</div>
-				</template>
-				<p v-if="trustedCount === 0" class="trusted-hosts-empty">
-					{{ t("settings.appearance.trustedEmpty") }}
-				</p>
-			</div>
-		</div>
-		<h2 id="label-status-messages">
-			{{ t("settings.appearance.statusHeading") }}
-			<span class="tooltipped tooltipped-n tooltipped-no-delay" :aria-label="statusHelpLabel">
-				<button class="extra-help" />
-			</span>
-		</h2>
-		<div role="group" aria-labelledby="label-status-messages">
-			<label class="opt">
-				<input
-					:checked="store.state.settings.statusMessages === 'shown'"
-					type="radio"
-					name="statusMessages"
-					value="shown"
-				/>
-				{{ t("settings.appearance.statusShown") }}
-			</label>
-			<label class="opt">
-				<input
-					:checked="store.state.settings.statusMessages === 'condensed'"
-					type="radio"
-					name="statusMessages"
-					value="condensed"
-				/>
-				{{ t("settings.appearance.statusCondensed") }}
-			</label>
-			<label class="opt">
-				<input
-					:checked="store.state.settings.statusMessages === 'hidden'"
-					type="radio"
-					name="statusMessages"
-					value="hidden"
-				/>
-				{{ t("settings.appearance.statusHidden") }}
-			</label>
-		</div>
-		<h2>{{ t("settings.appearance.visualAids") }}</h2>
-		<div>
-			<label class="opt">
-				<input
-					v-switch
-					:checked="store.state.settings.coloredNicks"
-					type="checkbox"
-					name="coloredNicks"
-				/>
-				{{ t("settings.appearance.coloredNicks") }}
-			</label>
-			<label class="opt">
-				<input
-					v-switch
-					:checked="store.state.settings.autocomplete"
-					type="checkbox"
-					name="autocomplete"
-				/>
-				{{ t("settings.appearance.autocomplete") }}
-			</label>
-		</div>
-		<div>
-			<label class="opt">
-				<label for="nickPostfix" class="opt">
-					{{ t("settings.appearance.nickPostfix") }}
-					<span
-						class="tooltipped tooltipped-n tooltipped-no-delay"
-						:aria-label="nickPostfixHelp"
-					>
-						<button class="extra-help" />
-					</span>
-				</label>
-				<input
-					id="nickPostfix"
-					dir="auto"
-					:value="store.state.settings.nickPostfix"
-					type="text"
-					name="nickPostfix"
-					class="input"
-					:placeholder="nickPostfixPlaceholder"
-				/>
-			</label>
-		</div>
-
 		<h2 id="label-font-size">{{ t("settings.appearance.fontSizeHeading") }}</h2>
 		<div v-if="systemTextSize">
 			<label class="opt">
@@ -284,91 +155,160 @@
 			</div>
 		</div>
 
-		<h2>{{ t("settings.appearance.theme") }}</h2>
-		<div>
-			<label for="theme-select" class="sr-only">{{ t("settings.appearance.theme") }}</label>
-			<select
-				id="theme-select"
-				:value="store.state.settings.theme"
-				name="theme"
-				class="input"
-			>
-				<option v-for="choice in themeChoiceList" :key="choice.value" :value="choice.value">
-					{{ choice.label }}
-				</option>
-			</select>
-		</div>
-		<div v-if="themeModes" role="group" :aria-label="themeModeLabel" class="theme-modes">
-			<label v-for="mode in themeModes" :key="mode.value" class="opt">
+		<h2 id="label-status-messages">
+			{{ t("settings.appearance.statusHeading") }}
+			<span class="tooltipped tooltipped-n tooltipped-no-delay" :aria-label="statusHelpLabel">
+				<button class="extra-help" />
+			</span>
+		</h2>
+		<div role="group" aria-labelledby="label-status-messages">
+			<label class="opt">
 				<input
-					:checked="themeMode === mode.value"
+					:checked="store.state.settings.statusMessages === 'shown'"
 					type="radio"
-					name="themeMode"
-					:value="mode.value"
-					@change.stop="setThemeMode(mode.value)"
+					name="statusMessages"
+					value="shown"
 				/>
-				{{ mode.label }}
+				{{ t("settings.appearance.statusShown") }}
+			</label>
+			<label class="opt">
+				<input
+					:checked="store.state.settings.statusMessages === 'condensed'"
+					type="radio"
+					name="statusMessages"
+					value="condensed"
+				/>
+				{{ t("settings.appearance.statusCondensed") }}
+			</label>
+			<label class="opt">
+				<input
+					:checked="store.state.settings.statusMessages === 'hidden'"
+					type="radio"
+					name="statusMessages"
+					value="hidden"
+				/>
+				{{ t("settings.appearance.statusHidden") }}
 			</label>
 		</div>
-
-		<!-- A theme's own settings, shown while it is the theme. Only ps has
-		     any; another theme would add its block here, keyed by its name. -->
-		<template v-if="isPs">
-			<h2 id="label-ps-animation">{{ t("settings.appearance.psAnimationHeading") }}</h2>
-			<div role="group" aria-labelledby="label-ps-animation" class="scene-motion-options">
-				<label v-for="level in sceneMotions" :key="level" class="opt">
+		<!-- Message details: the settings few change, one level down
+		     (docs/resources/client-features.md § Settings pages). -->
+		<details class="settings-group">
+			<summary>
+				<span class="settings-group-title">{{
+					t("settings.appearance.detailsHeading")
+				}}</span>
+				<span class="settings-group-hint">{{ t("settings.appearance.detailsHint") }}</span>
+			</summary>
+			<div class="time-format">
+				<label for="time-format">{{ t("settings.appearance.timeFormat") }}</label>
+				<select
+					id="time-format"
+					class="input"
+					:value="timeFormat"
+					@change.stop="setTimeFormat"
+				>
+					<option v-for="format in timeFormats" :key="format.value" :value="format.value">
+						{{ format.label }}
+					</option>
+				</select>
+			</div>
+			<h3 id="label-own-messages">{{ t("settings.appearance.ownMessagesHeading") }}</h3>
+			<div role="group" aria-labelledby="label-own-messages" class="own-messages-options">
+				<label v-for="style in ownMessageStyles" :key="style" class="opt">
 					<input
-						:checked="psAnimation === level"
+						:checked="ownMessages === style"
 						type="radio"
-						name="psAnimation"
-						:value="level"
+						name="ownMessages"
+						:value="style"
 					/>
-					{{ sceneMotionLabels[level] }}
-					<span class="opt-hint">{{ sceneMotionHints[level] }}</span>
+					{{ ownMessageStyleLabels[style] }}
+					<span class="own-messages-hint">{{ ownMessageHints[style] }}</span>
+				</label>
+			</div>
+			<div>
+				<label class="opt">
+					<input
+						v-switch
+						:checked="store.state.settings.highlightMessages"
+						type="checkbox"
+						name="highlightMessages"
+					/>
+					{{ t("settings.appearance.emphasizeHighlights") }}
+				</label>
+			</div>
+			<div>
+				<label class="opt">
+					<input
+						v-switch
+						:checked="store.state.settings.coloredNicks"
+						type="checkbox"
+						name="coloredNicks"
+					/>
+					{{ t("settings.appearance.coloredNicks") }}
 				</label>
 				<label class="opt">
 					<input
 						v-switch
-						:checked="store.state.settings.psPauseWhenAway"
+						:checked="store.state.settings.autocomplete"
 						type="checkbox"
-						name="psPauseWhenAway"
+						name="autocomplete"
 					/>
-					{{ t("settings.appearance.psPauseWhenAway") }}
-					<span class="opt-hint">{{ t("settings.appearance.psPauseWhenAwayHint") }}</span>
+					{{ t("settings.appearance.autocomplete") }}
 				</label>
 			</div>
-			<h2 id="label-ps-words">{{ t("settings.appearance.psWordsHeading") }}</h2>
-			<div role="group" aria-labelledby="label-ps-words" class="scene-motion-options">
-				<label v-for="w in psWords" :key="w" class="opt">
-					<input :checked="psWordsValue === w" type="radio" name="psWords" :value="w" />
-					{{ psWordsLabels[w] }}
-					<span class="opt-hint">{{ psWordsHints[w] }}</span>
+			<div>
+				<label class="opt">
+					<label for="nickPostfix" class="opt">
+						{{ t("settings.appearance.nickPostfix") }}
+						<span
+							class="tooltipped tooltipped-n tooltipped-no-delay"
+							:aria-label="nickPostfixHelp"
+						>
+							<button class="extra-help" />
+						</span>
+					</label>
+					<input
+						id="nickPostfix"
+						dir="auto"
+						:value="store.state.settings.nickPostfix"
+						type="text"
+						name="nickPostfix"
+						class="input"
+						:placeholder="nickPostfixPlaceholder"
+					/>
 				</label>
 			</div>
-		</template>
-
-		<div>
-			<h2>{{ t("settings.appearance.customStylesheet") }}</h2>
-			<label for="user-specified-css-input" class="sr-only">
-				{{ t("settings.appearance.customStylesheetHelp") }}
-			</label>
-			<textarea
-				id="user-specified-css-input"
-				dir="auto"
-				:value="store.state.settings.userStyles"
-				class="input"
-				name="userStyles"
-				:placeholder="customStylesheetPlaceholder"
-			/>
-		</div>
+			<div>
+				<label class="opt">
+					<input
+						v-switch
+						:checked="store.state.settings.markdown"
+						type="checkbox"
+						name="markdown"
+					/>
+					{{ t("settings.appearance.markdown") }}
+				</label>
+			</div>
+			<div>
+				<label class="opt">
+					<input
+						v-switch
+						:checked="store.state.settings.motd"
+						type="checkbox"
+						name="motd"
+					/>{{ " "
+					}}<I18nFrame :text="t('settings.appearance.showMotd', {motd: KEEP})"
+						><template v-slot:motd
+							><abbr :title="motdTitle">MOTD</abbr></template
+						></I18nFrame
+					>
+				</label>
+			</div>
+		</details>
 	</div>
 </template>
 
 <style>
-textarea#user-specified-css-input {
-	height: 100px;
-}
-
 .own-messages-options .own-messages-hint,
 .scene-motion-options .opt-hint {
 	color: var(--body-color-muted);
@@ -485,17 +425,7 @@ import {
 	themeOffersLooks,
 	type MessageLayout,
 } from "../../js/helpers/messageLayout";
-import {
-	clearTrusted,
-	splitKey,
-	trustedMedia,
-	untrust,
-	type TrustKind,
-} from "../../js/helpers/mediaTrust";
-
-type TrustedEntry = {key: string; name: string; network: string};
 type ThemeMode = "auto" | "light" | "dark";
-type LinkPreviews = "off" | "click" | "always";
 
 export default defineComponent({
 	name: "AppearanceSettings",
@@ -511,51 +441,6 @@ export default defineComponent({
 			t("settings.appearance.nickPostfixPlaceholder")
 		);
 		const fontSizeAriaLabel = computed(() => t("settings.appearance.fontSizeAria"));
-		const customStylesheetPlaceholder = computed(() =>
-			t("settings.appearance.customStylesheetPlaceholder")
-		);
-
-		/** Remove-button label of the always-shown list: "in" a channel,
-		 * "from" a site or a person. */
-		const untrustLabel = (kind: TrustKind, name: string) =>
-			kind === "channel"
-				? t("settings.appearance.untrustIn", {name})
-				: t("settings.appearance.untrustFrom", {name});
-
-		// Channel and account keys carry the network uuid; show its name.
-		const networkName = (uuid: string) =>
-			store.getters.findNetwork(uuid)?.name ?? uuid.slice(0, 8);
-
-		const entriesOf = (kind: TrustKind): TrustedEntry[] =>
-			trustedMedia(kind).map((key) => {
-				if (kind === "host") {
-					return {key, name: key, network: ""};
-				}
-
-				const {network, name} = splitKey(key);
-				return {key, name, network: network ? networkName(network) : ""};
-			});
-
-		const trustedGroups = computed(() => [
-			{
-				kind: "host" as TrustKind,
-				title: t("settings.appearance.trustedSites"),
-				entries: entriesOf("host"),
-			},
-			{
-				kind: "account" as TrustKind,
-				title: t("settings.appearance.trustedPeople"),
-				entries: entriesOf("account"),
-			},
-			{
-				kind: "channel" as TrustKind,
-				title: t("settings.appearance.trustedChannels"),
-				entries: entriesOf("channel"),
-			},
-		]);
-		const trustedCount = computed(() =>
-			trustedGroups.value.reduce((n, g) => n + g.entries.length, 0)
-		);
 
 		const fontSize = computed(() => normalizeFontSize(store.state.settings.fontSize));
 
@@ -770,48 +655,6 @@ export default defineComponent({
 			}
 		};
 
-		// Link previews: one choice over `media` (off) and `mediaReveal`
-		// (ask first, or automatic). Off leaves mediaReveal as it was.
-		const linkPreviews = computed((): LinkPreviews => {
-			if (!store.state.settings.media) {
-				return "off";
-			}
-
-			return store.state.settings.mediaReveal === "always" ? "always" : "click";
-		});
-		const linkPreviewChoices = computed(() => [
-			{
-				value: "off" as const,
-				label: t("settings.appearance.previewsOff"),
-				hint: t("settings.appearance.previewsOffHint"),
-			},
-			{
-				value: "click" as const,
-				label: t("settings.appearance.previewsAsk"),
-				hint: t("settings.appearance.previewsAskHint"),
-			},
-			{
-				value: "always" as const,
-				label: t("settings.appearance.previewsAuto"),
-				hint: t("settings.appearance.previewsAutoHint"),
-			},
-		]);
-		const setLinkPreviews = (choice: LinkPreviews) => {
-			const media = choice !== "off";
-
-			if (store.state.settings.media !== media) {
-				void store.dispatch("settings/update", {name: "media", value: media, sync: true});
-			}
-
-			if (media && store.state.settings.mediaReveal !== choice) {
-				void store.dispatch("settings/update", {
-					name: "mediaReveal",
-					value: choice,
-					sync: true,
-				});
-			}
-		};
-
 		// In the native shells the system's text size can stand in for the
 		// slider (helpers/systemTextSize.ts); while it does, the slider and
 		// its sample are hidden and the hint says where the size is set.
@@ -849,8 +692,6 @@ export default defineComponent({
 			nickPostfixHelp,
 			nickPostfixPlaceholder,
 			fontSizeAriaLabel,
-			customStylesheetPlaceholder,
-			untrustLabel,
 			systemTextSize,
 			matchingSystemTextSize,
 			systemTextSizeHint,
@@ -861,14 +702,7 @@ export default defineComponent({
 			timeFormats,
 			timeFormat,
 			setTimeFormat,
-			linkPreviews,
-			linkPreviewChoices,
-			setLinkPreviews,
 			themeChoiceList,
-			trustedGroups,
-			trustedCount,
-			untrust,
-			clearTrusted,
 			fontSizes,
 			fontSizeLabels,
 			ownMessages,

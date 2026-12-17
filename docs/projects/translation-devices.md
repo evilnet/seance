@@ -1,7 +1,7 @@
 # Translation devices: every model on the GPU or the CPU
 
 Status: built 2026-10-29 on wild-international (671090ac..47157490). Approved in
-conversation from the mockup (Settings → Translation → Models on a phone and
+conversation from the mockup (Settings → Language → Models on a phone and
 on a desktop).
 
 ## Why
@@ -258,7 +258,7 @@ start at 1024 tokens and let the spike's prefill speed set it so that a
 typical composer translation with its context finishes in about 15 s on
 the sandbox's desktop CPU (builder's call within that target).
 
-### Settings → Translation (the mockup)
+### Settings → Language (the mockup)
 
 - The device line becomes "This device has a GPU and a CPU" / "… a CPU
   only" / nothing usable, followed by the buffer limit and the test cap as

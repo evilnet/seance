@@ -162,7 +162,7 @@ export default async function run(page) {
 		await page.sleep(200);
 		await page.screenshot(`help-${locale}-connect`);
 
-		await open(page, locale, "#/settings/scripts/aliases", ".alias-intro");
+		await open(page, locale, "#/settings/tools/aliases", ".alias-intro");
 		const aliases = await page.evaluate(READ_ALIASES);
 		console.log(`${locale} aliases: ${aliases?.text}`);
 		page.check(

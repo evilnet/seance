@@ -14227,7 +14227,7 @@ msgid "Avatars"
 msgstr ""
 
 #. Settings → Avatar: explains why avatars from untrusted sites are not loaded by themselves.
-#: client/components/Settings/Avatars.vue
+#: client/components/Settings/AvatarLoad.vue
 msgctxt "settings.appearance.avatarsHelp"
 msgid "Loading someone's avatar tells the site it is stored on your IP address and that you are looking at the chat. Pictures from sites you don't trust show as an initial until you load them from the person's profile (tap their avatar)."
 msgstr "Als u iemands avatar laadt, krijgt de site waarop die staat uw IP-adres te zien en weet die dat u naar de chat kijkt. Afbeeldingen van sites die u niet vertrouwt, verschijnen als initiaal totdat u ze laadt via het profiel van de persoon (tik op de avatar)."
@@ -14269,19 +14269,19 @@ msgid "Enable colored nicknames"
 msgstr "Gekleurde nicknamen inschakelen"
 
 #. Heading of the section in Settings > Appearance holding the user's own CSS. Keep the capitalization style of the source if possible.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/Tools.vue
 msgctxt "settings.appearance.customStylesheet"
 msgid "Custom Stylesheet"
 msgstr "Aangepast stijlblad"
 
 #. Visually hidden label of the custom stylesheet text area in Settings > Appearance, where CSS rules overriding the app's own styles can be entered.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/Tools.vue
 msgctxt "settings.appearance.customStylesheetHelp"
 msgid "Custom stylesheet. You can override any style with CSS here."
 msgstr "Aangepast stijlblad. Hier kunt u elke stijl met CSS overschrijven."
 
 #. Placeholder of the custom stylesheet text area in Settings > Appearance, written as a CSS comment. Keep the /* */ comment markers.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/Tools.vue
 msgctxt "settings.appearance.customStylesheetPlaceholder"
 msgid "/* You can override any style with CSS here */"
 msgstr "/* U kunt elke stijl hier overschrijven met CSS */"
@@ -14347,7 +14347,7 @@ msgid "Match the system text size"
 msgstr "Tekstgrootte van het systeem volgen"
 
 #. Heading of the media preview section in Settings > Appearance, which controls how links to images, video and audio are shown in chat.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.mediaHeading"
 msgid "Media previews"
 msgstr "Mediavoorvertoningen"
@@ -14390,12 +14390,6 @@ msgstr ""
 msgctxt "settings.appearance.messageLayoutWorkspaceHint"
 msgid "each person's lines grouped under their name and picture, at full width"
 msgstr ""
-
-#. Heading of the message display section in Settings > Appearance.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.messagesHeading"
-msgid "Messages"
-msgstr "Berichten"
 
 #. Expansion of the acronym MOTD, shown as the abbreviation's hover tooltip on the Message Of The Day checkbox in Settings > Appearance.
 #: client/components/Settings/Appearance.vue
@@ -14699,70 +14693,64 @@ msgid "Theme"
 msgstr "Thema"
 
 #. The name of the button on a media preview that marks its site, sender or channel as always allowed to load; the words appear quoted inside the always-shown list's help sentence in Settings > Appearance.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedButtonName"
 msgid "Always show"
 msgstr "Altijd tonen"
 
 #. Subheading in the always-shown media list of Settings > Appearance above the chat channel entries.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedChannels"
 msgid "Channels"
 msgstr "Kanalen"
 
 #. Button in Settings > Appearance beside the always-shown list heading; clicking removes every entry from that list.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedClear"
 msgid "Clear all"
 msgstr "Alles wissen"
 
 #. Shown under the always-shown media list in Settings > Appearance when it has no entries.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedEmpty"
 msgid "Nothing yet."
 msgstr "Nog niets."
 
 #. Heading of the list in Settings > Appearance of sites, people and channels whose media always loads without asking.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedHeading"
 msgid "Always shown"
 msgstr "Altijd getoond"
 
 #. Help line under the always-shown list in Settings > Appearance. {button} is the name of the preview button (settings.appearance.trustedButtonName, 'Always show'), rendered emphasized where the placeholder stands.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedHelp"
 msgid "Media in these scopes loads without asking. Add one with {button} on any preview."
 msgstr "Media uit deze bereiken laden zonder te vragen. Voeg er een toe met {button} bij een voorvertoning."
 
 #. Subheading in the always-shown media list of Settings > Appearance above the user account entries.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedPeople"
 msgid "People"
 msgstr "Personen"
 
 #. Subheading in the always-shown media list of Settings > Appearance above the website entries.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.trustedSites"
 msgid "Sites"
 msgstr "Websites"
 
 #. Tooltip and aria-label of the remove button on an entry of the always-shown media list in Settings > Appearance, for a website or a person. {name} is that site's host or the person's name. Clicking stops their media from loading automatically.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.untrustFrom"
 msgid "Stop always showing from {name}"
 msgstr "Niet meer altijd van {name} tonen"
 
 #. Tooltip and aria-label of the remove button on an entry of the always-shown media list in Settings > Appearance, for a chat channel. {name} is that channel's name.
-#: client/components/Settings/Appearance.vue
+#: client/components/Settings/LinkPreviews.vue
 msgctxt "settings.appearance.untrustIn"
 msgid "Stop always showing in {name}"
 msgstr "Niet meer altijd in {name} tonen"
-
-#. Heading of the section in Settings > Appearance holding readability helpers such as nickname colors and autocomplete. Keep the capitalization style of the source if possible.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.visualAids"
-msgid "Visual Aids"
-msgstr "Visuele hulpmiddelen"
 
 #. Settings → Avatar, when no network is connected.
 #: client/components/Settings/Avatars.vue
@@ -14778,37 +14766,37 @@ msgid "Your avatar"
 msgstr "Uw avatar"
 
 #. Sentence shown in the restore-confirmation dialog in Settings > General, saying when the backup file was made. {date} is that day written out in the reader's language (e.g. 9 September 2026). A whole sentence: the dialog puts the separating space in.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupExported"
 msgid "Exported {date}."
 msgstr "Geëxporteerd op {date}."
 
 #. Body of the confirmation dialog before restoring a settings backup in Settings > General. {parts} is a comma-joined list ('your settings, 1 network, mutes and ignore lists'), {file} the chosen backup file's name.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupFrame"
 msgid "This replaces {parts} with the contents of {file}, then reloads."
 msgstr "Dit vervangt {parts} door de inhoud van {file} en herlaadt dan."
 
 #. Heading of the settings backup section in Settings > General, which exports preferences to a file and restores them.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupHeading"
 msgid "Backup and restore"
 msgstr "Reservekopie en herstel"
 
 #. Intro under the Backup and restore heading in Settings > General; says what exporting does, and that Lua scripts in a restored file come back switched off, as does the Enable scripting switch.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupIntro"
 msgid "Save your settings to a file. You can restore here or on another device. Scripts in an imported file arrive switched off, and so does scripting itself."
 msgstr "Sla uw instellingen op in een bestand. U kunt hier of op een ander apparaat herstellen. Scripts in een geïmporteerd bestand komen uitgeschakeld binnen, net als scripting zelf."
 
 #. Part of the restore-confirmation sentence in Settings > General: fills the list of what the file replaces for muted users and ignored users. Comma-joined by position.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupMutes"
 msgid "mutes and ignore lists"
 msgstr "dempingen en negeerlijsten"
 
 #. Part of the settings-restore confirmation in Settings > General; fills the list of what a restore replaces with how many saved chat networks the file carries. The singular shows with exactly one network, the plural otherwise.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupNetworks"
 msgid "{count} network"
 msgid_plural "{count} networks"
@@ -14816,187 +14804,187 @@ msgstr[0] "{count} netwerk"
 msgstr[1] "{count} netwerken"
 
 #. Part of the restore-confirmation sentence in Settings > General: fills the list of what the file replaces for the app's own preferences. Comma-joined with the other parts by position.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupPartSettings"
 msgid "your settings"
 msgstr "uw instellingen"
 
 #. Sentence shown in the restore-confirmation dialog in Settings > General when the backup file contains saved network passwords. It is a whole sentence: the dialog puts the separating space in, so the translation needs no padding of its own.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.backupPasswords"
 msgid "The file includes network passwords."
 msgstr "Het bestand bevat netwerkwachtwoorden."
 
 #. Button in Settings > General; downloads the settings backup file to the device. Ellipsis is part of the copy.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.export"
 msgid "Export settings…"
 msgstr "Instellingen exporteren…"
 
 #. Error message in Settings > General shown when exporting the settings backup failed and no file was produced.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.exportFailed"
 msgid "Couldn't create the file."
 msgstr "Kon het bestand niet aanmaken."
 
 #. Visually hidden but screen-reader-spoken label of the hidden file picker behind the Import settings button; it accepts a previously exported settings file.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.fileAria"
 msgid "Settings file to restore"
 msgstr "Instellingenbestand om te herstellen"
 
 #. Button in Settings > General; opens a file picker to restore a previously exported settings backup file. Ellipsis is part of the copy.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.import"
 msgid "Import settings…"
 msgstr "Instellingen importeren…"
 
 #. Confirmation button of the settings-restore dialog in Settings > General; clicking restores the file and reloads the app.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.importButton"
 msgid "Import and reload"
 msgstr "Importeren en herladen"
 
 #. Error notice under the import control in Settings → General when the backup file is corrupt or truncated. Starts a short sentence.
-#: client/components/Settings/General.vue:259
+#: client/components/Settings/Backup.vue:259
 msgctxt "settings.general.importDamaged"
 msgid "This file is damaged."
 msgstr "Dit bestand is beschadigd."
 
 #. Error message in Settings > General shown when the chosen file could not be read as a settings backup.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.importFailed"
 msgid "Couldn't read the file."
 msgstr "Kon het bestand niet lezen."
 
 #. Error notice under the import control in Settings → General when the backup was written by a newer build of the app that this one cannot read. Starts a short sentence.
-#: client/components/Settings/General.vue:259
+#: client/components/Settings/Backup.vue:259
 msgctxt "settings.general.importNewer"
 msgid "This file was made by a newer version."
 msgstr "Dit bestand is gemaakt door een nieuwere versie."
 
 #. Error notice under the import control in Settings → General when the browser lacks the DecompressionStream API the compressed backup needs. Starts a short sentence.
-#: client/components/Settings/General.vue:259
+#: client/components/Settings/Backup.vue:259
 msgctxt "settings.general.importNoDecompression"
 msgid "This browser can't read compressed files."
 msgstr "Deze browser kan gecomprimeerde bestanden niet lezen."
 
 #. Settings → General → Backup and restore: the error shown when restoring a settings file fails because the device's storage is full; the restore was undone, so the device keeps its old settings.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.importNoRoom"
 msgid "There isn't room on this device to import that file. Nothing was changed."
 msgstr "Er is niet genoeg ruimte op dit apparaat om dat bestand te importeren. Er is niets gewijzigd."
 
 #. Error notice under the import control in Settings → General when the chosen file is not a settings backup (wrong shape, unparseable). Starts a short sentence.
-#: client/components/Settings/General.vue:259
+#: client/components/Settings/Backup.vue:259
 msgctxt "settings.general.importNotSettings"
 msgid "This isn't a settings file."
 msgstr "Dit is geen instellingenbestand."
 
 #. Title of the confirmation dialog shown before a settings backup file is restored from Settings > General.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.importTitle"
 msgid "Import settings?"
 msgstr "Instellingen importeren?"
 
 #. Checkbox in Settings > General's backup section; when ticked, the exported settings file also contains the saved chat network passwords.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.includePasswords"
 msgid "Include network passwords"
 msgstr "Netwerkwachtwoorden meenemen"
 
 #. Tooltip on the include-network-passwords checkbox in Settings > General; warns that the export keeps passwords in plain text.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Backup.vue
 msgctxt "settings.general.includePasswordsHelp"
 msgid "Passwords are stored in the file unencrypted."
 msgstr "Wachtwoorden worden onversleuteld in het bestand opgeslagen."
 
 #. Button in Settings > General; clicking shows the browser's prompt that installs this web app to the device's home screen or app list. {appName} is the chat app's display name.
-#: client/components/Settings/General.vue
+#: client/components/Settings/AppLinks.vue
 msgctxt "settings.general.installApp"
 msgid "Install {appName} as an app"
 msgstr "{appName} als app installeren"
 
 #. Button in Settings → General: reopens the step-by-step guide to installing the app on this device. {appName} is the app's name.
-#: client/components/Settings/General.vue
+#: client/components/Settings/AppLinks.vue
 msgctxt "settings.general.installGuide"
 msgid "How to install {appName}"
 msgstr "Hoe u {appName} installeert"
 
 #. Switch in Settings, General, in the Windows and Linux apps: make this app the system's handler for irc:// and ircs:// links (taking them from any other IRC client). {appName} is the app's name.
-#: client/components/Settings/General.vue:31
+#: client/components/Settings/AppLinks.vue:31
 msgctxt "settings.general.ircLinks"
 msgid "Open irc:// and ircs:// links in {appName}"
 msgstr "irc://- en ircs://-links openen in {appName}"
 
 #. Switch label in Settings → General (Android app only).
-#: client/components/Settings/General.vue
+#: client/components/Settings/StayConnected.vue
 msgctxt "settings.general.keepAlive"
 msgid "Stay connected in the background"
 msgstr "Op de achtergrond verbonden blijven"
 
 #. Heading in Settings → General (Android app only): keeping the connections open while the app is in the background.
-#: client/components/Settings/General.vue
+#: client/components/Settings/StayConnected.vue
 msgctxt "settings.general.keepAliveHeading"
 msgid "Background connection"
 msgstr "Achtergrondverbinding"
 
 #. Tooltip help of the 'Stay connected in the background' switch (Android app).
-#: client/components/Settings/General.vue
+#: client/components/Settings/StayConnected.vue
 msgctxt "settings.general.keepAliveHelp"
 msgid "Keeps your connections open while the app is not on screen, with a notification Android shows the whole time. Uses more battery."
 msgstr "Houdt uw verbindingen open terwijl de app niet op het scherm staat, met een melding die Android de hele tijd toont. Gebruikt meer batterij."
 
 #. Hint under the 'Stay connected in the background' switch when Android notifications are off for the app. {appName} is the app's name.
-#: client/components/Settings/General.vue
+#: client/components/Settings/StayConnected.vue
 msgctxt "settings.general.keepAliveNotificationsOff"
 msgid "Notifications are off for {appName} in Android's settings, so the connection notification is hidden. Android may still stop the app."
 msgstr "Meldingen staan uit voor {appName} in de Android-instellingen, dus de verbindingsmelding is verborgen. Android kan de app nog steeds stoppen."
 
 #. Label of a checkbox in Settings > General. When on, the recent lines of every channel and private conversation are stored in this browser, so each window shows them at once after a reload, even before the connection is back.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Privacy.vue
 msgctxt "settings.general.keepPrivate"
 msgid "Keep conversations on this device"
 msgstr "Gesprekken op dit apparaat bewaren"
 
 #. Tooltip on the keep-conversations checkbox in Settings > General. {lines} is a number (1000 today). Make clear that turning the setting off deletes what is stored.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Privacy.vue
 msgctxt "settings.general.keepPrivateHelp"
 msgid "Channels and private conversations are there at once after a reload: the newest {lines} lines of each, stored in this browser. Turning this off deletes them from this device."
 msgstr "Kanalen en privégesprekken zijn na herladen meteen terug: de nieuwste {lines} regels van elk, opgeslagen in deze browser. Als u dit uitzet, worden ze van dit apparaat verwijderd."
 
 #. Heading of the Native app section in Settings > General; groups the install and link-handler options for using the chat app as an installed application.
-#: client/components/Settings/General.vue
+#: client/components/Settings/AppLinks.vue
 msgctxt "settings.general.nativeApp"
 msgid "Native app"
 msgstr "Systeemeigen app"
 
 #. Button in Settings > General; registers this web app as the handler for web+irc:// chat links so clicking one anywhere opens it in the app. Keep the web+irc:// scheme verbatim. {appName} is the chat app's display name.
-#: client/components/Settings/General.vue
+#: client/components/Settings/AppLinks.vue
 msgctxt "settings.general.openLinks"
 msgid "Open web+irc:// links with {appName}"
 msgstr "web+irc://-links openen met {appName}"
 
 #. Section heading in Settings > General for whether private (one-to-one) conversations are kept in this browser between visits.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Privacy.vue
 msgctxt "settings.general.privateHeading"
 msgid "Private conversations"
 msgstr "Privégesprekken"
 
 #. Checkbox in Settings > General; when ticked, other people in the channel are told while you are typing a message.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Privacy.vue
 msgctxt "settings.general.sendTyping"
 msgid "Send typing notifications"
 msgstr "Typmeldingen verzenden"
 
 #. Tooltip on the send-typing-notifications checkbox in Settings > General; mentions the IRCv3 +typing tag in parentheses.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Privacy.vue
 msgctxt "settings.general.sendTypingHelp"
 msgid "Lets people in the channel see when you are typing (IRCv3 +typing)."
 msgstr "Laat mensen in het kanaal zien wanneer u typt (IRCv3 +typing)."
 
 #. Heading of the typing indicator section in Settings > General.
-#: client/components/Settings/General.vue
+#: client/components/Settings/Privacy.vue
 msgctxt "settings.general.typingHeading"
 msgid "Typing notifications"
 msgstr "Typmeldingen"
@@ -15141,12 +15129,6 @@ msgctxt "settings.notifications.diagnosticsHelp"
 msgid "What this device knows about push: its permission, each network's subscription, and what the browser and the server answered. Copy it and paste it where someone can read it — nothing in it lets anyone push to this device. Subscribe now asks for this device's subscription again, on every connected network."
 msgstr "Wat dit apparaat weet over push: de toestemming, het abonnement van elk netwerk en wat de browser en de server antwoordden. Kopieer het en plak het waar iemand het kan lezen — niets erin laat iemand pushberichten naar dit apparaat sturen. De knop „Nu abonneren” vraagt het abonnement van dit apparaat opnieuw aan, op elk verbonden netwerk."
 
-#. Checkbox in Settings > Notifications; when ticked, messages mentioning you are drawn with a colored background and can notify.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.highlight"
-msgid "Highlight messages that mention you"
-msgstr "Berichten markeren die u vermelden"
-
 #. Label of the text field in Settings > Notifications for words that suppress highlights.
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.highlightExceptions"
@@ -15158,12 +15140,6 @@ msgstr "Uitzonderingen op markering"
 msgctxt "settings.notifications.highlightExceptionsHelp"
 msgid "If a message contains any of these comma-separated expressions, it will not trigger a highlight even if it contains your nickname or expressions defined in custom highlights."
 msgstr "Als een bericht een van deze door komma's gescheiden uitdrukkingen bevat, wordt het niet gemarkeerd, zelfs niet als het uw nicknaam of uitdrukkingen uit de aangepaste markeringen bevat."
-
-#. Tooltip on the highlight checkbox in Settings > Notifications; explains the visual effect of highlights.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.highlightHelp"
-msgid "Messages that mention you or match a custom highlight get a colored background and border in the channel."
-msgstr "Berichten die u vermelden of overeenkomen met een aangepaste markering krijgen een gekleurde achtergrond en rand in het kanaal."
 
 #. Label of the text field in Settings > Notifications for extra words that count as mentions of you.
 #: client/components/Settings/Notifications.vue
@@ -15706,31 +15682,11 @@ msgctxt "settings.tabs.aria"
 msgid "Settings tabs"
 msgstr "Tabbladen van instellingen"
 
-#. Settings tab holding your own avatar and the choice of whose avatars load.
-#: client/js/hooks/use-settings-tabs.ts
-msgctxt "settings.tabs.avatar"
-msgid "Avatar"
-msgstr ""
-
-#. Label of the Settings modal's General tab (tab strip); switching tabs navigates to the General settings pane.
-#: client/js/hooks/use-settings-tabs.ts
-#: client/components/Settings/SettingTabItem.vue
-msgctxt "settings.tabs.general"
-msgid "General"
-msgstr "Algemeen"
-
 #. Name of the Translation tab in the Settings tab strip while translation is switched off: the tab then holds only the interface-language picker (and the switch that turns translation on). As short as the other tab labels.
 #: client/js/hooks/use-settings-tabs.ts
 msgctxt "settings.tabs.language"
 msgid "Language"
 msgstr "Taal"
-
-#. Label of the Settings modal's Networks tab (tab strip); switching tabs navigates to the Networks settings pane.
-#: client/js/hooks/use-settings-tabs.ts
-#: client/components/Settings/SettingTabItem.vue
-msgctxt "settings.tabs.networks"
-msgid "Networks"
-msgstr "Netwerken"
 
 #. Label of the Settings modal's Notifications tab (tab strip); switching tabs navigates to the Notifications settings pane.
 #: client/js/hooks/use-settings-tabs.ts
@@ -15738,18 +15694,6 @@ msgstr "Netwerken"
 msgctxt "settings.tabs.notifications"
 msgid "Notifications"
 msgstr "Meldingen"
-
-#. Label of the Settings modal's Scripts tab (tab strip); opens the pane where the user turns Lua scripting on and manages their Lua scripts.
-#: client/js/hooks/use-settings-tabs.ts
-msgctxt "settings.tabs.scripts"
-msgid "Scripts"
-msgstr ""
-
-#. Name of the Translation tab in the Settings tab strip: on-device translation of messages.
-#: client/js/hooks/use-settings-tabs.ts
-msgctxt "settings.tabs.translation"
-msgid "Translation"
-msgstr "Vertaling"
 
 #. Tooltip of the developer badge next to the sidebar logo, shown only in development builds; {app} is the app's display name.
 #: client/components/Sidebar.vue:8

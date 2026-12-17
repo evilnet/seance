@@ -90,7 +90,7 @@
 
 <script lang="ts">
 // A channel's avatar (draft/metadata-2 `avatar` on the channel): the same
-// controls as our own in Settings → Avatar (Settings/AvatarSettings.vue with
+// controls as our own on the Avatar page under Settings → Account (Settings/AvatarSettings.vue with
 // `channel`), in a dialog the channel's menu opens ("Channel avatar…",
 // helpers/contextMenu.ts) for its half-ops and ops, and IRC operators.
 import {defineComponent, nextTick, onMounted, onUnmounted, ref} from "vue";
