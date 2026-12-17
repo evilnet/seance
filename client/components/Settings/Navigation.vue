@@ -1,6 +1,6 @@
 <template>
 	<aside class="settings-menu">
-		<ul role="navigation" :aria-label="tabsAria">
+		<ul role="navigation" :aria-label="tabsAria" @keydown="onKeydown">
 			<SettingTabItem
 				v-for="tab in tabs"
 				:key="tab.name"
@@ -61,7 +61,7 @@
 }
 
 .settings-menu .appearance::before {
-	content: "\f108"; /* http://fontawesome.io/icon/desktop/ */
+	content: "\f53f"; /* https://fontawesome.com/icons/palette?style=solid */
 }
 
 .settings-menu .messages::before {
@@ -77,7 +77,7 @@
 }
 
 .settings-menu .privacy::before {
-	content: "\f023"; /* https://fontawesome.com/icons/lock?style=solid */
+	content: "\f3ed"; /* https://fontawesome.com/icons/shield-halved?style=solid */
 }
 
 .settings-menu .networks::before {
@@ -85,7 +85,7 @@
 }
 
 .settings-menu .tools::before {
-	content: "\f0ad"; /* https://fontawesome.com/icons/wrench?style=solid */
+	content: "\f552"; /* https://fontawesome.com/icons/toolbox?style=solid */
 }
 
 .settings-menu button:hover,
@@ -137,13 +137,43 @@
 	}
 }
 
+/* A narrow pane's strip: the pages share its width evenly, each a tall
+ * target with a bigger icon, so a thumb finds one without aiming; the
+ * open one is underlined and tinted. A swipe on the page moves to the page
+ * beside it too (Windows/Settings.vue). */
 @container settings (max-width: 43.99rem) {
+	.settings-menu ul {
+		flex-wrap: nowrap;
+		padding: 0 0.5rem;
+	}
+
+	.settings-menu li {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	.settings-menu button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		min-height: 3.25rem;
+		padding: 0.5rem 0;
+		border-bottom-width: 3px;
+		font-size: 1.3rem;
+	}
+
 	.settings-menu button .tab-label {
 		display: none;
 	}
 
 	.settings-menu button::before {
 		margin-inline-end: 0;
+		text-align: center;
+	}
+
+	.settings-menu button.active {
+		color: var(--button-color);
 	}
 }
 </style>
@@ -166,9 +196,43 @@ export default defineComponent({
 		const {tabs} = useSettingsTabs();
 		const tabsAria = computed(() => t("settings.tabs.aria"));
 
+		// The arrow keys move between the pages, as in any tab strip: along
+		// it (left and right, swapped right to left) on a narrow pane, down
+		// it (up and down) where it is a list; Home and End go to the ends.
+		const onKeydown = (event: KeyboardEvent) => {
+			const list = event.currentTarget as HTMLElement;
+			const buttons = [...list.querySelectorAll<HTMLButtonElement>("button")];
+			const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+
+			if (index < 0) {
+				return;
+			}
+
+			const rtl = getComputedStyle(list).direction === "rtl";
+			const steps: Record<string, number> = {
+				ArrowRight: rtl ? -1 : 1,
+				ArrowLeft: rtl ? 1 : -1,
+				ArrowDown: 1,
+				ArrowUp: -1,
+				Home: -index,
+				End: buttons.length - 1 - index,
+			};
+			const step = steps[event.key];
+
+			if (step === undefined) {
+				return;
+			}
+
+			const target = buttons[Math.min(Math.max(index + step, 0), buttons.length - 1)];
+			event.preventDefault();
+			target.focus();
+			target.click();
+		};
+
 		return {
 			tabsAria,
 			tabs,
+			onKeydown,
 		};
 	},
 });

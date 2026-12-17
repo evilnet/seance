@@ -422,6 +422,16 @@
 	scroll-snap-align: start;
 }
 
+/* Every name gets two lines' room: following the system names a pair
+ * ("Coffee / Creama"), which wraps, and the row grew taller than the
+ * single names a held light or dark half shows. */
+#settings .theme-swatches .settings-picture-label {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 2.5em;
+}
+
 .theme-swatch-scroller {
 	position: relative;
 }

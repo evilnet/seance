@@ -41,7 +41,12 @@
 						{{ t("windows.settings.done") }}
 					</button>
 				</div>
-				<div class="settings-modal-body">
+				<div
+					class="settings-modal-body"
+					@touchstart.passive="onSwipeStart"
+					@touchend.passive="onSwipeEnd"
+					@touchcancel.passive="onSwipeCancel"
+				>
 					<div class="container" @change="onChange">
 						<router-view></router-view>
 					</div>
@@ -171,7 +176,6 @@
 #settings .dnd-days label:has(> input:checked) {
 	border-color: var(--button-color);
 	background: color-mix(in srgb, var(--button-color) 15%, transparent);
-	font-weight: 600;
 }
 
 #settings .dnd-days label:has(> input:focus-visible) {
@@ -237,6 +241,38 @@
 	--settings-card-line: rgb(128 128 128 / 26%);
 }
 
+/* A ? button's help is laid over its own card (or row, or heading), from
+ * edge to edge just above it, rather than centred on the button: centred
+ * on a button near the end of a phone's card it ran off the screen's start
+ * edge. Primer's arrow is left out, since it no longer points at the
+ * button. */
+#settings :is(.opt, .settings-row, h2):has(.tooltipped > .extra-help) {
+	position: relative;
+}
+
+#settings .tooltipped:has(> .extra-help) {
+	position: static;
+}
+
+#settings .tooltipped:has(> .extra-help)::after {
+	inset-inline: 0;
+	bottom: calc(100% + 0.375rem);
+	width: auto;
+	max-width: none;
+	margin: 0;
+	padding: 0.75rem 1rem;
+	border-radius: 0.75rem;
+	font-size: 0.875rem;
+	font-weight: normal;
+	text-align: start;
+	transform: none;
+	box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 35%);
+}
+
+#settings .tooltipped:has(> .extra-help)::before {
+	display: none;
+}
+
 /* An on/off setting: a card, the words at the start, the switch at the end.
  * A float, not flex: the label's words are bare text beside a help button
  * and a hint. */
@@ -248,6 +284,31 @@
 	border-radius: 0.75rem;
 	background: var(--settings-card-bg);
 	cursor: pointer;
+}
+
+/* A field with its name above it (a language, a model): a card, the name,
+ * then the control the card's width, then any line about it. */
+#settings .settings-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	margin-block: 0.5rem;
+	padding: 0.875rem 1rem;
+	border: 1px solid var(--settings-card-line);
+	border-radius: 0.75rem;
+	background: var(--settings-card-bg);
+}
+
+#settings .settings-field > .input {
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	background-color: var(--window-bg-color);
+}
+
+#settings .settings-field-hint {
+	color: var(--body-color-muted);
+	font-size: 0.875rem;
 }
 
 /* A row that holds a switch beside a button, or a label beside a field,
@@ -317,7 +378,6 @@
 #settings .settings-segmented .opt:has(> input[type="radio"]:checked) {
 	border-color: var(--button-color);
 	background: color-mix(in srgb, var(--button-color) 22%, transparent);
-	font-weight: 600;
 }
 
 #settings .settings-segmented .opt > input[type="radio"] {
@@ -539,8 +599,17 @@
 
 /* Under a row of pictures whose choice has a cost, that cost in words. */
 #settings .settings-picked-hint {
-	min-height: 2.6em;
+	display: grid;
 	margin-block-start: 0.25rem;
+}
+
+#settings .settings-picked-hint > span {
+	grid-area: 1 / 1;
+	visibility: hidden;
+}
+
+#settings .settings-picked-hint > span.picked {
+	visibility: visible;
 }
 
 #settings .settings-picture-label {
@@ -548,13 +617,13 @@
 	line-height: 1.25;
 }
 
-#settings .settings-pictures .opt:has(> input:checked) .settings-picture-label {
-	font-weight: 600;
-}
+/* The chosen picture is marked by its card (the accent border and fill),
+ * never by a bolder name: bold is wider, so a name that just fitted
+ * wrapped onto a second line and the whole row grew as it was picked. */
 
 /* A choice's one-line description starts with a capital, like a sentence,
  * whatever the catalog's case. */
-#settings .settings-picked-hint::first-letter,
+#settings .settings-picked-hint > span::first-letter,
 #settings .opt-hint::first-letter,
 #settings .own-messages-hint::first-letter {
 	text-transform: uppercase;
@@ -824,7 +893,7 @@
 
 <script lang="ts">
 import {defineComponent, computed} from "vue";
-import {useRoute} from "vue-router";
+import {useRoute, useRouter} from "vue-router";
 import Navigation from "../Settings/Navigation.vue";
 import I18nFrame from "../I18nFrame.vue";
 import {useI18n} from "../../js/i18n";
@@ -832,6 +901,16 @@ import {KEEP} from "../../js/i18n/core";
 import {useSettingsTabs} from "../../js/hooks/use-settings-tabs";
 import {useStore} from "../../js/store";
 import {leavePage} from "../../js/router";
+import {scrollerTakesSwipe} from "../../js/helpers/sidewaysSwipe";
+
+/** A swipe that changes the page: this far sideways, mostly sideways, and
+ * quick, so a slow drag while reading or a diagonal scroll is not one. */
+const SWIPE_MIN_PX = 64;
+const SWIPE_MAX_MS = 700;
+
+/** Where a sideways drag is the control's own (a slider, a text field), or
+ * belongs to a layer over the page (the script editor, the aliases). */
+const NO_SWIPE = "input, textarea, select, [contenteditable], .settings-layer";
 
 export default defineComponent({
 	name: "Settings",
@@ -844,7 +923,71 @@ export default defineComponent({
 		const route = useRoute();
 		const {t} = useI18n();
 		const dialogLabel = computed(() => t("windows.settings.title"));
-		const {active: activeTab} = useSettingsTabs();
+		const router = useRouter();
+		const {tabs, active: activeTab} = useSettingsTabs();
+
+		// A sideways swipe on the page moves to the page beside it in the
+		// strip: towards the end (a swipe to the left, or the right in a
+		// right-to-left language) is the next. Only on a page itself, not a
+		// form under one (a network's edit form), and never one a sideways
+		// scroller under the finger (the theme row) can still take.
+		let swipe: {x: number; y: number; at: number; target: Element} | null = null;
+
+		const onSwipeStart = (event: TouchEvent) => {
+			const target = event.target;
+
+			if (
+				event.touches.length !== 1 ||
+				!(target instanceof Element) ||
+				target.closest(NO_SWIPE)
+			) {
+				swipe = null;
+				return;
+			}
+
+			const touch = event.touches[0];
+			swipe = {x: touch.clientX, y: touch.clientY, at: Date.now(), target};
+		};
+
+		const onSwipeCancel = () => {
+			swipe = null;
+		};
+
+		const onSwipeEnd = (event: TouchEvent) => {
+			const start = swipe;
+			swipe = null;
+			const touch = event.changedTouches[0];
+			const current = activeTab.value;
+
+			if (!start || !touch || !current || route.name !== current.name) {
+				return;
+			}
+
+			const dx = touch.clientX - start.x;
+			const dy = touch.clientY - start.y;
+
+			if (
+				Math.abs(dx) < SWIPE_MIN_PX ||
+				Math.abs(dx) < 2 * Math.abs(dy) ||
+				Date.now() - start.at > SWIPE_MAX_MS
+			) {
+				return;
+			}
+
+			const rtl = document.documentElement.dir === "rtl";
+
+			if (scrollerTakesSwipe(start.target, dx > 0 !== rtl)) {
+				return;
+			}
+
+			const list = tabs.value;
+			const index = list.findIndex((tab) => tab.name === current.name);
+			const next = list[index + (dx < 0 !== rtl ? 1 : -1)];
+
+			if (next) {
+				void router.push("/settings/" + next.to);
+			}
+		};
 
 		const onChange = (event: Event) => {
 			// NetworkEdit has its own form and persistence contract; its fields
@@ -882,6 +1025,9 @@ export default defineComponent({
 			activeTab,
 			dialogLabel,
 			onChange,
+			onSwipeStart,
+			onSwipeEnd,
+			onSwipeCancel,
 			close,
 		};
 	},

@@ -3,40 +3,22 @@
 		<!-- Everything of Settings → Translation but the language and the
 		     switch (Translation.vue): mounted only while translation is on,
 		     since its setup makes the service, which probes the device. -->
-		<div id="label-translate-formality" class="translate-hint" role="heading" aria-level="3">
-			{{ t("translate.formality.label") }}
-		</div>
-		<div role="group" aria-labelledby="label-translate-formality">
-			<label class="opt">
+		<h3 id="label-translate-formality">{{ t("translate.formality.label") }}</h3>
+		<div
+			role="group"
+			aria-labelledby="label-translate-formality"
+			class="settings-segmented translate-formality"
+		>
+			<label v-for="choice in formalityChoices" :key="choice.value" class="opt">
 				<input
-					:checked="store.state.settings.translateFormality === 'auto'"
+					:checked="store.state.settings.translateFormality === choice.value"
 					type="radio"
 					name="translateFormality"
-					value="auto"
+					:value="choice.value"
 				/>
-				{{ t("translate.formality.auto") }}
-			</label>
-			<label class="opt">
-				<input
-					:checked="store.state.settings.translateFormality === 'formal'"
-					type="radio"
-					name="translateFormality"
-					value="formal"
-				/>
-				{{ t("translate.formality.formal") }}
-			</label>
-			<label class="opt">
-				<input
-					:checked="store.state.settings.translateFormality === 'casual'"
-					type="radio"
-					name="translateFormality"
-					value="casual"
-				/>
-				{{ t("translate.formality.casual") }}
+				{{ choice.label }}
 			</label>
 		</div>
-		<!-- A worker that stopped is said on the normal path: it is why
-		     nothing translates, whatever Advanced holds. -->
 		<div v-if="problem" class="translate-hint translate-error">
 			{{ t("translate.settings.workerError", {error: problem}) }}
 		</div>
@@ -46,11 +28,13 @@
 		     needs it. Its open state is a per-device convenience. -->
 		<details
 			id="translate-advanced"
-			class="translate-advanced"
+			class="settings-group translate-advanced"
 			:open="advancedOpen"
 			@toggle="onAdvancedToggle"
 		>
-			<summary>{{ t("translate.settings.advanced") }}</summary>
+			<summary>
+				<span class="settings-group-title">{{ t("translate.settings.advanced") }}</span>
+			</summary>
 			<!-- What is on the device, each download counted once: one
 			     model can serve many languages, so this is by download,
 			     never by language. -->
@@ -129,9 +113,17 @@
 						{{ choice.label }}
 					</label>
 				</div>
-				<div class="translate-hint translate-prefer-hint">
-					{{ preferHint }}
-				</div>
+				<!-- Every choice's line in one place, the others hidden, so
+				     nothing below moves as the choice changes. -->
+				<p class="settings-hint settings-picked-hint translate-prefer-hint">
+					<span
+						v-for="choice in preferChoices"
+						:key="choice.value"
+						:class="{picked: prefer === choice.value}"
+						:aria-hidden="prefer !== choice.value"
+						>{{ choice.hint }}</span
+					>
+				</p>
 			</section>
 			<h3>{{ t("translate.settings.models") }}</h3>
 			<div v-if="capability" class="translate-hint translate-device">
@@ -229,11 +221,8 @@
 				>
 					{{ t("translate.settings.nllbLicence") }}
 				</div>
-				<div v-if="family.id === 'opus'" class="translate-hint translate-opus-pairs">
-					{{ tCount("translate.settings.opusPairs", opusModels.length) }}
-				</div>
 				<template v-if="family.id === 'llm'">
-					<label class="opt translate-llm-model">
+					<label class="settings-field translate-llm-model">
 						<span>{{ t("translate.settings.gpuModel") }}</span>
 						<!-- The raw setting, not the resolved choice: "" is
 					     Automatic, and binding the resolved id would show
@@ -242,6 +231,7 @@
 					     below names what "" resolves to. -->
 						<select
 							name="translateLlmModel"
+							class="input"
 							:value="store.state.settings.translateLlmModel"
 							:aria-describedby="unfitLlms.length ? 'translate-llm-unfit' : undefined"
 						>
@@ -368,7 +358,23 @@
 						</button>
 					</div>
 				</div>
-				<ul class="translate-models">
+				<!-- OPUS-MT is one download a language pair, dozens of rows:
+				     folded behind their count, which opens them. -->
+				<button
+					v-if="family.id === 'opus'"
+					type="button"
+					class="translate-opus-pairs"
+					:aria-expanded="opusListOpen"
+					aria-controls="translate-opus-models"
+					@click="opusListOpen = !opusListOpen"
+				>
+					{{ tCount("translate.settings.opusPairs", opusModels.length) }}
+				</button>
+				<ul
+					v-show="family.id !== 'opus' || opusListOpen"
+					:id="family.id === 'opus' ? 'translate-opus-models' : undefined"
+					class="translate-models"
+				>
 					<li
 						v-for="model in modelsOf(family)"
 						:key="model.ref.id"
@@ -484,14 +490,41 @@
 </template>
 
 <style>
-.translate-advanced {
-	margin-top: 1rem;
+.translate-hint {
+	margin-bottom: 0.75rem;
+	color: var(--body-color-muted);
 }
 
-.translate-advanced > summary {
-	margin-bottom: 0.5rem;
-	font-weight: 600;
+/* OPUS-MT's pair count, a disclosure that opens its rows. */
+.translate-opus-pairs {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	width: 100%;
+	margin-block: 0.25rem 0.5rem;
+	padding: 0.625rem 0.875rem;
+	border: 1px solid var(--settings-card-line, rgb(128 128 128 / 26%));
+	border-radius: 0.75rem;
+	background: var(--settings-card-bg, transparent);
+	color: var(--body-color);
+	text-align: start;
+	font: inherit;
 	cursor: pointer;
+}
+
+.translate-opus-pairs::after {
+	content: "";
+	width: 0.5rem;
+	height: 0.5rem;
+	margin-inline-start: auto;
+	border-inline-end: 2px solid currentcolor;
+	border-bottom: 2px solid currentcolor;
+	transform: rotate(45deg);
+	opacity: 0.6;
+}
+
+.translate-opus-pairs[aria-expanded="true"]::after {
+	transform: rotate(-135deg);
 }
 
 .translate-system-pack {
@@ -504,11 +537,6 @@
 .translate-system-pack select {
 	flex: 1 1 auto;
 	min-width: 0;
-}
-
-.translate-llm-model select {
-	margin-inline-start: 0.5rem;
-	max-width: calc(100% - 0.5rem);
 }
 
 .translate-device-has,
@@ -578,7 +606,6 @@
 
 .translate-run-on-option:has(input:checked) {
 	background: var(--tint-strong, rgb(128 128 128 / 15%));
-	font-weight: 600;
 }
 
 .translate-run-on-option:has(input:focus-visible) {
@@ -669,7 +696,7 @@
 }
 
 .translate-copy-state {
-	flex: 1 1 11rem;
+	flex: 1 1 0;
 	min-width: 0;
 	text-wrap: pretty;
 	color: var(--body-color-muted);
@@ -796,6 +823,8 @@ export default defineComponent({
 		// Advanced stays as the user left it, on this device.
 		const ADVANCED_KEY = "thelounge.state.translateAdvancedOpen";
 		const advancedOpen = ref(storage.get(ADVANCED_KEY) === "1");
+		// OPUS-MT's language pairs, folded until asked for.
+		const opusListOpen = ref(false);
 		const onAdvancedToggle = (event: Event) => {
 			advancedOpen.value = (event.target as HTMLDetailsElement).open;
 			storage.set(ADVANCED_KEY, advancedOpen.value ? "1" : "0");
@@ -936,21 +965,25 @@ export default defineComponent({
 		// Settings → Advanced's "Prefer" (router.ts `EnginePreference`).
 		const prefer = computed(() => normalizePreference(store.state.settings.translatePrefer));
 		const preferChoices = computed(() => [
-			{value: "auto", label: t("translate.prefer.auto")},
-			{value: "llm", label: t("translate.prefer.llm")},
-			{value: "small", label: t("translate.prefer.small")},
+			{
+				value: "auto",
+				label: t("translate.prefer.auto"),
+				hint: t("translate.prefer.autoHint"),
+			},
+			{value: "llm", label: t("translate.prefer.llm"), hint: t("translate.prefer.llmHint")},
+			{
+				value: "small",
+				label: t("translate.prefer.small"),
+				hint: t("translate.prefer.smallHint"),
+			},
 		]);
-		const preferHint = computed(() => {
-			if (prefer.value === "llm") {
-				return t("translate.prefer.llmHint");
-			}
-
-			if (prefer.value === "small") {
-				return t("translate.prefer.smallHint");
-			}
-
-			return t("translate.prefer.autoHint");
-		});
+		// "Address people": the short labels the conversation's sheet uses
+		// too, side by side.
+		const formalityChoices = computed(() => [
+			{value: "auto", label: t("translate.formality.autoShort")},
+			{value: "formal", label: t("translate.formality.formal")},
+			{value: "casual", label: t("translate.formality.casual")},
+		]);
 		// Settings' "Try the GPU again": the service forgets the lost GPU
 		// and the store gets the capability as it stands now.
 		const retryGpu = () => {
@@ -1414,7 +1447,8 @@ export default defineComponent({
 		return {
 			prefer,
 			preferChoices,
-			preferHint,
+			formalityChoices,
+			opusListOpen,
 			storageLine,
 			advancedOpen,
 			onAdvancedToggle,

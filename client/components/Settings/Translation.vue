@@ -1,14 +1,14 @@
 <template>
 	<div>
-		<h2>
-			{{ on ? t("translate.settings.heading") : t("translate.settings.headingLanguage") }}
-		</h2>
-		<div v-if="on" class="translate-hint">{{ t("translate.settings.intro") }}</div>
-		<!-- Whatever the switch and the deploy say: this is the production
-		     build's only interface-language picker, and a reader who keeps
-		     translation off still wants German. Off, it is the interface
-		     language alone, and says so. -->
-		<label class="opt translate-target">
+		<!-- The interface's language first, whatever the switch and the deploy
+		     say: this is the production build's only interface-language
+		     picker, and a reader who keeps translation off still wants
+		     German. Then translation, a switch and, while on, what it
+		     translates into, what it leaves alone and how it addresses
+		     people; the machinery under Advanced. Each a card, like the
+		     other pages. -->
+		<h2>{{ t("translate.settings.headingLanguage") }}</h2>
+		<label class="settings-field translate-target">
 			<span>{{ t("translate.settings.interfaceLanguageLabel") }}</span>
 			<!-- The one language control the whole app uses (the sidebar
 			     globe renders the same component): one list of codes, one
@@ -19,10 +19,11 @@
 		</label>
 		<!-- A deploy that switched translation off: no switch, the language
 		     alone (translate/switch.ts translationAllowed). -->
-		<div v-if="!deployAllows" class="translate-hint">
+		<p v-if="!deployAllows" class="settings-hint">
 			{{ t("translate.settings.disabled") }}
-		</div>
+		</p>
 		<template v-else>
+			<h2>{{ t("translate.settings.heading") }}</h2>
 			<!-- Off by default (settings.ts `translationEnabled`); the settings
 			     container stores it by its name, as it does every switch. -->
 			<label class="opt translate-switch">
@@ -34,16 +35,16 @@
 					aria-describedby="translate-switch-hint"
 				/>
 				{{ t("translate.settings.enable") }}
+				<span id="translate-switch-hint" class="opt-hint translate-switch-hint">{{
+					t("translate.settings.enableHint")
+				}}</span>
 			</label>
-			<div id="translate-switch-hint" class="translate-hint translate-switch-hint">
-				{{ t("translate.settings.enableHint") }}
-			</div>
 			<template v-if="on">
 				<!-- What messages are translated into: the interface's
 				     language unless another is picked, out of every language
 				     the engines translate (translate/reader.ts
 				     readingLanguage). The container stores it by its name. -->
-				<label class="opt translate-target translate-into">
+				<label class="settings-field translate-target translate-into">
 					<span>{{ t("translate.settings.into") }}</span>
 					<select name="translateInto" :value="into" class="input">
 						<option value="">
@@ -53,15 +54,15 @@
 							{{ name(code) }}
 						</option>
 					</select>
+					<span v-if="readingLimited" class="settings-field-hint translate-limited">
+						{{ t("translate.limitedLanguage") }}
+					</span>
 				</label>
-				<div v-if="readingLimited" class="translate-hint translate-limited">
-					{{ t("translate.limitedLanguage") }}
-				</div>
 				<!-- Languages left as written (detect.ts `detectionSkip`):
 				     chips, and one "Add a language…" select that is a verb,
 				     not a value. Its change is handled here, not by the
 				     settings container, since the setting is a list. -->
-				<div class="opt translate-also">
+				<div class="settings-field translate-also">
 					<span id="translate-also-label">{{ t("translate.settings.alsoRead") }}</span>
 					<div v-if="alsoRead.length" class="translation-panel-chips">
 						<span
@@ -88,6 +89,7 @@
 					<select
 						class="input translate-also-add"
 						aria-labelledby="translate-also-label"
+						aria-describedby="translate-also-hint"
 						value=""
 						@change.stop="addAlsoRead"
 					>
@@ -96,25 +98,15 @@
 							{{ name(code) }}
 						</option>
 					</select>
+					<span id="translate-also-hint" class="settings-field-hint">{{
+						t("translate.settings.alsoReadHint")
+					}}</span>
 				</div>
-				<div class="translate-hint">{{ t("translate.settings.alsoReadHint") }}</div>
 				<TranslationOptions />
 			</template>
 		</template>
 	</div>
 </template>
-
-<style>
-.translate-hint {
-	margin-bottom: 0.75rem;
-	color: var(--body-color-muted);
-}
-
-.translate-target select {
-	margin-inline-start: 0.5rem;
-	max-width: calc(100% - 0.5rem);
-}
-</style>
 
 <script lang="ts">
 import {computed, defineComponent} from "vue";
