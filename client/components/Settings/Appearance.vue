@@ -29,16 +29,23 @@
 			</div>
 		</div>
 		<h2>{{ t("settings.appearance.theme") }}</h2>
+		<!-- Always here, so that choosing a theme never moves the swatches
+		     under the finger: a theme with no light/dark partner shows it
+		     switched off, none chosen. -->
 		<div
-			v-if="themeModes"
 			role="group"
 			:aria-label="themeModeLabel"
-			class="theme-modes settings-segmented theme-modes-first"
+			:title="themeModesAvailable ? undefined : themeModeFixed"
+			:class="[
+				'theme-modes settings-segmented theme-modes-first',
+				{'is-disabled': !themeModesAvailable},
+			]"
 			data-settings-choice="theme"
 		>
 			<label v-for="mode in themeModes" :key="mode.value" class="opt">
 				<input
-					:checked="themeMode === mode.value"
+					:checked="themeModesAvailable && themeMode === mode.value"
+					:disabled="!themeModesAvailable"
 					type="radio"
 					name="themeMode"
 					:value="mode.value"
@@ -117,80 +124,53 @@
 			</select>
 		</div>
 
-		<!-- A theme's own settings, shown while it is the theme. Only ps has
-		     any; another theme would add its block here, keyed by its name. -->
-		<template v-if="isPs">
-			<h3 id="label-ps-animation">{{ t("settings.appearance.psAnimationHeading") }}</h3>
-			<div role="group" aria-labelledby="label-ps-animation" class="scene-motion-options">
-				<label v-for="level in sceneMotions" :key="level" class="opt">
-					<input
-						:checked="psAnimation === level"
-						type="radio"
-						name="psAnimation"
-						:value="level"
-					/>
-					{{ sceneMotionLabels[level] }}
-					<span class="opt-hint">{{ sceneMotionHints[level] }}</span>
-				</label>
-				<label class="opt">
-					<input
-						v-switch
-						:checked="store.state.settings.psPauseWhenAway"
-						type="checkbox"
-						name="psPauseWhenAway"
-					/>
-					{{ t("settings.appearance.psPauseWhenAway") }}
-					<span class="opt-hint">{{ t("settings.appearance.psPauseWhenAwayHint") }}</span>
-				</label>
-			</div>
-			<h3 id="label-ps-words">{{ t("settings.appearance.psWordsHeading") }}</h3>
-			<div role="group" aria-labelledby="label-ps-words" class="scene-motion-options">
-				<label v-for="w in psWords" :key="w" class="opt">
-					<input :checked="psWordsValue === w" type="radio" name="psWords" :value="w" />
-					{{ psWordsLabels[w] }}
-					<span class="opt-hint">{{ psWordsHints[w] }}</span>
-				</label>
-			</div>
-		</template>
-
 		<!-- The look (Classic, Messenger or Workspace), in the themes that
-		     offer the choice (helpers/messageLayout.ts); ps lays out its own
-		     rows (its words are Words over the plains, below), so it shows only
-		     the combining switch, which the two looks with runs use too. -->
-		<template v-if="offersLooks || isPs">
-			<h2 id="label-message-layout">{{ t("settings.appearance.psLayoutHeading") }}</h2>
-			<div role="group" aria-labelledby="label-message-layout" class="scene-motion-options">
-				<div v-if="offersLooks" class="settings-pictures">
-					<label
-						v-for="layout in messageLayouts"
-						:key="layout"
-						class="opt"
-						:title="messageLayoutHints[layout]"
-					>
-						<input
-							:checked="messageLayout === layout"
-							type="radio"
-							name="messageLayout"
-							:value="layout"
-						/>
-						<OptionPicture kind="layout" :value="layout" />
-						<span class="settings-picture-label">{{
-							messageLayoutLabels[layout]
-						}}</span>
-					</label>
-				</div>
-				<label v-if="isPs || messageLayout !== 'lines'" class="opt">
+		     offer the choice (helpers/messageLayout.ts). Always here, switched
+		     off in a theme that keeps its own (ps lays out its own rows, its
+		     words are Words over the plains, below), so that choosing a theme
+		     never adds or takes away a section; the combining switch likewise,
+		     on wherever messages run together (ps, and the two looks with runs). -->
+		<h2 id="label-message-layout">{{ t("settings.appearance.psLayoutHeading") }}</h2>
+		<div role="group" aria-labelledby="label-message-layout" class="scene-motion-options">
+			<div :class="['settings-pictures', {'is-disabled': !offersLooks}]">
+				<label
+					v-for="layout in messageLayouts"
+					:key="layout"
+					class="opt"
+					:title="messageLayoutHints[layout]"
+				>
 					<input
-						v-switch
-						:checked="store.state.settings.psGroupMessages"
-						type="checkbox"
-						name="psGroupMessages"
+						:checked="previewLayout === layout"
+						:disabled="!offersLooks"
+						type="radio"
+						name="messageLayout"
+						:value="layout"
 					/>
-					{{ t("settings.appearance.psGroupMessages") }}
-					<span class="opt-hint">{{ t("settings.appearance.psGroupMessagesHint") }}</span>
+					<OptionPicture kind="layout" :value="layout" />
+					<span class="settings-picture-label">{{ messageLayoutLabels[layout] }}</span>
 				</label>
 			</div>
-		</template>
+			<p class="settings-hint settings-picked-hint look-note">
+				<span
+					v-for="note in lookNotes"
+					:key="note.key"
+					:class="{picked: note.key === lookNoteKey}"
+					:aria-hidden="note.key !== lookNoteKey"
+					>{{ note.text }}</span
+				>
+			</p>
+			<label :class="['opt', {'is-disabled': !groupingApplies}]">
+				<input
+					v-switch
+					:checked="groupingApplies && store.state.settings.psGroupMessages"
+					:disabled="!groupingApplies"
+					type="checkbox"
+					name="psGroupMessages"
+				/>
+				{{ t("settings.appearance.psGroupMessages") }}
+				<span class="opt-hint">{{ t("settings.appearance.psGroupMessagesHint") }}</span>
+			</label>
+		</div>
 		<h2 id="label-font-size">{{ t("settings.appearance.fontSizeHeading") }}</h2>
 		<div v-if="systemTextSize">
 			<label class="opt">
@@ -207,10 +187,10 @@
 			</p>
 		</div>
 		<div
-			v-if="!matchingSystemTextSize"
+			ref="fontSizeRow"
 			role="group"
 			aria-labelledby="label-font-size"
-			class="font-size-setting"
+			:class="['font-size-setting', {'is-disabled': matchingSystemTextSize}]"
 		>
 			<!-- No `name`: the window's generic @change handler would store the
 			     raw slider index. While the slider moves only the sample below
@@ -226,6 +206,7 @@
 					:value="shownIndex"
 					:aria-valuetext="shownLabel"
 					:aria-label="fontSizeAriaLabel"
+					:disabled="matchingSystemTextSize"
 					@input="onFontSizeInput"
 					@change="onFontSizeChange"
 				/>
@@ -290,6 +271,43 @@
 				}}</span>
 			</label>
 		</div>
+		<!-- A theme's own settings, shown while it is the theme. Only ps has
+		     any; another theme would add its block here, keyed by its name.
+		     Last of the page's own sections, so that choosing or leaving the
+		     theme moves nothing above it. -->
+		<template v-if="isPs">
+			<h2 id="label-ps-animation">{{ t("settings.appearance.psAnimationHeading") }}</h2>
+			<div role="group" aria-labelledby="label-ps-animation" class="scene-motion-options">
+				<label v-for="level in sceneMotions" :key="level" class="opt">
+					<input
+						:checked="psAnimation === level"
+						type="radio"
+						name="psAnimation"
+						:value="level"
+					/>
+					{{ sceneMotionLabels[level] }}
+					<span class="opt-hint">{{ sceneMotionHints[level] }}</span>
+				</label>
+				<label class="opt">
+					<input
+						v-switch
+						:checked="store.state.settings.psPauseWhenAway"
+						type="checkbox"
+						name="psPauseWhenAway"
+					/>
+					{{ t("settings.appearance.psPauseWhenAway") }}
+					<span class="opt-hint">{{ t("settings.appearance.psPauseWhenAwayHint") }}</span>
+				</label>
+			</div>
+			<h2 id="label-ps-words">{{ t("settings.appearance.psWordsHeading") }}</h2>
+			<div role="group" aria-labelledby="label-ps-words" class="scene-motion-options">
+				<label v-for="w in psWords" :key="w" class="opt">
+					<input :checked="psWordsValue === w" type="radio" name="psWords" :value="w" />
+					{{ psWordsLabels[w] }}
+					<span class="opt-hint">{{ psWordsHints[w] }}</span>
+				</label>
+			</div>
+		</template>
 		<!-- Message details: the settings few change, one level down
 		     (docs/resources/client-features.md § Settings pages). -->
 		<details class="settings-group">
@@ -807,6 +825,20 @@
 	font-size: 1.375rem;
 }
 
+/* A choice this theme does not offer stays in its place, switched off. */
+#settings .is-disabled {
+	opacity: 0.45;
+}
+
+#settings .is-disabled,
+#settings .is-disabled .opt {
+	cursor: default;
+}
+
+.look-note {
+	margin-block-end: 0.75rem;
+}
+
 /* The light/dark choice first: it decides which colours the themes show. */
 .theme-modes-first {
 	margin-block: 0 0.75rem;
@@ -814,7 +846,7 @@
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, onMounted, onUnmounted, ref} from "vue";
+import {computed, defineComponent, nextTick, onMounted, onUnmounted, ref} from "vue";
 import {useStore} from "../../js/store";
 import {useI18n} from "../../js/i18n";
 import {KEEP} from "../../js/i18n/core";
@@ -908,6 +940,21 @@ export default defineComponent({
 			bubbles: t("settings.appearance.messageLayoutBubblesHint"),
 			workspace: t("settings.appearance.messageLayoutWorkspaceHint"),
 		}));
+		// Under the looks, every note laid in one place and the one that
+		// applies shown (.settings-picked-hint): what the chosen look is, or
+		// that this theme keeps its own; the longest keeps the height.
+		const lookNotes = computed(() => [
+			...messageLayouts.map((layout) => ({
+				key: layout,
+				text: messageLayoutHints.value[layout],
+			})),
+			{key: "fixed", text: t("settings.appearance.looksFixed")},
+		]);
+		const lookNoteKey = computed(() => (offersLooks.value ? messageLayout.value : "fixed"));
+		// Messages run together in ps and in the two looks with runs.
+		const groupingApplies = computed(
+			() => isPs.value || (offersLooks.value && messageLayout.value !== "lines")
+		);
 		// The ps theme's Words over the plains (helpers/psWords.ts; docs/projects/ps-words.md).
 		const psWordsValue = computed(() => normalizePsWords(store.state.settings.psWords));
 		const psWordsLabels = computed<Record<PsWords, string>>(() => ({
@@ -1010,12 +1057,55 @@ export default defineComponent({
 			draggedTo.value = stepOf(event) ?? null;
 		};
 
+		// The whole page is sized in rem, so a new text size moves everything
+		// on it: the slider is held where it was, under the finger, by
+		// scrolling the page by as much as the size moved it.
+		const fontSizeRow = ref<HTMLElement | null>(null);
+		const scrollerOf = (element: HTMLElement): HTMLElement | null => {
+			for (let node = element.parentElement; node; node = node.parentElement) {
+				const overflow = getComputedStyle(node).overflowY;
+
+				if (
+					(overflow === "auto" || overflow === "scroll") &&
+					node.scrollHeight > node.clientHeight
+				) {
+					return node;
+				}
+			}
+
+			return null;
+		};
+
 		const onFontSizeChange = (event: Event) => {
 			const value = stepOf(event);
 			draggedTo.value = null;
 
-			if (value) {
-				void store.dispatch("settings/update", {name: "fontSize", value, sync: true});
+			if (!value) {
+				return;
+			}
+
+			const row = fontSizeRow.value?.querySelector("input") ?? null;
+			const before = row?.getBoundingClientRect().top;
+			void store.dispatch("settings/update", {name: "fontSize", value, sync: true});
+
+			if (row && before !== undefined) {
+				// The size applies at once (settings.ts sets an attribute),
+				// so the page is held before it paints, again once Vue has
+				// redrawn what follows the setting, and once more after the
+				// sheet, sized in rem too, has settled into its new height.
+				const hold = () => {
+					const scroller = scrollerOf(row);
+
+					if (scroller) {
+						scroller.scrollTop += row.getBoundingClientRect().top - before;
+					}
+				};
+
+				hold();
+				void nextTick(() => {
+					hold();
+					requestAnimationFrame(hold);
+				});
 			}
 		};
 
@@ -1106,21 +1196,17 @@ export default defineComponent({
 
 			return themeAppearance(store.state.settings.theme) ?? "auto";
 		});
-		const themeModes = computed(() => {
-			const chosen = store.state.settings.theme;
-			const partner = themePartner(chosen);
+		const themeModesAvailable = computed(() => {
+			const partner = themePartner(store.state.settings.theme);
 			const listed = store.state.serverConfiguration?.themes ?? [];
-
-			if (!partner || !listed.some((theme) => theme.name === partner)) {
-				return null;
-			}
-
-			return [
-				{value: "auto" as const, label: t("settings.appearance.themeModeAuto")},
-				{value: "light" as const, label: t("settings.appearance.themeModeLight")},
-				{value: "dark" as const, label: t("settings.appearance.themeModeDark")},
-			];
+			return !!partner && listed.some((theme) => theme.name === partner);
 		});
+		const themeModeFixed = computed(() => t("settings.appearance.themeModeFixed"));
+		const themeModes = computed(() => [
+			{value: "auto" as const, label: t("settings.appearance.themeModeAuto")},
+			{value: "light" as const, label: t("settings.appearance.themeModeLight")},
+			{value: "dark" as const, label: t("settings.appearance.themeModeDark")},
+		]);
 		const setThemeMode = (mode: ThemeMode) => {
 			if (mode === "auto") {
 				void store.dispatch("settings/update", {
@@ -1208,6 +1294,12 @@ export default defineComponent({
 			themeModeLabel,
 			themeMode,
 			themeModes,
+			themeModesAvailable,
+			themeModeFixed,
+			lookNotes,
+			lookNoteKey,
+			groupingApplies,
+			fontSizeRow,
 			setThemeMode,
 			timeFormats,
 			timeFormat,

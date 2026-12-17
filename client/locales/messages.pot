@@ -14333,6 +14333,12 @@ msgctxt "settings.appearance.fontSizeXlarge"
 msgid "Extra large"
 msgstr ""
 
+#. Settings › Appearance › Look: the note under the looks, shown switched off, in a theme that has no choice of look
+#: client/components/Settings/Appearance.vue:190
+msgctxt "settings.appearance.looksFixed"
+msgid "This theme keeps its own look"
+msgstr ""
+
 #. Switch in Settings → Appearance → Message details: show *bold*, `code` and spoilers written in Markdown as formatted text.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.markdownSwitch"
@@ -14748,6 +14754,12 @@ msgstr ""
 #, distinct
 msgctxt "settings.appearance.themeModeDark"
 msgid "Dark"
+msgstr ""
+
+#. Settings › Appearance: tooltip on the Automatic/Light/Dark choice, switched off, in a theme with one set of colours
+#: client/components/Settings/Appearance.vue:40
+msgctxt "settings.appearance.themeModeFixed"
+msgid "This theme has no light and dark pair"
 msgstr ""
 
 #. Accessible name of the three choices under the theme picker in Settings > Appearance, shown for a theme that comes as a light and dark pair.
