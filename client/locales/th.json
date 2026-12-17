@@ -2499,8 +2499,6 @@
   "settings.appearance.visualAids": "ตัวช่วยการมองเห็น",
   "settings.avatars.connectFirst": "เชื่อมต่อกับเครือข่ายเพื่อตั้งอวาตาร์ของคุณที่นั่น",
   "settings.avatars.yours": "อวาตาร์ของคุณ",
-  "settings.general.awayHeading": "ข้อความไม่อยู่อัตโนมัติ",
-  "settings.general.awayPlaceholder": "ข้อความไม่อยู่เมื่อ {appName} ไม่ได้เปิดอยู่",
   "settings.general.backupExported": "ส่งออกเมื่อ {date}",
   "settings.general.backupFrame": "นี่จะแทนที่ {parts} ด้วยเนื้อหาของ {file} แล้วโหลดซ้ำ",
   "settings.general.backupHeading": "สำรองและกู้คืน",

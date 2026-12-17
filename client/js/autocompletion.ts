@@ -333,7 +333,7 @@ function completeNicks(word: string, isFuzzy: boolean) {
 }
 
 function getCommands() {
-	let cmds = constants.commands.slice();
+	const cmds = constants.commands.slice();
 
 	for (const name of aliasNames().concat(scriptManager.getCommandNames())) {
 		const cmd = `/${name}`;
@@ -344,11 +344,6 @@ function getCommands() {
 	}
 
 	cmds.sort();
-
-	if (!store.state.settings.searchEnabled) {
-		cmds = cmds.filter((c) => c !== "/search");
-	}
-
 	return cmds;
 }
 

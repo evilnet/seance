@@ -2497,8 +2497,6 @@
   "settings.appearance.visualAids": "Mga visual na tulong",
   "settings.avatars.connectFirst": "Kumonekta sa isang network para maitakda roon ang iyong avatar.",
   "settings.avatars.yours": "Ang iyong avatar",
-  "settings.general.awayHeading": "Awtomatikong mensahe kapag wala",
-  "settings.general.awayPlaceholder": "Mensahe kapag wala, kung hindi bukas ang {appName}",
   "settings.general.backupExported": "Na-export noong {date}.",
   "settings.general.backupFrame": "Papalitan nito ang {parts} ng nilalaman ng {file}, pagkatapos ay magre-reload.",
   "settings.general.backupHeading": "Backup at pag-restore",

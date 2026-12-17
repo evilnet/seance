@@ -2386,8 +2386,6 @@ export const STATIC_CALL_SITES = new Set<string>([
 	"settings.appearance.visualAids",
 	"settings.avatars.connectFirst",
 	"settings.avatars.yours",
-	"settings.general.awayHeading",
-	"settings.general.awayPlaceholder",
 	"settings.general.backupExported",
 	"settings.general.backupFrame",
 	"settings.general.backupHeading",

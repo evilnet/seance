@@ -38,6 +38,7 @@
 import {dict} from "../helpers/dict";
 import {asSchedule, defaultDndState, parseDndState, serializeDndState} from "../helpers/dnd";
 import {isValidAlias, MAX_ALIASES, type Alias} from "../helpers/aliases";
+import {isRetiredSetting} from "../helpers/retiredSettings";
 import {normalizeHost} from "../helpers/urlHost";
 import {casefold} from "../irc/casemap";
 import {isSupported} from "../translate/languages";
@@ -68,6 +69,8 @@ export interface EntryContext {
 
 interface Codec {
 	owns(ctx: EntryContext, id: string): boolean;
+	/** An id this build took away: owned, never read, and removed wherever it is held. */
+	retired?(ctx: EntryContext, id: string): boolean;
 	read(ctx: EntryContext): Record<string, unknown>;
 	isDefault?(ctx: EntryContext, id: string, value: unknown): boolean;
 	/** Make the device hold exactly `wanted` for the ids this codec owns. */
@@ -130,7 +133,12 @@ function withHomeNames(keys: string[], home: string, names: string[]): string[] 
 // --- settings ---
 
 const settings: Codec = {
-	owns: (ctx, id) => id.startsWith("set:") && Object.hasOwn(ctx.settings.values(), id.slice(4)),
+	owns: (ctx, id) =>
+		id.startsWith("set:") &&
+		(Object.hasOwn(ctx.settings.values(), id.slice(4)) || isRetiredSetting(id.slice(4))),
+	// A setting taken away (helpers/retiredSettings.ts): an older build
+	// still writes it, and a newer one would keep it as received forever.
+	retired: (_ctx, id) => isRetiredSetting(id.slice(4)),
 	read(ctx) {
 		const out = dict<unknown>();
 
@@ -807,6 +815,7 @@ export function collect(ctx: EntryContext): Local {
 		current,
 		owns: (id) => codecOf(ctx, id) !== undefined,
 		isDefault: (id, value) => codecOf(ctx, id)?.isDefault?.(ctx, id, value) ?? false,
+		retired: (id) => codecOf(ctx, id)?.retired?.(ctx, id) ?? false,
 	};
 }
 

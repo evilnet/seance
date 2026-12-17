@@ -190,9 +190,6 @@ function followScheme(store: TypedStore): void {
 }
 
 const defaultConfig = {
-	advanced: {
-		default: false,
-	},
 	autocomplete: {
 		sync: true,
 		default: true,
@@ -217,10 +214,6 @@ const defaultConfig = {
 		sync: true,
 		default: "",
 	},
-	awayMessage: {
-		sync: true,
-		default: "",
-	},
 	// Android shell only (Settings → General → Background connection): the
 	// foreground service that keeps the connections through Doze. applyAll
 	// re-applies it at every launch — quietly, the permission prompt is the
@@ -230,9 +223,6 @@ const defaultConfig = {
 		apply(store: TypedStore, value: boolean, auto?: boolean) {
 			void setKeepAlive(value, auto === true);
 		},
-	},
-	links: {
-		default: true,
 	},
 	// Display language: "auto" (follow the browser) or a locale tag from
 	// client/js/i18n/available.ts (generated). apply() resolves, lazy-loads
@@ -539,11 +529,6 @@ const defaultConfig = {
 				}
 			}
 		},
-	},
-	// Always available: the server's history, or what is loaded when it has no search.
-	searchEnabled: {
-		sync: true,
-		default: true,
 	},
 	// Lua scripting (Settings → Scripts → Enable Lua). Off by
 	// default: while off the script manager never creates its sandbox, so

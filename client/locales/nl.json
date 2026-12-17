@@ -2498,8 +2498,6 @@
   "settings.appearance.visualAids": "Visuele hulpmiddelen",
   "settings.avatars.connectFirst": "Maak verbinding met een netwerk om daar uw avatar in te stellen.",
   "settings.avatars.yours": "Uw avatar",
-  "settings.general.awayHeading": "Automatisch afwezigheidsbericht",
-  "settings.general.awayPlaceholder": "Afwezigheidsbericht als {appName} niet open is",
   "settings.general.backupExported": "Geëxporteerd op {date}.",
   "settings.general.backupFrame": "Dit vervangt {parts} door de inhoud van {file} en herlaadt dan.",
   "settings.general.backupHeading": "Reservekopie en herstel",

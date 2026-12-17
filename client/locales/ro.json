@@ -2605,8 +2605,6 @@
   "settings.appearance.visualAids": "Ajutoare vizuale",
   "settings.avatars.connectFirst": "Conectează-te la o rețea ca să-ți setezi avatarul acolo.",
   "settings.avatars.yours": "Avatarul tău",
-  "settings.general.awayHeading": "Mesaj automat de absență",
-  "settings.general.awayPlaceholder": "Mesaj de absență dacă {appName} nu este deschis",
   "settings.general.backupExported": "Exportat {date}.",
   "settings.general.backupFrame": "Aceasta înlocuiește {parts} cu conținutul fișierului {file}, apoi reîncarcă pagina.",
   "settings.general.backupHeading": "Backup și restaurare",

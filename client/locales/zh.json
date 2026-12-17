@@ -2500,8 +2500,6 @@
   "settings.appearance.visualAids": "视觉辅助",
   "settings.avatars.connectFirst": "连接到一个网络后即可在那里设置你的头像。",
   "settings.avatars.yours": "你的头像",
-  "settings.general.awayHeading": "自动离开消息",
-  "settings.general.awayPlaceholder": "{appName} 未打开时的离开消息",
   "settings.general.backupExported": "已于 {date} 导出。",
   "settings.general.backupFrame": "这会用 {file} 的内容替换 {parts}，然后重新加载。",
   "settings.general.backupHeading": "备份和恢复",

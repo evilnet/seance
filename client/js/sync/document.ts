@@ -302,13 +302,16 @@ export interface Local {
 	owns(id: string): boolean;
 	/** Whether a value is the device's default: nobody chose it. */
 	isDefault(id: string, value: unknown): boolean;
+	/** Whether this build took the id away: what any device still holds there is removed. */
+	retired?(id: string): boolean;
 }
 
 /**
  * Date what changed on the device since its copy was written: a value that
  * differs from the copy's is a choice made now, an entry gone is a removal.
  * A value still at its default with no entry behind it was never chosen and
- * stays out. Entries this build does not know are left as they are.
+ * stays out. Entries this build does not know are left as they are; one it
+ * took away ({@link Local.retired}) is removed.
  */
 export function diff(
 	entries: Entries,
@@ -348,7 +351,11 @@ export function diff(
 			continue;
 		}
 
-		if (!isMarker(held(out[id]))) {
+		// What the device could not take is no removal of its own, but a
+		// value for an id taken away is removed whoever wrote it: an older
+		// build takes the marker as the default, and the entry goes with
+		// the marker's 90 days.
+		if (!isMarker(local.retired?.(id) ? out[id] : held(out[id]))) {
 			out[id] = {t};
 			changed = true;
 		}

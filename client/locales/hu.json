@@ -2576,8 +2576,6 @@
   "settings.appearance.visualAids": "Vizuális segédletek",
   "settings.avatars.connectFirst": "Kapcsolódj egy hálózathoz, hogy ott beállíthasd az avatárodat.",
   "settings.avatars.yours": "Az avatárod",
-  "settings.general.awayHeading": "Automatikus távolléti üzenet",
-  "settings.general.awayPlaceholder": "Távolléti üzenet, ha {appName} nincs megnyitva",
   "settings.general.backupExported": "Exportálva: {date}.",
   "settings.general.backupFrame": "A(z) {file} fájl tartalma lecseréli a következőket: {parts}; utána az oldal újratöltődik.",
   "settings.general.backupHeading": "Biztonsági mentés és visszaállítás",

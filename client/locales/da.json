@@ -2520,8 +2520,6 @@
   "settings.appearance.visualAids": "Visuelle hjælpemidler",
   "settings.avatars.connectFirst": "Opret forbindelse til et netværk for at vælge din avatar der.",
   "settings.avatars.yours": "Din avatar",
-  "settings.general.awayHeading": "Automatisk fraværsbesked",
-  "settings.general.awayPlaceholder": "Fraværsbesked, hvis {appName} ikke er åben",
   "settings.general.backupExported": "Eksporteret {date}.",
   "settings.general.backupFrame": "Dette erstatter {parts} med indholdet af {file} og genindlæser derefter.",
   "settings.general.backupHeading": "Backup og genopretning",

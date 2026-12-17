@@ -135,24 +135,6 @@
 				</label>
 			</div>
 		</div>
-		<div v-if="!store.state.serverConfiguration?.public">
-			<h2>{{ t("settings.general.awayHeading") }}</h2>
-
-			<label class="opt">
-				<label for="awayMessage" class="sr-only">{{
-					t("settings.general.awayHeading")
-				}}</label>
-				<input
-					id="awayMessage"
-					dir="auto"
-					:value="store.state.settings.awayMessage"
-					type="text"
-					name="awayMessage"
-					class="input"
-					:placeholder="awayPlaceholder"
-				/>
-			</label>
-		</div>
 		<div class="settings-backup">
 			<h2>{{ t("settings.general.backupHeading") }}</h2>
 			<p>{{ t("settings.general.backupIntro") }}</p>
@@ -243,9 +225,6 @@ export default defineComponent({
 		const sendTypingHelp = computed(() => t("settings.general.sendTypingHelp"));
 		const keepPrivateHelp = computed(() =>
 			t("settings.general.keepPrivateHelp", {lines: MAX_LINES})
-		);
-		const awayPlaceholder = computed(() =>
-			t("settings.general.awayPlaceholder", {appName: appName.value})
 		);
 		const includePasswordsHelp = computed(() => t("settings.general.includePasswordsHelp"));
 		const fileAriaLabel = computed(() => t("settings.general.fileAria"));
@@ -534,7 +513,6 @@ export default defineComponent({
 			keepAliveHelp,
 			sendTypingHelp,
 			keepPrivateHelp,
-			awayPlaceholder,
 			includePasswordsHelp,
 			fileAriaLabel,
 			canRegisterProtocol,

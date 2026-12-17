@@ -2498,8 +2498,6 @@
   "settings.appearance.visualAids": "Hỗ trợ hiển thị",
   "settings.avatars.connectFirst": "Hãy kết nối với một mạng để đặt ảnh đại diện ở đó.",
   "settings.avatars.yours": "Ảnh đại diện của bạn",
-  "settings.general.awayHeading": "Tin nhắn vắng mặt tự động",
-  "settings.general.awayPlaceholder": "Tin nhắn vắng mặt khi {appName} không mở",
   "settings.general.backupExported": "Đã xuất {date}.",
   "settings.general.backupFrame": "Thao tác này sẽ thay thế {parts} bằng nội dung của {file}, rồi tải lại.",
   "settings.general.backupHeading": "Sao lưu và khôi phục",

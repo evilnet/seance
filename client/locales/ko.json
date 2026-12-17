@@ -2499,8 +2499,6 @@
   "settings.appearance.visualAids": "시각 보조",
   "settings.avatars.connectFirst": "아바타를 설정하려면 네트워크에 연결하세요.",
   "settings.avatars.yours": "내 아바타",
-  "settings.general.awayHeading": "자동 자리 비움 메시지",
-  "settings.general.awayPlaceholder": "{appName}이(가) 열려 있지 않을 때의 자리 비움 메시지",
   "settings.general.backupExported": "{date}에 내보냄.",
   "settings.general.backupFrame": "{parts}을(를) {file}의 내용으로 바꾼 뒤 다시 불러옵니다.",
   "settings.general.backupHeading": "백업 및 복원",

@@ -206,6 +206,24 @@ describe("settings sync document (sync/document.ts)", function () {
 				v: "day",
 			});
 		});
+
+		it("removes a value for an id this build took away, though the device could not take it", function () {
+			const copy: Entries = {
+				gone: {t: 5, v: "brb", l: {}},
+				taken: {t: 6, v: "brb"},
+				marked: {t: 7},
+			};
+			const device = {...local({}), retired: (id: string) => id !== "kept"};
+			const result = diff({...copy, kept: {t: 5, v: 1, l: {}}}, device, NOW);
+
+			expect(result.changed).to.equal(true);
+			expect(result.entries).to.deep.equal({
+				gone: {t: NOW},
+				taken: {t: NOW},
+				marked: {t: 7},
+				kept: {t: 5, v: 1, l: {}},
+			});
+		});
 	});
 
 	describe("join", function () {

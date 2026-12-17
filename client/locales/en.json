@@ -2645,8 +2645,6 @@
   "settings.appearance.visualAids": "Visual Aids",
   "settings.avatars.connectFirst": "Connect to a network to set your avatar there.",
   "settings.avatars.yours": "Your avatar",
-  "settings.general.awayHeading": "Automatic away message",
-  "settings.general.awayPlaceholder": "Away message if {appName} is not open",
   "settings.general.backupExported": "Exported {date}.",
   "settings.general.backupFrame": "This replaces {parts} with the contents of {file}, then reloads.",
   "settings.general.backupHeading": "Backup and restore",

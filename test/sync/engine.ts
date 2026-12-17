@@ -1190,6 +1190,30 @@ describe("settings sync engine (sync/engine.ts)", function () {
 			expect(b.settings.media).to.equal(false);
 		});
 
+		it("removes a setting this build took away from the account's file, once", async function () {
+			// An older build: it still has the away message, and chose one.
+			const a = await firstDevice();
+			a.settings.awayMessage = "brb";
+			await a.engine.syncNow();
+			expect(await server.values()).to.include({"set:awayMessage": "brb"});
+
+			const b = new Device(server);
+			await b.enable();
+			server.now += SPACING_MS;
+			await b.run();
+			server.now += QUIET_MS;
+			await b.run();
+
+			expect((await server.entries())["set:awayMessage"]).to.not.have.property("v");
+			expect(b.settings).to.not.have.property("awayMessage");
+
+			const uploads = server.uploads;
+			server.now += SPACING_MS + QUIET_MS;
+			await b.run();
+
+			expect(server.uploads).to.equal(uploads);
+		});
+
 		it("asks once in a tab about another account, though another tab clears the pause", async function () {
 			const a = await firstDevice();
 			const tab = new Device(server, "alice", a.stored);
