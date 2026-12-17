@@ -18,7 +18,7 @@ const BASE = "http://localhost:8031/";
 export const url = `${BASE}?host=127.0.0.1&port=8067&tls=false&nick=${NICK}&join=%23seance`;
 
 const SECTION = ".settings-backup";
-const DOWNLOAD = `${SECTION} .btn:nth-of-type(1)`;
+const DOWNLOAD = `${SECTION} .settings-action:nth-of-type(1)`;
 const PASSWORDS = `${SECTION} input[type="checkbox"]`;
 
 // Reads the last captured download: gunzip, parse, hand the JSON back.
@@ -93,7 +93,7 @@ export default async function run(page) {
 
 	await openGeneral(page);
 	await page.screenshot("general-backup");
-	page.check("two buttons", (await page.count(`${SECTION} .btn`)) === 2);
+	page.check("two buttons", (await page.count(`${SECTION} .settings-action`)) === 2);
 	page.check(
 		"passwords box off",
 		!(await page.evaluate(`document.querySelector(${JSON.stringify(PASSWORDS)}).checked`))

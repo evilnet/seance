@@ -459,7 +459,7 @@ strong,
  * the channels and networks — not for the conversation). The bold is
  * load-bearing, as below. The Appearance sample's nick follows. */
 #chat .msg .from .user,
-.font-size-sample .from {
+.appearance-preview .from {
 	font-weight: 700;
 }
 

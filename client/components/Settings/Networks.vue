@@ -1,23 +1,33 @@
 <template>
 	<AccountSettings v-if="!editable" />
 	<div v-else class="network-settings">
-		<div class="network-settings-heading">
-			<div>
-				<h2>{{ t("settings.networks.heading") }}</h2>
-				<p>{{ t("settings.networks.intro") }}</p>
+		<!-- You, as the first live network knows you: your avatar, your
+		     nick, and the way to change the avatar. -->
+		<div v-if="me" class="network-settings-me">
+			<Avatar :uuid="me.uuid" :nick="me.nick" :self="true" size="large" />
+			<div class="network-settings-me-text">
+				<strong dir="auto">{{ me.nick }}</strong>
+				<router-link :to="{name: 'Avatars', query: {network: me.uuid}}">{{
+					t("avatar.change")
+				}}</router-link>
 			</div>
-			<router-link v-if="canAddNetwork" class="btn" to="/connect">
-				{{ t("settings.networks.add") }}
-			</router-link>
 		</div>
 
+		<h2 class="network-settings-heading">{{ t("settings.networks.heading") }}</h2>
 		<p v-if="networks.length === 0" class="network-settings-empty">
 			{{ t("settings.networks.empty") }}
 		</p>
-		<ul v-else class="network-settings-list">
-			<li v-for="network in networks" :key="network.uuid" class="network-settings-item">
-				<div class="network-settings-summary">
-					<strong
+		<div class="settings-list network-settings-list">
+			<!-- A row is one link to the network's editor, stretched over the
+			     row; Connect, where it is offered, sits above that link. -->
+			<div v-for="network in networks" :key="network.uuid" class="network-settings-item">
+				<span :class="['network-settings-dot', statusClass(network.uuid)]" />
+				<router-link
+					class="network-settings-open"
+					:to="`/settings/networks/${network.uuid}`"
+					:aria-label="t('settings.networks.editAria', {name: displayName(network)})"
+				>
+					<span class="network-settings-name" dir="auto"
 						>{{ displayName(network)
 						}}<span
 							v-if="syncHome === network.uuid"
@@ -26,63 +36,174 @@
 							:title="t('settings.sync.badge')"
 							:aria-label="t('settings.sync.badge')"
 						></span
-					></strong>
-					<span>{{ network.host }}:{{ network.port }}</span>
-					<span :class="['network-settings-status', statusClass(network.uuid)]">
-						{{ statusLabel(network.uuid) }}
+					></span>
+					<span class="network-settings-sub">
+						{{ network.host }}:{{ network.port }} ·
+						<span :class="['network-settings-status', statusClass(network.uuid)]">{{
+							statusLabel(network.uuid)
+						}}</span>
 					</span>
-				</div>
-				<div class="network-settings-actions">
-					<button
-						type="button"
-						class="btn btn-sm"
-						:disabled="isConnecting(network.uuid)"
-						@click="connect(network)"
-					>
-						{{ connectLabel(network.uuid) }}
-					</button>
-					<router-link class="btn btn-sm" :to="`/settings/networks/${network.uuid}`">
-						{{ t("settings.networks.edit") }}
-					</router-link>
-					<button type="button" class="btn btn-sm btn-danger" @click="remove(network)">
-						{{ t("settings.networks.delete") }}
-					</button>
-				</div>
-				<router-link
-					v-if="live(network.uuid)"
-					:to="{name: 'Avatars', query: {network: network.uuid}}"
-					class="network-settings-avatar"
-					><Avatar
-						:uuid="network.uuid"
-						:nick="live(network.uuid)?.nick ?? ''"
-						:self="true"
-						size="list"
-					/>{{ t("avatar.change") }}</router-link
+				</router-link>
+				<button
+					v-if="!live(network.uuid)?.status.connected"
+					type="button"
+					class="btn btn-sm network-settings-connect"
+					:disabled="isConnecting(network.uuid)"
+					@click="connect(network)"
 				>
-			</li>
-		</ul>
+					{{ connectLabel(network.uuid) }}
+				</button>
+			</div>
+			<router-link
+				v-if="canAddNetwork"
+				class="settings-action network-settings-add"
+				to="/connect"
+			>
+				{{ t("settings.networks.add") }}
+			</router-link>
+		</div>
+		<p class="settings-list-foot">{{ t("settings.networks.intro") }}</p>
 	</div>
 </template>
 
 <style>
-/* A live network's row links to its avatar on the Avatar page. */
-.network-settings-item {
-	flex-wrap: wrap;
+/* Settings → Account: you at the top, then the networks as a grouped list,
+ * each row opening its editor. */
+.network-settings-me {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	margin-bottom: 0.5rem;
 }
 
-.network-settings-avatar {
-	flex: 1 0 100%;
-	display: inline-flex;
+.network-settings-me .avatar,
+.network-settings-me > :first-child {
+	flex: none;
+}
+
+.network-settings-me-text {
+	display: grid;
+	gap: 0.125rem;
+	min-width: 0;
+}
+
+.network-settings-me-text strong {
+	font-size: 1.25rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#settings .settings-modal-body .network-settings-heading {
+	margin-top: 1.5rem;
+}
+
+#settings .settings-modal-body .network-settings > .network-settings-heading:first-child {
+	margin-top: 0;
+}
+
+.network-settings-item {
+	position: relative;
+	display: flex;
 	align-items: center;
-	gap: 0.5rem;
+	gap: 0.75rem;
+	padding: 0.625rem 2.25rem 0.625rem 1rem;
+}
+
+/* The chevron: the row goes on to the network's editor. */
+.network-settings-item::after {
+	content: "";
+	position: absolute;
+	inset-inline-end: 1.25rem;
+	top: 50%;
+	width: 0.45rem;
+	height: 0.45rem;
+	border-block-start: 2px solid var(--body-color-muted);
+	border-inline-end: 2px solid var(--body-color-muted);
+	transform: translateY(-50%) rotate(45deg);
+	pointer-events: none;
+}
+
+[dir="rtl"] .network-settings-item::after {
+	transform: translateY(-50%) rotate(-45deg);
+}
+
+.network-settings-open {
+	display: grid;
+	flex: 1 1 auto;
+	min-width: 0;
+	color: inherit;
+	text-decoration: none;
+}
+
+.network-settings-open::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+}
+
+.network-settings-item:hover {
+	background: color-mix(in srgb, var(--body-color) 4%, transparent);
+}
+
+.network-settings-open:focus-visible {
+	outline: none;
+}
+
+.network-settings-open:focus-visible::before {
+	outline: 2px solid var(--button-color);
+	outline-offset: -2px;
+}
+
+.network-settings-name {
+	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.network-settings-sub {
+	overflow: hidden;
+	color: var(--body-color-muted);
 	font-size: 0.875rem;
-	padding-block: 0.25rem;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#settings .settings-modal-body .network-settings-connect {
+	position: relative;
+	z-index: 1;
+	flex: none;
+	margin: 0;
+	padding: 0.375rem 0.75rem;
+	font-size: 0.8125rem;
+}
+
+.network-settings-dot {
+	flex: none;
+	width: 0.6rem;
+	height: 0.6rem;
+	border-radius: 50%;
+	background: #999;
+}
+
+.network-settings-dot.is-connected {
+	background: #2ecc40;
+}
+
+.network-settings-dot.is-connecting {
+	background: #f39c12;
+}
+
+#settings .settings-modal-body .settings-list > .network-settings-add {
+	text-decoration: none;
 }
 
 /* The network this device syncs its settings with (sync/index.ts). */
 .network-settings-synced {
 	margin-inline-start: 0.5rem;
 	color: var(--body-color-muted);
+	font-weight: normal;
 }
 
 .network-settings-synced::before {
@@ -90,102 +211,9 @@
 	content: "\f021"; /* https://fontawesome.com/icons/sync?style=solid */
 }
 
-.network-settings-heading,
-.network-settings-item,
-.network-settings-actions {
-	display: flex;
-	align-items: center;
-}
-
-.network-settings-heading {
-	justify-content: space-between;
-	gap: 20px;
-}
-
-.network-settings-heading h2 {
-	margin-top: 0; /* the tab's first heading (Windows/Settings.vue) */
-	margin-bottom: 5px;
-}
-
-.network-settings-heading p {
-	margin: 0;
-	color: var(--body-color-muted);
-}
-
-.network-settings-heading > .btn {
-	flex-shrink: 0;
-}
-
 .network-settings-empty {
-	padding: 20px;
-	margin-top: 20px;
-	text-align: center;
-	border: 1px dashed var(--body-color-muted);
-	border-radius: 4px;
+	margin-top: 0;
 	color: var(--body-color-muted);
-}
-
-.network-settings-list {
-	list-style: none;
-	padding: 0;
-	margin: 20px 0 0;
-}
-
-.network-settings-item {
-	justify-content: space-between;
-	gap: 15px;
-	padding: 14px 0;
-	border-bottom: 1px solid rgb(128 128 128 / 25%);
-}
-
-.network-settings-summary {
-	display: grid;
-	min-width: 0;
-}
-
-.network-settings-summary > span {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	color: var(--body-color-muted);
-}
-
-.network-settings-status::before {
-	content: "●";
-	margin-inline-end: 5px;
-}
-
-.network-settings-status.is-connected::before {
-	color: #2ecc40;
-}
-
-.network-settings-status.is-connecting::before {
-	color: #f39c12;
-}
-
-.network-settings-status.is-disconnected::before {
-	color: #999;
-}
-
-.network-settings-actions {
-	gap: 6px;
-	flex-shrink: 0;
-}
-
-.network-settings-actions .btn {
-	margin: 0;
-}
-
-@media (max-width: 600px) {
-	.network-settings-item {
-		align-items: stretch;
-		flex-direction: column;
-	}
-
-	.network-settings-actions .btn {
-		flex: 1;
-		text-align: center;
-	}
 }
 </style>
 
@@ -195,7 +223,6 @@ import {brandingFeatures} from "../../js/branding";
 import AccountSettings from "./Account.vue";
 import Avatar from "../Avatar.vue";
 import {syncState} from "../../js/sync";
-import eventbus from "../../js/eventbus";
 import {createNetwork} from "../../js/irc/manager";
 import * as saved from "../../js/irc/saved-networks";
 import type {SavedNetwork} from "../../js/irc/saved-networks";
@@ -203,8 +230,6 @@ import {switchToChannel} from "../../js/router";
 import socket from "../../js/socket";
 import {useI18n} from "../../js/i18n";
 import {useStore} from "../../js/store";
-import webpush from "../../js/webpush";
-import {providerSignOut} from "../../js/signIn";
 
 export default defineComponent({
 	name: "NetworkSettings",
@@ -244,9 +269,7 @@ export default defineComponent({
 				: "is-disconnected";
 
 		const connectLabel = (uuid: string) =>
-			live(uuid)?.status.connected
-				? t("settings.networks.open")
-				: live(uuid)?.status.connecting
+			live(uuid)?.status.connecting
 				? t("settings.networks.connecting")
 				: t("settings.networks.connect");
 
@@ -268,39 +291,11 @@ export default defineComponent({
 			}
 		};
 
-		const remove = (network: SavedNetwork) => {
-			eventbus.emit(
-				"confirm-dialog",
-				{
-					title: t("settings.networks.deleteTitle", {
-						name: saved.displayName(network),
-					}),
-					text: t("settings.networks.deleteText"),
-					button: t("settings.networks.deleteButton"),
-				},
-				async (confirmed: boolean) => {
-					if (!confirmed) {
-						return;
-					}
-
-					await webpush.unsubscribe(network.uuid);
-					saved.remove(network.uuid);
-					const current = live(network.uuid);
-
-					if (current) {
-						socket.emit("input", {target: current.channels[0].id, text: "/quit"});
-					}
-
-					networks.value = saved.list();
-
-					// The network the passkey sign-in was for: removing it signs
-					// out of the provider too, as the Account page's Sign out does.
-					if (network.sasl === "oauthbearer") {
-						await providerSignOut();
-					}
-				}
-			);
-		};
+		/** You: the first connected network's nick and avatar. */
+		const me = computed(() => {
+			const network = store.state.networks.find((n) => n.status.connected);
+			return network ? {uuid: network.uuid, nick: network.nick} : null;
+		});
 
 		/** This device's sync home: its row carries a mark; the switch is on its details (NetworkEdit.vue). */
 		const syncHome = computed(() => syncState.value.home);
@@ -317,7 +312,7 @@ export default defineComponent({
 			statusClass,
 			connectLabel,
 			connect,
-			remove,
+			me,
 			t,
 		};
 	},

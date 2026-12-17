@@ -14931,12 +14931,6 @@ msgctxt "settings.networks.connecting"
 msgid "Connecting…"
 msgstr "Kapcsolódás…"
 
-#. Button on a saved network row in the networks settings page; opens a confirmation before the saved network is removed.
-#: client/components/Settings/Networks.vue
-msgctxt "settings.networks.delete"
-msgid "Delete"
-msgstr "Törlés"
-
 #. Confirmation button of the dialog that removes a saved chat network.
 #: client/components/Settings/Networks.vue
 msgctxt "settings.networks.deleteButton"
@@ -14961,12 +14955,6 @@ msgctxt "settings.networks.disconnected"
 msgid "Disconnected"
 msgstr "Kapcsolat bontva"
 
-#. Button on a saved network row in the networks settings page; opens the form where that network's address and credentials are changed.
-#: client/components/Settings/Networks.vue
-msgctxt "settings.networks.edit"
-msgid "Edit"
-msgstr "Szerkesztés"
-
 #. Empty state of the networks settings page, shown when no chat network has been saved in this browser.
 #: client/components/Settings/Networks.vue
 msgctxt "settings.networks.empty"
@@ -14985,12 +14973,6 @@ msgctxt "settings.networks.intro"
 msgid "Manage the IRC networks saved in this browser."
 msgstr "Az ebben a böngészőben mentett IRC-hálózatok kezelése."
 
-#. Button on a saved network row in the networks settings page while that network is connected; clicking opens the network's chat view.
-#: client/components/Settings/Networks.vue
-msgctxt "settings.networks.open"
-msgid "Open"
-msgstr "Megnyitás"
-
 #. Warning line in Settings > Notifications when notification permission has been denied in the browser.
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.browserBlocked"
@@ -15002,12 +14984,6 @@ msgstr "A böngésző letiltotta az értesítéseket."
 msgctxt "settings.notifications.browserUnsupported"
 msgid "Notifications are not supported by your browser."
 msgstr "A böngésző nem támogatja az értesítéseket."
-
-#. Placeholder of the custom-highlights and highlight-exceptions fields in Settings > Notifications; shows the expected input format.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.commaList"
-msgid "Comma-separated, e.g.: word, some more words, anotherword"
-msgstr "Vesszővel elválasztva, például: szó, néhány további szó, másikszó"
 
 # reused-from: message.copied oper.report.copied
 #. The Copy button's label for a moment after the diagnostics report was copied to the clipboard.
@@ -15047,23 +15023,11 @@ msgctxt "settings.notifications.highlightExceptions"
 msgid "Highlight exceptions"
 msgstr "Kiemelési kivételek"
 
-#. Tooltip on the highlight-exceptions field in Settings > Notifications; explains that these words suppress highlight treatment.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.highlightExceptionsHelp"
-msgid "If a message contains any of these comma-separated expressions, it will not trigger a highlight even if it contains your nickname or expressions defined in custom highlights."
-msgstr "Ha egy üzenet tartalmazza ezen vesszővel elválasztott kifejezések bármelyikét, nem vált ki kiemelést, még akkor sem, ha a beceneved vagy egyéni kiemelésben megadott kifejezés szerepel benne."
-
 #. Label of the text field in Settings > Notifications for extra words that count as mentions of you.
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.highlights"
 msgid "Custom highlights"
 msgstr "Egyéni kiemelések"
-
-#. Tooltip on the custom highlights field in Settings > Notifications; explains the field's comma-separated format.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.highlightsHelp"
-msgid "If a message contains any of these comma-separated expressions, it will trigger a highlight."
-msgstr "Ha egy üzenet tartalmazza ezen vesszővel elválasztott kifejezések bármelyikét, kiemelést vált ki."
 
 #. Warning line in Settings > Notifications, shown on an iPhone browsing the app without installing it; the parenthesized phrase is the iOS share menu's action.
 #: client/components/Settings/Notifications.vue

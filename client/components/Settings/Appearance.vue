@@ -1,6 +1,52 @@
 <template>
 	<div>
+		<!-- What every choice on this page does, at once: a few lines of
+		     chat in the theme, look, text size and status messages chosen,
+		     held at the top while the page scrolls under it. -->
+		<div class="appearance-preview-wrap">
+			<div
+				:class="[
+					'appearance-preview',
+					`preview-${previewLayout}`,
+					`preview-own-${ownMessages}`,
+				]"
+				:style="{fontSize: sampleFontSize}"
+				aria-hidden="true"
+			>
+				<template v-for="line in previewLines" :key="line.key">
+					<div v-if="line.status" class="preview-status">{{ line.text }}</div>
+					<div v-else :class="['preview-msg', {'preview-self': line.self}]">
+						<span :class="['preview-avatar', line.color]">{{ line.from[0] }}</span>
+						<span class="preview-body">
+							<span class="preview-head">
+								<span class="time">{{ line.time }}</span>
+								<span class="from user" :class="line.color">{{ line.from }}</span>
+							</span>
+							<span class="text">{{ line.text }}</span>
+						</span>
+					</div>
+				</template>
+			</div>
+		</div>
 		<h2>{{ t("settings.appearance.theme") }}</h2>
+		<div
+			v-if="themeModes"
+			role="group"
+			:aria-label="themeModeLabel"
+			class="theme-modes settings-segmented theme-modes-first"
+			data-settings-choice="theme"
+		>
+			<label v-for="mode in themeModes" :key="mode.value" class="opt">
+				<input
+					:checked="themeMode === mode.value"
+					type="radio"
+					name="themeMode"
+					:value="mode.value"
+					@change.stop="setThemeMode(mode.value)"
+				/>
+				{{ mode.label }}
+			</label>
+		</div>
 		<div data-settings-choice="theme">
 			<!-- Each theme as a small picture of its chat in its own colours,
 			     a pair (while following the system) as its dark and light
@@ -69,24 +115,6 @@
 					{{ choice.label }}
 				</option>
 			</select>
-		</div>
-		<div
-			v-if="themeModes"
-			role="group"
-			:aria-label="themeModeLabel"
-			class="theme-modes settings-segmented"
-			data-settings-choice="theme"
-		>
-			<label v-for="mode in themeModes" :key="mode.value" class="opt">
-				<input
-					:checked="themeMode === mode.value"
-					type="radio"
-					name="themeMode"
-					:value="mode.value"
-					@change.stop="setThemeMode(mode.value)"
-				/>
-				{{ mode.label }}
-			</label>
 		</div>
 
 		<!-- A theme's own settings, shown while it is the theme. Only ps has
@@ -187,6 +215,7 @@
 			<!-- No `name`: the window's generic @change handler would store the
 			     raw slider index. While the slider moves only the sample below
 			     follows it; the setting is applied when it is let go. -->
+			<span class="font-size-end font-size-end-small" aria-hidden="true">A</span>
 			<span class="font-size-slider">
 				<input
 					type="range"
@@ -201,6 +230,7 @@
 					@change="onFontSizeChange"
 				/>
 			</span>
+			<span class="font-size-end font-size-end-large" aria-hidden="true">A</span>
 			<datalist id="font-size-stops">
 				<option
 					v-for="(size, index) in fontSizes"
@@ -209,19 +239,6 @@
 					:label="fontSizeLabels[size]"
 				></option>
 			</datalist>
-			<span class="font-size-value" aria-hidden="true">{{ shownLabel }}</span>
-		</div>
-		<div
-			v-if="!matchingSystemTextSize"
-			class="font-size-sample"
-			:style="{fontSize: sampleFontSize}"
-			aria-hidden="true"
-		>
-			<div v-for="line in sampleLines" :key="line.from" class="line">
-				<span class="time">{{ line.time }}</span>
-				<span class="from user" :class="line.color">{{ line.from }}</span>
-				<span class="text">{{ line.text }}</span>
-			</div>
 		</div>
 
 		<h2 id="label-status-messages">
@@ -562,7 +579,7 @@
 
 .font-size-setting {
 	display: flex;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 	align-items: center;
 	gap: 10px;
 }
@@ -588,45 +605,211 @@
 	font-size: 16px;
 }
 
-.font-size-setting .font-size-value {
-	flex: 0 0 auto;
-	min-width: 5.5em;
-	color: var(--body-color-muted);
-	text-align: end;
+/* The preview at the top of the page: a few lines of chat in the theme,
+ * look, size and status messages chosen. Everything in it is em, so the
+ * inline font-size (the text size step's percentage of the browser default,
+ * whatever the page is at) scales the whole of it. It stays at the top of
+ * the pane while the page scrolls, where the pane is tall enough to spare
+ * the room. */
+.appearance-preview-wrap {
+	z-index: 2;
+	margin: -1.25rem -1.5rem 0;
+	padding: 1.25rem 1.5rem 0.5rem;
+	background: var(--window-bg-color);
 }
 
-/* A few lines of chat at the step under the slider. Everything in it is em,
- * so the inline font-size — the step's percentage of the browser default,
- * whatever the page is at — is the whole preview. */
-.font-size-sample {
-	margin-top: 10px;
-	padding: 0.5em 0.75em;
-	border: 1px solid rgb(127 127 127 / 30%);
-	border-radius: 0.625rem;
-	background: var(--window-bg-color);
+@container settings (min-width: 44rem) {
+	.appearance-preview-wrap {
+		margin-inline: -2rem;
+		padding-inline: 2rem;
+	}
+}
+
+@media (min-height: 40rem) {
+	.appearance-preview-wrap {
+		position: sticky;
+		top: -1.25rem;
+	}
+}
+
+/* One height whatever is chosen (in rem, so a drag of the text size
+ * slider does not move the slider under the finger): the newest line at
+ * the bottom, as in a chat, and an older one that does not fit fades out
+ * at the top. */
+.appearance-preview {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	gap: 0.3em;
+	position: relative;
+	box-sizing: border-box;
+	height: 10rem;
+	padding: 0.6em 0.75em;
+	border: 1px solid var(--settings-card-line, rgb(127 127 127 / 30%));
+	border-radius: 0.75rem;
+	background: var(--chat-bg, var(--window-bg-color));
+	color: var(--body-color);
 	line-height: 1.4;
 	overflow: hidden;
 }
 
-/* A line wraps under its time and name, as a narrow chat's do, so a big
- * step in a narrow pane still reads as sentences. */
-.font-size-sample .line {
-	display: block;
+.appearance-preview::before {
+	content: "";
+	position: absolute;
+	inset: 0 0 auto;
+	z-index: 1;
+	height: 1.5rem;
+	background: linear-gradient(var(--chat-bg, var(--window-bg-color)), transparent);
+	pointer-events: none;
 }
 
-.font-size-sample .time {
-	margin-inline-end: 0.6em;
+.appearance-preview .time {
 	color: var(--body-color-muted);
 	font-variant-numeric: tabular-nums;
 }
 
-.font-size-sample .from {
-	margin-inline-end: 0.6em;
+.appearance-preview .from {
 	font-weight: bold;
 }
 
-.font-size-sample .text {
-	overflow-wrap: break-word;
+.appearance-preview .text {
+	overflow-wrap: normal;
+}
+
+.appearance-preview .preview-status {
+	color: var(--body-color-muted);
+	font-size: 0.85em;
+}
+
+.appearance-preview .preview-status::before {
+	content: "→ ";
+}
+
+.appearance-preview .preview-avatar {
+	display: none;
+}
+
+/* Classic: time, name and words on one line. */
+.preview-lines .preview-body,
+.preview-lines .preview-head {
+	display: inline;
+}
+
+.preview-lines .preview-head > * {
+	margin-inline-end: 0.5em;
+}
+
+.preview-own-muted.preview-lines .preview-self .text {
+	color: var(--body-color-muted);
+}
+
+.preview-own-band.preview-lines .preview-self {
+	margin-inline: -0.75em;
+	padding-inline: 0.75em;
+	background: color-mix(in srgb, var(--button-color) 10%, transparent);
+}
+
+/* Messenger: bubbles, a round avatar beside others', yours at the end. */
+.preview-bubbles .preview-msg {
+	display: flex;
+	align-items: flex-end;
+	gap: 0.4em;
+}
+
+.preview-bubbles .preview-avatar,
+.preview-workspace .preview-avatar {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 1.6em;
+	height: 1.6em;
+	border-radius: 50%;
+	background: color-mix(in srgb, var(--button-color) 35%, transparent);
+	color: var(--body-color);
+	font-size: 0.85em;
+	font-weight: bold;
+	text-transform: uppercase;
+}
+
+.preview-bubbles .preview-body {
+	display: grid;
+	max-width: 80%;
+	padding: 0.3em 0.65em;
+	border-radius: 1em;
+	background: color-mix(in srgb, var(--body-color) 9%, transparent);
+}
+
+.preview-bubbles .preview-head {
+	font-size: 0.8em;
+}
+
+.preview-bubbles .preview-head .time {
+	display: none;
+}
+
+.preview-bubbles .preview-self {
+	justify-content: flex-end;
+}
+
+.preview-bubbles .preview-self .preview-avatar,
+.preview-bubbles .preview-self .preview-head {
+	display: none;
+}
+
+.preview-bubbles .preview-self .preview-body {
+	background: color-mix(in srgb, var(--button-color) 24%, transparent);
+}
+
+.preview-bubbles .preview-status {
+	text-align: center;
+}
+
+/* Workspace: an avatar, then the name and time over the words. */
+.preview-workspace .preview-msg {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.6em;
+}
+
+.preview-workspace .preview-avatar {
+	border-radius: 0.4em;
+}
+
+.preview-workspace .preview-body {
+	display: grid;
+}
+
+.preview-workspace .preview-head {
+	display: flex;
+	flex-direction: row-reverse;
+	justify-content: flex-end;
+	gap: 0.5em;
+}
+
+.preview-workspace .preview-head .time {
+	font-size: 0.8em;
+	align-self: center;
+}
+
+/* The text size slider: a small A at its start and a large one at its end. */
+.font-size-setting .font-size-end {
+	flex: none;
+	color: var(--body-color-muted);
+	font-weight: 600;
+	line-height: 1;
+}
+
+.font-size-setting .font-size-end-small {
+	font-size: 0.75rem;
+}
+
+.font-size-setting .font-size-end-large {
+	font-size: 1.375rem;
+}
+
+/* The light/dark choice first: it decides which colours the themes show. */
+.theme-modes-first {
+	margin-block: 0 0.75rem;
 }
 </style>
 
@@ -791,6 +974,34 @@ export default defineComponent({
 				text: t("settings.appearance.sampleEnds"),
 			},
 		]);
+
+		// The preview at the top: the sample conversation in the look chosen
+		// (Classic where the theme offers no choice), a join and a part
+		// between its lines as the status messages setting shows them.
+		const previewLayout = computed<MessageLayout>(() =>
+			offersLooks.value ? messageLayout.value : "lines"
+		);
+		const previewLines = computed(() => {
+			const [first, second] = sampleLines.value;
+			const joined = t("settings.appearance.sampleJoined", {nick: "grandpa"});
+			const left = t("settings.appearance.sampleLeft", {nick: "bob"});
+			const status = store.state.settings.statusMessages;
+			const between =
+				status === "shown"
+					? [
+							{key: "joined", status: true, text: joined},
+							{key: "left", status: true, text: left},
+					  ]
+					: status === "condensed"
+					? [{key: "both", status: true, text: `${joined} · ${left}`}]
+					: [];
+
+			return [
+				{key: "first", status: false, self: false, ...first},
+				...between,
+				{key: "second", status: false, self: true, ...second},
+			];
+		});
 
 		const stepOf = (event: Event) =>
 			fontSizes[Number((event.target as HTMLInputElement).value)];
@@ -1017,7 +1228,8 @@ export default defineComponent({
 			shownIndex,
 			shownLabel,
 			sampleFontSize,
-			sampleLines,
+			previewLayout,
+			previewLines,
 			onFontSizeInput,
 			onFontSizeChange,
 		};
