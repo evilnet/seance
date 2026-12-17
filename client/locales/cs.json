@@ -2549,7 +2549,6 @@
   "settings.appearance.avatarsNoneHint": "Všichni se zobrazují jako iniciála. Nic se nestahuje.",
   "settings.appearance.avatarsPeople": "Lidé, jejichž avatar se vždy zobrazuje",
   "settings.appearance.avatarsPersonWhere": "{network}, z {host}",
-  "settings.appearance.avatarsTrusted": "Jen důvěryhodné weby (doporučeno)",
   "settings.appearance.avatarsTrustedHint": "Vlastní úložiště obrázků sítě, weby, které uvádí vaše síť, a weby a lidé, kterým důvěřujete.",
   "settings.appearance.customStylesheet": "Vlastní šablona stylů",
   "settings.appearance.customStylesheetHelp": "Vlastní šablona stylů. Zde můžete pomocí CSS přepsat jakýkoli styl.",

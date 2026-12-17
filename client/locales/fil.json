@@ -2400,7 +2400,6 @@
   "settings.appearance.avatarsNoneHint": "Inisyal lang ang ipinapakita para sa lahat. Walang kinukuha.",
   "settings.appearance.avatarsPeople": "Mga taong laging ipinapakita ang avatar",
   "settings.appearance.avatarsPersonWhere": "{network}, mula sa {host}",
-  "settings.appearance.avatarsTrusted": "Mga pinagkakatiwalaang site lang (inirerekomenda)",
   "settings.appearance.avatarsTrustedHint": "Ang sariling image host ng network, mga site na inililista ng iyong network, at ang mga site at taong pinagkakatiwalaan mo.",
   "settings.appearance.customStylesheet": "Custom na stylesheet",
   "settings.appearance.customStylesheetHelp": "Custom stylesheet. Maaari mong i-override ang anumang estilo gamit ang CSS dito.",

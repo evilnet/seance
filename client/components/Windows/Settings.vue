@@ -434,6 +434,47 @@
 	cursor: pointer;
 }
 
+/* At big text sizes the pane is narrow in rem: each picture goes beside
+ * its name, one choice a row, rather than three squeezed side by side. The
+ * theme row keeps scrolling sideways. */
+@container settings (max-width: 21rem) {
+	#settings .settings-pictures:not(.theme-swatches) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	#settings .settings-pictures:not(.theme-swatches) .opt:has(> input[type="radio"]) {
+		flex-direction: row;
+		align-items: center;
+		gap: 0.75rem;
+		text-align: start;
+	}
+
+	#settings .settings-pictures:not(.theme-swatches) .option-picture {
+		flex: 0 0 4.75rem;
+		height: 3.25rem;
+	}
+
+	#settings .settings-row {
+		flex-wrap: wrap;
+	}
+
+	#settings .settings-row > .input {
+		max-width: 100%;
+	}
+}
+
+#settings .settings-picture-label {
+	overflow-wrap: break-word;
+	hyphens: auto;
+}
+
+#settings .settings-picture-tag {
+	display: block;
+	color: var(--body-color-muted);
+	font-size: 0.75rem;
+	font-weight: normal;
+}
+
 /* Under a row of pictures whose choice has a cost, that cost in words. */
 #settings .settings-picked-hint {
 	min-height: 2.6em;

@@ -2420,7 +2420,6 @@
   "settings.appearance.avatarsNoneHint": "Alle erscheinen als Anfangsbuchstabe. Es wird nichts abgerufen.",
   "settings.appearance.avatarsPeople": "Personen, deren Avatar immer angezeigt wird",
   "settings.appearance.avatarsPersonWhere": "{network}, von {host}",
-  "settings.appearance.avatarsTrusted": "Nur vertrauenswürdige Websites (empfohlen)",
   "settings.appearance.avatarsTrustedHint": "Der eigene Bild-Host des Netzwerks, die von Ihrem Netzwerk genannten Websites sowie die Websites und Personen, denen Sie vertrauen.",
   "settings.appearance.customStylesheet": "Benutzerdefiniertes Stylesheet",
   "settings.appearance.customStylesheetHelp": "Benutzerdefiniertes Stylesheet. Hier können Sie jeden Stil mit CSS überschreiben.",

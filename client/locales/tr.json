@@ -2480,7 +2480,6 @@
   "settings.appearance.avatarsNoneHint": "Herkes baş harfiyle görünür. Hiçbir şey indirilmez.",
   "settings.appearance.avatarsPeople": "Avatarı her zaman gösterilen kişiler",
   "settings.appearance.avatarsPersonWhere": "{network}, kaynak: {host}",
-  "settings.appearance.avatarsTrusted": "Yalnızca güvenilen siteler (önerilen)",
   "settings.appearance.avatarsTrustedHint": "Ağın kendi resim sunucusu, ağının listelediği siteler ve güvendiğin siteler ile kişiler.",
   "settings.appearance.customStylesheet": "Özel Stil Sayfası",
   "settings.appearance.customStylesheetHelp": "Özel stil sayfası. Burada CSS ile herhangi bir stili geçersiz kılabilirsin.",

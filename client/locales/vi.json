@@ -2401,7 +2401,6 @@
   "settings.appearance.avatarsNoneHint": "Mọi người hiện dưới dạng chữ cái đầu. Không tải gì cả.",
   "settings.appearance.avatarsPeople": "Những người luôn hiển thị ảnh đại diện",
   "settings.appearance.avatarsPersonWhere": "{network}, từ {host}",
-  "settings.appearance.avatarsTrusted": "Chỉ trang tin cậy (khuyên dùng)",
   "settings.appearance.avatarsTrustedHint": "Máy chủ ảnh riêng của mạng, các trang mà mạng của bạn liệt kê, cùng những trang và những người bạn tin cậy.",
   "settings.appearance.customStylesheet": "Bảng định kiểu tùy chỉnh",
   "settings.appearance.customStylesheetHelp": "Bảng định kiểu tùy chỉnh. Bạn có thể ghi đè mọi kiểu bằng CSS ở đây.",

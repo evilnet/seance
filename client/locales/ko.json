@@ -2402,7 +2402,6 @@
   "settings.appearance.avatarsNoneHint": "모두 이니셜로 표시됩니다. 아무것도 가져오지 않습니다.",
   "settings.appearance.avatarsPeople": "아바타가 항상 표시되는 사람",
   "settings.appearance.avatarsPersonWhere": "{network}, {host}에서",
-  "settings.appearance.avatarsTrusted": "신뢰하는 사이트만 (권장)",
   "settings.appearance.avatarsTrustedHint": "네트워크 자체 이미지 호스트, 네트워크가 지정한 사이트, 그리고 내가 신뢰하는 사이트와 사람.",
   "settings.appearance.customStylesheet": "커스텀 스타일시트",
   "settings.appearance.customStylesheetHelp": "커스텀 스타일시트. 여기서 CSS를 사용하여 스타일을 덮어쓰실 수 있습니다.",

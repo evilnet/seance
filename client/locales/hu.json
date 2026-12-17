@@ -2479,7 +2479,6 @@
   "settings.appearance.avatarsNoneHint": "Mindenki kezdőbetűként jelenik meg. Semmi sem töltődik le.",
   "settings.appearance.avatarsPeople": "Akiknek az avatárja mindig látszik",
   "settings.appearance.avatarsPersonWhere": "{network}, innen: {host}",
-  "settings.appearance.avatarsTrusted": "Csak megbízható webhelyekről (ajánlott)",
   "settings.appearance.avatarsTrustedHint": "A hálózat saját képtárhelye, a hálózatod által felsorolt webhelyek, valamint a megbízhatónak jelölt webhelyek és személyek.",
   "settings.appearance.customStylesheet": "Egyedi stíluslap",
   "settings.appearance.customStylesheetHelp": "Egyedi stíluslap. Itt felülbírálható bármely stílus a CSS segítségével.",

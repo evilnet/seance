@@ -2401,7 +2401,6 @@
   "settings.appearance.avatarsNoneHint": "Iedereen verschijnt als initiaal. Er wordt niets opgehaald.",
   "settings.appearance.avatarsPeople": "Personen van wie de avatar altijd wordt getoond",
   "settings.appearance.avatarsPersonWhere": "{network}, van {host}",
-  "settings.appearance.avatarsTrusted": "Alleen vertrouwde sites (aanbevolen)",
   "settings.appearance.avatarsTrustedHint": "De eigen afbeeldingshost van het netwerk, sites die uw netwerk opgeeft, en de sites en personen die u vertrouwt.",
   "settings.appearance.customStylesheet": "Aangepast stijlblad",
   "settings.appearance.customStylesheetHelp": "Aangepast stijlblad. Hier kunt u elke stijl met CSS overschrijven.",

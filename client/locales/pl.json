@@ -2636,7 +2636,6 @@
   "settings.appearance.avatarsNoneHint": "Wszyscy są pokazywani jako inicjał. Nic nie jest pobierane.",
   "settings.appearance.avatarsPeople": "Osoby, których awatar jest zawsze pokazywany",
   "settings.appearance.avatarsPersonWhere": "{network}, z {host}",
-  "settings.appearance.avatarsTrusted": "Tylko zaufane witryny (zalecane)",
   "settings.appearance.avatarsTrustedHint": "Własny serwer obrazów sieci, witryny wskazane przez twoją sieć oraz witryny i osoby, którym ufasz.",
   "settings.appearance.customStylesheet": "Własny arkusz stylów",
   "settings.appearance.customStylesheetHelp": "Własny arkusz stylów. Tutaj możesz nadpisać dowolny styl za pomocą CSS.",

@@ -2403,7 +2403,6 @@
   "settings.appearance.avatarsNoneHint": "全員がイニシャルで表示されます。何も取得しません。",
   "settings.appearance.avatarsPeople": "アバターを常に表示する人",
   "settings.appearance.avatarsPersonWhere": "{network}、{host} から",
-  "settings.appearance.avatarsTrusted": "信頼するサイトのみ（推奨）",
   "settings.appearance.avatarsTrustedHint": "ネットワーク自身の画像ホスト、ネットワークが指定するサイト、あなたが信頼するサイトと人。",
   "settings.appearance.customStylesheet": "カスタムスタイルシート",
   "settings.appearance.customStylesheetHelp": "カスタムスタイルシート。ここにCSSを用いてスタイルを上書きできます。",

@@ -2402,7 +2402,6 @@
   "settings.appearance.avatarsNoneHint": "ทุกคนแสดงเป็นตัวอักษรแรกของชื่อ ไม่มีการดึงข้อมูลใด ๆ",
   "settings.appearance.avatarsPeople": "ผู้ที่แสดงอวาตาร์เสมอ",
   "settings.appearance.avatarsPersonWhere": "{network} จาก {host}",
-  "settings.appearance.avatarsTrusted": "เฉพาะเว็บไซต์ที่เชื่อถือ (แนะนำ)",
   "settings.appearance.avatarsTrustedHint": "โฮสต์รูปภาพของเครือข่ายเอง เว็บไซต์ที่เครือข่ายของคุณระบุไว้ และเว็บไซต์กับบุคคลที่คุณเชื่อถือ",
   "settings.appearance.customStylesheet": "สไตล์ชีตที่กำหนดเอง",
   "settings.appearance.customStylesheetHelp": "สไตล์ชีตที่กำหนดเอง คุณสามารถแทนที่สไตล์ใดก็ได้ด้วย CSS ที่นี่",

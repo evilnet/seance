@@ -2652,7 +2652,6 @@
   "settings.appearance.avatarsNoneHint": "У всех показывается первая буква ника. Ничего не загружается.",
   "settings.appearance.avatarsPeople": "Люди, чей аватар показывается всегда",
   "settings.appearance.avatarsPersonWhere": "{network}, с сайта {host}",
-  "settings.appearance.avatarsTrusted": "Только доверенные сайты (рекомендуется)",
   "settings.appearance.avatarsTrustedHint": "Собственный хостинг изображений сети, сайты из списка вашей сети, а также сайты и люди, которым вы доверяете.",
   "settings.appearance.customStylesheet": "Свой стиль",
   "settings.appearance.customStylesheetHelp": "Пользовательская таблица стилей. Здесь можно переопределить любой стиль с помощью CSS.",

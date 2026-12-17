@@ -2508,7 +2508,6 @@
   "settings.appearance.avatarsNoneHint": "Toată lumea apare ca o inițială. Nu se descarcă nimic.",
   "settings.appearance.avatarsPeople": "Persoane al căror avatar apare mereu",
   "settings.appearance.avatarsPersonWhere": "{network}, de pe {host}",
-  "settings.appearance.avatarsTrusted": "Doar site-uri de încredere (recomandat)",
   "settings.appearance.avatarsTrustedHint": "Serverul de imagini al rețelei, site-urile pe care le listează rețeaua ta și site-urile și persoanele în care ai încredere.",
   "settings.appearance.customStylesheet": "Foaie de stil personalizată",
   "settings.appearance.customStylesheetHelp": "Foaie de stil personalizată. Poți suprascrie orice stil cu CSS aici.",

@@ -2403,7 +2403,6 @@
   "settings.appearance.avatarsNoneHint": "所有人都显示为首字母。不获取任何内容。",
   "settings.appearance.avatarsPeople": "始终显示其头像的人",
   "settings.appearance.avatarsPersonWhere": "{network}，来自 {host}",
-  "settings.appearance.avatarsTrusted": "仅限受信任的网站（推荐）",
   "settings.appearance.avatarsTrustedHint": "网络自己的图片托管服务、你的网络列出的网站，以及你信任的网站和人。",
   "settings.appearance.customStylesheet": "自定义样式表",
   "settings.appearance.customStylesheetHelp": "自定义样式表。你可以在此用 CSS 覆盖任何样式。",

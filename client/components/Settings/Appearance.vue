@@ -5,35 +5,54 @@
 			<!-- Each theme as a small picture of its chat in its own colours,
 			     a pair (while following the system) as its dark and light
 			     halves side by side. The row scrolls sideways on a phone. -->
-			<div
-				ref="swatchRow"
-				class="theme-swatches settings-pictures"
-				role="radiogroup"
-				:aria-label="t('settings.appearance.theme')"
-			>
-				<label
-					v-for="choice in themeChoiceList"
-					:key="choice.value"
-					class="opt theme-swatch"
-					:data-theme-choice="choice.value"
+			<!-- More themes past either edge: the edge fades and an arrow
+			     button there scrolls the row a screen's width. -->
+			<div :class="['theme-swatch-scroller', {'more-start': moreStart, 'more-end': moreEnd}]">
+				<button
+					v-if="moreStart"
+					type="button"
+					class="theme-swatch-more theme-swatch-more-start"
+					:aria-label="t('settings.appearance.themesEarlier')"
+					@click="scrollSwatches(-1)"
+				/>
+				<button
+					v-if="moreEnd"
+					type="button"
+					class="theme-swatch-more theme-swatch-more-end"
+					:aria-label="t('settings.appearance.themesLater')"
+					@click="scrollSwatches(1)"
+				/>
+				<div
+					ref="swatchRow"
+					class="theme-swatches settings-pictures"
+					role="radiogroup"
+					:aria-label="t('settings.appearance.theme')"
+					@scroll.passive="updateSwatchEdges"
 				>
-					<input
-						:checked="store.state.settings.theme === choice.value"
-						type="radio"
-						name="theme"
-						:value="choice.value"
-					/>
-					<span class="theme-swatch-art" aria-hidden="true">
-						<span
-							v-for="half in swatchHalves(choice.value)"
-							:key="half.name"
-							class="theme-swatch-half"
-							:style="half.style"
-							><i /><i /><i
-						/></span>
-					</span>
-					<span class="settings-picture-label">{{ choice.label }}</span>
-				</label>
+					<label
+						v-for="choice in themeChoiceList"
+						:key="choice.value"
+						class="opt theme-swatch"
+						:data-theme-choice="choice.value"
+					>
+						<input
+							:checked="store.state.settings.theme === choice.value"
+							type="radio"
+							name="theme"
+							:value="choice.value"
+						/>
+						<span class="theme-swatch-art" aria-hidden="true">
+							<span
+								v-for="half in swatchHalves(choice.value)"
+								:key="half.name"
+								class="theme-swatch-half"
+								:style="half.style"
+								><i /><i /><i
+							/></span>
+						</span>
+						<span class="settings-picture-label">{{ choice.label }}</span>
+					</label>
+				</div>
 			</div>
 			<!-- The same choice as a list, out of sight and out of the tab
 			     order: the browser scenarios read and set the theme through
@@ -403,6 +422,87 @@
 	scroll-snap-align: start;
 }
 
+.theme-swatch-scroller {
+	position: relative;
+}
+
+/* The edge with more past it fades out, so a cut-off theme reads as "more
+ * this way" rather than as the end. */
+.theme-swatch-scroller.more-end .theme-swatches {
+	mask-image: linear-gradient(to var(--swatch-end, right), #000 calc(100% - 3rem), transparent);
+}
+
+.theme-swatch-scroller.more-start .theme-swatches {
+	mask-image: linear-gradient(to var(--swatch-start, left), #000 calc(100% - 3rem), transparent);
+}
+
+.theme-swatch-scroller.more-start.more-end .theme-swatches {
+	mask-image: linear-gradient(
+		to right,
+		transparent,
+		#000 3rem,
+		#000 calc(100% - 3rem),
+		transparent
+	);
+}
+
+[dir="rtl"] .theme-swatch-scroller {
+	--swatch-end: left;
+	--swatch-start: right;
+}
+
+/* A round arrow at each edge with more behind it. */
+.theme-swatch-more {
+	position: absolute;
+	top: 1.4rem;
+	z-index: 2;
+	display: grid;
+	place-items: center;
+	width: 2rem;
+	height: 2rem;
+	padding: 0;
+	border: 1px solid rgb(128 128 128 / 35%);
+	border-radius: 50%;
+	background: var(--window-bg-color);
+	box-shadow: 0 0.125rem 0.5rem rgb(0 0 0 / 30%);
+	color: var(--body-color);
+	cursor: pointer;
+}
+
+.theme-swatch-more::before {
+	content: "";
+	width: 0.45rem;
+	height: 0.45rem;
+	border-block-start: 2px solid currentcolor;
+	border-inline-end: 2px solid currentcolor;
+	transform: translateX(-0.1rem) rotate(45deg);
+}
+
+.theme-swatch-more-start::before {
+	transform: translateX(0.1rem) rotate(-135deg);
+}
+
+[dir="rtl"] .theme-swatch-more::before {
+	transform: translateX(0.1rem) rotate(-135deg);
+}
+
+[dir="rtl"] .theme-swatch-more-start::before {
+	transform: translateX(-0.1rem) rotate(45deg);
+}
+
+.theme-swatch-more-start {
+	inset-inline-start: -0.25rem;
+}
+
+.theme-swatch-more-end {
+	inset-inline-end: -0.25rem;
+}
+
+.theme-swatch-more:hover,
+.theme-swatch-more:focus-visible {
+	border-color: var(--button-color);
+}
+
 .theme-swatch-art {
 	display: flex;
 	height: 3.75rem;
@@ -498,33 +598,30 @@
 	overflow: hidden;
 }
 
+/* A line wraps under its time and name, as a narrow chat's do, so a big
+ * step in a narrow pane still reads as sentences. */
 .font-size-sample .line {
-	display: flex;
-	align-items: flex-start;
+	display: block;
 }
 
 .font-size-sample .time {
-	flex: 0 0 auto;
 	margin-inline-end: 0.6em;
 	color: var(--body-color-muted);
 	font-variant-numeric: tabular-nums;
 }
 
 .font-size-sample .from {
-	flex: 0 0 auto;
 	margin-inline-end: 0.6em;
 	font-weight: bold;
 }
 
 .font-size-sample .text {
-	flex: 1 1 auto;
-	min-width: 0;
-	word-break: break-word;
+	overflow-wrap: break-word;
 }
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, onMounted, ref} from "vue";
+import {computed, defineComponent, onMounted, onUnmounted, ref} from "vue";
 import {useStore} from "../../js/store";
 import {useI18n} from "../../js/i18n";
 import {KEEP} from "../../js/i18n/core";
@@ -729,14 +826,45 @@ export default defineComponent({
 		// The chosen theme in sight when the page opens, however far along
 		// the row it sits.
 		const swatchRow = ref<HTMLElement | null>(null);
+		const moreStart = ref(false);
+		const moreEnd = ref(false);
+
+		// Whether themes lie past either edge. scrollLeft runs negative in a
+		// right-to-left page, so its size is what counts.
+		const updateSwatchEdges = () => {
+			const row = swatchRow.value;
+
+			if (!row) {
+				return;
+			}
+
+			const along = Math.abs(row.scrollLeft);
+			moreStart.value = along > 2;
+			moreEnd.value = along + row.clientWidth < row.scrollWidth - 2;
+		};
+
+		/** A screen's width of themes towards the end (1) or the start (-1). */
+		const scrollSwatches = (toward: 1 | -1) => {
+			const row = swatchRow.value;
+
+			if (!row) {
+				return;
+			}
+
+			const rtl = getComputedStyle(row).direction === "rtl" ? -1 : 1;
+			row.scrollBy({left: toward * rtl * row.clientWidth * 0.8, behavior: "smooth"});
+		};
+
 		onMounted(() => {
 			const chosen = swatchRow.value?.querySelector<HTMLElement>(
 				".theme-swatch:has(> input:checked)"
 			);
-			if (chosen && swatchRow.value) {
-				swatchRow.value.scrollLeft = chosen.offsetLeft - swatchRow.value.offsetLeft - 8;
-			}
+			chosen?.scrollIntoView({block: "nearest", inline: "center"});
+			updateSwatchEdges();
+			window.addEventListener("resize", updateSwatchEdges);
 		});
+
+		onUnmounted(() => window.removeEventListener("resize", updateSwatchEdges));
 
 		const themeChoiceList = computed(() =>
 			themeChoices(
@@ -866,6 +994,10 @@ export default defineComponent({
 			themeChoiceList,
 			swatchHalves,
 			swatchRow,
+			moreStart,
+			moreEnd,
+			updateSwatchEdges,
+			scrollSwatches,
 			fontSizes,
 			fontSizeLabels,
 			ownMessages,

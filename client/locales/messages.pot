@@ -14232,14 +14232,15 @@ msgctxt "settings.appearance.avatarsPersonWhere"
 msgid "{network}, from {host}"
 msgstr ""
 
-#. Avatar loading choice.
-msgctxt "settings.appearance.avatarsTrusted"
-msgid "Trusted sites only (recommended)"
-msgstr ""
-
 #. Explains the "Trusted sites only" avatar loading choice.
 msgctxt "settings.appearance.avatarsTrustedHint"
 msgid "The network's own image host, sites your network lists, and the sites and people you trust."
+msgstr ""
+
+#. Name under the first of three pictures for which avatars load, in Settings → Privacy: only from the network's image host and sites and people you trust.
+#: client/components/Settings/AvatarLoad.vue
+msgctxt "settings.appearance.avatarsTrustedShort"
+msgid "Trusted sites"
 msgstr ""
 
 #. Switch in Settings → Appearance → Message details: give each nickname its own colour.
@@ -14646,6 +14647,12 @@ msgctxt "settings.appearance.psWordsScrimHint"
 msgid "a soft wash across the column, stronger near the edge, no blur"
 msgstr ""
 
+#. Small tag under a choice's name in Settings that marks the one we suggest (for example the avatars' Trusted sites).
+#: client/components/Settings/AvatarLoad.vue
+msgctxt "settings.appearance.recommended"
+msgid "Recommended"
+msgstr ""
+
 #. Third line of the sample chat under the font-size slider in Settings → Appearance: the extreme steps are intentionally unusable.
 #: client/components/Settings/Appearance.vue:486
 msgctxt "settings.appearance.sampleEnds"
@@ -14742,6 +14749,18 @@ msgstr ""
 #, distinct
 msgctxt "settings.appearance.themeModeLight"
 msgid "Light"
+msgstr ""
+
+#. aria-label of the arrow button at the start edge of the sideways row of theme pictures in Settings → Appearance; it scrolls back to themes listed before.
+#: client/components/Settings/Appearance.vue
+msgctxt "settings.appearance.themesEarlier"
+msgid "Earlier themes"
+msgstr ""
+
+#. aria-label of the arrow button at the end edge of the sideways row of theme pictures in Settings → Appearance; it scrolls on to more themes.
+#: client/components/Settings/Appearance.vue
+msgctxt "settings.appearance.themesLater"
+msgid "More themes"
 msgstr ""
 
 #. Label of the select in Settings > Appearance that picks how message times read; its options are example clocks (14:05, 2:05 PM, 14:05:09, 2:05:09 PM).

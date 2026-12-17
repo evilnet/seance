@@ -2386,7 +2386,6 @@
   "settings.appearance.avatarsNoneHint": "Tout le monde s'affiche sous forme d'initiale. Rien n'est téléchargé.",
   "settings.appearance.avatarsPeople": "Personnes dont l'avatar s'affiche toujours",
   "settings.appearance.avatarsPersonWhere": "{network}, depuis {host}",
-  "settings.appearance.avatarsTrusted": "Sites de confiance uniquement (recommandé)",
   "settings.appearance.avatarsTrustedHint": "L'hébergeur d'images du réseau, les sites que votre réseau répertorie, et les sites et personnes auxquels vous faites confiance.",
   "settings.appearance.customStylesheet": "Feuille de style personnalisée",
   "settings.appearance.customStylesheetHelp": "Feuille de style personnalisée. Vous pouvez surcharger tout style avec CSS ici.",

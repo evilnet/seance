@@ -2388,7 +2388,6 @@
   "settings.appearance.avatarsNoneHint": "Tutti appaiono come un'iniziale. Non viene scaricato nulla.",
   "settings.appearance.avatarsPeople": "Persone il cui avatar è sempre mostrato",
   "settings.appearance.avatarsPersonWhere": "{network}, da {host}",
-  "settings.appearance.avatarsTrusted": "Solo siti attendibili (consigliato)",
   "settings.appearance.avatarsTrustedHint": "L'host delle immagini della rete, i siti indicati dalla tua rete e i siti e le persone di cui ti fidi.",
   "settings.appearance.customStylesheet": "Foglio di stile personalizzato",
   "settings.appearance.customStylesheetHelp": "Foglio di stile personalizzato. Qui puoi sovrascrivere qualsiasi stile con CSS.",
