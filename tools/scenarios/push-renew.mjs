@@ -311,16 +311,16 @@ export default async function run(page) {
 	page.check("4. Never: nothing renewed on its own", webpushOut(page, before).length === 0);
 	await page.screenshot("5-never-no-prompt");
 
-	// The Settings page shows the choice, reversible there.
+	// The Notifications page says what was chosen, with a way back to asking.
 	await page.evaluate(`location.hash = "#/settings/notifications"`);
-	await page.waitFor(`!!document.querySelector('input[name="pushKeyChange"][value="ignore"]')`, {
-		label: "the push identity radios in Settings",
+	await page.waitFor(`!!document.querySelector(".push-key-policy button")`, {
+		label: "the push key line in Settings",
 	});
 	page.check(
-		"4. Settings shows Suspicious selected",
-		(await page.evaluate(
-			`document.querySelector('input[name="pushKeyChange"][value="ignore"]').checked`
-		)) === true
+		"4. Settings says changed keys are left alone",
+		(await page.evaluate(`document.querySelector(".push-key-policy").textContent`)).includes(
+			"leaves push for it off"
+		)
 	);
 	await page.screenshot("5b-settings-suspicious");
 

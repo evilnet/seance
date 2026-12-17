@@ -347,7 +347,7 @@
 								type="checkbox"
 								name="pushEnabled"
 							/>
-							{{ t("form.pushNotifications") }}
+							{{ t("settings.notifications.pushClosed", {appName}) }}
 							<span
 								class="tooltipped tooltipped-n tooltipped-no-delay"
 								:aria-label="pushHelp"
@@ -385,7 +385,7 @@
 							name="notifyEnabled"
 							@change="onNotifyToggle"
 						/>
-						{{ t("form.browserNotifications") }}
+						{{ t("settings.notifications.alertsOpen", {appName}) }}
 						<span
 							class="tooltipped tooltipped-n tooltipped-no-delay"
 							:aria-label="browserNotificationsHelp"
@@ -1139,7 +1139,10 @@ export default defineComponent({
 			}
 		};
 
+		const appName = computed(() => store.state.branding.appName);
+
 		return {
+			appName,
 			formatFingerprint,
 			forgetCertificate,
 			dragRegion: macDragRegion(),

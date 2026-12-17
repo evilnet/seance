@@ -2925,12 +2925,6 @@ msgctxt "form.autoconnect"
 msgid "Connect automatically when the app starts"
 msgstr "应用启动时自动连接"
 
-#. Checkbox on the network edit form: show desktop notifications for this network's messages; the browser's permission ask fires when first saved.
-#: client/components/NetworkForm.vue:260
-msgctxt "form.browserNotifications"
-msgid "Browser notifications for this network"
-msgstr "此网络的浏览器通知"
-
 #. Tooltip of the question-mark icon next to the browser notifications checkbox on the network edit form.
 #: client/components/NetworkForm.vue:263
 msgctxt "form.browserNotificationsHelp"
@@ -3098,12 +3092,6 @@ msgstr "从不离开。"
 msgctxt "form.pushHelp"
 msgid "Register this device for push notifications on this network. The server must support the draft/webpush capability. Push needs authentication, so this only appears with SASL configured. Each network is set up independently."
 msgstr "在此网络上注册此设备以进行推送通知。服务器必须支持draft/webpush功能。推送需要认证，因此只有在配置了SASL时才会显示。每个网络都是独立设置的。"
-
-#. Checkbox on the network edit form: register this device for this network's push notifications.
-#: client/components/NetworkForm.vue:222
-msgctxt "form.pushNotifications"
-msgid "Push notifications for this network"
-msgstr "此网络的推送通知"
 
 #. Button on the network edit form next to the stale-push warning: re-subscribes this device for the network.
 #: client/components/NetworkForm.vue:244
@@ -15022,18 +15010,6 @@ msgctxt "settings.notifications.browserBlocked"
 msgid "Notifications are blocked by your browser."
 msgstr "你的浏览器阻止了通知。"
 
-#. Heading of the section in Settings > Notifications about the browser's own notifications while the app is open.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.browserHeading"
-msgid "Browser Notifications"
-msgstr "浏览器通知"
-
-#. Intro line of the browser notifications section in Settings > Notifications; the quoted phrase names the toggle in each network's edit form. Keep the curly quotes.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.browserPerNetwork"
-msgid "Browser notifications are also per network — enabled by default, toggled in each network's settings (Edit network → “Browser notifications for this network”)."
-msgstr "浏览器通知也按网络设置——默认启用，每个网络的设置中可切换（编辑网络 → “此网络的浏览器通知”）。"
-
 #. Warning line in Settings > Notifications when the browser cannot show notifications at all.
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.browserUnsupported"
@@ -15120,41 +15096,11 @@ msgctxt "settings.notifications.iosNotInstalled"
 msgid "On iOS, push notifications are only available after installing the app to the Home Screen (Share → Add to Home Screen)."
 msgstr "在 iOS 上，只有将应用添加到主屏幕后才能使用推送通知（共享 → 添加到主屏幕）。"
 
-#. Radio choice in Settings > Notifications for the server's push-identity change behaviour: show a confirmation prompt before the device re-subscribes. Em dash is part of the copy.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.keyChangeAsk"
-msgid "Wary — ask before renewing the subscription"
-msgstr "谨慎——更新订阅前先询问"
-
-#. Radio choice in Settings > Notifications for the server's push-identity change behaviour: do nothing, so push stays off for that server until renewed from its network settings. Em dash is part of the copy.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.keyChangeIgnore"
-msgid "Suspicious — leave it alone; push from that server stays off until you renew from the network settings"
-msgstr "怀疑——不做处理；在你从网络设置中更新之前，来自该服务器的推送保持关闭"
-
-#. Heading-like line in Settings > Notifications introducing the three radio choices for what to do when a chat server's push identity changes; the colon leads into the choices.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.keyChangeIntro"
-msgid "When a server's push identity (its key) changes, this device's subscription for it stops working. Then:"
-msgstr "当服务器的推送身份（其密钥）更改时，此设备的订阅将停止工作。然后："
-
-#. Radio choice in Settings > Notifications for the server's push-identity change behaviour: re-subscribe immediately and silently. Em dash is part of the copy.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.keyChangeTrust"
-msgid "Naive — renew it on the spot, without asking"
-msgstr "天真——立即重新订阅，无需询问"
-
 #. Warning line in Settings > Notifications when the page is not served over a secure connection, which browsers require for notifications.
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.noHttps"
 msgid "Notifications are only supported over HTTPS connections."
 msgstr "仅通过HTTPS连接支持通知。"
-
-#. Checkbox in Settings > Notifications; when ticked, every chat message notifies, not only mentions and highlights.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.notifyAll"
-msgid "Enable notification for all messages"
-msgstr "为所有消息启用通知"
 
 #. Button in Settings > Notifications beside the notification-sound checkbox; clicking plays the notification sound once as a preview.
 #: client/components/Settings/Notifications.vue
@@ -15180,18 +15126,6 @@ msgctxt "settings.notifications.pushDeniedAndroid"
 msgid "Notifications are turned off for this app. Allow them in Android's settings for the app, then try again."
 msgstr "此应用的通知已关闭。请在 Android 的应用设置中允许通知，然后重试。"
 
-#. Heading of the push notification section in Settings > Notifications; push wakes the app on new messages while it is closed.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.pushHeading"
-msgid "Push Notifications"
-msgstr "推送通知"
-
-#. Intro line of the push section in Settings > Notifications; explains that push is enabled per chat network from that network's edit form (the quoted phrase names that setting) and that each server decides whether to support it. Keep the curly quotes and the arrow.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.pushPerNetwork"
-msgid "Push is set up per network — turn it on or off in each network's settings (Edit network → “Push notifications for this network”), where the enrollment status is also shown. The browser delivers the notifications; each push-capable server decides whether to wake this app."
-msgstr "推送按网络设置——在每个网络的设置中开启或关闭（编辑网络 → “此网络的推送通知”），注册状态也显示在那里。通知由浏览器送达；每个支持推送的服务器决定是否唤醒此应用。"
-
 # reused-from: oper.investigate.card.refresh oper.me.refresh
 #. Button in the push diagnostics fold: builds the diagnostics report again.
 #: client/components/Settings/Notifications.vue:130
@@ -15204,12 +15138,6 @@ msgstr "刷新"
 msgctxt "settings.notifications.serverUnsupported"
 msgid "Push notifications need a connected server that supports the draft/webpush capability and you to be logged in to an account."
 msgstr "推送通知需要连接到支持 draft/webpush 功能的服务器，并且你已登录账户。"
-
-#. Checkbox in Settings > Notifications; when ticked, a sound plays alongside a notification.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.sound"
-msgid "Enable notification sound"
-msgstr "启用通知声音"
 
 #. Warning line in Settings > Notifications shown after a chat server changed its push identity; tells the reader to re-subscribe from that network's edit form, whose control is named in the quoted phrase.
 #: client/components/Settings/Notifications.vue

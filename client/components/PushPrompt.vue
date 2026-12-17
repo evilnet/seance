@@ -27,6 +27,10 @@
 				<p>
 					{{ t("push.renewBody") }}
 				</p>
+				<label class="opt push-prompt-auto">
+					<input v-model="renewAuto" v-switch type="checkbox" />
+					{{ t("push.renewAuto") }}
+				</label>
 			</div>
 			<div v-else class="confirm-text">
 				<div class="confirm-text-title">{{ t("push.enableTitle") }}</div>
@@ -197,7 +201,34 @@ export default defineComponent({
 			pressedOn = -1;
 		};
 		const never = () => answer("never");
-		const yes = () => answer("yes");
+
+		// "Renew without asking next time": the `pushKeyChange` setting's
+		// trust, chosen where the question comes up (the Notifications page
+		// shows it once chosen, with a way back to asking).
+		const renewAuto = ref(false);
+
+		watch(
+			() => webpush.pushPrompt.visible,
+			(visible) => {
+				if (visible) {
+					renewAuto.value = false;
+				}
+			}
+		);
+
+		const yes = () => {
+			const {kind, visible, armed} = webpush.pushPrompt;
+
+			if (kind === "renew" && visible && armed && renewAuto.value) {
+				void store.dispatch("settings/update", {
+					name: "pushKeyChange",
+					value: "trust",
+					sync: true,
+				});
+			}
+
+			answer("yes");
+		};
 
 		// One press answers one prompt: a held Escape's auto-repeats would
 		// decline each network's prompt as it comes up, unseen.
@@ -227,6 +258,7 @@ export default defineComponent({
 			onBackdropPress,
 			never,
 			yes,
+			renewAuto,
 		};
 	},
 });

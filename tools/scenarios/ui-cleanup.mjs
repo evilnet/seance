@@ -161,23 +161,22 @@ export default async function run(page) {
 		{label: "the notification settings, subscribed"}
 	);
 
-	// Enrollment moved into the network editor: the panel keeps only the
-	// hint, the do-not-disturb schedule and the browser-level warnings - no
-	// rows, no global toggle, no status dot.
+	// Each network has a row with its two switches (the editor's flags);
+	// no global toggle and no status dot.
 	const pushPanel = await page.evaluate(
 		`(() => JSON.stringify({
-			rows: document.querySelectorAll(".push-network").length,
+			rows: document.querySelectorAll(".network-alerts").length,
 			hint: !!document.querySelector(".push-networks-hint"),
 			toggle: !!document.querySelector("#pushNotifications"),
 			dot: !!document.querySelector("#pushState"),
 		}))()`
 	);
 	page.check(
-		"push settings live in the network editor; Settings only hints",
+		"each network has its row; no global push toggle or dot",
 		(() => {
 			const parsed = JSON.parse(pushPanel);
 
-			return parsed.rows === 0 && parsed.hint && !parsed.toggle && !parsed.dot;
+			return parsed.rows > 0 && parsed.hint && !parsed.toggle && !parsed.dot;
 		})()
 	);
 

@@ -12063,6 +12063,27 @@ html[data-reduce-motion] #form .upload-bar-track.indeterminate .upload-bar-fill 
 	color: var(--body-color-muted);
 }
 
+/* Settings → Notifications: each network's row, its two switches. */
+.network-alerts {
+	margin-block: 0.75rem;
+}
+
+.network-alerts-name {
+	font-weight: 600;
+}
+
+.network-alerts-stale,
+.notification-sound {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 1rem;
+}
+
+.push-key-policy .btn {
+	margin-inline-start: 0.5rem;
+}
+
 /* Settings → Notifications → Diagnostics: the push report to copy. */
 .push-diagnostics {
 	margin-top: 0.75rem;
