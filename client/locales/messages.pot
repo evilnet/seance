@@ -18053,24 +18053,6 @@ msgctxt "upload.removeTitle"
 msgid "Don't upload this file"
 msgstr ""
 
-#. Hint under the upload preview's Remove location and camera details switch while it is off; the photos keep their metadata
-#: client/components/UploadPreview.vue
-msgctxt "upload.stripOff"
-msgid "Sent as they are. Remembered for next time."
-msgstr ""
-
-#. Hint under the upload preview's Remove location and camera details switch while it is on
-#: client/components/UploadPreview.vue
-msgctxt "upload.stripOn"
-msgid "Removed before upload. Remembered for next time."
-msgstr ""
-
-#. Switch under the photos in the upload preview; on, a photo is re-encoded without its metadata (EXIF: location, camera) before it is sent
-#: client/components/UploadPreview.vue
-msgctxt "upload.stripSwitch"
-msgid "Remove location and camera details"
-msgstr ""
-
 #. Error notice when a file the user sent is larger than the uploader's size limit. {file} is the file's name — user content, never translated.
 #: client/js/upload.ts:779
 msgctxt "upload.tooLarge"

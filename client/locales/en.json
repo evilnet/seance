@@ -3213,9 +3213,6 @@
   "upload.refused": "Upload refused by the network: {reason}",
   "upload.removeOne": "Don't upload {name}",
   "upload.removeTitle": "Don't upload this file",
-  "upload.stripOff": "Sent as they are. Remembered for next time.",
-  "upload.stripOn": "Removed before upload. Remembered for next time.",
-  "upload.stripSwitch": "Remove location and camera details",
   "upload.tooLarge": "File {file} is over the maximum allowed size",
   "userlist.count": {
     "one": "{count} user",

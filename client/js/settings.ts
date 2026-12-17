@@ -488,10 +488,6 @@ const defaultConfig = {
 		sync: true,
 		default: "trusted",
 	},
-	uploadCanvas: {
-		sync: true,
-		default: true,
-	},
 	// Report own input activity as `+typing` TAGMSGs (IRCv3 typing client tag).
 	sendTypingNotifications: {
 		sync: true,

@@ -21,6 +21,8 @@ export const RETIRED_SETTINGS: readonly string[] = [
 	"links",
 	// No switch since the history search became always available.
 	"searchEnabled",
+	// "Remove location and camera details" on uploads: always on now.
+	"uploadCanvas",
 ];
 
 export const isRetiredSetting = (name: string): boolean => RETIRED_SETTINGS.includes(name);

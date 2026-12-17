@@ -240,24 +240,11 @@ export default async function run(page) {
 	);
 	page.check("JPEG will be stripped", byName["photo.jpg"]?.plan === "strip");
 	page.check("still WebP will be stripped", byName["still.webp"]?.plan === "strip");
-	const SWITCH = `#upload-preview .upload-preview-strip input`;
 	page.check(
-		"the remove-details switch is shown, on",
-		(await page.evaluate(`document.querySelector("${SWITCH}")?.checked`)) === true
+		"no switch to keep location and camera details",
+		(await page.evaluate(`!document.querySelector("#upload-preview input[type=checkbox]")`)) ===
+			true
 	);
-	// The switch is the setting: off re-labels the photos, and is remembered.
-	await page.click(SWITCH);
-	await page.waitFor(`(${ITEMS}).filter((i) => i.plan === "off").length === 2`, {
-		label: "switching off re-labels both photos",
-	});
-	page.check(
-		"switching off writes the setting",
-		/"uploadCanvas":false/.test(await page.evaluate(`localStorage.getItem("settings") ?? ""`))
-	);
-	await page.click(SWITCH);
-	await page.waitFor(`(${ITEMS}).filter((i) => i.plan === "strip").length === 2`, {
-		label: "switching back on re-labels both photos",
-	});
 	page.check("dimensions are shown", /16×16/.test(byName["anim.webp"]?.details));
 	page.check(
 		"title and button count the files",
