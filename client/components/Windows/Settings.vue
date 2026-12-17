@@ -246,7 +246,7 @@
  * on a button near the end of a phone's card it ran off the screen's start
  * edge. Primer's arrow is left out, since it no longer points at the
  * button. */
-#settings :is(.opt, .settings-row, h2):has(.tooltipped > .extra-help) {
+#settings :is(.opt, .settings-row, .connect-row, h2):has(.tooltipped > .extra-help) {
 	position: relative;
 }
 
