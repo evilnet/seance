@@ -37,40 +37,36 @@
 			>
 		</p>
 
-		<!-- With Lua off, scripts already kept stay in sight, greyed out and
-		     inert: no script runs, opens or is added until the switch is on.
-		     With none, the library waits for the switch. -->
-		<div
-			v-if="store.state.settings.enableScripting || scripts.length > 0"
-			class="scripts-library"
-			:class="{'scripts-library-off': !store.state.settings.enableScripting}"
-			:inert="!store.state.settings.enableScripting"
-		>
-			<div class="scripts-actions">
-				<button class="btn btn-small" type="button" @click="addNew">
+		<!-- With Lua off the library is gone: nothing runs, opens or is added
+		     until the switch is on, and the note above says scripts are kept. -->
+		<div v-if="store.state.settings.enableScripting" class="scripts-library">
+			<!-- The ways to a new script, as rows: write one, bring a file,
+			     or start from an example. -->
+			<div class="settings-list scripts-actions">
+				<button class="settings-action" type="button" @click="addNew">
 					{{ t("settings.scripts.new") }}
 				</button>
-				<button class="btn btn-small" type="button" @click="pickImport">
+				<button class="settings-action" type="button" @click="pickImport">
 					{{ t("settings.scripts.import") }}
 				</button>
-				<input
-					ref="importInput"
-					type="file"
-					class="sr-only"
-					accept=".lua,text/plain"
-					:aria-label="t('settings.scripts.importAria')"
-					@change="onImportChosen"
-				/>
 			</div>
-			<p class="scripts-examples">
-				{{ t("settings.scripts.examples") }}
-				<button class="btn btn-sm" type="button" @click="addTemplate('responder')">
+			<input
+				ref="importInput"
+				type="file"
+				class="sr-only"
+				accept=".lua,text/plain"
+				:aria-label="t('settings.scripts.importAria')"
+				@change="onImportChosen"
+			/>
+			<p class="scripts-examples">{{ t("settings.scripts.examples") }}</p>
+			<div class="settings-list scripts-example-rows">
+				<button class="settings-action" type="button" @click="addTemplate('responder')">
 					{{ t("settings.scripts.exampleResponder") }}
 				</button>
-				<button class="btn btn-sm" type="button" @click="addTemplate('slap')">
+				<button class="settings-action" type="button" @click="addTemplate('slap')">
 					{{ t("settings.scripts.exampleSlap") }}
 				</button>
-			</p>
+			</div>
 			<p v-if="importError" class="scripts-error" role="alert">{{ importError }}</p>
 
 			<input
@@ -159,36 +155,26 @@
 	white-space: nowrap;
 }
 
-/* Lua off: the library is still shown, greyed out (and inert). */
-.settings-scripts .scripts-library-off {
-	opacity: 0.45;
-}
-
-html[data-contrast="more"] .settings-scripts .scripts-library-off {
-	opacity: 0.8;
-}
-
 .settings-scripts .scripts-intro,
 .settings-scripts .scripts-examples,
 .settings-scripts .scripts-empty {
 	color: var(--body-color-muted);
 }
 
-.settings-scripts .scripts-actions,
-.settings-scripts .scripts-examples {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0.5rem;
-}
-
 .settings-scripts .scripts-actions {
-	margin: 0.75rem 0 0.5rem;
+	margin-block-start: 1rem;
 }
 
-.settings-scripts .scripts-actions .btn,
-.settings-scripts .scripts-examples .btn {
-	margin: 0;
+/* "No scripts yet." in line with the notes under the lists. */
+.settings-scripts .scripts-empty {
+	margin: 0.75rem 1rem 0;
+	font-size: 0.875rem;
+}
+
+/* "Or try an example:" over its rows, where a list's foot note sits. */
+.settings-scripts .scripts-examples {
+	margin: 0.75rem 1rem 0.375rem;
+	font-size: 0.875rem;
 }
 
 .settings-scripts .scripts-error {
@@ -326,14 +312,10 @@ export default defineComponent({
 				: scripts.value;
 		});
 
-		// With Lua off nothing runs: a row keeps its own switch (greyed, as
-		// it will be once Lua is on) and says nothing of running, which its
-		// switch would contradict; only an error stays.
+		// The rows show only while Lua is on (the library is gone while off).
 		const stateLabel = (script: Script): string | undefined =>
 			script.lastError
 				? t("settings.scripts.stateError")
-				: !store.state.settings.enableScripting
-				? undefined
 				: script.enabled
 				? t("settings.scripts.stateRunning")
 				: t("settings.scripts.stateOff");

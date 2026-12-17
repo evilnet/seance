@@ -15,12 +15,22 @@
 			>
 				<template v-for="line in previewLines" :key="line.key">
 					<div v-if="line.status" class="preview-status">{{ line.text }}</div>
-					<div v-else :class="['preview-msg', {'preview-self': line.self}]">
-						<span :class="['preview-avatar', line.color]">{{ line.from[0] }}</span>
+					<div
+						v-else
+						:class="[
+							'preview-msg',
+							{'preview-self': line.self, 'preview-continued': line.continued},
+						]"
+					>
+						<span :class="['preview-avatar', nickColor(line.color)]">{{
+							line.from[0]
+						}}</span>
 						<span class="preview-body">
 							<span class="preview-head">
 								<span class="time">{{ line.time }}</span>
-								<span class="from user" :class="line.color">{{ line.from }}</span>
+								<span class="from user" :class="nickColor(line.color)">{{
+									line.from
+								}}</span>
 							</span>
 							<span class="text">{{ line.text }}</span>
 						</span>
@@ -661,7 +671,7 @@
 	gap: 0.3em;
 	position: relative;
 	box-sizing: border-box;
-	height: 10rem;
+	height: 12.5rem;
 	padding: 0.6em 0.75em;
 	border: 1px solid var(--settings-card-line, rgb(127 127 127 / 30%));
 	border-radius: 0.75rem;
@@ -705,6 +715,20 @@
 
 .appearance-preview .preview-avatar {
 	display: none;
+}
+
+/* A line run on from the one before (Combine messages): no name, time or
+ * picture again, tucked closer under it. */
+.appearance-preview .preview-continued {
+	margin-block-start: -0.2em;
+}
+
+.appearance-preview .preview-continued .preview-head {
+	display: none;
+}
+
+.appearance-preview .preview-continued .preview-avatar {
+	visibility: hidden;
 }
 
 /* Classic: time, name and words on one line. */
@@ -1016,20 +1040,21 @@ export default defineComponent({
 			},
 			{
 				time: "12:35",
-				from: "grandma",
-				color: "color-4",
+				from: "you",
+				color: "color-10",
 				text: t("settings.appearance.sampleEnds"),
 			},
 		]);
 
 		// The preview at the top: the sample conversation in the look chosen
 		// (Classic where the theme offers no choice), a join and a part
-		// between its lines as the status messages setting shows them.
+		// between its lines as the status messages setting shows them, your
+		// two lines in a row combined or not, and its names coloured or not.
 		const previewLayout = computed<MessageLayout>(() =>
 			offersLooks.value ? messageLayout.value : "lines"
 		);
 		const previewLines = computed(() => {
-			const [first, second] = sampleLines.value;
+			const [first, second, third] = sampleLines.value;
 			const joined = t("settings.appearance.sampleJoined", {nick: "grandpa"});
 			const left = t("settings.appearance.sampleLeft", {nick: "bob"});
 			const status = store.state.settings.statusMessages;
@@ -1047,8 +1072,20 @@ export default defineComponent({
 				{key: "first", status: false, self: false, ...first},
 				...between,
 				{key: "second", status: false, self: true, ...second},
+				// Your second line in a row: with Combine messages on, it
+				// runs on under the first, without your name again.
+				{
+					key: "third",
+					status: false,
+					self: true,
+					continued: groupingApplies.value && store.state.settings.psGroupMessages,
+					...third,
+				},
 			];
 		});
+
+		// A sample nick's colour, while names are coloured.
+		const nickColor = (color: string) => (store.state.settings.coloredNicks ? color : "");
 
 		const stepOf = (event: Event) =>
 			fontSizes[Number((event.target as HTMLInputElement).value)];
@@ -1322,6 +1359,7 @@ export default defineComponent({
 			sampleFontSize,
 			previewLayout,
 			previewLines,
+			nickColor,
 			onFontSizeInput,
 			onFontSizeChange,
 		};

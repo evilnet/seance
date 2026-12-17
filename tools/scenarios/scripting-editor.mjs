@@ -117,7 +117,7 @@ export default async function run(page) {
 	});
 
 	await page.click('input[name="enableScripting"]');
-	await page.waitFor(`document.querySelector(".scripts-library")?.inert === false`, {
+	await page.waitFor(`!!document.querySelector(".scripts-library")`, {
 		label: "library live",
 	});
 	page.check(
@@ -134,7 +134,7 @@ export default async function run(page) {
 	await page.screenshot("scripts-empty");
 
 	// An example opens straight in the editor and loads the parser.
-	await page.click(".scripts-examples .btn", 0);
+	await page.click(".scripts-example-rows .settings-action", 0);
 	await page.waitFor(`!!document.querySelector("#script-editor-overlay .cm-content")`, {
 		label: "editor open",
 	});
@@ -252,7 +252,7 @@ export default async function run(page) {
 	);
 	page.check(
 		"the focus goes back to what opened the editor (the example's button)",
-		await page.evaluate(FOCUSED(".scripts-examples .btn"))
+		await page.evaluate(FOCUSED(".scripts-example-rows .settings-action"))
 	);
 
 	// Back in the list: one flat list, no folder headings, and switched off
@@ -319,7 +319,7 @@ export default async function run(page) {
 	page.check("the copy is deleted", (await page.evaluate(`${STORED}.length`)) === 1);
 	page.check(
 		"with its row gone, the focus lands on New script",
-		await page.evaluate(FOCUSED(".scripts-actions .btn"))
+		await page.evaluate(FOCUSED(".scripts-actions .settings-action"))
 	);
 	await page.waitFor(`!document.querySelector("#confirm-dialog-overlay.opened")`, {
 		label: "confirm closed",
@@ -351,19 +351,15 @@ export default async function run(page) {
 				"Answers !ping"
 	);
 
-	// Off again: the library greys out, each row keeps its own switch and
-	// says nothing of running (a script's last error still shows), and the
-	// editor's URL leads to the tab.
+	// Off again: the library goes (the scripts are kept, the note says
+	// so), and the editor's URL leads to the tab.
 	await page.click('input[name="enableScripting"]');
-	await page.waitFor(`document.querySelector(".scripts-library")?.inert === true`, {
-		label: "library inert",
+	await page.waitFor(`!document.querySelector(".scripts-library")`, {
+		label: "library gone",
 	});
-	const states = await page.evaluate(
-		`[...document.querySelectorAll(".scripts-item")].map((li) => (li.querySelector(".scripts-state")?.textContent.trim() ?? "") + "/" + (li.querySelector("input").title ?? ""))`
-	);
 	page.check(
-		`with Lua off a row shows no state but an error (${states.join(", ")})`,
-		states.length > 0 && states.every((s) => s === "/" || s === "Error/Error")
+		"the note says the scripts are kept",
+		(await page.count(".settings-scripts code")) === 1
 	);
 	await page.evaluate(`location.hash = "#/settings/tools/${id}"`);
 	await page.sleep(300);
