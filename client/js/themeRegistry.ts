@@ -176,10 +176,11 @@ export const THEMES: readonly ThemeManifest[] = [
 		swatch: {bg: "#121827", fg: "#e9eef7", accent: "#feae8a"},
 	},
 	// Light or dark with the system on its own (one file, no pair), and the
-	// Mac app's default (boot.ts).
+	// Mac app's default (boot.ts). Named "System" for what it is anywhere:
+	// the system's font and accent, light or dark with it.
 	{
 		name: "macos",
-		displayName: "macOS",
+		displayName: "System",
 		themeColor: null,
 		looks: true,
 		swatch: {bg: "#ffffff", fg: "#1d1d1f", accent: "#0068da"},
