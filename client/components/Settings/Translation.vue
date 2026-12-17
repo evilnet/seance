@@ -8,15 +8,17 @@
 		     people; the machinery under Advanced. Each a card, like the
 		     other pages. -->
 		<h2>{{ t("translate.settings.headingLanguage") }}</h2>
-		<label class="settings-field translate-target">
-			<span>{{ t("translate.settings.interfaceLanguageLabel") }}</span>
-			<!-- The one language control the whole app uses (the sidebar
+		<div class="settings-list">
+			<label class="settings-field translate-target">
+				<span>{{ t("translate.settings.interfaceLanguageLabel") }}</span>
+				<!-- The one language control the whole app uses (the sidebar
 			     globe renders the same component): one list of codes, one
 			     "Automatic" label. `name` is not a prop, so it falls
 			     through onto the <select> and the settings container's
 			     change handler stores it like any other field. -->
-			<LanguageSelect name="locale" :model-value="store.state.settings.locale" />
-		</label>
+				<LanguageSelect name="locale" :model-value="store.state.settings.locale" />
+			</label>
+		</div>
 		<!-- A deploy that switched translation off: no switch, the language
 		     alone (translate/switch.ts translationAllowed). -->
 		<p v-if="!deployAllows" class="settings-hint">
@@ -26,84 +28,101 @@
 			<h2>{{ t("translate.settings.heading") }}</h2>
 			<!-- Off by default (settings.ts `translationEnabled`); the settings
 			     container stores it by its name, as it does every switch. -->
-			<label class="opt translate-switch">
-				<input
-					v-switch
-					:checked="!!store.state.settings.translationEnabled"
-					type="checkbox"
-					name="translationEnabled"
-					aria-describedby="translate-switch-hint"
-				/>
-				{{ t("translate.settings.enable") }}
-				<span id="translate-switch-hint" class="opt-hint translate-switch-hint">{{
-					t("translate.settings.enableHint")
-				}}</span>
-			</label>
-			<template v-if="on">
-				<!-- What messages are translated into: the interface's
+			<div class="settings-list">
+				<label class="opt translate-switch">
+					<input
+						v-switch
+						:checked="!!store.state.settings.translationEnabled"
+						type="checkbox"
+						name="translationEnabled"
+						aria-describedby="translate-switch-hint"
+					/>
+					{{ t("translate.settings.enable") }}
+				</label>
+				<template v-if="on">
+					<!-- What messages are translated into: the interface's
 				     language unless another is picked, out of every language
 				     the engines translate (translate/reader.ts
 				     readingLanguage). The container stores it by its name. -->
-				<label class="settings-field translate-target translate-into">
-					<span>{{ t("translate.settings.into") }}</span>
-					<select name="translateInto" :value="into" class="input">
-						<option value="">
-							{{ t("translate.settings.intoSame", {language: name(interfaceCode)}) }}
-						</option>
-						<option v-for="code in languages" :key="code" :value="code">
-							{{ name(code) }}
-						</option>
-					</select>
-					<span v-if="readingLimited" class="settings-field-hint translate-limited">
-						{{ t("translate.limitedLanguage") }}
-					</span>
-				</label>
-				<!-- Languages left as written (detect.ts `detectionSkip`):
+					<label class="settings-field translate-target translate-into">
+						<span>{{ t("translate.settings.into") }}</span>
+						<select name="translateInto" :value="into" class="input">
+							<option value="">
+								{{
+									t("translate.settings.intoSame", {
+										language: name(interfaceCode),
+									})
+								}}
+							</option>
+							<option v-for="code in languages" :key="code" :value="code">
+								{{ name(code) }}
+							</option>
+						</select>
+						<span v-if="readingLimited" class="settings-field-hint translate-limited">
+							{{ t("translate.limitedLanguage") }}
+						</span>
+					</label>
+					<!-- Languages left as written (detect.ts `detectionSkip`):
 				     chips, and one "Add a language…" select that is a verb,
 				     not a value. Its change is handled here, not by the
 				     settings container, since the setting is a list. -->
-				<div class="settings-field translate-also">
-					<span id="translate-also-label">{{ t("translate.settings.alsoRead") }}</span>
-					<div v-if="alsoRead.length" class="translation-panel-chips">
-						<span
-							v-for="code in alsoRead"
-							:key="code"
-							class="translation-panel-chip translate-also-chip"
-						>
-							{{ name(code) }}
-							<button
-								type="button"
-								class="translation-panel-chip-remove"
-								:aria-label="
-									t('translate.settings.alsoReadRemove', {language: name(code)})
-								"
-								:title="
-									t('translate.settings.alsoReadRemove', {language: name(code)})
-								"
-								@click="removeAlsoRead(code)"
+					<div class="settings-field translate-also">
+						<span id="translate-also-label">{{
+							t("translate.settings.alsoRead")
+						}}</span>
+						<div v-if="alsoRead.length" class="translation-panel-chips">
+							<span
+								v-for="code in alsoRead"
+								:key="code"
+								class="translation-panel-chip translate-also-chip"
 							>
-								✕
-							</button>
-						</span>
+								{{ name(code) }}
+								<button
+									type="button"
+									class="translation-panel-chip-remove"
+									:aria-label="
+										t('translate.settings.alsoReadRemove', {
+											language: name(code),
+										})
+									"
+									:title="
+										t('translate.settings.alsoReadRemove', {
+											language: name(code),
+										})
+									"
+									@click="removeAlsoRead(code)"
+								>
+									✕
+								</button>
+							</span>
+						</div>
+						<select
+							class="input translate-also-add"
+							aria-labelledby="translate-also-label"
+							aria-describedby="translate-also-hint"
+							value=""
+							@change.stop="addAlsoRead"
+						>
+							<option value="">{{ t("translate.settings.alsoReadAdd") }}</option>
+							<option v-for="code in alsoReadAddable" :key="code" :value="code">
+								{{ name(code) }}
+							</option>
+						</select>
 					</div>
-					<select
-						class="input translate-also-add"
-						aria-labelledby="translate-also-label"
-						aria-describedby="translate-also-hint"
-						value=""
-						@change.stop="addAlsoRead"
-					>
-						<option value="">{{ t("translate.settings.alsoReadAdd") }}</option>
-						<option v-for="code in alsoReadAddable" :key="code" :value="code">
-							{{ name(code) }}
-						</option>
-					</select>
-					<span id="translate-also-hint" class="settings-field-hint">{{
+				</template>
+			</div>
+			<p class="settings-list-foot">
+				<span id="translate-switch-hint" class="translate-switch-hint">{{
+					t("translate.settings.enableHint")
+				}}</span>
+				<template v-if="on">
+					{{ " "
+					}}<span id="translate-also-hint">{{
 						t("translate.settings.alsoReadHint")
 					}}</span>
-				</div>
-				<TranslationOptions />
-			</template>
+				</template>
+			</p>
+			<TranslationOptions v-if="on" />
 		</template>
 	</div>
 </template>

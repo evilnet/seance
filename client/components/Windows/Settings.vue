@@ -516,6 +516,357 @@
 	text-align: center;
 }
 
+/* A grouped list (the network editor's look, every page's): one card per
+ * section, its rows on hairlines, each row a label at the start and its
+ * value or switch at the end. Help that needs saying goes under the card
+ * (.settings-list-foot), not between its rows. The card does not clip, so
+ * a row's help popup can spill over it; the first and last rows round
+ * their own corners instead. */
+#settings .settings-list {
+	margin-block: 0.5rem;
+	border: 1px solid var(--settings-card-line);
+	border-radius: 0.75rem;
+	background: var(--settings-card-bg);
+}
+
+/* Its rows lose their own card (the :is() only lifts the rule above the
+ * card rules for a chosen radio and a switch). */
+#settings .settings-list.settings-list > :is(*, .opt:has(> input[type="radio"]:checked)) {
+	box-sizing: border-box;
+	min-height: 3rem;
+	margin: 0;
+	border: 0;
+	border-radius: 0;
+}
+
+#settings .settings-list.settings-list > * + :is(*, .opt:has(> input[type="radio"]:checked)) {
+	border-block-start: 1px solid var(--settings-card-line);
+}
+
+#settings
+	.settings-list.settings-list
+	> :is(*, .opt:has(> input[type="radio"]:checked)):first-child {
+	border-start-start-radius: calc(0.75rem - 1px);
+	border-start-end-radius: calc(0.75rem - 1px);
+}
+
+#settings
+	.settings-list.settings-list
+	> :is(*, .opt:has(> input[type="radio"]:checked)):last-child {
+	border-end-start-radius: calc(0.75rem - 1px);
+	border-end-end-radius: calc(0.75rem - 1px);
+}
+
+#settings .settings-list > .opt:has(> input[type="checkbox"]) {
+	padding: 0.8rem 1rem;
+	background: none;
+}
+
+/* A choice in a list is a row with a tick, not a radio: the radio stays
+ * for the keyboard and screen readers, out of sight. */
+#settings .settings-list > .opt:has(> input[type="radio"]) {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.75rem 1rem;
+}
+
+#settings .settings-list > .opt > input[type="radio"] {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+
+#settings .settings-list > .opt:has(> input[type="radio"]:hover) {
+	background: color-mix(in srgb, var(--body-color) 4%, transparent);
+}
+
+#settings .settings-list > .opt:has(> input[type="radio"]:checked) {
+	background: transparent;
+}
+
+#settings .settings-list > .opt:has(> input[type="radio"])::after {
+	content: "";
+	flex: none;
+	width: 0.4rem;
+	height: 0.8rem;
+	margin-inline: auto 0.25rem;
+	border-block-end: 2px solid transparent;
+	border-inline-end: 2px solid transparent;
+	transform: translateY(-0.1rem) rotate(45deg);
+}
+
+[dir="rtl"] #settings .settings-list > .opt:has(> input[type="radio"])::after {
+	transform: translateY(-0.1rem) rotate(-45deg);
+}
+
+#settings .settings-list > .opt:has(> input[type="radio"]:checked)::after {
+	border-color: var(--button-color);
+}
+
+#settings .settings-list > .opt:has(> input:focus-visible) {
+	outline: 2px solid var(--button-color);
+	outline-offset: -2px;
+}
+
+/* A field in a list: its name at the start, its value at the end, the
+ * list itself unboxed (the system's own picker opens on a tap). Anything
+ * else in the field (chips, a note) takes a line of its own under them. */
+#settings .settings-list > .settings-field {
+	flex-flow: row wrap;
+	align-items: center;
+	gap: 0.25rem 1rem;
+	padding: 0.25rem 0.5rem 0.25rem 1rem;
+}
+
+#settings .settings-list > .settings-field > :first-child {
+	flex: 1 1 0;
+	min-width: 5rem;
+}
+
+#settings .settings-list > .settings-field > select.input {
+	flex: 0 1 auto;
+	width: auto;
+	max-width: 50%;
+	height: 2.75rem;
+	padding-inline: 0.5rem 2rem;
+	border-color: transparent;
+	background-color: transparent;
+	color: var(--body-color-muted);
+	text-align: end;
+	text-overflow: ellipsis;
+}
+
+#settings .settings-list > .settings-field > select.input:focus {
+	border-color: var(--button-color);
+}
+
+#settings .settings-list > .settings-field > :not(:first-child, select) {
+	flex: 1 0 100%;
+	order: 3;
+}
+
+#settings .settings-list > .settings-field > .settings-field-hint {
+	padding-block-end: 0.5rem;
+}
+
+#settings .settings-list > .settings-row {
+	padding-inline: 1rem;
+}
+
+/* An action in a list: a row in the accent colour, the whole row the
+ * button. A link that goes on to another page has a chevron. */
+#settings .settings-modal-body .settings-list > .settings-action {
+	display: flex;
+	align-items: center;
+	width: 100%;
+	padding: 0.75rem 1rem;
+	border: 0;
+	background: none;
+	color: var(--button-color);
+	font: inherit;
+	font-weight: 500;
+	text-align: start;
+	cursor: pointer;
+}
+
+#settings .settings-modal-body .settings-list > .settings-action:hover {
+	background: color-mix(in srgb, var(--body-color) 4%, transparent);
+}
+
+#settings .settings-modal-body .settings-list > .settings-action:disabled {
+	color: var(--body-color-muted);
+	cursor: default;
+}
+
+#settings .settings-modal-body .settings-list > .settings-action.danger {
+	justify-content: center;
+	color: #e5674f;
+}
+
+#settings .settings-modal-body .settings-list > .settings-action:focus-visible {
+	outline: 2px solid var(--button-color);
+	outline-offset: -2px;
+}
+
+#settings .settings-list > .settings-link::after,
+#settings .settings-list > .settings-action.settings-link::after {
+	content: "";
+	flex: none;
+	width: 0.45rem;
+	height: 0.45rem;
+	margin-inline: auto 0.25rem;
+	border-block-start: 2px solid var(--body-color-muted);
+	border-inline-end: 2px solid var(--body-color-muted);
+	transform: rotate(45deg);
+}
+
+[dir="rtl"] #settings .settings-list > .settings-link::after {
+	transform: rotate(-45deg);
+}
+
+#settings .settings-modal-body .settings-list > .settings-action.settings-link {
+	color: var(--body-color);
+	font-weight: normal;
+}
+
+/* Delete at the end of a network's editor, apart from the rest. */
+#settings .settings-list.network-delete {
+	margin-top: 2rem;
+}
+
+/* A list after another list's note keeps the gap a section would. */
+#settings .settings-list-foot + .settings-list {
+	margin-top: 1rem;
+}
+
+/* What a list's card needs explaining, under it in a smaller muted line. */
+#settings .settings-modal-body .container .settings-list-foot {
+	margin: 0.375rem 1rem 0;
+	color: var(--body-color-muted);
+	font-size: 0.8125rem;
+	line-height: 1.45;
+}
+
+/* A problem that stops a page working (notifications blocked) is a banner
+ * at the top of the page, before its settings. */
+#settings .settings-banner > .error {
+	margin-block: 0 1rem;
+	border: 1px solid rgb(231 76 60 / 35%);
+}
+
+#settings .settings-banner:empty {
+	display: none;
+}
+
+#settings .settings-modal-body .settings-banner:empty + h2 {
+	margin-top: 0;
+}
+
+/* Notifications: the sound's row is its words, a round play button, then
+ * its switch. The label is laid out as contents so the button can sit
+ * between them; a tap on the words still flips the switch. */
+#settings .settings-list > .notification-sound {
+	display: flex;
+	flex-wrap: nowrap;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.5rem 1rem;
+}
+
+#settings .settings-list > .notification-sound > .opt {
+	display: contents;
+}
+
+#settings .settings-list > .notification-sound > .opt > input {
+	order: 2;
+	float: none;
+	margin: 0;
+}
+
+#settings .settings-modal-body .settings-list > .notification-sound > #play {
+	order: 1;
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 2rem;
+	height: 2rem;
+	margin-inline-start: auto;
+	padding: 0;
+	border: 1px solid var(--button-color);
+	border-radius: 50%;
+	background: none;
+	color: var(--button-color);
+	font-size: 0.875rem;
+}
+
+#settings .settings-list > .notification-sound > #play::before {
+	content: "\f04b"; /* http://fontawesome.io/icon/play/ */
+	margin: 0 0 0 0.125rem;
+}
+
+/* The schedule's switch is a row of the list like the others; its hours
+ * and days unfold under it, inside the same row. */
+#settings .settings-list > .dnd-schedule {
+	padding: 0 1rem;
+}
+
+#settings .settings-list > .dnd-schedule > .opt:has(> input[type="checkbox"]) {
+	margin: 0 -1rem;
+	padding: 0.8rem 1rem;
+	border: 0;
+	background: none;
+}
+
+#settings .settings-list > .dnd-schedule > .dnd-schedule-hint {
+	margin: 0 0 0.75rem;
+}
+
+/* Each network's switches: its name a small heading over its list. */
+#settings .network-alerts {
+	margin-block: 0.75rem 1rem;
+}
+
+#settings .network-alerts-name {
+	margin: 0 1rem 0.375rem;
+	color: var(--body-color);
+	font-size: 0.9375rem;
+}
+
+#settings .settings-list > .network-alerts-stale {
+	padding: 0.625rem 1rem;
+	font-size: 0.875rem;
+}
+
+/* Highlight words: a field's name over its chips and the field that adds
+ * one. */
+#settings .settings-list > .word-chips-field {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 0.5rem;
+	padding: 0.75rem 1rem;
+}
+
+#settings .settings-list > .word-chips-field > :first-child {
+	flex: none;
+}
+
+#settings .word-chips {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.375rem;
+}
+
+#settings .word-chips .word-chip {
+	border: 1px solid color-mix(in srgb, var(--button-color) 45%, transparent);
+	background: color-mix(in srgb, var(--button-color) 12%, transparent);
+}
+
+#settings .word-chips-add {
+	flex: 1 1 8rem;
+	min-width: 6rem;
+	height: 2rem;
+	padding: 0 0.25rem;
+	border: 0;
+	background: none;
+	color: var(--body-color);
+	font: inherit;
+}
+
+#settings .word-chips-add:focus {
+	outline: none;
+}
+
+#settings .word-chips-field:has(.word-chips-add:focus-visible) {
+	box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--button-color) 60%, transparent);
+}
+
+/* Diagnostics, for support, are a quiet fold at the end of the page. */
+#settings .push-diagnostics {
+	margin-top: 2rem;
+}
+
 /* Choices you see rather than read: a row of pictures (OptionPicture.vue),
  * each with its name under it. The radio covers the whole card, unseen, so
  * a tap anywhere picks it and the keyboard still moves between them. */

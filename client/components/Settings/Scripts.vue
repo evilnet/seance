@@ -3,26 +3,34 @@
 		<h2>{{ t("settings.scripts.heading") }}</h2>
 
 		<!-- Aliases are no script, and work with Lua off: their row sits
-		     above the switch, which reads as governing only what is under it. -->
-		<router-link class="scripts-aliases" to="/settings/tools/aliases">
-			<span class="scripts-aliases-icon" aria-hidden="true" />
-			<span class="scripts-aliases-text">
+		     above the switch, which reads as governing only what is under it.
+		     The custom stylesheet opens over the page the same way. -->
+		<div class="settings-list scripts-rows">
+			<router-link class="scripts-aliases settings-link" to="/settings/tools/aliases">
 				<span class="scripts-aliases-name">{{ t("settings.scripts.aliases") }}</span>
 				<span class="scripts-aliases-list" dir="auto">{{ aliasSummary }}</span>
-			</span>
-			<span class="scripts-aliases-chevron" aria-hidden="true" />
-		</router-link>
-
-		<p class="scripts-intro">{{ t("settings.scripts.intro") }}</p>
-		<label class="opt">
-			<input
-				v-switch
-				:checked="store.state.settings.enableScripting"
-				type="checkbox"
-				name="enableScripting"
-			/>
-			{{ t("settings.scripts.enable") }}
-		</label>
+			</router-link>
+			<label class="opt">
+				<input
+					v-switch
+					:checked="store.state.settings.enableScripting"
+					type="checkbox"
+					name="enableScripting"
+				/>
+				{{ t("settings.scripts.enable") }}
+			</label>
+			<router-link class="tools-stylesheet settings-link" to="/settings/tools/stylesheet">
+				<span class="scripts-aliases-name">{{
+					t("settings.appearance.customStylesheet")
+				}}</span>
+				<span class="scripts-aliases-list">{{
+					store.state.settings.userStyles.trim()
+						? t("settings.scripts.stylesheetInUse")
+						: t("settings.scripts.stylesheetEmpty")
+				}}</span>
+			</router-link>
+		</div>
+		<p class="settings-list-foot scripts-intro">{{ t("settings.scripts.intro") }}</p>
 		<p v-if="!store.state.settings.enableScripting && scripts.length > 0" class="scripts-intro">
 			<I18nFrame :text="t('settings.scripts.offNote', {command: KEEP})"
 				><template v-slot:command><code>/lua</code></template></I18nFrame
@@ -120,60 +128,32 @@
 </template>
 
 <style>
-/* The aliases' row: one link, set apart from the scripts below it, that
- * opens the aliases over the list (AliasesOverlay.vue). */
-.settings-scripts .scripts-aliases {
-	display: grid;
-	grid-template-columns: auto 1fr auto;
+/* The aliases' and the stylesheet's rows: links in the list that open a
+ * layer over the page, a name at the start and what it holds at the end. */
+.settings-scripts .settings-list > .settings-link {
+	display: flex;
 	align-items: center;
-	gap: 0.75rem;
-	margin: 0.25rem 0 1rem;
-	padding: 0.6rem 0.75rem;
-	border-radius: 4px;
-	background: rgb(128 128 128 / 10%);
+	gap: 1rem;
+	padding: 0.75rem 1rem;
 	color: inherit;
 	text-decoration: none;
 }
 
-.settings-scripts .scripts-aliases-icon,
-.settings-scripts .scripts-aliases-chevron {
-	color: var(--body-color-muted);
-}
-
-.settings-scripts .scripts-aliases-icon::before {
-	font: normal normal normal 1em/1 FontAwesome;
-	content: "\f120"; /* https://fontawesome.com/icons/terminal */
-}
-
-.settings-scripts .scripts-aliases-chevron::before {
-	font: normal normal normal 0.875em/1 FontAwesome;
-	content: "\f054"; /* https://fontawesome.com/icons/chevron-right */
-}
-
-[dir="rtl"] .settings-scripts .scripts-aliases-chevron::before {
-	content: "\f053"; /* chevron-left: onward points the other way */
-}
-
-.settings-scripts .scripts-aliases-text {
-	display: grid;
-	min-width: 0;
-}
-
 .settings-scripts .scripts-aliases-name {
-	font-weight: bold;
+	flex: none;
 }
 
-.settings-scripts .scripts-aliases:hover .scripts-aliases-name,
-.settings-scripts .scripts-aliases:focus-visible .scripts-aliases-name {
+.settings-scripts .settings-link:hover .scripts-aliases-name,
+.settings-scripts .settings-link:focus-visible .scripts-aliases-name {
 	color: var(--link-color);
-	text-decoration: underline;
 }
 
 .settings-scripts .scripts-aliases-list {
+	flex: 1 1 auto;
+	min-width: 0;
 	color: var(--body-color-muted);
-	font-family: Consolas, Menlo, Monaco, "Lucida Console", "DejaVu Sans Mono", "Courier New",
-		monospace;
 	font-size: 0.875em;
+	text-align: end;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;

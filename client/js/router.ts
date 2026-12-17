@@ -27,6 +27,7 @@ import AvatarsSettings from "../components/Settings/Avatars.vue";
 import NotificationSettings from "../components/Settings/Notifications.vue";
 import TranslationSettings from "../components/Settings/Translation.vue";
 import AliasesOverlay from "../components/Settings/AliasesOverlay.vue";
+import StylesheetOverlay from "../components/Settings/StylesheetOverlay.vue";
 import ToolsSettings from "../components/Settings/Tools.vue";
 import PrivacySettings from "../components/Settings/Privacy.vue";
 import ScriptEdit from "../components/Settings/ScriptEdit.vue";
@@ -157,6 +158,12 @@ const router = createRouter({
 							name: "Aliases",
 							path: "aliases",
 							component: AliasesOverlay,
+						},
+						{
+							// The custom stylesheet, over the page the same way.
+							name: "Stylesheet",
+							path: "stylesheet",
+							component: StylesheetOverlay,
 						},
 						{
 							// An overlay over the settings, the page still under it.

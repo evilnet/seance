@@ -14665,6 +14665,18 @@ msgctxt "settings.appearance.sampleGlasses"
 msgid "Can you read this without your glasses?"
 msgstr ""
 
+#. The preview at the top of Settings → Appearance: a sample status message, someone joining the channel. {nick} is a sample nickname.
+#: client/components/Settings/Appearance.vue
+msgctxt "settings.appearance.sampleJoined"
+msgid "{nick} joined"
+msgstr ""
+
+#. The preview at the top of Settings → Appearance: a sample status message, someone leaving the channel. {nick} is a sample nickname.
+#: client/components/Settings/Appearance.vue
+msgctxt "settings.appearance.sampleLeft"
+msgid "{nick} left"
+msgstr ""
+
 #. Second line of the sample chat under the font-size slider in Settings → Appearance, the reply telling the reader to drag the slider until the text is comfortable.
 #: client/components/Settings/Appearance.vue:480
 msgctxt "settings.appearance.sampleSlide"
@@ -15090,12 +15102,6 @@ msgctxt "settings.networks.connecting"
 msgid "Connecting…"
 msgstr ""
 
-#. Button on a saved network row in the networks settings page; opens a confirmation before the saved network is removed.
-#: client/components/Settings/Networks.vue
-msgctxt "settings.networks.delete"
-msgid "Delete"
-msgstr ""
-
 #. Confirmation button of the dialog that removes a saved chat network.
 #: client/components/Settings/Networks.vue
 msgctxt "settings.networks.deleteButton"
@@ -15120,10 +15126,10 @@ msgctxt "settings.networks.disconnected"
 msgid "Disconnected"
 msgstr ""
 
-#. Button on a saved network row in the networks settings page; opens the form where that network's address and credentials are changed.
+#. Settings → Account, a saved network's row: it opens that network's editor. {name} is the network's name.
 #: client/components/Settings/Networks.vue
-msgctxt "settings.networks.edit"
-msgid "Edit"
+msgctxt "settings.networks.editAria"
+msgid "Edit {name}"
 msgstr ""
 
 #. Empty state of the networks settings page, shown when no chat network has been saved in this browser.
@@ -15142,12 +15148,6 @@ msgstr ""
 #: client/components/Settings/Networks.vue
 msgctxt "settings.networks.intro"
 msgid "Manage the IRC networks saved in this browser."
-msgstr ""
-
-#. Button on a saved network row in the networks settings page while that network is connected; clicking opens the network's chat view.
-#: client/components/Settings/Networks.vue
-msgctxt "settings.networks.open"
-msgid "Open"
 msgstr ""
 
 #. Choice under 'Notify me about' in Settings > Notifications: also be notified of everything else said in your channels, while the app is open.
@@ -15193,12 +15193,6 @@ msgctxt "settings.notifications.browserUnsupported"
 msgid "Notifications are not supported by your browser."
 msgstr ""
 
-#. Placeholder of the custom-highlights and highlight-exceptions fields in Settings > Notifications; shows the expected input format.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.commaList"
-msgid "Comma-separated, e.g.: word, some more words, anotherword"
-msgstr ""
-
 #. The Copy button's label for a moment after the diagnostics report was copied to the clipboard.
 #: client/components/Settings/Notifications.vue:130
 msgctxt "settings.notifications.copied"
@@ -15235,12 +15229,6 @@ msgctxt "settings.notifications.highlightExceptions"
 msgid "Highlight exceptions"
 msgstr ""
 
-#. Tooltip on the highlight-exceptions field in Settings > Notifications; explains that these words suppress highlight treatment.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.highlightExceptionsHelp"
-msgid "If a message contains any of these comma-separated expressions, it will not trigger a highlight even if it contains your nickname or expressions defined in custom highlights."
-msgstr ""
-
 #. Label of the text field in Settings > Notifications for extra words that count as mentions of you.
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.highlights"
@@ -15251,12 +15239,6 @@ msgstr ""
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.highlightsHeading"
 msgid "Highlights"
-msgstr ""
-
-#. Tooltip on the custom highlights field in Settings > Notifications; explains the field's comma-separated format.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.highlightsHelp"
-msgid "If a message contains any of these comma-separated expressions, it will trigger a highlight."
 msgstr ""
 
 #. Warning line in Settings > Notifications, shown on an iPhone browsing the app without installing it; the parenthesized phrase is the iOS share menu's action.
@@ -15372,6 +15354,24 @@ msgstr ""
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.warning"
 msgid "Warning"
+msgstr ""
+
+#. The field after a list of highlight words, as chips: type a word and press Enter to add it.
+#: client/components/Settings/Notifications.vue
+msgctxt "settings.notifications.wordAdd"
+msgid "Add a word…"
+msgstr ""
+
+#. The button on a highlight word's chip that takes it off the list. {word} is the word.
+#: client/components/Settings/Notifications.vue
+msgctxt "settings.notifications.wordRemove"
+msgid "Remove {word}"
+msgstr ""
+
+#. Under the highlight words and their exceptions, both lists of chips.
+#: client/components/Settings/Notifications.vue
+msgctxt "settings.notifications.wordsNote"
+msgid "Your nickname always highlights. An exception stops a message highlighting, even one with your nickname or a word above."
 msgstr ""
 
 #. Lua API reference, the description of seance.current_channel, seance.current_network and seance.nick: the channel, network and nick of the conversation open now.
@@ -15695,6 +15695,20 @@ msgstr ""
 #: client/components/Settings/Scripts.vue
 msgctxt "settings.scripts.stateRunning"
 msgid "Running"
+msgstr ""
+
+#. Settings → Tools, the custom stylesheet's row: what it holds when nothing has been written in it.
+#: client/components/Settings/Scripts.vue
+#, distinct
+msgctxt "settings.scripts.stylesheetEmpty"
+msgid "Empty"
+msgstr ""
+
+#. Settings → Tools, the custom stylesheet's row: it holds CSS that is applied.
+#: client/components/Settings/Scripts.vue
+#, distinct
+msgctxt "settings.scripts.stylesheetInUse"
+msgid "In use"
 msgstr ""
 
 #. Settings → Networks: tooltip and accessible name of the small sync mark next to the name of the network this device syncs its settings with.

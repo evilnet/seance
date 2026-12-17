@@ -3,7 +3,7 @@
 		<!-- Everything of Settings → Translation but the language and the
 		     switch (Translation.vue): mounted only while translation is on,
 		     since its setup makes the service, which probes the device. -->
-		<h3 id="label-translate-formality">{{ t("translate.formality.label") }}</h3>
+		<h2 id="label-translate-formality">{{ t("translate.formality.label") }}</h2>
 		<div
 			role="group"
 			aria-labelledby="label-translate-formality"

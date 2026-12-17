@@ -32,7 +32,8 @@ export default async function run(page) {
 	page.check("management does not connect", page.wsFrames.length === 0);
 	await page.screenshot("network-settings");
 
-	await page.click('.network-settings-actions a[href="#/settings/networks/managed-network"]');
+	// The row is one link to the network's editor.
+	await page.click('.network-settings-open[href="#/settings/networks/managed-network"]');
 	await page.waitFor(`document.querySelector("#connect.network-form-embedded")`, {
 		label: "embedded network editor",
 	});
@@ -43,15 +44,13 @@ export default async function run(page) {
 	page.check("editing does not connect", page.wsFrames.length === 0);
 	await page.screenshot("network-settings-edit");
 
-	await page.click(".network-settings-back");
-	await page.waitFor(`document.querySelector(".network-settings-item")`, {
-		label: "return to networks",
-	});
-	await page.click(".network-settings-actions .btn-danger");
+	// Delete is at the end of the editor, and goes back to the list.
+	await page.click(".network-delete .settings-action");
 	await page.waitFor(`document.querySelector("#confirm-dialog .btn-danger")`, {
 		label: "delete confirmation",
 	});
 	await page.click("#confirm-dialog .btn-danger");
+	await page.waitFor(`location.hash === "#/settings/networks"`, {label: "back to the list"});
 	page.check("network deleted", (await page.count(".network-settings-item")) === 0);
 	page.check(
 		"saved entry deleted",
