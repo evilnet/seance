@@ -4170,6 +4170,27 @@ export class IrcClient {
 	}
 
 	/**
+	 * Ask the server for our own value of a key, after a notification that
+	 * may be the account's but does not name our nick
+	 * (handlers/metadata.ts): the 761 answer names our nick. Queued behind
+	 * the user's work and asked once however many such lines arrive.
+	 */
+	rereadOwnMetadata(key: string): void {
+		if (!this.isWelcomed || !this.caps.hasCapability("draft/metadata-2")) {
+			return;
+		}
+
+		const line = `METADATA * GET ${key}`;
+		this.background.add({
+			key: `metadata:get:${key}`,
+			cost: this.fakeLag.cost(line),
+			run: () => {
+				this.send(line);
+			},
+		});
+	}
+
+	/**
 	 * Read the settings sync pointer again, for a user who asked to sync
 	 * now (sync/engine.ts `syncNow`): resolves once the server answered, or
 	 * at once where there is nothing to ask.
