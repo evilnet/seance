@@ -179,6 +179,22 @@
 	font-size: 0.8125rem;
 }
 
+/* Add network lines up with the names above it, a plus where their
+ * status dots are. */
+#settings .settings-modal-body .settings-list > .network-settings-add {
+	position: relative;
+	padding-inline-start: calc(1rem + 0.6rem + 0.75rem);
+}
+
+#settings .settings-modal-body .settings-list > .network-settings-add::before {
+	content: "+";
+	position: absolute;
+	inset-inline-start: 1rem;
+	width: 0.6rem;
+	font-weight: 600;
+	text-align: center;
+}
+
 .network-settings-dot {
 	flex: none;
 	width: 0.6rem;

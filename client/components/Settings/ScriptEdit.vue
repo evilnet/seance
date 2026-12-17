@@ -486,8 +486,11 @@ export default defineComponent({
 			pane,
 			() =>
 				document.querySelector<HTMLElement>(
-					`.settings-scripts a[href$="/scripts/${CSS.escape(id)}"]`
-				) ?? document.querySelector<HTMLElement>(".settings-scripts .scripts-actions .btn")
+					`.settings-scripts .scripts-list a[href$="/${CSS.escape(id)}"]`
+				) ??
+				document.querySelector<HTMLElement>(
+					".settings-scripts .scripts-actions .settings-action"
+				)
 		);
 		const codeHost = ref<HTMLElement>();
 		const editorReady = ref(false);
