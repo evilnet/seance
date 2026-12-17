@@ -51,11 +51,16 @@ already takes between two devices (browser check
 `tools/scenarios/presence-shared.mjs`). nefarious2 sends a private key's
 notification with the visibility `private`, and only to the account's own
 sessions, under the nick of the session that set it (`m_metadata.c`,
-`metadata_notify_subscribers`). So a notification is ours when it says
-`private` or names our own nick (`handlers/metadata.ts` `ours`): another
-device logged in under another nick, not sharing a bouncer session, is
-heard too. Someone else's public key of the same name names their nick and
-is ignored. A connection that logs in or out after registration (a 900
+`metadata_notify_subscribers`). A notification is taken only when it names
+our own nick (`handlers/metadata.ts` `ours`). One under another nick that
+says `private` is likely another device of the account, but nothing in the
+line proves it: taken, another user's would be merged into this
+device's settings (their theme, aliases and lists) and uploaded as ours.
+So it only makes the client read its own value again (`METADATA * GET`,
+whose 761 names our nick; `IrcClient.rereadOwnMetadata`). The mute list,
+the shared presence keys and the closed queries follow the same rule.
+Someone else's public key of the same name names their nick and is
+ignored. A connection that logs in or out after registration (a 900
 or 901 from a SASL exchange after 001; nefarious2 sends neither for a
 login through services) forgets the pointer it read, and a login
 subscribes and reads the account's keys as registration does
