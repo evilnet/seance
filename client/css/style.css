@@ -2380,12 +2380,15 @@ input[type="checkbox"][switch] {
 	vertical-align: -0.25em;
 }
 
-/* In the Android shell every checkbox is drawn as a Material switch, the
+/* In the Android shell every checkbox is drawn as a Material switch (and so
+ * is every on/off setting in Settings, everywhere but iOS, whose own switch
+ * is above), the
  * counterpart of iOS's native one above: an outlined track with a small thumb
  * when off, the theme's button colour with a larger thumb when on. Still an
  * <input type="checkbox"> — checked state, change events and labels as
  * before. Sized off the font, like the checkbox it replaces. */
-html[data-platform="android"] input[type="checkbox"] {
+html[data-platform="android"] input[type="checkbox"],
+#settings .opt > input[type="checkbox"]:not([switch]) {
 	appearance: none;
 	position: relative;
 	width: 2.1em;
@@ -2398,7 +2401,8 @@ html[data-platform="android"] input[type="checkbox"] {
 	transition: background-color 0.15s, border-color 0.15s;
 }
 
-html[data-platform="android"] input[type="checkbox"]::before {
+html[data-platform="android"] input[type="checkbox"]::before,
+#settings .opt > input[type="checkbox"]:not([switch])::before {
 	content: "";
 	position: absolute;
 	top: 50%;
@@ -2411,24 +2415,28 @@ html[data-platform="android"] input[type="checkbox"]::before {
 	transition: left 0.15s, width 0.15s, height 0.15s;
 }
 
-html[data-platform="android"] input[type="checkbox"]:checked {
+html[data-platform="android"] input[type="checkbox"]:checked,
+#settings .opt > input[type="checkbox"]:not([switch]):checked {
 	border-color: var(--button-color);
 	background: var(--button-color);
 }
 
-html[data-platform="android"] input[type="checkbox"]:checked::before {
+html[data-platform="android"] input[type="checkbox"]:checked::before,
+#settings .opt > input[type="checkbox"]:not([switch]):checked::before {
 	left: calc(100% - 0.95em);
 	width: 0.85em;
 	height: 0.85em;
 	background: var(--button-text-color-hover);
 }
 
-html[data-platform="android"] input[type="checkbox"]:focus-visible {
+html[data-platform="android"] input[type="checkbox"]:focus-visible,
+#settings .opt > input[type="checkbox"]:not([switch]):focus-visible {
 	outline: 2px solid var(--button-color);
 	outline-offset: 2px;
 }
 
-html[data-platform="android"] input[type="checkbox"]:disabled {
+html[data-platform="android"] input[type="checkbox"]:disabled,
+#settings .opt > input[type="checkbox"]:not([switch]):disabled {
 	opacity: 0.5;
 	cursor: default;
 }
@@ -6100,18 +6108,14 @@ html[data-reduce-motion] #chat .media-veil-main:hover .media-veil-icon {
 	margin-inline-start: 8px;
 }
 
-/* The do-not-disturb schedule (Settings/Notifications.vue). Its fields are
- * dimmed and disabled while the schedule is off. */
+/* The do-not-disturb schedule (Settings/Notifications.vue). Its fields
+ * show only while the schedule is on. */
 #settings .dnd-schedule-fields {
 	min-inline-size: 0;
 	margin: 0;
 	padding: 0;
 	border: 0;
 	transition: opacity 0.2s;
-}
-
-#settings .dnd-schedule-fields.disabled {
-	opacity: 0.5;
 }
 
 #settings .dnd-schedule .dnd-times,
@@ -6124,16 +6128,6 @@ html[data-reduce-motion] #chat .media-veil-main:hover .media-veil-icon {
 
 #settings .opt input {
 	margin-inline-end: 0.4em;
-}
-
-/* Time format: its label above the select (Settings/Appearance.vue) */
-#settings .time-format {
-	margin-block-start: 0.5rem;
-}
-
-#settings .time-format label {
-	display: block;
-	margin-block-end: 0.25rem;
 }
 
 /* Media previews: trusted hosts (Settings/Appearance.vue) */
@@ -6168,12 +6162,6 @@ html[data-reduce-motion] #chat .media-veil-main:hover .media-veil-icon {
 }
 
 #settings .trusted-hosts-help,
-#settings .trusted-hosts-empty {
-	margin: 4px 0 0;
-	font-size: 0.875rem;
-	color: var(--body-color-muted);
-}
-
 #settings .trusted-group {
 	margin-top: 10px;
 }

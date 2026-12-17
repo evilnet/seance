@@ -11,7 +11,8 @@
 //   SEANCE_COUNT_WRITE=1 … rewrites the pins from what it measured.
 //
 // A choice is one control a person sets: a radio group counts once, a
-// switch, select, slider or text field once each; buttons do not count. A
+// switch, select, slider or text field once each; buttons and switched-off
+// controls do not count. A
 // choice made of several controls marks its box `data-settings-choice`
 // (Theme with its Automatic, Light and Dark; the do-not-disturb schedule;
 // the row for each network) and counts once.
@@ -45,6 +46,9 @@ const COUNT = `(() => {
 	let n = 0;
 	for (const el of body.querySelectorAll("input, select, textarea")) {
 		if (el.type === "hidden" || el.type === "file" || el.classList.contains("sr-only")) continue;
+		// A choice this theme or setup does not offer stays in its place,
+		// switched off, so that nothing jumps: it is not a choice here.
+		if (el.disabled) continue;
 		const inGroup = !!el.closest("details");
 		// Outside a group, only what is drawn: a control a page hides with CSS is not shown.
 		if (!inGroup && el.getClientRects().length === 0) continue;

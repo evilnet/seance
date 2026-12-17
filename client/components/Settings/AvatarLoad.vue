@@ -2,44 +2,41 @@
 	<div>
 		<h2 id="label-avatars">{{ t("settings.appearance.avatarsHeading") }}</h2>
 		<div role="group" aria-labelledby="label-avatars" class="avatar-load-options">
-			<p class="avatar-load-help">{{ t("settings.appearance.avatarsHelp") }}</p>
-			<label class="opt">
-				<input
-					:checked="avatarLoad === 'trusted'"
-					type="radio"
-					name="avatarLoad"
-					value="trusted"
-				/>
-				<span>
-					{{ t("settings.appearance.avatarsTrusted") }}
-					<span class="avatar-load-hint">{{
-						t("settings.appearance.avatarsTrustedHint")
-					}}</span>
-				</span>
-			</label>
-			<label class="opt">
-				<input :checked="avatarLoad === 'any'" type="radio" name="avatarLoad" value="any" />
-				<span>
-					{{ t("settings.appearance.avatarsAny") }}
-					<span class="avatar-load-hint">{{
-						t("settings.appearance.avatarsAnyHint")
-					}}</span>
-				</span>
-			</label>
-			<label class="opt">
-				<input
-					:checked="avatarLoad === 'none'"
-					type="radio"
-					name="avatarLoad"
-					value="none"
-				/>
-				<span>
-					{{ t("settings.appearance.avatarsNone") }}
-					<span class="avatar-load-hint">{{
-						t("settings.appearance.avatarsNoneHint")
-					}}</span>
-				</span>
-			</label>
+			<div class="settings-pictures">
+				<label
+					v-for="choice in choices"
+					:key="choice.value"
+					class="opt"
+					:title="choice.hint"
+				>
+					<input
+						:checked="avatarLoad === choice.value"
+						type="radio"
+						name="avatarLoad"
+						:value="choice.value"
+					/>
+					<OptionPicture kind="avatar" :value="choice.value" />
+					<span class="settings-picture-label"
+						>{{ choice.label
+						}}<span v-if="choice.recommended" class="settings-picture-tag">{{
+							t("settings.appearance.recommended")
+						}}</span></span
+					>
+				</label>
+			</div>
+			<!-- The picked choice says what it costs, in words. Every choice's
+			     words are laid in the same place, the others hidden, so the
+			     page keeps the longest one's height and nothing below jumps as
+			     the choice changes. -->
+			<p class="settings-hint settings-picked-hint">
+				<span
+					v-for="choice in choices"
+					:key="choice.value"
+					:class="{picked: avatarLoad === choice.value}"
+					:aria-hidden="avatarLoad !== choice.value"
+					>{{ choice.hint }}</span
+				>
+			</p>
 			<div
 				v-if="avatarLoad === 'trusted' && trustedAvatarPeople.length > 0"
 				class="trusted-hosts"
@@ -74,9 +71,8 @@
 </template>
 
 <style>
-/* Avatars: the three choices carry a line each on what they mean. */
-.avatar-load-help,
-.avatar-load-hint {
+/* The hint under a Privacy page's empty state (Avatars.vue). */
+.avatar-load-help {
 	display: block;
 	font-size: 0.8125rem;
 	color: var(--body-color-muted);
@@ -96,9 +92,11 @@ import {normalizeAvatarLoad} from "../../js/avatars/policy";
 import {splitPersonKey, trustedPeople, untrustPerson} from "../../js/avatars/prefs";
 import {useI18n} from "../../js/i18n";
 import {useStore} from "../../js/store";
+import OptionPicture from "./OptionPicture.vue";
 
 export default defineComponent({
 	name: "AvatarLoad",
+	components: {OptionPicture},
 	setup() {
 		const store = useStore();
 		const {t} = useI18n();
@@ -123,7 +121,28 @@ export default defineComponent({
 			})
 		);
 
-		return {t, avatarLoad, trustedAvatarPeople, untrustPerson};
+		const choices = computed(() => [
+			{
+				value: "trusted",
+				label: t("settings.appearance.avatarsTrustedShort"),
+				recommended: true,
+				hint: t("settings.appearance.avatarsTrustedHint"),
+			},
+			{
+				value: "any",
+				recommended: false,
+				label: t("settings.appearance.avatarsAny"),
+				hint: t("settings.appearance.avatarsAnyHint"),
+			},
+			{
+				value: "none",
+				recommended: false,
+				label: t("settings.appearance.avatarsNone"),
+				hint: t("settings.appearance.avatarsNoneHint"),
+			},
+		]);
+
+		return {t, avatarLoad, trustedAvatarPeople, untrustPerson, choices};
 	},
 });
 </script>

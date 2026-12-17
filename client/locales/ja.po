@@ -2735,12 +2735,6 @@ msgctxt "dnd.scheduleEndAria"
 msgid "Do not disturb until"
 msgstr "おやすみモードの終了時刻"
 
-#. Help paragraph under the do-not-disturb schedule in Settings → Notifications. {appName} is the app's name. 'push' means push notifications.
-#: client/components/Settings/Notifications.vue
-msgctxt "dnd.scheduleHint"
-msgid "While do not disturb is on, you show as away and nothing alerts you here or through push. Push stops on all your devices signed in to the same account. If no {appName} is open when a scheduled window starts, push stops once one opens. Same start and end: all day."
-msgstr "おやすみモードの間は離席中と表示され、ここでもプッシュでも通知されません。同じアカウントでサインインしているすべての端末でプッシュが止まります。スケジュールの開始時に {appName} がどこでも開かれていない場合は、次に開いたときにプッシュが止まります。開始と終了が同じ場合は終日です。"
-
 #. Screen-reader label of the do-not-disturb schedule's start time field.
 #: client/components/Settings/Notifications.vue
 msgctxt "dnd.scheduleStartAria"
@@ -14103,12 +14097,6 @@ msgctxt "settings.aliases.variablesHeading"
 msgid "Variables"
 msgstr "変数"
 
-#. Checkbox in Settings > Appearance; when ticked, typing in the message input suggests completions for names, emoji and commands.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.autocomplete"
-msgid "Enable autocomplete"
-msgstr "自動補完を有効にする"
-
 #. Avatar loading choice.
 msgctxt "settings.appearance.avatarsAny"
 msgid "Any site"
@@ -14123,12 +14111,6 @@ msgstr "すべてのアバターを読み込みます。同じチャンネルに
 msgctxt "settings.appearance.avatarsHeading"
 msgid "Avatars"
 msgstr "アバター"
-
-#. Settings → Avatar: explains why avatars from untrusted sites are not loaded by themselves.
-#: client/components/Settings/AvatarLoad.vue
-msgctxt "settings.appearance.avatarsHelp"
-msgid "Loading someone's avatar tells the site it is stored on your IP address and that you are looking at the chat. Pictures from sites you don't trust show as an initial until you load them from the person's profile (tap their avatar)."
-msgstr "誰かのアバターを読み込むと、その保存先のサイトに、あなたの IP アドレスと、あなたがチャットを見ていることが伝わります。信頼していないサイトの画像は、相手のプロフィール（アバターをタップ）から読み込むまで、イニシャルで表示されます。"
 
 #. Avatar loading choice: no avatar pictures are loaded.
 msgctxt "settings.appearance.avatarsNone"
@@ -14150,21 +14132,10 @@ msgctxt "settings.appearance.avatarsPersonWhere"
 msgid "{network}, from {host}"
 msgstr "{network}、{host} から"
 
-#. Avatar loading choice.
-msgctxt "settings.appearance.avatarsTrusted"
-msgid "Trusted sites only (recommended)"
-msgstr "信頼するサイトのみ（推奨）"
-
 #. Explains the "Trusted sites only" avatar loading choice.
 msgctxt "settings.appearance.avatarsTrustedHint"
 msgid "The network's own image host, sites your network lists, and the sites and people you trust."
 msgstr "ネットワーク自身の画像ホスト、ネットワークが指定するサイト、あなたが信頼するサイトと人。"
-
-#. Checkbox in Settings > Appearance; when ticked, each user's name in chat is drawn in its own consistent color.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.coloredNicks"
-msgid "Enable colored nicknames"
-msgstr "ニックネームを色分けする"
 
 #. Heading of the section in Settings > Appearance holding the user's own CSS. Keep the capitalization style of the source if possible.
 #: client/components/Settings/Tools.vue
@@ -14232,12 +14203,6 @@ msgctxt "settings.appearance.fontSizeXlarge"
 msgid "Extra large"
 msgstr "さらに大"
 
-#. Checkbox in Settings > Appearance; when ticked, chat messages are rendered with Markdown styling such as bold text, code blocks and spoiler marks. Ellipsis is part of the copy.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.markdown"
-msgid "Render Markdown formatting (bold, code, spoilers…)"
-msgstr "Markdown の書式を表示（太字、コード、ネタバレ…）"
-
 #. Settings → Appearance, switch under the Font size heading, in the native apps only: when on, the app's text size follows the phone's own text-size setting and the slider is hidden.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.matchSystemTextSize"
@@ -14295,23 +14260,11 @@ msgctxt "settings.appearance.motdTitle"
 msgid "Message Of The Day"
 msgstr "今日のメッセージ"
 
-#. Label of the text field in Settings > Appearance that sets the character(s) inserted after a completed user's name, for example a comma.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.nickPostfix"
-msgid "Nick autocomplete postfix"
-msgstr "ニックネーム補完時の接尾辞"
-
 #. Tooltip on the nick autocomplete postfix field in Settings > Appearance; explains what the field sets.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.nickPostfixHelp"
 msgid "Nick autocomplete postfix (for example a comma)"
 msgstr "ニックネーム補完時の接尾辞（例: カンマ）"
-
-#. Placeholder of the nick autocomplete postfix field in Settings > Appearance; keep the example punctuation (the quoted comma) as it shows what would be typed.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.nickPostfixPlaceholder"
-msgid "Nick autocomplete postfix (e.g. ', ')"
-msgstr "ニックネーム補完時の接尾辞（例: ', '）"
 
 #. Settings → Appearance → Your own messages, radio option: your own messages sit on a lighter or darker background band.
 #: client/components/Settings/Appearance.vue
@@ -14542,12 +14495,6 @@ msgctxt "settings.appearance.showMotd"
 msgid "Show {motd}"
 msgstr "{motd} を表示"
 
-#. Radio option in Settings > Appearance; joins and parts are compressed into one summary line to keep the chat short.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.statusCondensed"
-msgid "Condense status messages together"
-msgstr "ステータスメッセージをまとめる"
-
 #. Heading of the section in Settings > Appearance that controls how join, part and similar service notices are shown in chat.
 #: client/components/Settings/Appearance.vue
 msgctxt "settings.appearance.statusHeading"
@@ -14559,18 +14506,6 @@ msgstr "ステータスメッセージ"
 msgctxt "settings.appearance.statusHelp"
 msgid "Joins, parts, quits, kicks, nick changes, and mode changes"
 msgstr "参加、退出、終了、キック、ニックネームの変更、モードの変更"
-
-#. Radio option in Settings > Appearance; joins, parts and similar service notices are not shown at all.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.statusHidden"
-msgid "Hide all status messages"
-msgstr "すべてのステータスメッセージを隠す"
-
-#. Radio option in Settings > Appearance; every join, part or similar notice appears as its own line in the chat.
-#: client/components/Settings/Appearance.vue
-msgctxt "settings.appearance.statusShown"
-msgid "Show all status messages individually"
-msgstr "すべてのステータスメッセージを個別に表示する"
 
 #. Hint in Settings → Appearance (Android app) while the text size follows the system: where Android sets it. Use the names Android's own Settings app shows in this language.
 #: client/components/Settings/Appearance.vue
@@ -14607,12 +14542,6 @@ msgstr "チャンネル"
 msgctxt "settings.appearance.trustedClear"
 msgid "Clear all"
 msgstr "すべて消去"
-
-#. Shown under the always-shown media list in Settings > Appearance when it has no entries.
-#: client/components/Settings/LinkPreviews.vue
-msgctxt "settings.appearance.trustedEmpty"
-msgid "Nothing yet."
-msgstr "まだありません。"
 
 #. Heading of the list in Settings > Appearance of sites, people and channels whose media always loads without asking.
 #: client/components/Settings/LinkPreviews.vue
@@ -14916,12 +14845,6 @@ msgctxt "settings.networks.connecting"
 msgid "Connecting…"
 msgstr "接続中…"
 
-#. Button on a saved network row in the networks settings page; opens a confirmation before the saved network is removed.
-#: client/components/Settings/Networks.vue
-msgctxt "settings.networks.delete"
-msgid "Delete"
-msgstr "削除"
-
 #. Confirmation button of the dialog that removes a saved chat network.
 #: client/components/Settings/Networks.vue
 msgctxt "settings.networks.deleteButton"
@@ -14946,12 +14869,6 @@ msgctxt "settings.networks.disconnected"
 msgid "Disconnected"
 msgstr "接続されていません"
 
-#. Button on a saved network row in the networks settings page; opens the form where that network's address and credentials are changed.
-#: client/components/Settings/Networks.vue
-msgctxt "settings.networks.edit"
-msgid "Edit"
-msgstr "編集"
-
 #. Empty state of the networks settings page, shown when no chat network has been saved in this browser.
 #: client/components/Settings/Networks.vue
 msgctxt "settings.networks.empty"
@@ -14970,12 +14887,6 @@ msgctxt "settings.networks.intro"
 msgid "Manage the IRC networks saved in this browser."
 msgstr "このブラウザに保存されている IRC ネットワークを管理します。"
 
-#. Button on a saved network row in the networks settings page while that network is connected; clicking opens the network's chat view.
-#: client/components/Settings/Networks.vue
-msgctxt "settings.networks.open"
-msgid "Open"
-msgstr "開く"
-
 #. Warning line in Settings > Notifications when notification permission has been denied in the browser.
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.browserBlocked"
@@ -14987,12 +14898,6 @@ msgstr "ブラウザによって通知がブロックされています。"
 msgctxt "settings.notifications.browserUnsupported"
 msgid "Notifications are not supported by your browser."
 msgstr "お使いのブラウザは通知に対応していません。"
-
-#. Placeholder of the custom-highlights and highlight-exceptions fields in Settings > Notifications; shows the expected input format.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.commaList"
-msgid "Comma-separated, e.g.: word, some more words, anotherword"
-msgstr "カンマ区切り。例: word, some more words, anotherword"
 
 # reused-from: message.copied oper.report.copied
 #. The Copy button's label for a moment after the diagnostics report was copied to the clipboard.
@@ -15032,23 +14937,11 @@ msgctxt "settings.notifications.highlightExceptions"
 msgid "Highlight exceptions"
 msgstr "ハイライトの例外"
 
-#. Tooltip on the highlight-exceptions field in Settings > Notifications; explains that these words suppress highlight treatment.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.highlightExceptionsHelp"
-msgid "If a message contains any of these comma-separated expressions, it will not trigger a highlight even if it contains your nickname or expressions defined in custom highlights."
-msgstr "メッセージにこれらのカンマ区切りの語句のいずれかが含まれている場合、ニックネームやカスタムハイライトの語句が含まれていてもハイライトしません。"
-
 #. Label of the text field in Settings > Notifications for extra words that count as mentions of you.
 #: client/components/Settings/Notifications.vue
 msgctxt "settings.notifications.highlights"
 msgid "Custom highlights"
 msgstr "カスタムハイライト"
-
-#. Tooltip on the custom highlights field in Settings > Notifications; explains the field's comma-separated format.
-#: client/components/Settings/Notifications.vue
-msgctxt "settings.notifications.highlightsHelp"
-msgid "If a message contains any of these comma-separated expressions, it will trigger a highlight."
-msgstr "メッセージにこれらのカンマ区切りの語句のいずれかが含まれている場合、ハイライトします。"
 
 #. Warning line in Settings > Notifications, shown on an iPhone browsing the app without installing it; the parenthesized phrase is the iOS share menu's action.
 #: client/components/Settings/Notifications.vue
@@ -16475,12 +16368,6 @@ msgctxt "translate.flip.translatedFrom"
 msgid "Translated from {language}. Show the original"
 msgstr "{language}から翻訳。原文を表示"
 
-#. Choice for how formally a translation addresses people: keep whatever the original message did.
-#: client/components/Settings/Translation.vue
-msgctxt "translate.formality.auto"
-msgid "As the original does"
-msgstr "原文通りに"
-
 #. The same choice as translate.formality.auto, shortened for the narrow segmented control on a phone: keep whatever the original message did.
 #: client/components/TranslationSheet.vue
 msgctxt "translate.formality.autoShort"
@@ -17094,12 +16981,6 @@ msgstr "翻訳先"
 msgctxt "translate.settings.intoSame"
 msgid "Same as the interface ({language})"
 msgstr "表示言語と同じ（{language}）"
-
-#. Introduction at the top of Settings → Language while translation is on.
-#: client/components/Settings/Translation.vue
-msgctxt "translate.settings.intro"
-msgid "Messages in other languages are translated on this device, in every conversation; nothing is sent to a translation service."
-msgstr "他の言語のメッセージは、すべての会話でこのデバイス上で翻訳されます。翻訳サービスには何も送信されません。"
 
 #. One option of the language model picker in Settings → Translation. {name} is the model's product name, {size} its download size.
 #: client/components/Settings/Translation.vue
@@ -18326,12 +18207,6 @@ msgstr "v{version}のリリースノート"
 msgctxt "windows.networkEdit.back"
 msgid "← Networks"
 msgstr "← ネットワーク"
-
-#. aria-label of the ✕ button at the top right of the settings window; clicking closes the settings and returns to the chat.
-#: client/components/Windows/Settings.vue
-msgctxt "windows.settings.close"
-msgid "Close settings"
-msgstr "設定を閉じる"
 
 #. Button in the footer of the settings window, and of the Help, release notes and Lua script editor windows that share its frame; clicking closes the window.
 #: client/components/Windows/Settings.vue

@@ -291,6 +291,7 @@ async function closeSettings(page) {
 const TAB = `(() => ({
 	tab: document.querySelector(".settings-menu button.translation .tab-label")?.textContent.trim() ?? "",
 	heading: document.querySelector("#settings h2")?.textContent.trim() ?? "",
+	headings: [...document.querySelectorAll("#settings h2")].map((h) => h.textContent.trim()),
 	label: document.querySelector("#settings .translate-target > span")?.textContent.trim() ?? "",
 	switchThere: !!document.querySelector('#settings input[name="translationEnabled"]'),
 	switchOn: !!document.querySelector('#settings input[name="translationEnabled"]')?.checked,
@@ -423,8 +424,10 @@ export default async function run(page) {
 		on.tab === EN["settings.tabs.language"]
 	);
 	page.check(
-		`on: the heading is "${EN["translate.settings.heading"]}"`,
-		on.heading === EN["translate.settings.heading"]
+		`on: the page has a "${EN["translate.settings.heading"]}" heading (${on.headings.join(
+			", "
+		)})`,
+		on.headings.includes(EN["translate.settings.heading"])
 	);
 	page.check(
 		`on: the picker is still "${EN["translate.settings.interfaceLanguageLabel"]}"`,

@@ -34,8 +34,25 @@ export const url = "http://localhost:8000/";
 const SETTINGS = "#/settings/appearance";
 const RAW = `localStorage.getItem("settings")`;
 const stored = (name) => `(JSON.parse(${RAW} || "{}")[${JSON.stringify(name)}] ?? null)`;
-const input = (name) => `#settings input[name="${name}"]`;
-const checked = (name) => `(document.querySelector('${input(name)}')?.checked ?? null)`;
+// The clock's two settings are one "Time format" select (Settings/Appearance.vue,
+// helpers/timeFormat.ts): 24h, 12h, 24h-seconds, 12h-seconds.
+const CLOCK_SELECT = "#settings #time-format";
+const clockPart = (name) =>
+	name === "use12hClock" ? 'v.startsWith("12h")' : 'v.endsWith("-seconds")';
+const checked = (name) =>
+	`(() => { const v = document.querySelector('${CLOCK_SELECT}')?.value; return v == null ? null : ${clockPart(
+		name
+	)}; })()`;
+// Flip one of the two in the select, as picking the other format does.
+const toggle = (tab, name) =>
+	tab.evaluate(`(() => {
+		const s = document.querySelector('${CLOCK_SELECT}');
+		let h12 = s.value.startsWith("12h");
+		let sec = s.value.endsWith("-seconds");
+		if (${JSON.stringify(name)} === "use12hClock") h12 = !h12; else sec = !sec;
+		s.value = (h12 ? "12h" : "24h") + (sec ? "-seconds" : "");
+		s.dispatchEvent(new Event("change", {bubbles: true}));
+	})()`);
 const THEME_HREF = `document.getElementById("theme")?.getAttribute("href")`;
 
 const DEAF = `window.addEventListener("storage", (e) => {
@@ -44,7 +61,7 @@ const DEAF = `window.addEventListener("storage", (e) => {
 
 async function openSettings(tab) {
 	await tab.evaluate(`(() => { location.hash = ${JSON.stringify(SETTINGS)}; })()`);
-	await tab.waitFor(`!!document.querySelector('${input("use12hClock")}')`, {
+	await tab.waitFor(`!!document.querySelector('${CLOCK_SELECT}')`, {
 		label: "Settings → Appearance open",
 	});
 }
@@ -59,7 +76,7 @@ async function reload(page) {
 		try {
 			if (
 				await page.evaluate(
-					`!window.__before && !!document.querySelector('${input("use12hClock")}')`
+					`!window.__before && !!document.querySelector('${CLOCK_SELECT}')`
 				)
 			) {
 				return;
@@ -108,7 +125,7 @@ export default async function run(page) {
 
 		// --- 1. A stale tab's write does not undo the other's ------------
 		await page.evaluate(`window.__deaf = true`);
-		await a.click(input("use12hClock"));
+		await toggle(a, "use12hClock");
 		await a.waitFor(`${stored("use12hClock")} === ${flipped}`, {label: "A stored the clock"});
 		await page.sleep(500);
 		page.check(
@@ -116,7 +133,7 @@ export default async function run(page) {
 			(await page.evaluate(checked("use12hClock"))) === initial
 		);
 
-		await page.click(input("showSeconds"));
+		await toggle(page, "showSeconds");
 		await page.waitFor(`${stored("showSeconds")} === true`, {label: "B stored show seconds"});
 		page.check(
 			"after B's write, the clock A set is still stored",
@@ -143,7 +160,7 @@ export default async function run(page) {
 				.waitFor(`${checked("showSeconds")} === true`, {timeout: 5000})
 				.catch(() => false)
 		);
-		await a.click(input("use12hClock"));
+		await toggle(a, "use12hClock");
 		await a.waitFor(`${stored("use12hClock")} === ${initial}`, {label: "A stored the clock"});
 
 		const otherTheme = await a.evaluate(`[...document.querySelectorAll("#theme-select option")]

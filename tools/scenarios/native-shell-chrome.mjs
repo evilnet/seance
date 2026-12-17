@@ -339,7 +339,7 @@ export default async function run(page) {
 		return {close: r.top, top: pane.top, bottom: innerHeight - pane.bottom};
 	})()`);
 	page.check(
-		`Settings' ✕ is below the status bar (${JSON.stringify(close)})`,
+		`Settings' Done is below the status bar (${JSON.stringify(close)})`,
 		close.top === TOP && close.close >= TOP && close.bottom === BOTTOM
 	);
 	await page.screenshot("settings-in-shell");

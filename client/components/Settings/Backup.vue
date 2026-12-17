@@ -1,33 +1,43 @@
 <template>
 	<div class="settings-backup">
 		<h2>{{ t("settings.general.backupHeading") }}</h2>
-		<p>{{ t("settings.general.backupIntro") }}</p>
-		<label class="opt">
-			<input v-model="includePasswords" v-switch type="checkbox" />
-			{{ t("settings.general.includePasswords") }}
-			<span
-				class="tooltipped tooltipped-n tooltipped-no-delay"
-				:aria-label="includePasswordsHelp"
+		<div class="settings-list">
+			<button
+				type="button"
+				class="settings-action"
+				:disabled="busy"
+				@click.prevent="download"
 			>
-				<button class="extra-help" />
-			</span>
-		</label>
-		<div class="opt">
-			<button type="button" class="btn" :disabled="busy" @click.prevent="download">
 				{{ t("settings.general.export") }}
 			</button>
-			<button type="button" class="btn" :disabled="busy" @click.prevent="pickFile">
+			<button
+				type="button"
+				class="settings-action"
+				:disabled="busy"
+				@click.prevent="pickFile"
+			>
 				{{ t("settings.general.import") }}
 			</button>
-			<input
-				ref="fileInput"
-				type="file"
-				class="sr-only"
-				:aria-label="fileAriaLabel"
-				:accept="`${fileExtension},application/json`"
-				@change="onFileChosen"
-			/>
+			<label class="opt">
+				<input v-model="includePasswords" v-switch type="checkbox" />
+				{{ t("settings.general.includePasswords") }}
+				<span
+					class="tooltipped tooltipped-n tooltipped-no-delay"
+					:aria-label="includePasswordsHelp"
+				>
+					<button class="extra-help" />
+				</span>
+			</label>
 		</div>
+		<input
+			ref="fileInput"
+			type="file"
+			class="sr-only"
+			:aria-label="fileAriaLabel"
+			:accept="`${fileExtension},application/json`"
+			@change="onFileChosen"
+		/>
+		<p class="settings-list-foot">{{ t("settings.general.backupIntro") }}</p>
 		<p v-if="error" class="settings-backup-error" role="alert">{{ error }}</p>
 	</div>
 </template>

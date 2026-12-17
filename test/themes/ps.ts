@@ -2118,14 +2118,14 @@ describe("the ps theme's type", function () {
 		expect(valueOf("#chat .msg .from .user", "font-weight")).to.equal("700");
 	});
 
-	it("shows the theme's own faces in Settings → Appearance's font-size sample: the words' face throughout, its nick bold as the conversation's (2026-09-26, 2026-10-09)", function () {
-		// Appearance.vue: <div class="font-size-sample"> of lines of
+	it("shows the theme's own faces in Settings → Appearance's preview: the words' face throughout, its nick bold as the conversation's (2026-09-26, 2026-10-09)", function () {
+		// Appearance.vue: <div class="appearance-preview"> of lines of
 		// <span class="time">, <span class="from user"> and <span class="text">,
 		// inside #settings, which the words' rule sets; the names' rule
 		// named only the chat's and the sidebar's names, so the sample's drew
 		// in the words' face at the component's bold.
-		expect(namesSelectors()).to.not.include(".font-size-sample .from");
-		expect(valueOf(".font-size-sample .from", "font-weight")).to.equal("700");
+		expect(namesSelectors()).to.not.include(".appearance-preview .from");
+		expect(valueOf(".appearance-preview .from", "font-weight")).to.equal("700");
 
 		const wordsRule = rules.find(
 			(r) =>

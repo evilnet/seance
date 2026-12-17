@@ -1,8 +1,8 @@
 // The settings window as a modal (Windows/Settings.vue): its own pane over
-// a dimmed backdrop, a tab strip across the top that drops every tab to its
-// icon when the pane is narrow (the title then names the open tab) and
-// wraps rather than hide a tab past the edge, settings scrolling in their
-// own section, and an always-visible footer with a Done button.
+// a dimmed backdrop, the pages as a labelled list down the side when the
+// pane is wide and a strip of icons across the top when it is narrow (the
+// title names the open page either way), settings scrolling in their
+// own section, and Done always in sight at the header's end.
 //
 //   pnpm build && python3 -m http.server -d public 8000 &
 //   node tools/browser-drive.mjs tools/scenarios/settings-modal.mjs
@@ -24,7 +24,7 @@ const MENU = ".settings-menu";
 const PROBE = `(() => {
 	const modal = document.querySelector("${MODAL}");
 	const body = document.querySelector("${MODAL} .settings-modal-body");
-	const footer = document.querySelector("${MODAL} .settings-modal-footer");
+	const done = document.querySelector("${MODAL} .settings-modal-header .settings-modal-done");
 	const tabs = Array.from(document.querySelectorAll("${MENU} button"));
 	const strip = document.querySelector("${MENU} ul").getBoundingClientRect();
 	const labelShown = (b) => {
@@ -51,7 +51,7 @@ const PROBE = `(() => {
 		tabTops: tabs.map((b) => Math.round(b.getBoundingClientRect().top)),
 		activeLabelled: tabs.filter((b) => b.classList.contains("active")).every(labelShown),
 		inactiveLabels: tabs.filter((b) => !b.classList.contains("active")).map(labelShown),
-		footerBottom: footer.getBoundingClientRect().bottom,
+		doneBottom: done.getBoundingClientRect().bottom,
 		bodyScrollable: body.scrollHeight > body.clientHeight + 1,
 	};
 })()`;
@@ -73,7 +73,7 @@ export default async function run(page) {
 	});
 
 	const p = await page.evaluate(PROBE);
-	const narrow = p.modal.width < 42 * p.rem;
+	const narrow = p.modal.width < 44 * p.rem;
 
 	await page.check(
 		`no tab is cut off past the strip's edge${p.clipped.length ? `: ${p.clipped}` : ""}`,
@@ -93,12 +93,12 @@ export default async function run(page) {
 		);
 	} else {
 		await page.check(
-			"wide pane: the tabs sit on one row, every one labelled",
-			rows === 1 && p.activeLabelled && p.inactiveLabels.every(Boolean)
+			"wide pane: the tabs are a labelled list down the side, one per row",
+			rows === p.tabTops.length && p.activeLabelled && p.inactiveLabels.every(Boolean)
 		);
 		await page.check(
-			`wide pane: the title is plain (${p.titleText})`,
-			p.titlePlain && p.titleText === "Settings"
+			`wide pane: the title names the open page alone (${p.titleText})`,
+			!p.titlePlain && p.titleText === p.activeLabel
 		);
 	}
 	// The pane's own width decides the tabs; the window's (768px, the
@@ -113,19 +113,19 @@ export default async function run(page) {
 			: p.modal.width < p.window.w && p.modal.height < p.window.h
 	);
 	await page.check(
-		`the footer is on screen (bottom ${Math.round(p.footerBottom)} of ${p.window.h})`,
-		p.footerBottom <= p.window.h + 1
+		`Done is on screen (bottom ${Math.round(p.doneBottom)} of ${p.window.h})`,
+		p.doneBottom <= p.window.h + 1 && p.doneBottom > 0
 	);
 	await page.screenshot("1-modal");
 
-	// The settings scroll inside their own section; the footer holds still.
+	// The settings scroll inside their own section; the header holds still.
 	await page.check("the appearance page overflows into its own scroller", p.bodyScrollable);
 	await page.evaluate(`document.querySelector("${MODAL} .settings-modal-body").scrollTo(0, 500)`);
 	await page.sleep(150);
 	const after = await page.evaluate(PROBE);
 	await page.check(
-		"scrolling the body moves neither tabs nor footer",
-		Math.abs(after.footerBottom - p.footerBottom) < 2 && after.tabTops[0] === p.tabTops[0]
+		"scrolling the body moves neither tabs nor Done",
+		Math.abs(after.doneBottom - p.doneBottom) < 2 && after.tabTops[0] === p.tabTops[0]
 	);
 	await page.screenshot("2-scrolled");
 

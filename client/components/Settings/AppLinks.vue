@@ -8,42 +8,44 @@
 		"
 	>
 		<h2>{{ t("settings.general.nativeApp") }}</h2>
-		<button
-			v-if="store.state.installPromptAvailable"
-			type="button"
-			class="btn"
-			@click.prevent="nativeInstallPrompt"
-		>
-			{{ t("settings.general.installApp", {appName}) }}
-		</button>
-		<button
-			v-if="canRegisterProtocol"
-			type="button"
-			class="btn"
-			@click.prevent="registerProtocol"
-		>
-			{{ t("settings.general.openLinks", {appName}) }}
-		</button>
-		<label v-if="ircLinks !== null" class="opt">
-			<input
-				v-switch
-				:checked="ircLinks"
-				:disabled="ircLinksBusy"
-				type="checkbox"
-				name="ircLinks"
-				@change="toggleIrcLinks"
-			/>
-			{{ t("settings.general.ircLinks", {appName}) }}
-		</label>
-		<button
-			v-if="canShowGuide"
-			id="show-install-guide"
-			type="button"
-			class="btn"
-			@click.prevent="showInstallGuide"
-		>
-			{{ t("settings.general.installGuide", {appName}) }}
-		</button>
+		<div class="settings-list">
+			<button
+				v-if="store.state.installPromptAvailable"
+				type="button"
+				class="settings-action settings-link"
+				@click.prevent="nativeInstallPrompt"
+			>
+				{{ t("settings.general.installApp", {appName}) }}
+			</button>
+			<button
+				v-if="canRegisterProtocol"
+				type="button"
+				class="settings-action settings-link"
+				@click.prevent="registerProtocol"
+			>
+				{{ t("settings.general.openLinks", {appName}) }}
+			</button>
+			<label v-if="ircLinks !== null" class="opt">
+				<input
+					v-switch
+					:checked="ircLinks"
+					:disabled="ircLinksBusy"
+					type="checkbox"
+					name="ircLinks"
+					@change="toggleIrcLinks"
+				/>
+				{{ t("settings.general.ircLinks", {appName}) }}
+			</label>
+			<button
+				v-if="canShowGuide"
+				id="show-install-guide"
+				type="button"
+				class="settings-action settings-link"
+				@click.prevent="showInstallGuide"
+			>
+				{{ t("settings.general.installGuide", {appName}) }}
+			</button>
+		</div>
 	</div>
 </template>
 

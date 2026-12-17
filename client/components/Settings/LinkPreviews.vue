@@ -2,18 +2,43 @@
 	<div>
 		<h2 id="label-media-previews">{{ t("settings.appearance.mediaHeading") }}</h2>
 		<div role="group" aria-labelledby="label-media-previews">
-			<label v-for="choice in linkPreviewChoices" :key="choice.value" class="opt">
-				<input
-					:checked="linkPreviews === choice.value"
-					type="radio"
-					name="linkPreviews"
-					:value="choice.value"
-					@change.stop="setLinkPreviews(choice.value)"
-				/>
-				<strong>{{ choice.label }}</strong> — {{ choice.hint }}
-			</label>
+			<div class="settings-pictures">
+				<label
+					v-for="choice in linkPreviewChoices"
+					:key="choice.value"
+					class="opt"
+					:title="choice.hint"
+				>
+					<input
+						:checked="linkPreviews === choice.value"
+						type="radio"
+						name="linkPreviews"
+						:value="choice.value"
+						@change.stop="setLinkPreviews(choice.value)"
+					/>
+					<OptionPicture kind="preview" :value="choice.value" />
+					<span class="settings-picture-label">{{ choice.label }}</span>
+				</label>
+			</div>
+			<!-- The picked choice says what it costs, in words. Every choice's
+			     words are laid in the same place, the others hidden, so the
+			     page keeps the longest one's height and nothing below jumps as
+			     the choice changes. -->
+			<p class="settings-hint settings-picked-hint">
+				<span
+					v-for="choice in linkPreviewChoices"
+					:key="choice.value"
+					:class="{picked: linkPreviews === choice.value}"
+					:aria-hidden="linkPreviews !== choice.value"
+					>{{ choice.hint }}</span
+				>
+			</p>
 			<div
-				v-if="store.state.settings.media && store.state.settings.mediaReveal === 'click'"
+				v-if="
+					store.state.settings.media &&
+					store.state.settings.mediaReveal === 'click' &&
+					trustedCount > 0
+				"
 				class="trusted-hosts"
 			>
 				<div class="trusted-hosts-head">
@@ -60,9 +85,6 @@
 						</ul>
 					</div>
 				</template>
-				<p v-if="trustedCount === 0" class="trusted-hosts-empty">
-					{{ t("settings.appearance.trustedEmpty") }}
-				</p>
 			</div>
 		</div>
 	</div>
@@ -76,6 +98,7 @@ import {useStore} from "../../js/store";
 import {useI18n} from "../../js/i18n";
 import {KEEP} from "../../js/i18n/core";
 import I18nFrame from "../I18nFrame.vue";
+import OptionPicture from "./OptionPicture.vue";
 import {
 	clearTrusted,
 	splitKey,
@@ -89,7 +112,7 @@ type LinkPreviews = "off" | "click" | "always";
 
 export default defineComponent({
 	name: "LinkPreviews",
-	components: {I18nFrame},
+	components: {I18nFrame, OptionPicture},
 	setup() {
 		const store = useStore();
 		const {t} = useI18n();

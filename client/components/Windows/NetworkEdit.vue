@@ -12,9 +12,22 @@
 			:disabled="disabled"
 			:embedded="true"
 		>
-			<template v-if="showSync" #extra>
-				<h2>{{ t("settings.sync.heading") }}</h2>
-				<SyncSwitch :uuid="homeUuid" />
+			<template #extra>
+				<template v-if="showSync">
+					<h2>{{ t("settings.sync.heading") }}</h2>
+					<SyncSwitch :uuid="homeUuid" />
+				</template>
+				<!-- Delete at the very end, alone and in red, as a phone's own
+				     account settings put it. -->
+				<div v-if="storedEntry" class="settings-list network-delete">
+					<button
+						type="button"
+						class="settings-action danger"
+						@click.prevent="deleteNetwork"
+					>
+						{{ t("settings.networks.deleteButton") }}
+					</button>
+				</div>
 			</template>
 		</NetworkForm>
 	</div>
@@ -54,6 +67,7 @@ import webpush from "../../js/webpush";
 import SyncSwitch from "../Settings/SyncSwitch.vue";
 import {syncState} from "../../js/sync";
 import NetworkForm, {ConnectionAction, NetworkFormDefaults} from "../NetworkForm.vue";
+import {confirmDeleteNetwork} from "../../js/helpers/deleteNetwork";
 
 /**
  * Edit a network: `network:get` answers (synchronously, via the bus) with
@@ -143,6 +157,21 @@ export default defineComponent({
 			disabled.value = false;
 		};
 
+		/** The saved entry, which Delete removes (a live network not yet
+		 * saved has nothing to delete). */
+		const storedEntry = computed(() => {
+			void networkData.value;
+			return saved.get(homeUuid.value) ?? null;
+		});
+
+		const deleteNetwork = () => {
+			const entry = storedEntry.value;
+
+			if (entry) {
+				confirmDeleteNetwork(store, t, entry, () => void navigate("Networks"));
+			}
+		};
+
 		const handleAction = (action: ConnectionAction, data: SavedNetwork) => {
 			const network = store.getters.findNetwork(data.uuid);
 
@@ -182,6 +211,8 @@ export default defineComponent({
 			status,
 			handleSubmit,
 			handleAction,
+			storedEntry,
+			deleteNetwork,
 		};
 	},
 });
