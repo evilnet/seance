@@ -14125,11 +14125,6 @@ msgctxt "settings.appearance.avatarsPersonWhere"
 msgid "{network}, from {host}"
 msgstr "{network} จาก {host}"
 
-#. Avatar loading choice.
-msgctxt "settings.appearance.avatarsTrusted"
-msgid "Trusted sites only (recommended)"
-msgstr "เฉพาะเว็บไซต์ที่เชื่อถือ (แนะนำ)"
-
 #. Explains the "Trusted sites only" avatar loading choice.
 msgctxt "settings.appearance.avatarsTrustedHint"
 msgid "The network's own image host, sites your network lists, and the sites and people you trust."

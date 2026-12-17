@@ -2825,7 +2825,6 @@
   "settings.appearance.avatarsNoneHint": "يظهر الجميع بالحرف الأول من أسمائهم. لا يُجلب أي شيء.",
   "settings.appearance.avatarsPeople": "أشخاص تظهر صورهم الرمزية دائمًا",
   "settings.appearance.avatarsPersonWhere": "{network}، من {host}",
-  "settings.appearance.avatarsTrusted": "المواقع الموثوقة فقط (موصى به)",
   "settings.appearance.avatarsTrustedHint": "خادم الصور الخاص بالشبكة، والمواقع التي تدرجها شبكتك، والمواقع والأشخاص الذين تثق بهم.",
   "settings.appearance.customStylesheet": "ورقة الأنماط المخصصة",
   "settings.appearance.customStylesheetHelp": "ورقة الأنماط المخصصة. يمكنك هنا تجاوز أي نمط باستخدام CSS.",

@@ -2431,7 +2431,6 @@
   "settings.appearance.avatarsNoneHint": "Alla visas som en initial. Inget hämtas.",
   "settings.appearance.avatarsPeople": "Personer vars avatar alltid visas",
   "settings.appearance.avatarsPersonWhere": "{network}, från {host}",
-  "settings.appearance.avatarsTrusted": "Endast betrodda webbplatser (rekommenderas)",
   "settings.appearance.avatarsTrustedHint": "Nätverkets egen bildvärd, webbplatser som nätverket listar och de webbplatser och personer du litar på.",
   "settings.appearance.customStylesheet": "Egen stilmall",
   "settings.appearance.customStylesheetHelp": "Egen stilmall. Här kan du åsidosätta vilken stil som helst med CSS.",

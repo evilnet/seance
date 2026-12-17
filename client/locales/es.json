@@ -2401,7 +2401,6 @@
   "settings.appearance.avatarsNoneHint": "Todos aparecen como una inicial. No se descarga nada.",
   "settings.appearance.avatarsPeople": "Personas cuyo avatar siempre se muestra",
   "settings.appearance.avatarsPersonWhere": "{network}, desde {host}",
-  "settings.appearance.avatarsTrusted": "Solo sitios de confianza (recomendado)",
   "settings.appearance.avatarsTrustedHint": "El servidor de imágenes de la propia red, los sitios que tu red incluye en su lista y los sitios y personas en los que confías.",
   "settings.appearance.customStylesheet": "Hoja de estilo personalizada",
   "settings.appearance.customStylesheetHelp": "Hoja de estilo personalizada. Aquí puedes sobrescribir cualquier estilo con CSS.",

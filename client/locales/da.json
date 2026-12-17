@@ -2423,7 +2423,6 @@
   "settings.appearance.avatarsNoneHint": "Alle vises som et forbogstav. Intet hentes.",
   "settings.appearance.avatarsPeople": "Personer, hvis avatar altid vises",
   "settings.appearance.avatarsPersonWhere": "{network}, fra {host}",
-  "settings.appearance.avatarsTrusted": "Kun betroede websteder (anbefalet)",
   "settings.appearance.avatarsTrustedHint": "Netværkets egen billedvært, websteder, dit netværk angiver, og de websteder og personer, du stoler på.",
   "settings.appearance.customStylesheet": "Brugerdefineret stilark",
   "settings.appearance.customStylesheetHelp": "Brugerdefineret stilark. Du kan tilsidesætte enhver stil med CSS her.",

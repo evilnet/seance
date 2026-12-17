@@ -16,7 +16,12 @@
 						:value="choice.value"
 					/>
 					<OptionPicture kind="avatar" :value="choice.value" />
-					<span class="settings-picture-label">{{ choice.label }}</span>
+					<span class="settings-picture-label"
+						>{{ choice.label
+						}}<span v-if="choice.recommended" class="settings-picture-tag">{{
+							t("settings.appearance.recommended")
+						}}</span></span
+					>
 				</label>
 			</div>
 			<!-- The picked choice says what it costs, in words. -->
@@ -108,16 +113,19 @@ export default defineComponent({
 		const choices = computed(() => [
 			{
 				value: "trusted",
-				label: t("settings.appearance.avatarsTrusted"),
+				label: t("settings.appearance.avatarsTrustedShort"),
+				recommended: true,
 				hint: t("settings.appearance.avatarsTrustedHint"),
 			},
 			{
 				value: "any",
+				recommended: false,
 				label: t("settings.appearance.avatarsAny"),
 				hint: t("settings.appearance.avatarsAnyHint"),
 			},
 			{
 				value: "none",
+				recommended: false,
 				label: t("settings.appearance.avatarsNone"),
 				hint: t("settings.appearance.avatarsNoneHint"),
 			},
