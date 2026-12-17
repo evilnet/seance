@@ -28,114 +28,127 @@
 				certificates) and the STS lock — none of them apply to a browser
 				WebSocket connection, or they wait on later phases (STS: D.6).
 			-->
-			<div v-if="status" class="connect-row connect-status">
-				<label>{{ t("form.status") }}</label>
-				<div class="input-wrap">
-					<span :class="['connection-status', statusClass]">{{ statusText }}</span>
-					<button
-						v-if="handleAction"
-						type="button"
-						class="btn btn-small connection-action"
-						@click="onAction"
-					>
-						{{ actionLabel }}
-					</button>
+			<div v-if="status" class="form-group">
+				<div class="connect-row connect-status">
+					<label>{{ t("form.status") }}</label>
+					<div class="input-wrap">
+						<span :class="['connection-status', statusClass]">{{ statusText }}</span>
+						<button
+							v-if="handleAction"
+							type="button"
+							class="btn btn-small connection-action"
+							@click="onAction"
+						>
+							{{ actionLabel }}
+						</button>
+					</div>
 				</div>
 			</div>
 
 			<h2>{{ t("form.networkSettings") }}</h2>
-			<div class="connect-row">
-				<label for="connect:name">{{ t("form.name") }}</label>
-				<input
-					id="connect:name"
-					v-model.trim="defaults.name"
-					dir="auto"
-					class="input"
-					name="name"
-					maxlength="100"
-					:placeholder="namePlaceholder"
-				/>
-			</div>
-			<div class="connect-row">
-				<label for="connect:host">{{ t("form.server") }}</label>
-				<div class="input-wrap">
+			<div class="form-group">
+				<div class="connect-row">
+					<label for="connect:name">{{ t("form.name") }}</label>
 					<input
-						id="connect:host"
-						v-model.trim="defaults.host"
+						id="connect:name"
+						v-model.trim="defaults.name"
 						dir="auto"
 						class="input"
-						name="host"
-						:aria-label="serverAddressLabel"
-						autocapitalize="off"
-						:autocorrect.attr="'off'"
-						spellcheck="false"
-						maxlength="255"
-						required
+						name="name"
+						maxlength="100"
+						:placeholder="namePlaceholder"
 					/>
-					<span id="connect:portseparator">:</span>
+				</div>
+				<div class="connect-row">
+					<label for="connect:host">{{ t("form.server") }}</label>
+					<div class="input-wrap">
+						<input
+							id="connect:host"
+							v-model.trim="defaults.host"
+							dir="auto"
+							class="input"
+							name="host"
+							:aria-label="serverAddressLabel"
+							autocapitalize="off"
+							:autocorrect.attr="'off'"
+							spellcheck="false"
+							maxlength="255"
+							required
+						/>
+						<span id="connect:portseparator">:</span>
+						<input
+							id="connect:port"
+							v-model.number="defaults.port"
+							dir="auto"
+							class="input"
+							type="number"
+							min="1"
+							max="65535"
+							name="port"
+							:aria-label="serverPortLabel"
+							required
+						/>
+					</div>
+				</div>
+				<div v-if="canUseTcp" class="connect-row">
+					<label for="connect:transport">{{ t("connect.connection") }}</label>
+					<div class="input-wrap">
+						<select
+							id="connect:transport"
+							v-model="connection"
+							class="input"
+							name="transport"
+						>
+							<option value="websocket">
+								{{ t("connect.connection.websocket") }}
+							</option>
+							<option value="tcp">{{ t("connect.connection.tcp") }}</option>
+						</select>
+					</div>
+				</div>
+				<label class="opt">
+					<input v-model="defaults.tls" v-switch type="checkbox" name="tls" />
+					{{ t("form.useTls") }}
+				</label>
+				<label class="opt">
 					<input
-						id="connect:port"
-						v-model.number="defaults.port"
-						dir="auto"
-						class="input"
-						type="number"
-						min="1"
-						max="65535"
-						name="port"
-						:aria-label="serverPortLabel"
-						required
+						v-model="defaults.autoconnect"
+						v-switch
+						type="checkbox"
+						name="autoconnect"
 					/>
-				</div>
-			</div>
-			<div v-if="canUseTcp" class="connect-row">
-				<label for="connect:transport">{{ t("connect.connection") }}</label>
-				<div class="input-wrap">
-					<select
-						id="connect:transport"
-						v-model="connection"
-						class="input"
-						name="transport"
-					>
-						<option value="websocket">{{ t("connect.connection.websocket") }}</option>
-						<option value="tcp">{{ t("connect.connection.tcp") }}</option>
-					</select>
-				</div>
-			</div>
-			<label class="opt">
-				<input v-model="defaults.tls" v-switch type="checkbox" name="tls" />
-				{{ t("form.useTls") }}
-			</label>
-			<label class="opt">
-				<input v-model="defaults.autoconnect" v-switch type="checkbox" name="autoconnect" />
-				{{ t("form.autoconnect") }}
-			</label>
-			<div
-				v-if="connection === 'tcp' && (defaults.trustedCertificates ?? []).length > 0"
-				class="connect-row"
-			>
-				<label>{{ t("form.trustedCertificates") }}</label>
-				<div class="input-wrap">
-					<ul class="trusted-certificates">
-						<li v-for="fp in defaults.trustedCertificates" :key="fp">
-							<!-- A break opportunity after each colon: the fingerprint
+					{{ t("form.autoconnect") }}
+				</label>
+				<div
+					v-if="connection === 'tcp' && (defaults.trustedCertificates ?? []).length > 0"
+					class="connect-row"
+				>
+					<label>{{ t("form.trustedCertificates") }}</label>
+					<div class="input-wrap">
+						<ul class="trusted-certificates">
+							<li v-for="fp in defaults.trustedCertificates" :key="fp">
+								<!-- A break opportunity after each colon: the fingerprint
 							wraps between bytes, never inside one. -->
-							<code dir="ltr"
-								><template
-									v-for="(pair, i) in formatFingerprint(fp).split(':')"
-									:key="i"
-									>{{ i > 0 ? ":" : "" }}<wbr v-if="i > 0" />{{ pair }}</template
-								></code
-							>
-							<button
-								type="button"
-								class="trusted-certificate-remove"
-								:title="t('form.trustedCertificates.remove')"
-								:aria-label="t('form.trustedCertificates.remove')"
-								@click="forgetCertificate(fp)"
-							/>
-						</li>
-					</ul>
-					<p class="connect-note">{{ t("form.trustedCertificates.help") }}</p>
+								<code dir="ltr"
+									><template
+										v-for="(pair, i) in formatFingerprint(fp).split(':')"
+										:key="i"
+										>{{ i > 0 ? ":" : "" }}<wbr v-if="i > 0" />{{
+											pair
+										}}</template
+									></code
+								>
+								<button
+									type="button"
+									class="trusted-certificate-remove"
+									:title="t('form.trustedCertificates.remove')"
+									:aria-label="t('form.trustedCertificates.remove')"
+									@click="forgetCertificate(fp)"
+								/>
+							</li>
+						</ul>
+						<p class="connect-note">{{ t("form.trustedCertificates.help") }}</p>
+					</div>
 				</div>
 			</div>
 			<div
@@ -146,100 +159,85 @@
 			</div>
 
 			<h2>{{ t("form.userPreferences") }}</h2>
-			<div class="connect-row">
-				<label for="connect:nick">{{ t("form.nick") }}</label>
-				<input
-					id="connect:nick"
-					v-model.trim="defaults.nick"
-					dir="auto"
-					class="input nick"
-					name="nick"
-					pattern="[^\s:!@]+"
-					autocapitalize="off"
-					:autocorrect.attr="'off'"
-					spellcheck="false"
-					maxlength="100"
-					required
-				/>
-			</div>
-			<div class="connect-row">
-				<label for="connect:channels">{{ t("form.channels") }}</label>
-				<input
-					id="connect:channels"
-					v-model.trim="defaults.join"
-					dir="auto"
-					class="input"
-					name="join"
-					:placeholder="channelsPlaceholder"
-					autocapitalize="off"
-					:autocorrect.attr="'off'"
-					spellcheck="false"
-				/>
-			</div>
-			<div class="connect-row">
-				<label for="connect:commands">
-					{{ t("form.commands") }}
-					<span
-						class="tooltipped tooltipped-n tooltipped-no-delay"
-						:aria-label="commandsHelp"
-					>
-						<button class="extra-help" type="button" />
-					</span>
-				</label>
-				<textarea
-					id="connect:commands"
-					ref="commandsInput"
-					v-model="commandsText"
-					dir="auto"
-					autocomplete="off"
-					class="input"
-					name="commands"
-					@input="resizeCommandsInput"
-				/>
-			</div>
-
-			<label class="opt">
-				<input
-					v-model="defaults.notifyEnabled"
-					v-switch
-					type="checkbox"
-					name="notifyEnabled"
-					@change="onNotifyToggle"
-				/>
-				{{ t("settings.notifications.alertsOpen", {appName}) }}
-				<span
-					class="tooltipped tooltipped-n tooltipped-no-delay"
-					:aria-label="browserNotificationsHelp"
-				>
-					<button class="extra-help" type="button" />
-				</span>
-			</label>
-
-			<div class="connect-row">
-				<label for="connect:presenceMode">{{ t("form.presence") }}</label>
-				<div class="input-wrap">
-					<!-- The dot menu's four words; what each means is the hint. -->
-					<select
-						id="connect:presenceMode"
-						v-model="presenceMode"
+			<div class="form-group">
+				<div class="connect-row">
+					<label for="connect:nick">{{ t("form.nick") }}</label>
+					<input
+						id="connect:nick"
+						v-model.trim="defaults.nick"
+						dir="auto"
+						class="input nick"
+						name="nick"
+						pattern="[^\s:!@]+"
+						autocapitalize="off"
+						:autocorrect.attr="'off'"
+						spellcheck="false"
+						maxlength="100"
+						required
+					/>
+				</div>
+				<div class="connect-row">
+					<label for="connect:channels">{{ t("form.channels") }}</label>
+					<input
+						id="connect:channels"
+						v-model.trim="defaults.join"
+						dir="auto"
 						class="input"
-						name="presenceMode"
-						aria-describedby="connect-presence-hint"
-					>
-						<option value="global">{{ t("presence.mode.global") }}</option>
-						<option value="online">{{ t("presence.mode.online") }}</option>
-						<option value="auto">{{ t("presence.mode.auto") }}</option>
-						<option value="away">{{ t("presence.mode.away") }}</option>
-						<option value="dnd">{{ t("presence.mode.dnd") }}</option>
-					</select>
-					<div id="connect-presence-hint" class="presence-mode-hint">
-						{{ presenceHint }}
+						name="join"
+						:placeholder="channelsPlaceholder"
+						autocapitalize="off"
+						:autocorrect.attr="'off'"
+						spellcheck="false"
+					/>
+				</div>
+				<div class="connect-row">
+					<label for="connect:commands">
+						{{ t("form.commands") }}
+						<span
+							class="tooltipped tooltipped-n tooltipped-no-delay"
+							:aria-label="commandsHelp"
+						>
+							<button class="extra-help" type="button" />
+						</span>
+					</label>
+					<textarea
+						id="connect:commands"
+						ref="commandsInput"
+						v-model="commandsText"
+						dir="auto"
+						autocomplete="off"
+						class="input"
+						name="commands"
+						@input="resizeCommandsInput"
+					/>
+				</div>
+
+				<div class="connect-row">
+					<label for="connect:presenceMode">{{ t("form.presence") }}</label>
+					<div class="input-wrap">
+						<!-- The dot menu's four words; what each means is the hint. -->
+						<select
+							id="connect:presenceMode"
+							v-model="presenceMode"
+							class="input"
+							name="presenceMode"
+							aria-describedby="connect-presence-hint"
+						>
+							<option value="global">{{ t("presence.mode.global") }}</option>
+							<option value="online">{{ t("presence.mode.online") }}</option>
+							<option value="auto">{{ t("presence.mode.auto") }}</option>
+							<option value="away">{{ t("presence.mode.away") }}</option>
+							<option value="dnd">{{ t("presence.mode.dnd") }}</option>
+						</select>
 					</div>
 				</div>
 			</div>
+			<div id="connect-presence-hint" class="presence-mode-hint">
+				{{ presenceHint }}
+			</div>
 
 			<h2 id="label-auth">{{ t("form.authentication") }}</h2>
-			<div class="connect-row connect-auth" role="group" aria-labelledby="label-auth">
+			<div class="form-group" role="group" aria-labelledby="label-auth">
 				<label class="opt">
 					<input v-model="defaults.sasl" type="radio" name="sasl" value="" />
 					{{ t("form.noAuth") }}
@@ -252,142 +250,170 @@
 					<input v-model="defaults.sasl" type="radio" name="sasl" value="oauthbearer" />
 					{{ t("form.saslOAuth") }}
 				</label>
-			</div>
 
-			<div v-if="defaults.sasl === 'oauthbearer'" class="connect-row">
-				<label></label>
-				<div class="input-wrap">
-					<p v-if="oauthAccount" class="oauth-status">
-						{{ t("form.oauthSignedIn", {account: oauthAccount}) }}
-					</p>
-					<template v-else>
-						<p class="oauth-status">{{ t("form.oauthSignedOut") }}</p>
-						<button
-							v-if="oauthOffered"
-							type="button"
-							class="btn"
-							:disabled="oauthBusy"
-							@click="onOAuthSignIn"
+				<div v-if="defaults.sasl === 'oauthbearer'" class="connect-row">
+					<label></label>
+					<div class="input-wrap">
+						<p v-if="oauthAccount" class="oauth-status">
+							{{ t("form.oauthSignedIn", {account: oauthAccount}) }}
+						</p>
+						<template v-else>
+							<p class="oauth-status">{{ t("form.oauthSignedOut") }}</p>
+							<button
+								v-if="oauthOffered"
+								type="button"
+								class="btn"
+								:disabled="oauthBusy"
+								@click="onOAuthSignIn"
+							>
+								{{ t("connect.passkeySubmit") }}
+							</button>
+						</template>
+					</div>
+				</div>
+
+				<template v-if="defaults.sasl === 'plain'">
+					<div class="connect-row">
+						<label for="connect:saslAccount">{{ t("form.account") }}</label>
+						<input
+							id="connect:saslAccount"
+							v-model.trim="defaults.saslAccount"
+							dir="auto"
+							class="input"
+							name="saslAccount"
+							maxlength="100"
+							autocomplete="username"
+							autocapitalize="off"
+							:autocorrect.attr="'off'"
+							spellcheck="false"
+							required
+						/>
+					</div>
+					<div class="connect-row">
+						<label for="connect:saslPassword">{{ t("form.password") }}</label>
+						<RevealPassword
+							v-slot:default="slotProps"
+							class="input-wrap password-container"
 						>
-							{{ t("connect.passkeySubmit") }}
-						</button>
-					</template>
-				</div>
-			</div>
+							<input
+								id="connect:saslPassword"
+								v-model="defaults.saslPassword"
+								dir="auto"
+								class="input"
+								:type="slotProps.isVisible ? 'text' : 'password'"
+								name="saslPassword"
+								maxlength="300"
+								autocomplete="current-password"
+								:placeholder="accountChanged ? undefined : passwordPlaceholder"
+								:required="accountChanged"
+							/>
+						</RevealPassword>
+					</div>
+				</template>
 
-			<template v-if="defaults.sasl === 'plain'">
-				<div class="connect-row">
-					<label for="connect:saslAccount">{{ t("form.account") }}</label>
+				<!-- PASS before registration: bouncers without client SASL (ZNC). -->
+				<label class="opt">
 					<input
-						id="connect:saslAccount"
-						v-model.trim="defaults.saslAccount"
-						dir="auto"
-						class="input"
-						name="saslAccount"
-						maxlength="100"
-						autocomplete="username"
-						autocapitalize="off"
-						:autocorrect.attr="'off'"
-						spellcheck="false"
-						required
+						v-model="defaults.hasServerPassword"
+						v-switch
+						type="checkbox"
+						name="hasServerPassword"
 					/>
-				</div>
-				<div class="connect-row">
-					<label for="connect:saslPassword">{{ t("form.password") }}</label>
+					{{ t("form.serverPasswordToggle") }}
+					<span
+						class="tooltipped tooltipped-n tooltipped-no-delay"
+						:aria-label="serverPasswordHelp"
+					>
+						<button class="extra-help" type="button" />
+					</span>
+				</label>
+				<div v-if="defaults.hasServerPassword" class="connect-row">
+					<label for="connect:serverPassword">{{ t("form.serverPassword") }}</label>
 					<RevealPassword
 						v-slot:default="slotProps"
 						class="input-wrap password-container"
 					>
 						<input
-							id="connect:saslPassword"
-							v-model="defaults.saslPassword"
+							id="connect:serverPassword"
+							v-model="defaults.serverPassword"
 							dir="auto"
 							class="input"
 							:type="slotProps.isVisible ? 'text' : 'password'"
-							name="saslPassword"
+							name="serverPassword"
 							maxlength="300"
-							autocomplete="current-password"
-							:placeholder="accountChanged ? undefined : passwordPlaceholder"
-							:required="accountChanged"
+							autocomplete="off"
+							:placeholder="serverPasswordWasSet ? passwordPlaceholder : undefined"
 						/>
 					</RevealPassword>
 				</div>
-			</template>
-
-			<!-- PASS before registration: bouncers without client SASL (ZNC). -->
-			<label class="opt">
-				<input
-					v-model="defaults.hasServerPassword"
-					v-switch
-					type="checkbox"
-					name="hasServerPassword"
-				/>
-				{{ t("form.serverPasswordToggle") }}
-				<span
-					class="tooltipped tooltipped-n tooltipped-no-delay"
-					:aria-label="serverPasswordHelp"
-				>
-					<button class="extra-help" type="button" />
-				</span>
-			</label>
-			<div v-if="defaults.hasServerPassword" class="connect-row">
-				<label for="connect:serverPassword">{{ t("form.serverPassword") }}</label>
-				<RevealPassword v-slot:default="slotProps" class="input-wrap password-container">
+				<label v-if="defaults.sasl === 'plain' || defaults.hasServerPassword" class="opt">
 					<input
-						id="connect:serverPassword"
-						v-model="defaults.serverPassword"
-						dir="auto"
-						class="input"
-						:type="slotProps.isVisible ? 'text' : 'password'"
-						name="serverPassword"
-						maxlength="300"
-						autocomplete="off"
-						:placeholder="serverPasswordWasSet ? passwordPlaceholder : undefined"
-					/>
-				</RevealPassword>
-			</div>
-			<label v-if="defaults.sasl === 'plain' || defaults.hasServerPassword" class="opt">
-				<input
-					v-model="defaults.rememberPassword"
-					v-switch
-					type="checkbox"
-					name="rememberPassword"
-				/>
-				{{ t("form.rememberPassword") }}
-			</label>
-			<template v-if="defaults.sasl === 'plain'">
-				<!-- A desktop shell takes no push (webpush.ts pushBackend). -->
-				<label v-if="!desktopShell" class="opt">
-					<input
-						v-model="defaults.pushEnabled"
+						v-model="defaults.rememberPassword"
 						v-switch
 						type="checkbox"
-						name="pushEnabled"
+						name="rememberPassword"
 					/>
-					{{ t("settings.notifications.pushClosed", {appName}) }}
+					{{ t("form.rememberPassword") }}
+				</label>
+			</div>
+
+			<h2>{{ t("settings.tabs.notifications") }}</h2>
+			<div class="form-group">
+				<label class="opt">
+					<input
+						v-model="defaults.notifyEnabled"
+						v-switch
+						type="checkbox"
+						name="notifyEnabled"
+						@change="onNotifyToggle"
+					/>
+					{{ t("settings.notifications.alertsOpen", {appName}) }}
 					<span
 						class="tooltipped tooltipped-n tooltipped-no-delay"
-						:aria-label="pushHelp"
+						:aria-label="browserNotificationsHelp"
 					>
 						<button class="extra-help" type="button" />
 					</span>
 				</label>
-				<div
-					v-if="!desktopShell && defaults.pushEnabled && pushInfo.stale"
-					id="pushStaleRow"
-					class="connect-row"
-				>
-					<label></label>
-					<div class="input-wrap">
-						<div class="push-stale-hint">
-							{{ t("form.pushStaleHint") }}
+				<template v-if="defaults.sasl === 'plain'">
+					<!-- A desktop shell takes no push (webpush.ts pushBackend). -->
+					<label v-if="!desktopShell" class="opt">
+						<input
+							v-model="defaults.pushEnabled"
+							v-switch
+							type="checkbox"
+							name="pushEnabled"
+						/>
+						{{ t("settings.notifications.pushClosed", {appName}) }}
+						<span
+							class="tooltipped tooltipped-n tooltipped-no-delay"
+							:aria-label="pushHelp"
+						>
+							<button class="extra-help" type="button" />
+						</span>
+					</label>
+					<div
+						v-if="!desktopShell && defaults.pushEnabled && pushInfo.stale"
+						id="pushStaleRow"
+						class="connect-row"
+					>
+						<label></label>
+						<div class="input-wrap">
+							<div class="push-stale-hint">
+								{{ t("form.pushStaleHint") }}
+							</div>
+							<button
+								id="pushRenew"
+								type="button"
+								class="btn"
+								@click.prevent="renewPush"
+							>
+								{{ t("form.pushRenew") }}
+							</button>
 						</div>
-						<button id="pushRenew" type="button" class="btn" @click.prevent="renewPush">
-							{{ t("form.pushRenew") }}
-						</button>
 					</div>
-				</div>
-			</template>
+				</template>
+			</div>
 
 			<!--
 				Services support (docs/projects/oper-tools.md): shown once this
@@ -397,52 +423,57 @@
 			-->
 			<template v-if="showServices">
 				<h2 id="label-services">{{ t("form.servicesHeading") }}</h2>
-				<div class="connect-row">
-					<label for="connect:servicesPackage">{{ t("form.servicesPackage") }}</label>
-					<select
-						id="connect:servicesPackage"
-						v-model="servicesPackage"
-						class="input"
-						name="servicesPackage"
-						@change="onServicesPackage"
-					>
-						<option value="">{{ t("form.servicesNone") }}</option>
-						<option v-for="p in SERVICES_PROFILES" :key="p.id" :value="p.id">
-							{{ p.name }}
-						</option>
-					</select>
-				</div>
-				<template v-if="servicesPackage">
-					<div v-for="role in serviceRoleFields" :key="role.id" class="connect-row">
-						<label :for="'connect:services-' + role.id">{{ role.label }}</label>
-						<input
-							:id="'connect:services-' + role.id"
-							v-model.trim="serviceBots[role.id]"
-							class="input"
-							:name="'services-' + role.id"
-							:placeholder="role.placeholder"
-							autocapitalize="off"
-							:autocorrect.attr="'off'"
-							spellcheck="false"
-							maxlength="100"
-						/>
-					</div>
+				<div class="form-group">
 					<div class="connect-row">
-						<label></label>
-						<div class="input-wrap services-notes">
-							<p class="services-help">
-								{{ t("form.servicesHelp", {package: servicesName}) }}
-							</p>
-							<p
-								:class="['services-check', {ok: checkOk, pending: checkPending}]"
-								role="status"
-								aria-live="polite"
-							>
-								{{ checkText }}
-							</p>
-						</div>
+						<label for="connect:servicesPackage">{{ t("form.servicesPackage") }}</label>
+						<select
+							id="connect:servicesPackage"
+							v-model="servicesPackage"
+							class="input"
+							name="servicesPackage"
+							@change="onServicesPackage"
+						>
+							<option value="">{{ t("form.servicesNone") }}</option>
+							<option v-for="p in SERVICES_PROFILES" :key="p.id" :value="p.id">
+								{{ p.name }}
+							</option>
+						</select>
 					</div>
-				</template>
+					<template v-if="servicesPackage">
+						<div v-for="role in serviceRoleFields" :key="role.id" class="connect-row">
+							<label :for="'connect:services-' + role.id">{{ role.label }}</label>
+							<input
+								:id="'connect:services-' + role.id"
+								v-model.trim="serviceBots[role.id]"
+								class="input"
+								:name="'services-' + role.id"
+								:placeholder="role.placeholder"
+								autocapitalize="off"
+								:autocorrect.attr="'off'"
+								spellcheck="false"
+								maxlength="100"
+							/>
+						</div>
+						<div class="connect-row">
+							<label></label>
+							<div class="input-wrap services-notes">
+								<p class="services-help">
+									{{ t("form.servicesHelp", {package: servicesName}) }}
+								</p>
+								<p
+									:class="[
+										'services-check',
+										{ok: checkOk, pending: checkPending},
+									]"
+									role="status"
+									aria-live="polite"
+								>
+									{{ checkText }}
+								</p>
+							</div>
+						</div>
+					</template>
+				</div>
 			</template>
 
 			<!-- What a screen adds of its own, last before Save (NetworkEdit.vue: settings sync). -->
@@ -545,11 +576,70 @@
 	margin: 0.15em 0.5em 0 0;
 }
 
-/* In Settings (the only place this form is shown), every field is a card in
- * the settings pages' style (Windows/Settings.vue): its name above it, the
- * field the card's width; a switch is a switch card; a line about the form
- * is a hint, not a coloured box. The Connect screen's #connect (style.css)
- * is a different form and keeps its own look. */
+/* In Settings (the only place this form is shown) each section is one
+ * grouped list, as a phone's own settings are: a card whose rows are
+ * divided by hairlines, a field's name at the start of its row and the
+ * field itself, unboxed, filling the rest; a switch or a choice is a row
+ * of the same list. A line about a section sits under its card. The
+ * Connect screen's #connect (style.css) is a different form and keeps
+ * its own look. */
+#settings #connect.network-form-embedded .form-group {
+	margin-block: 0.5rem 0.75rem;
+	border: 1px solid var(--settings-card-line);
+	border-radius: 0.75rem;
+	background: var(--settings-card-bg);
+	overflow: hidden;
+}
+
+#settings #connect.network-form-embedded .form-group > * + * {
+	border-top: 1px solid var(--settings-card-line);
+}
+
+/* Every row: the same height and inset, whatever it holds. */
+#settings #connect.network-form-embedded .form-group > :is(.connect-row, .opt) {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 0.75rem;
+	min-height: 3rem;
+	margin: 0;
+	padding: 0.5rem 1rem;
+	border-radius: 0;
+	border-inline: 0;
+	border-bottom: 0;
+	background: none;
+	box-sizing: border-box;
+}
+
+#settings #connect.network-form-embedded .form-group > .opt:not(:first-child) {
+	border-top: 1px solid var(--settings-card-line);
+}
+
+/* A switch row: the words, then the switch at the end. */
+#settings #connect.network-form-embedded .form-group > .opt:has(> input[type="checkbox"]) {
+	gap: 0.5rem;
+}
+
+#settings #connect.network-form-embedded .form-group > .opt > input[type="checkbox"] {
+	order: 1;
+	float: none;
+	flex: none;
+	margin: 0;
+	margin-inline-start: auto;
+}
+
+/* A choice row (Authentication): the dot first, the chosen one in the
+ * accent rather than a card of its own. */
+#settings #connect.network-form-embedded .form-group > .opt:has(> input[type="radio"]) > input {
+	flex: none;
+	margin: 0;
+}
+
+#settings #connect.network-form-embedded .form-group > .opt:has(> input[type="radio"]:checked) {
+	color: var(--body-color);
+	background: color-mix(in srgb, var(--button-color) 10%, transparent);
+}
+
 #settings #connect.network-form-embedded label {
 	width: auto;
 	margin-top: 0;
@@ -559,22 +649,16 @@
 	display: none;
 }
 
-#settings #connect.network-form-embedded .connect-row {
-	display: flex;
-	flex-direction: column;
-	gap: 0.5rem;
-	margin-block: 0.5rem;
-	padding: 0.875rem 1rem;
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg);
+/* A field's name: a column of its own, so the fields line up. */
+#settings #connect.network-form-embedded .connect-row > label {
+	flex: 0 0 7rem;
+	color: var(--body-color);
 }
 
-#settings #connect.network-form-embedded .connect-row .input {
-	width: 100%;
-	max-width: none;
-	margin: 0;
-	background-color: var(--window-bg-color);
+#settings #connect.network-form-embedded .connect-row > .input,
+#settings #connect.network-form-embedded .connect-row > .input-wrap {
+	flex: 1 1 auto;
+	min-width: 0;
 }
 
 #settings #connect.network-form-embedded .connect-row > .input-wrap {
@@ -584,19 +668,54 @@
 	gap: 0.5rem;
 }
 
+/* The fields themselves, unboxed: the row is the box. */
+#settings #connect.network-form-embedded .connect-row .input {
+	width: 100%;
+	height: auto;
+	min-height: 2rem;
+	margin: 0;
+	padding: 0.25rem 0;
+	line-height: 1.5;
+	border: 0;
+	border-radius: 0;
+	background-color: transparent;
+	box-shadow: none;
+}
+
+#settings #connect.network-form-embedded .connect-row select.input {
+	padding-inline-end: 1.75rem;
+}
+
+#settings #connect.network-form-embedded .connect-row textarea.input {
+	min-height: 2rem;
+	resize: none;
+}
+
+#settings #connect.network-form-embedded .connect-row .input:focus {
+	outline: none;
+}
+
+#settings #connect.network-form-embedded .form-group > .connect-row:focus-within > label {
+	color: var(--button-color);
+}
+
+/* Host and port on one line, the port as wide as five digits. */
 #settings #connect.network-form-embedded .connect-row > .input-wrap > .input {
 	flex: 1 1 auto;
 	width: auto;
 	min-width: 0;
 }
 
-/* Host and port on one line, the port as wide as five digits. */
 #settings #connect.network-form-embedded #connect\:host {
-	flex: 1 1 8rem;
+	flex: 1 1 0;
 }
 
 #settings #connect.network-form-embedded #connect\:port {
-	flex: 0 0 5.5rem;
+	flex: 0 0 3.5rem;
+}
+
+#settings #connect.network-form-embedded .connect-row:has(#connect\:host) > .input-wrap {
+	flex-wrap: nowrap;
 }
 
 #settings #connect.network-form-embedded #connect\:portseparator {
@@ -604,7 +723,17 @@
 	color: var(--body-color-muted);
 }
 
-/* Status: the state at the start, the action at the end. */
+/* Status: the state, then the action at the end; the state says what it
+ * is, so its name is for a screen reader only. */
+#settings #connect.network-form-embedded .connect-status > label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
 #settings #connect.network-form-embedded .connect-status .input-wrap {
 	flex-wrap: nowrap;
 	justify-content: space-between;
@@ -621,24 +750,13 @@
 	margin: 0;
 }
 
-#settings #connect.network-form-embedded .connect-apply-note {
-	margin: 0.25rem 0 0.5rem;
+/* A section's line of explanation, under its card. */
+#settings #connect.network-form-embedded :is(.connect-apply-note, .presence-mode-hint) {
+	margin: -0.25rem 0.25rem 0.75rem;
 	color: var(--body-color-muted);
-	font-size: 0.875rem;
+	font-size: 0.8125rem;
 }
 
-#settings #connect.network-form-embedded .connect-row.connect-auth {
-	padding: 0;
-	border: 0;
-	background: none;
-	gap: 0;
-}
-
-#settings #connect.network-form-embedded .connect-row.connect-auth .opt {
-	width: auto;
-}
-
-#settings #connect.network-form-embedded .presence-mode-hint,
 #settings #connect.network-form-embedded .push-stale-hint {
 	flex-basis: 100%;
 	margin: 0;
@@ -647,14 +765,14 @@
 	color: var(--body-color-muted);
 }
 
+/* A password with its eye: the eye at the row's end, the text clear of it. */
 #settings #connect.network-form-embedded .password-container {
 	position: relative;
 	display: block;
 }
 
-/* Room for the eye at the end, so a placeholder ends before it. */
 #settings #connect.network-form-embedded .password-container .input {
-	padding-inline-end: 2.75rem;
+	padding-inline-end: 2.5rem;
 	text-overflow: ellipsis;
 }
 
