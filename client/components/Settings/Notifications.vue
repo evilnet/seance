@@ -37,7 +37,7 @@
 			</button>
 		</div>
 		<div>
-			<div class="dnd-schedule">
+			<div class="dnd-schedule" data-settings-choice="dnd-schedule">
 				<label class="opt">
 					<input
 						v-switch
@@ -100,7 +100,12 @@
 			<p v-if="networkRows.length === 0" class="push-networks-hint">
 				{{ t("settings.notifications.noNetworks") }}
 			</p>
-			<div v-for="row in networkRows" :key="row.uuid" class="network-alerts">
+			<div
+				v-for="row in networkRows"
+				:key="row.uuid"
+				class="network-alerts"
+				data-settings-choice="network-alerts"
+			>
 				<div class="network-alerts-name">{{ row.name }}</div>
 				<label class="opt">
 					<input

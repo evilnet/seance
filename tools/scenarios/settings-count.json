@@ -1,0 +1,54 @@
+{
+  "stock": {
+    "networks": {
+      "first": 0,
+      "group": 0
+    },
+    "appearance": {
+      "first": 4,
+      "group": 8
+    },
+    "notifications": {
+      "first": 5,
+      "group": 0
+    },
+    "privacy": {
+      "first": 4,
+      "group": 0
+    },
+    "translation": {
+      "first": 2,
+      "group": 0
+    },
+    "tools": {
+      "first": 3,
+      "group": 0
+    }
+  },
+  "ps": {
+    "networks": {
+      "first": 0,
+      "group": 0
+    },
+    "appearance": {
+      "first": 7,
+      "group": 8
+    },
+    "notifications": {
+      "first": 5,
+      "group": 0
+    },
+    "privacy": {
+      "first": 4,
+      "group": 0
+    },
+    "translation": {
+      "first": 2,
+      "group": 0
+    },
+    "tools": {
+      "first": 3,
+      "group": 0
+    }
+  }
+}
