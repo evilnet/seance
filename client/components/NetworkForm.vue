@@ -479,7 +479,9 @@
 			<!-- What a screen adds of its own, last before Save (NetworkEdit.vue: settings sync). -->
 			<slot name="extra" />
 
-			<div>
+			<!-- Pinned to the bottom of the pane while the form scrolls under it,
+			     so Save is in view wherever the change was made. -->
+			<div class="network-form-save">
 				<button type="submit" class="btn" :disabled="disabled ? true : false">
 					{{ t("form.save") }}
 				</button>
@@ -588,7 +590,19 @@
 	border: 1px solid var(--settings-card-line);
 	border-radius: 0.75rem;
 	background: var(--settings-card-bg);
-	overflow: hidden;
+}
+
+/* No overflow clip on the card, or a ? button's help laid over its row
+ * would be cut off at the card's edge: the end rows round their own
+ * corners instead, for a picked choice's tint. */
+#settings #connect.network-form-embedded .form-group.form-group > :first-child {
+	border-start-start-radius: calc(0.75rem - 1px);
+	border-start-end-radius: calc(0.75rem - 1px);
+}
+
+#settings #connect.network-form-embedded .form-group.form-group > :last-child {
+	border-end-start-radius: calc(0.75rem - 1px);
+	border-end-end-radius: calc(0.75rem - 1px);
 }
 
 #settings #connect.network-form-embedded .form-group > * + * {
@@ -776,9 +790,29 @@
 	text-overflow: ellipsis;
 }
 
-/* Save: the form's one primary action, filled in the accent. */
+/* Save: the form's one primary action, filled in the accent, on a bar
+ * pinned to the bottom of the settings pane (its scroll container) so it
+ * never sits out of sight below a long form. The bar takes the page's
+ * width, inset as the page is (Windows/Settings.vue's .container). */
+#settings #connect.network-form-embedded .network-form-save {
+	position: sticky;
+	bottom: -2rem;
+	z-index: 1;
+	margin: 1.25rem -1.5rem -2rem;
+	padding: 0.75rem 1.5rem calc(0.75rem + 2rem + env(safe-area-inset-bottom, 0px));
+	border-top: 1px solid var(--settings-card-line);
+	background: var(--window-bg-color);
+}
+
+@container settings (min-width: 44rem) {
+	#settings #connect.network-form-embedded .network-form-save {
+		margin-inline: -2rem;
+		padding-inline: 2rem;
+	}
+}
+
 #settings #connect.network-form-embedded button[type="submit"].btn {
-	margin-top: 1.25rem;
+	margin-top: 0;
 	min-height: 3rem;
 	border-color: var(--button-color);
 	background: var(--button-color);
