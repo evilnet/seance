@@ -295,6 +295,16 @@ html {
 	box-sizing: border-box;
 	-webkit-tap-highlight-color: transparent; /* remove tap highlight on touch devices */
 
+	/* No text autosizing: iOS WebKit enlarges small text by its own guess
+	 * of the page's width, and guesses again as the layout changes, so a
+	 * message rewrapped while the channel list slid over it and back once
+	 * it closed. The text size is the app's own setting (helpers/fontSize.ts)
+	 * and the system's where that follows it. */
+	/* Safari knows only the prefixed name. */
+	/* stylelint-disable-next-line property-no-vendor-prefix */
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+
 	/* The canvas colour: what <body> leaves uncovered (see its height), and
 	 * what iOS paints into the status-bar strip above a home-screen web app.
 	 * That strip's neighbour is the chat area, so --body-bg-color is the wrong
