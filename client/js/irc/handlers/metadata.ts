@@ -50,23 +50,6 @@ export const isOwnMetadataKey = ownKey;
 /** The keys whose notifications this client reads (the payload tier's are not news). */
 const NOTIFIED_KEYS = new Set([MUTE_KEY, PRESENCE_KEY, MODE_KEY, CLOSED_KEY, SYNC_KEY]);
 
-/**
- * Whether a notification for one of {@link NOTIFIED_KEYS} is ours to take:
- * only under our nick. A `private` one under another nick is a hint that
- * the account's value changed, so our own is read again instead.
- */
-function ours(client: Parameters<Handler>[0], target: string, key: string, visibility: string) {
-	if (client.isSelf(target)) {
-		return true;
-	}
-
-	if (visibility === "private") {
-		client.rereadOwnMetadata(key);
-	}
-
-	return false;
-}
-
 // METADATA <target> <key> <visibility> [:<value>]
 const metadata: Handler = (client, msg) => {
 	// Anyone's avatar (irc/avatars.ts): a public key, so only a public value counts.
@@ -79,7 +62,18 @@ const metadata: Handler = (client, msg) => {
 	const key = msg.params[1] ?? "";
 	const value = msg.params[3] ?? "";
 
-	if (!NOTIFIED_KEYS.has(key) || !ours(client, target, key, msg.params[2] ?? "")) {
+	if (!NOTIFIED_KEYS.has(key)) {
+		return;
+	}
+
+	// Taken only under our own nick. A `private` one under another nick is a
+	// hint that the account's value changed, so our own is read again instead
+	// (its 761 answer names our nick); anything else is someone else's.
+	if (!client.isSelf(target)) {
+		if ((msg.params[2] ?? "") === "private") {
+			client.rereadOwnMetadata(key);
+		}
+
 		return;
 	}
 
