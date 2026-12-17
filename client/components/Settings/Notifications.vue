@@ -284,6 +284,7 @@ import {playNotificationSound} from "../../js/helpers/notificationSound";
 import * as saved from "../../js/irc/saved-networks";
 import StayConnected from "./StayConnected.vue";
 import WordChips from "./WordChips.vue";
+import {themeTraceText} from "../../js/helpers/themeTrace";
 
 export default defineComponent({
 	name: "NotificationSettings",
@@ -420,7 +421,9 @@ export default defineComponent({
 		const copied = ref(false);
 
 		const refreshDiagnostics = async () => {
-			diagnosticsText.value = await webpush.diagnostics();
+			// The theme record rides along: this is the one report a tester
+			// can copy and send (helpers/themeTrace.ts).
+			diagnosticsText.value = `${await webpush.diagnostics()}\n\n${themeTraceText()}`;
 		};
 
 		const onDiagnosticsToggle = (event: Event) => {

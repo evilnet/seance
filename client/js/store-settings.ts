@@ -1,4 +1,5 @@
 import storage from "./localStorage";
+import {noteTheme} from "./helpers/themeTrace";
 import {config, createState} from "./settings";
 import {migrateStoredSettings, readStoredSettings} from "./helpers/settingsMigration";
 import {
@@ -68,6 +69,10 @@ export function createSettingsStore(store: Store<State>) {
 					return;
 				}
 
+				if (name === "theme") {
+					noteTheme("update", state.theme, value);
+				}
+
 				commit("set", {name, value});
 				// Onto what is stored, not this tab's whole state: another tab
 				// may have changed a setting this one has not caught up with
@@ -106,6 +111,10 @@ export function createSettingsStore(store: Store<State>) {
 					// All set before any is applied: an apply() can read
 					// another setting (the theme reads matchSystemAppearance).
 					for (const [name, value] of changes) {
+						if (name === "theme") {
+							noteTheme("other-tab", state.theme, value);
+						}
+
 						commit("set", {name, value});
 					}
 
