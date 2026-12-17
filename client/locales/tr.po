@@ -14983,24 +14983,6 @@ msgctxt "settings.general.typingHeading"
 msgid "Typing notifications"
 msgstr "Yazıyor bildirimleri"
 
-#. Checkbox in Settings > General. When ticked, images are re-drawn through a canvas before they are sent to the chat server, which strips photo metadata such as camera model and GPS location. Affects image uploads only.
-#: client/components/Settings/General.vue
-msgctxt "settings.general.uploadCanvas"
-msgid "Attempt to remove metadata from images before uploading"
-msgstr "Yüklemeden önce resimlerden meta verileri kaldırmayı dene"
-
-#. Tooltip on the metadata-removal upload checkbox in Settings > General; explains how the option works and that it can mis-rotate photos in browsers without canvas orientation support.
-#: client/components/Settings/General.vue
-msgctxt "settings.general.uploadCanvasHelp"
-msgid "This option renders the image into a canvas element to remove metadata from the image. This may break orientation if your browser does not support that."
-msgstr "Bu seçenek, meta verileri kaldırmak için resmi bir canvas öğesine çizer. Tarayıcın bunu desteklemiyorsa resmin yönü bozulabilir."
-
-#. Heading of the file upload options section in Settings > General.
-#: client/components/Settings/General.vue
-msgctxt "settings.general.uploadsHeading"
-msgid "File uploads"
-msgstr "Dosya yüklemeleri"
-
 #. The first option of the interface-language picker: the language the browser asks for is used. {language} is that language's name, written in itself.
 #: client/components/LanguageSelect.vue
 msgctxt "settings.locale.auto"
@@ -17917,18 +17899,6 @@ msgstr "Bu istemci üzerinde dosya yüklemeleri yapılandırılmadı."
 msgctxt "upload.noteAnimated"
 msgid "Animated — sent as it is, so the animation is kept"
 msgstr "Hareketli — olduğu gibi gönderilir, böylece animasyon korunur"
-
-#. Note under a file in the upload confirmation dialog when it will be sent unchanged, with its metadata. Starts the note.
-#: client/components/UploadPreview.vue
-msgctxt "upload.noteOff"
-msgid "Sent as it is, metadata included"
-msgstr "Olduğu gibi, meta verileriyle birlikte gönderilir"
-
-#. Note under a file in the upload confirmation dialog when the remove-metadata setting is on and the image will be re-drawn to strip its EXIF metadata. Capitalized; starts the note.
-#: client/components/UploadPreview.vue
-msgctxt "upload.noteStrip"
-msgid "Metadata (EXIF) will be removed before upload"
-msgstr "Meta veriler (EXIF) yüklemeden önce kaldırılacak"
 
 #. Note under a file in the upload confirmation dialog when the app cannot re-process it and it will be sent unchanged. Starts the note.
 #: client/components/UploadPreview.vue

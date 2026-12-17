@@ -75,26 +75,6 @@
 				</p>
 			</div>
 		</div>
-		<div v-if="store.state.serverConfiguration?.fileUpload">
-			<h2>{{ t("settings.general.uploadsHeading") }}</h2>
-			<div>
-				<label class="opt">
-					<input
-						v-switch
-						:checked="store.state.settings.uploadCanvas"
-						type="checkbox"
-						name="uploadCanvas"
-					/>
-					{{ t("settings.general.uploadCanvas") }}
-					<span
-						class="tooltipped tooltipped-n tooltipped-no-delay"
-						:aria-label="uploadCanvasHelp"
-					>
-						<button class="extra-help" />
-					</span>
-				</label>
-			</div>
-		</div>
 		<div>
 			<h2>{{ t("settings.general.typingHeading") }}</h2>
 			<div>
@@ -220,7 +200,6 @@ export default defineComponent({
 		const store = useStore();
 		const {t, tCount, locale} = useI18n();
 		const appName = computed(() => store.state.branding.appName);
-		const uploadCanvasHelp = computed(() => t("settings.general.uploadCanvasHelp"));
 		const keepAliveHelp = computed(() => t("settings.general.keepAliveHelp"));
 		const sendTypingHelp = computed(() => t("settings.general.sendTypingHelp"));
 		const keepPrivateHelp = computed(() =>
@@ -509,7 +488,6 @@ export default defineComponent({
 			ircLinksBusy,
 			toggleIrcLinks,
 			t,
-			uploadCanvasHelp,
 			keepAliveHelp,
 			sendTypingHelp,
 			keepPrivateHelp,

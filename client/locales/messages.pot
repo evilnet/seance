@@ -15053,24 +15053,6 @@ msgctxt "settings.general.typingHeading"
 msgid "Typing notifications"
 msgstr ""
 
-#. Checkbox in Settings > General. When ticked, images are re-drawn through a canvas before they are sent to the chat server, which strips photo metadata such as camera model and GPS location. Affects image uploads only.
-#: client/components/Settings/General.vue
-msgctxt "settings.general.uploadCanvas"
-msgid "Attempt to remove metadata from images before uploading"
-msgstr ""
-
-#. Tooltip on the metadata-removal upload checkbox in Settings > General; explains how the option works and that it can mis-rotate photos in browsers without canvas orientation support.
-#: client/components/Settings/General.vue
-msgctxt "settings.general.uploadCanvasHelp"
-msgid "This option renders the image into a canvas element to remove metadata from the image. This may break orientation if your browser does not support that."
-msgstr ""
-
-#. Heading of the file upload options section in Settings > General.
-#: client/components/Settings/General.vue
-msgctxt "settings.general.uploadsHeading"
-msgid "File uploads"
-msgstr ""
-
 #. The first option of the interface-language picker: the language the browser asks for is used. {language} is that language's name, written in itself.
 #: client/components/LanguageSelect.vue
 msgctxt "settings.locale.auto"
@@ -18058,18 +18040,6 @@ msgctxt "upload.noteAnimated"
 msgid "Animated — sent as it is, so the animation is kept"
 msgstr ""
 
-#. Note under a file in the upload confirmation dialog when it will be sent unchanged, with its metadata. Starts the note.
-#: client/components/UploadPreview.vue
-msgctxt "upload.noteOff"
-msgid "Sent as it is, metadata included"
-msgstr ""
-
-#. Note under a file in the upload confirmation dialog when the remove-metadata setting is on and the image will be re-drawn to strip its EXIF metadata. Capitalized; starts the note.
-#: client/components/UploadPreview.vue
-msgctxt "upload.noteStrip"
-msgid "Metadata (EXIF) will be removed before upload"
-msgstr ""
-
 #. Note under a file in the upload confirmation dialog when the app cannot re-process it and it will be sent unchanged. Starts the note.
 #: client/components/UploadPreview.vue
 msgctxt "upload.noteUnsupported"
@@ -18092,6 +18062,24 @@ msgstr ""
 #: client/components/UploadPreview.vue
 msgctxt "upload.removeTitle"
 msgid "Don't upload this file"
+msgstr ""
+
+#. Hint under the upload preview's Remove location and camera details switch while it is off; the photos keep their metadata
+#: client/components/UploadPreview.vue
+msgctxt "upload.stripOff"
+msgid "Sent as they are. Remembered for next time."
+msgstr ""
+
+#. Hint under the upload preview's Remove location and camera details switch while it is on
+#: client/components/UploadPreview.vue
+msgctxt "upload.stripOn"
+msgid "Removed before upload. Remembered for next time."
+msgstr ""
+
+#. Switch under the photos in the upload preview; on, a photo is re-encoded without its metadata (EXIF: location, camera) before it is sent
+#: client/components/UploadPreview.vue
+msgctxt "upload.stripSwitch"
+msgid "Remove location and camera details"
 msgstr ""
 
 #. Error notice when a file the user sent is larger than the uploader's size limit. {file} is the file's name — user content, never translated.

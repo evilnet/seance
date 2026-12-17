@@ -23,6 +23,7 @@
 						v-for="item in items"
 						:key="item.key"
 						:class="['upload-preview-item', 'kind-' + item.kind]"
+						:data-plan="item.plan"
 					>
 						<div class="upload-preview-media">
 							<img
@@ -76,6 +77,20 @@
 						</button>
 					</li>
 				</ul>
+				<label v-if="hasPhoto" class="upload-preview-strip">
+					<span class="upload-preview-strip-text">
+						{{ t("upload.stripSwitch") }}
+						<span class="upload-preview-strip-hint">
+							{{ stripPhotos ? t("upload.stripOn") : t("upload.stripOff") }}
+						</span>
+					</span>
+					<input
+						v-switch
+						:checked="stripPhotos"
+						type="checkbox"
+						@change="onStripChange"
+					/>
+				</label>
 			</div>
 			<div class="confirm-buttons">
 				<button type="button" class="btn btn-cancel" @click="close(false)">
@@ -202,8 +217,27 @@
 	opacity: 0.85;
 }
 
-#upload-preview .upload-preview-note.plan-strip {
-	color: var(--button-color);
+#upload-preview .upload-preview-strip {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-top: 0.75rem;
+	padding: 0.5rem;
+	border-radius: 0.25rem;
+	background: rgb(0 0 0 / 20%);
+	cursor: pointer;
+}
+
+#upload-preview .upload-preview-strip-hint {
+	display: block;
+	font-size: 0.8125rem;
+	opacity: 0.75;
+}
+
+#upload-preview .upload-preview-strip input {
+	flex: none;
+	margin: 0;
 }
 
 #upload-preview .upload-preview-remove {
@@ -274,8 +308,10 @@ import {MetadataPlan, UploadConfirmRequest, metadataPlan} from "../js/upload";
 // an audio control, or a badge with the extension — lets the user drop any of
 // them, and answers with the ones to send. An empty answer cancels the lot.
 //
-// The note under an image says what the "remove metadata" setting will do to
-// it, so the user knows a photo's EXIF goes and an animation stays whole.
+// A photo the canvas can re-encode brings up the "remove location and camera
+// details" switch under the list: the `uploadCanvas` setting itself, so a
+// change is remembered (and synced) for the next upload. An image the canvas
+// would not touch says why in a note of its own (an animation is sent whole).
 
 type PreviewKind = "image" | "video" | "audio" | "file";
 
@@ -296,8 +332,9 @@ const noteForPlan = (
 	plan: MetadataPlan
 ): string =>
 	({
-		strip: t("upload.noteStrip"),
-		off: t("upload.noteOff"),
+		// The switch under the list speaks for these two.
+		strip: "",
+		off: "",
 		animated: t("upload.noteAnimated"),
 		unsupported: t("upload.noteUnsupported"),
 		"not-image": "",
@@ -462,6 +499,25 @@ export default defineComponent({
 			return parts.join(" · ");
 		};
 
+		const stripPhotos = computed(() => store.state.settings.uploadCanvas);
+		const hasPhoto = computed(() =>
+			items.value.some((item) => item.plan === "strip" || item.plan === "off")
+		);
+
+		/** The switch writes the setting and re-labels the photos already listed. */
+		const setStrip = (value: boolean) => {
+			void store.dispatch("settings/update", {name: "uploadCanvas", value, sync: true});
+
+			for (const item of items.value) {
+				if (item.plan === "strip" || item.plan === "off") {
+					item.plan = value ? "strip" : "off";
+				}
+			}
+		};
+
+		const onStripChange = (event: Event) =>
+			setStrip((event.target as HTMLInputElement).checked);
+
 		const noteFor = (item: PreviewItem) => (item.plan ? noteForPlan(t, item.plan) : "");
 
 		const onEscape = (layer: string | null) => {
@@ -496,6 +552,9 @@ export default defineComponent({
 			extensionOf,
 			details,
 			noteFor,
+			stripPhotos,
+			hasPhoto,
+			onStripChange,
 			t,
 		};
 	},
