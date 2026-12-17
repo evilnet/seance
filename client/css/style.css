@@ -299,8 +299,8 @@ html {
 	 * of the page's width, and guesses again as the layout changes, so a
 	 * message rewrapped while the channel list slid over it and back once
 	 * it closed. The text size is the app's own setting (helpers/fontSize.ts)
-	 * and the system's where that follows it. */
-	/* Safari knows only the prefixed name. */
+	 * and the system's where that follows it. Safari knows only the
+	 * prefixed name. */
 	/* stylelint-disable-next-line property-no-vendor-prefix */
 	-webkit-text-size-adjust: 100%;
 	text-size-adjust: 100%;
