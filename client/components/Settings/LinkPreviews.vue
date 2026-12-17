@@ -20,8 +20,19 @@
 					<span class="settings-picture-label">{{ choice.label }}</span>
 				</label>
 			</div>
-			<!-- The picked choice says what it costs, in words. -->
-			<p class="settings-hint settings-picked-hint">{{ pickedHint }}</p>
+			<!-- The picked choice says what it costs, in words. Every choice's
+			     words are laid in the same place, the others hidden, so the
+			     page keeps the longest one's height and nothing below jumps as
+			     the choice changes. -->
+			<p class="settings-hint settings-picked-hint">
+				<span
+					v-for="choice in linkPreviewChoices"
+					:key="choice.value"
+					:class="{picked: linkPreviews === choice.value}"
+					:aria-hidden="linkPreviews !== choice.value"
+					>{{ choice.hint }}</span
+				>
+			</p>
 			<div
 				v-if="
 					store.state.settings.media &&
@@ -174,9 +185,6 @@ export default defineComponent({
 				hint: t("settings.appearance.previewsAutoHint"),
 			},
 		]);
-		const pickedHint = computed(
-			() => linkPreviewChoices.value.find((c) => c.value === linkPreviews.value)?.hint ?? ""
-		);
 		const setLinkPreviews = (choice: LinkPreviews) => {
 			const media = choice !== "off";
 
@@ -200,7 +208,6 @@ export default defineComponent({
 			untrustLabel,
 			linkPreviews,
 			linkPreviewChoices,
-			pickedHint,
 			setLinkPreviews,
 			trustedGroups,
 			trustedCount,

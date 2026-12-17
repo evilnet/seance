@@ -121,7 +121,7 @@ export default async function run(page) {
 				heading: section?.querySelector("h3")?.textContent.trim(),
 				labels: [...(section?.querySelectorAll("label.opt") ?? [])].map((l) => l.textContent.trim()),
 				checked: section?.querySelector("input:checked")?.value,
-				hint: section?.querySelector(".translate-prefer-hint")?.textContent.replace(/\\s+/g, " ").trim(),
+				hint: section?.querySelector(".translate-prefer-hint .picked")?.textContent.replace(/\\s+/g, " ").trim(),
 				stored: ${STORE}.state.settings.translatePrefer,
 			};
 		})()`);

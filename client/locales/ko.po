@@ -16404,12 +16404,6 @@ msgctxt "translate.flip.translatedFrom"
 msgid "Translated from {language}. Show the original"
 msgstr "{language}에서 번역됨. 원문 보기"
 
-#. Choice for how formally a translation addresses people: keep whatever the original message did.
-#: client/components/Settings/Translation.vue
-msgctxt "translate.formality.auto"
-msgid "As the original does"
-msgstr "원문대로"
-
 #. The same choice as translate.formality.auto, shortened for the narrow segmented control on a phone: keep whatever the original message did.
 #: client/components/TranslationSheet.vue
 msgctxt "translate.formality.autoShort"
@@ -17023,12 +17017,6 @@ msgstr "번역할 언어"
 msgctxt "translate.settings.intoSame"
 msgid "Same as the interface ({language})"
 msgstr "인터페이스와 같음 ({language})"
-
-#. Introduction at the top of Settings → Language while translation is on.
-#: client/components/Settings/Translation.vue
-msgctxt "translate.settings.intro"
-msgid "Messages in other languages are translated on this device, in every conversation; nothing is sent to a translation service."
-msgstr "다른 언어로 된 메시지는 모든 대화에서 이 기기에서 번역되며, 번역 서비스로는 아무것도 보내지 않습니다."
 
 #. One option of the language model picker in Settings → Translation. {name} is the model's product name, {size} its download size.
 #: client/components/Settings/Translation.vue

@@ -162,6 +162,12 @@ export default async function run(page) {
 		{label: "the OPUS pair's CPU Download"}
 	);
 
+	// OPUS-MT's pairs are folded behind their count until opened.
+	await page.evaluate(
+		`(() => { const b = document.querySelector(".translate-opus-pairs"); if (b && b.getAttribute("aria-expanded") !== "true") b.click(); })()`
+	);
+	await page.sleep(100);
+
 	const downloadStarted = Date.now();
 
 	await page.click(`${ROW(OPUS)} .translate-copy[data-device="cpu"] .translate-copy-download`);

@@ -112,6 +112,11 @@ export default async function run(page) {
 		`!!document.querySelector('.translate-model[data-model="${OPUS_IT}"] .translate-copy[data-device="cpu"] .translate-copy-download')`,
 		{label: "the Italian pair's CPU copy"}
 	);
+	// OPUS-MT's pairs are folded behind their count until opened.
+	await page.evaluate(
+		`(() => { const b = document.querySelector(".translate-opus-pairs"); if (b && b.getAttribute("aria-expanded") !== "true") b.click(); })()`
+	);
+	await page.sleep(100);
 	await page.evaluate(
 		`document.querySelector('.translate-model[data-model="${OPUS_IT}"]').scrollIntoView({block: "center"})`
 	);

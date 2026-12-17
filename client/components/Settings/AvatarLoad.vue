@@ -24,8 +24,19 @@
 					>
 				</label>
 			</div>
-			<!-- The picked choice says what it costs, in words. -->
-			<p class="settings-hint settings-picked-hint">{{ pickedHint }}</p>
+			<!-- The picked choice says what it costs, in words. Every choice's
+			     words are laid in the same place, the others hidden, so the
+			     page keeps the longest one's height and nothing below jumps as
+			     the choice changes. -->
+			<p class="settings-hint settings-picked-hint">
+				<span
+					v-for="choice in choices"
+					:key="choice.value"
+					:class="{picked: avatarLoad === choice.value}"
+					:aria-hidden="avatarLoad !== choice.value"
+					>{{ choice.hint }}</span
+				>
+			</p>
 			<div
 				v-if="avatarLoad === 'trusted' && trustedAvatarPeople.length > 0"
 				class="trusted-hosts"
@@ -130,11 +141,8 @@ export default defineComponent({
 				hint: t("settings.appearance.avatarsNoneHint"),
 			},
 		]);
-		const pickedHint = computed(
-			() => choices.value.find((c) => c.value === avatarLoad.value)?.hint ?? ""
-		);
 
-		return {t, avatarLoad, trustedAvatarPeople, untrustPerson, choices, pickedHint};
+		return {t, avatarLoad, trustedAvatarPeople, untrustPerson, choices};
 	},
 });
 </script>
