@@ -201,6 +201,20 @@ async function seed(dev, values) {
 
 /** Flip a setting's switch on Settings → Appearance or Notifications, by its name. */
 async function flip(dev, tab, name) {
+	// Show seconds is a choice of the "Time format" select now
+	// (helpers/timeFormat.ts), not a switch of its own.
+	if (name === "showSeconds") {
+		await dev.goto(`${BASE}#/settings/${tab}`, {waitForSelector: "#time-format"});
+		await dev.evaluate(`(() => {
+			const s = document.querySelector("#time-format");
+			const sec = !s.value.endsWith("-seconds");
+			s.value = (s.value.startsWith("12h") ? "12h" : "24h") + (sec ? "-seconds" : "");
+			s.dispatchEvent(new Event("change", {bubbles: true}));
+		})()`);
+		await dev.sleep(200);
+		return;
+	}
+
 	await dev.goto(`${BASE}#/settings/${tab}`, {waitForSelector: `input[name="${name}"]`});
 	await dev.evaluate(`document.querySelector('input[name="${name}"]').click()`);
 	await dev.sleep(200);

@@ -101,24 +101,14 @@
 					</select>
 				</div>
 			</div>
-			<div class="connect-row">
-				<label></label>
-				<div class="input-wrap">
-					<label class="tls">
-						<input v-model="defaults.tls" v-switch type="checkbox" name="tls" />
-						{{ t("form.useTls") }}
-					</label>
-					<label class="tls">
-						<input
-							v-model="defaults.autoconnect"
-							v-switch
-							type="checkbox"
-							name="autoconnect"
-						/>
-						{{ t("form.autoconnect") }}
-					</label>
-				</div>
-			</div>
+			<label class="opt">
+				<input v-model="defaults.tls" v-switch type="checkbox" name="tls" />
+				{{ t("form.useTls") }}
+			</label>
+			<label class="opt">
+				<input v-model="defaults.autoconnect" v-switch type="checkbox" name="autoconnect" />
+				{{ t("form.autoconnect") }}
+			</label>
 			<div
 				v-if="connection === 'tcp' && (defaults.trustedCertificates ?? []).length > 0"
 				class="connect-row"
@@ -150,7 +140,7 @@
 			</div>
 			<div
 				v-if="status ? status.connected || status.connecting : defaults.connected"
-				class="connect-note"
+				class="settings-hint connect-apply-note"
 			>
 				{{ t("form.applyNote") }}
 			</div>
@@ -190,7 +180,7 @@
 				<label for="connect:commands">
 					{{ t("form.commands") }}
 					<span
-						class="tooltipped tooltipped-ne tooltipped-no-delay"
+						class="tooltipped tooltipped-n tooltipped-no-delay"
 						:aria-label="commandsHelp"
 					>
 						<button class="extra-help" type="button" />
@@ -206,6 +196,46 @@
 					name="commands"
 					@input="resizeCommandsInput"
 				/>
+			</div>
+
+			<label class="opt">
+				<input
+					v-model="defaults.notifyEnabled"
+					v-switch
+					type="checkbox"
+					name="notifyEnabled"
+					@change="onNotifyToggle"
+				/>
+				{{ t("settings.notifications.alertsOpen", {appName}) }}
+				<span
+					class="tooltipped tooltipped-n tooltipped-no-delay"
+					:aria-label="browserNotificationsHelp"
+				>
+					<button class="extra-help" type="button" />
+				</span>
+			</label>
+
+			<div class="connect-row">
+				<label for="connect:presenceMode">{{ t("form.presence") }}</label>
+				<div class="input-wrap">
+					<!-- The dot menu's four words; what each means is the hint. -->
+					<select
+						id="connect:presenceMode"
+						v-model="presenceMode"
+						class="input"
+						name="presenceMode"
+						aria-describedby="connect-presence-hint"
+					>
+						<option value="global">{{ t("presence.mode.global") }}</option>
+						<option value="online">{{ t("presence.mode.online") }}</option>
+						<option value="auto">{{ t("presence.mode.auto") }}</option>
+						<option value="away">{{ t("presence.mode.away") }}</option>
+						<option value="dnd">{{ t("presence.mode.dnd") }}</option>
+					</select>
+					<div id="connect-presence-hint" class="presence-mode-hint">
+						{{ presenceHint }}
+					</div>
+				</div>
 			</div>
 
 			<h2 id="label-auth">{{ t("form.authentication") }}</h2>
@@ -285,26 +315,21 @@
 			</template>
 
 			<!-- PASS before registration: bouncers without client SASL (ZNC). -->
-			<div class="connect-row">
-				<label></label>
-				<div class="input-wrap">
-					<label class="tls">
-						<input
-							v-model="defaults.hasServerPassword"
-							v-switch
-							type="checkbox"
-							name="hasServerPassword"
-						/>
-						{{ t("form.serverPasswordToggle") }}
-						<span
-							class="tooltipped tooltipped-n tooltipped-no-delay"
-							:aria-label="serverPasswordHelp"
-						>
-							<button class="extra-help" type="button" />
-						</span>
-					</label>
-				</div>
-			</div>
+			<label class="opt">
+				<input
+					v-model="defaults.hasServerPassword"
+					v-switch
+					type="checkbox"
+					name="hasServerPassword"
+				/>
+				{{ t("form.serverPasswordToggle") }}
+				<span
+					class="tooltipped tooltipped-n tooltipped-no-delay"
+					:aria-label="serverPasswordHelp"
+				>
+					<button class="extra-help" type="button" />
+				</span>
+			</label>
 			<div v-if="defaults.hasServerPassword" class="connect-row">
 				<label for="connect:serverPassword">{{ t("form.serverPassword") }}</label>
 				<RevealPassword v-slot:default="slotProps" class="input-wrap password-container">
@@ -321,42 +346,32 @@
 					/>
 				</RevealPassword>
 			</div>
-			<div v-if="defaults.sasl === 'plain' || defaults.hasServerPassword" class="connect-row">
-				<label></label>
-				<div class="input-wrap">
-					<label class="tls">
-						<input
-							v-model="defaults.rememberPassword"
-							v-switch
-							type="checkbox"
-							name="rememberPassword"
-						/>
-						{{ t("form.rememberPassword") }}
-					</label>
-				</div>
-			</div>
+			<label v-if="defaults.sasl === 'plain' || defaults.hasServerPassword" class="opt">
+				<input
+					v-model="defaults.rememberPassword"
+					v-switch
+					type="checkbox"
+					name="rememberPassword"
+				/>
+				{{ t("form.rememberPassword") }}
+			</label>
 			<template v-if="defaults.sasl === 'plain'">
 				<!-- A desktop shell takes no push (webpush.ts pushBackend). -->
-				<div v-if="!desktopShell" class="connect-row">
-					<label></label>
-					<div class="input-wrap">
-						<label class="tls">
-							<input
-								v-model="defaults.pushEnabled"
-								v-switch
-								type="checkbox"
-								name="pushEnabled"
-							/>
-							{{ t("settings.notifications.pushClosed", {appName}) }}
-							<span
-								class="tooltipped tooltipped-n tooltipped-no-delay"
-								:aria-label="pushHelp"
-							>
-								<button class="extra-help" />
-							</span>
-						</label>
-					</div>
-				</div>
+				<label v-if="!desktopShell" class="opt">
+					<input
+						v-model="defaults.pushEnabled"
+						v-switch
+						type="checkbox"
+						name="pushEnabled"
+					/>
+					{{ t("settings.notifications.pushClosed", {appName}) }}
+					<span
+						class="tooltipped tooltipped-n tooltipped-no-delay"
+						:aria-label="pushHelp"
+					>
+						<button class="extra-help" type="button" />
+					</span>
+				</label>
 				<div
 					v-if="!desktopShell && defaults.pushEnabled && pushInfo.stale"
 					id="pushStaleRow"
@@ -373,51 +388,6 @@
 					</div>
 				</div>
 			</template>
-
-			<div class="connect-row">
-				<label></label>
-				<div class="input-wrap">
-					<label class="tls">
-						<input
-							v-model="defaults.notifyEnabled"
-							v-switch
-							type="checkbox"
-							name="notifyEnabled"
-							@change="onNotifyToggle"
-						/>
-						{{ t("settings.notifications.alertsOpen", {appName}) }}
-						<span
-							class="tooltipped tooltipped-n tooltipped-no-delay"
-							:aria-label="browserNotificationsHelp"
-						>
-							<button class="extra-help" />
-						</span>
-					</label>
-				</div>
-			</div>
-
-			<div class="connect-row">
-				<label for="connect:presenceMode">{{ t("form.presence") }}</label>
-				<div class="input-wrap">
-					<!-- The dot menu's four words; what each means is the hint. -->
-					<select
-						id="connect:presenceMode"
-						v-model="presenceMode"
-						class="input"
-						name="presenceMode"
-						aria-describedby="connect-presence-hint"
-					>
-						<option value="global">{{ t("presence.mode.global") }}</option>
-						<option value="online">{{ t("presence.mode.online") }}</option>
-						<option value="auto">{{ t("presence.mode.auto") }}</option>
-						<option value="away">{{ t("presence.mode.away") }}</option>
-						<option value="dnd">{{ t("presence.mode.dnd") }}</option>
-					</select>
-					<div id="connect-presence-hint" class="presence-mode-hint">
-						{{ presenceHint }}
-					</div>
-				</div>
-			</div>
 
 			<!--
 				Services support (docs/projects/oper-tools.md): shown once this
@@ -573,6 +543,129 @@
 
 #connect .connect-row.connect-auth input {
 	margin: 0.15em 0.5em 0 0;
+}
+
+/* In Settings (the only place this form is shown), every field is a card in
+ * the settings pages' style (Windows/Settings.vue): its name above it, the
+ * field the card's width; a switch is a switch card; a line about the form
+ * is a hint, not a coloured box. The Connect screen's #connect (style.css)
+ * is a different form and keeps its own look. */
+#settings #connect.network-form-embedded label {
+	width: auto;
+	margin-top: 0;
+}
+
+#settings #connect.network-form-embedded label:empty {
+	display: none;
+}
+
+#settings #connect.network-form-embedded .connect-row {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	margin-block: 0.5rem;
+	padding: 0.875rem 1rem;
+	border: 1px solid var(--settings-card-line);
+	border-radius: 0.75rem;
+	background: var(--settings-card-bg);
+}
+
+#settings #connect.network-form-embedded .connect-row .input {
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	background-color: var(--window-bg-color);
+}
+
+#settings #connect.network-form-embedded .connect-row > .input-wrap {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+#settings #connect.network-form-embedded .connect-row > .input-wrap > .input {
+	flex: 1 1 auto;
+	width: auto;
+	min-width: 0;
+}
+
+/* Host and port on one line, the port as wide as five digits. */
+#settings #connect.network-form-embedded #connect\:host {
+	flex: 1 1 8rem;
+}
+
+#settings #connect.network-form-embedded #connect\:port {
+	flex: 0 0 5.5rem;
+}
+
+#settings #connect.network-form-embedded #connect\:portseparator {
+	width: auto;
+	color: var(--body-color-muted);
+}
+
+/* Status: the state at the start, the action at the end. */
+#settings #connect.network-form-embedded .connect-status .input-wrap {
+	flex-wrap: nowrap;
+	justify-content: space-between;
+	margin: 0;
+}
+
+#settings #connect.network-form-embedded .connection-status {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+#settings #connect.network-form-embedded .btn.connection-action {
+	flex: none;
+	margin: 0;
+}
+
+#settings #connect.network-form-embedded .connect-apply-note {
+	margin: 0.25rem 0 0.5rem;
+	color: var(--body-color-muted);
+	font-size: 0.875rem;
+}
+
+#settings #connect.network-form-embedded .connect-row.connect-auth {
+	padding: 0;
+	border: 0;
+	background: none;
+	gap: 0;
+}
+
+#settings #connect.network-form-embedded .connect-row.connect-auth .opt {
+	width: auto;
+}
+
+#settings #connect.network-form-embedded .presence-mode-hint,
+#settings #connect.network-form-embedded .push-stale-hint {
+	flex-basis: 100%;
+	margin: 0;
+	font-size: 0.875rem;
+	opacity: 1;
+	color: var(--body-color-muted);
+}
+
+#settings #connect.network-form-embedded .password-container {
+	position: relative;
+	display: block;
+}
+
+/* Room for the eye at the end, so a placeholder ends before it. */
+#settings #connect.network-form-embedded .password-container .input {
+	padding-inline-end: 2.75rem;
+	text-overflow: ellipsis;
+}
+
+/* Save: the form's one primary action, filled in the accent. */
+#settings #connect.network-form-embedded button[type="submit"].btn {
+	margin-top: 1.25rem;
+	min-height: 3rem;
+	border-color: var(--button-color);
+	background: var(--button-color);
+	color: var(--button-text-color-hover, #fff);
+	font-weight: 600;
 }
 
 #connect .connect-note {
