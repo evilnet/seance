@@ -5979,6 +5979,11 @@ html[data-reduce-motion] #chat .media-veil-main:hover .media-veil-icon {
 	padding: 0.3125rem 1rem;
 	position: sticky;
 	top: 0;
+
+	/* Over the rows it scrolls past: their avatars are positioned
+	 * (`.avatar` is relative), and a positioned box later in the tree paints
+	 * over a sticky one at the same level. */
+	z-index: 1;
 }
 
 #loading {
