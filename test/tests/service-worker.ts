@@ -3490,7 +3490,9 @@ describe("service worker cross-origin isolation headers", function () {
 				makeSW(on),
 				navigation,
 				(init) => {
-					if (init?.redirect !== "manual") {
+					// A page load's own mode is manual; overriding it to
+					// follow is what failed.
+					if (init?.redirect === "follow") {
 						throw new TypeError("Failed to fetch");
 					}
 
@@ -3503,16 +3505,17 @@ describe("service worker cross-origin isolation headers", function () {
 			expect(put).to.deep.equal([]);
 		});
 
-		it("shows a page load's 401 or 403 as it is", async function () {
+		it("shows a page load's 401 or 403 as it is, without isolation headers", async function () {
 			for (const status of [401, 403]) {
 				const {response, put} = await serveFetch(
-					makeSW(),
+					makeSW(on),
 					navigation,
 					() => new Response("sign in", {status}),
 					shell
 				);
 
 				expect(response?.status).to.equal(status);
+				expect(response?.headers.get(COEP)).to.equal(null);
 				expect(await response?.text()).to.equal("sign in");
 				expect(put).to.deep.equal([]);
 			}
@@ -3529,8 +3532,8 @@ describe("service worker cross-origin isolation headers", function () {
 			expect(await response?.text()).to.equal("cached shell");
 		});
 
-		it("still follows a redirect for anything but a page load", async function () {
-			let redirect: RequestRedirect | undefined;
+		it("leaves every request its own redirect mode", async function () {
+			let redirect: RequestRedirect | undefined = "error";
 			await serveFetch(
 				makeSW(),
 				{url: `${SCOPE}config.json`, mode: "cors", destination: ""},
@@ -3540,7 +3543,7 @@ describe("service worker cross-origin isolation headers", function () {
 				}
 			);
 
-			expect(redirect).to.equal("follow");
+			expect(redirect).to.equal(undefined);
 		});
 	});
 

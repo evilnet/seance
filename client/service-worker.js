@@ -400,7 +400,9 @@ async function networkOrCache(event) {
 	const wanted = wantsIsolation(event.request);
 	const response = await fromNetworkOrCache(event);
 
-	return (await wanted) ? isolate(response) : response;
+	// A page the server refused (a sign-in proxy's 401 or 403) is not the
+	// app's: it goes out as it came.
+	return response.ok && (await wanted) ? isolate(response) : response;
 }
 
 async function fromNetworkOrCache(event) {
@@ -408,16 +410,14 @@ async function fromNetworkOrCache(event) {
 	const navigation = isNavigation(request);
 
 	try {
-		// A page load's redirect goes to the browser to follow. A sign-in
-		// proxy in front of the app (Cloudflare Access, oauth2-proxy,
+		// The request keeps its own redirect mode: a page load's is
+		// `manual`, so its redirect goes back to the browser to follow. A
+		// sign-in proxy in front of the app (Cloudflare Access, oauth2-proxy,
 		// Authelia) answers every request with a redirect to its own login
 		// page on another origin, which a followed fetch here cannot reach
 		// (the request's mode is no longer `navigate`): it failed, the shell
 		// came from the cache, and the login page never showed.
-		const response = await fetch(request, {
-			cache: "no-cache",
-			redirect: navigation ? "manual" : "follow",
-		});
+		const response = await fetch(request, {cache: "no-cache"});
 
 		if (response.type === "opaqueredirect") {
 			return response;
