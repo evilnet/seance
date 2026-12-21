@@ -394,21 +394,6 @@ async function putInCache(request, response) {
 	await cache.put(request, response);
 }
 
-async function cleanRedirect(response) {
-	// Not all browsers support the Response.body stream, so fall back
-	// to reading the entire body into memory as a blob.
-	const bodyPromise = "body" in response ? Promise.resolve(response.body) : response.blob();
-
-	const body = await bodyPromise;
-
-	// new Response() is happy when passed either a stream or a Blob.
-	return new Response(body, {
-		headers: response.headers,
-		status: response.status,
-		statusText: response.statusText,
-	});
-}
-
 async function networkOrCache(event) {
 	// Read alongside the fetch, not before it: the flag costs a navigation
 	// no time of its own.
@@ -423,13 +408,19 @@ async function fromNetworkOrCache(event) {
 	const navigation = isNavigation(request);
 
 	try {
-		let response = await fetch(request, {
+		// A page load's redirect goes to the browser to follow. A sign-in
+		// proxy in front of the app (Cloudflare Access, oauth2-proxy,
+		// Authelia) answers every request with a redirect to its own login
+		// page on another origin, which a followed fetch here cannot reach
+		// (the request's mode is no longer `navigate`): it failed, the shell
+		// came from the cache, and the login page never showed.
+		const response = await fetch(request, {
 			cache: "no-cache",
-			redirect: "follow",
+			redirect: navigation ? "manual" : "follow",
 		});
 
-		if (response.redirected) {
-			response = await cleanRedirect(response.clone());
+		if (response.type === "opaqueredirect") {
+			return response;
 		}
 
 		if (response.ok) {
@@ -439,6 +430,13 @@ async function fromNetworkOrCache(event) {
 				event.waitUntil(putInCache(navigation ? shellUrl : request, response.clone()));
 			}
 
+			return response;
+		}
+
+		// The server answered a page load: a proxy's 401 or 403 sign-in page
+		// is shown as it is. Only an error of the server's own, or no
+		// answer, falls back to the shell.
+		if (navigation && response.status < 500) {
 			return response;
 		}
 

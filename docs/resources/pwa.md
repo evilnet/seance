@@ -64,7 +64,11 @@ ship one.
   as disconnected and reconnect with backoff when the host comes back) instead
   of Chrome's error page. Runtime fetches are network-first with a cache
   fallback for everything else under the scope; WebSocket traffic never touches
-  the worker.
+  the worker. A page load falls back to the cached shell only when the server
+  is unreachable or answers 5xx: a redirect goes to the browser to follow and
+  any other answer (a 401, a 403) is shown as it is, so a sign-in proxy in front
+  of the app (Cloudflare Access, oauth2-proxy, Authelia) still gets to show its
+  login page once its session expires.
 - **Updates.** Every build carries a _build token_ (`resolveBuild` in
   `scripts/build-info.mts`: a hash of the version and the commit, so two builds of
   different commits never share one; a dirty tree or a checkout without git

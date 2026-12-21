@@ -3403,17 +3403,17 @@ describe("service worker cross-origin isolation headers", function () {
 	async function serveFetch(
 		sw: SWHarness,
 		request: {url: string; mode: string; destination: string},
-		network: (() => Response) | "offline",
+		network: ((init?: RequestInit) => Response) | "offline",
 		cached?: () => Response
 	): Promise<Served> {
 		const put: Response[] = [];
 		const waited: Promise<unknown>[] = [];
 		let responded: Promise<Response> | undefined;
 
-		sw.sandbox.fetch = (): Promise<Response> =>
+		sw.sandbox.fetch = (_request: unknown, init?: RequestInit): Promise<Response> =>
 			network === "offline"
 				? Promise.reject(new TypeError("Failed to fetch"))
-				: Promise.resolve(network());
+				: Promise.resolve(network(init));
 		sw.sandbox.caches.open = (): Promise<any> =>
 			Promise.resolve({
 				match: (): Promise<Response | undefined> => Promise.resolve(cached?.()),
@@ -3473,6 +3473,75 @@ describe("service worker cross-origin isolation headers", function () {
 		expect(response?.headers.get(COOP)).to.equal("same-origin");
 		expect(response?.headers.get(COEP)).to.equal("credentialless");
 		expect(await response?.text()).to.equal("<!doctype html><title>app</title>");
+	});
+
+	describe("behind a sign-in proxy", function () {
+		// Cloudflare Access, oauth2-proxy, Authelia: once the session expires
+		// a page load gets a redirect to a login page on another origin, or
+		// the proxy's own 401/403. Either must reach the browser, not the
+		// cached shell, or the login page never shows.
+		const shell = () => new Response("cached shell", {status: 200});
+
+		it("hands a page load's redirect to the browser instead of the cached shell", async function () {
+			// Node cannot make an opaqueredirect; a followed cross-origin
+			// redirect fails the fetch, as it does in the worker.
+			const redirect = {type: "opaqueredirect", status: 0, ok: false} as Response;
+			const {response, put} = await serveFetch(
+				makeSW(on),
+				navigation,
+				(init) => {
+					if (init?.redirect !== "manual") {
+						throw new TypeError("Failed to fetch");
+					}
+
+					return redirect;
+				},
+				shell
+			);
+
+			expect(response).to.equal(redirect);
+			expect(put).to.deep.equal([]);
+		});
+
+		it("shows a page load's 401 or 403 as it is", async function () {
+			for (const status of [401, 403]) {
+				const {response, put} = await serveFetch(
+					makeSW(),
+					navigation,
+					() => new Response("sign in", {status}),
+					shell
+				);
+
+				expect(response?.status).to.equal(status);
+				expect(await response?.text()).to.equal("sign in");
+				expect(put).to.deep.equal([]);
+			}
+		});
+
+		it("still serves the cached shell when the server errors", async function () {
+			const {response} = await serveFetch(
+				makeSW(),
+				navigation,
+				() => new Response("bad gateway", {status: 502}),
+				shell
+			);
+
+			expect(await response?.text()).to.equal("cached shell");
+		});
+
+		it("still follows a redirect for anything but a page load", async function () {
+			let redirect: RequestRedirect | undefined;
+			await serveFetch(
+				makeSW(),
+				{url: `${SCOPE}config.json`, mode: "cors", destination: ""},
+				(init) => {
+					redirect = init?.redirect;
+					return new Response("{}", {status: 200});
+				}
+			);
+
+			expect(redirect).to.equal("follow");
+		});
 	});
 
 	describe("only while translation is on", function () {
