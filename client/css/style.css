@@ -10162,16 +10162,22 @@ html[data-shell="native"] :is(.screen-overlay, .network-form-embedded, .window:h
 	background: rgb(0 0 0 / 25%);
 }
 
-/* The two that open by themselves take no touch or click once closed, while
-   they fade out. Their visibility holds until the 0.2s transition ends, and
-   a page whose frames are throttled or frozen (a home screen app on iOS) can
-   hold it there: they would swallow every touch on the app they closed over,
-   which could neither scroll nor be tapped while the dim stayed. The push
-   prompt swallows the second click of a double-click that closed it by its
-   own clock instead (PushPrompt.vue). */
-#confirm-dialog-overlay:not(.opened),
-#push-prompt-overlay:not(.opened) {
+/* The confirm dialog opens by itself too, and takes no touch or click once
+   closed, while it fades out. Its visibility holds until the 0.2s
+   transition ends, and a page whose frames are throttled or frozen (a home
+   screen app on iOS) can hold it there: it would swallow every touch on the
+   app it closed over. */
+#confirm-dialog-overlay:not(.opened) {
 	pointer-events: none;
+}
+
+/* The push prompt closes without a fade. A fade needs the animation clock,
+   and a home screen app on iOS can hold that clock across a close: the
+   card was gone and its 90% backdrop stayed over the app, with no question
+   on it, until a tap. PushPrompt.vue swallows the second click of a
+   double-click that closed it, by its own clock. */
+#push-prompt-overlay:not(.opened) {
+	transition: none;
 }
 
 /* The avatar crop is only mounted while it is up (Settings/AvatarCrop.vue). */
