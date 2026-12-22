@@ -1406,6 +1406,8 @@ export class ConversationStore {
 	private readonly metas = new Map<string, ConvMeta>();
 	/** The snapshot's lines per folded name, oldest first. */
 	private readonly restored = new Map<string, LineRecord[]>();
+	/** Lines deleted on this page ({@link idKey}): a read under way may still hold one. */
+	private readonly redacted = new Set<string>();
 	/** What {@link FOLD_PROBE} folds to under the casemapping the maps are keyed by. */
 	private folding: string;
 	private queue: StoreOp[] = [];
@@ -1709,25 +1711,27 @@ export class ConversationStore {
 			return;
 		}
 
-		this.push({op: "redact", target: this.target(name), msgid, at: Date.now()});
-
-		// A closed window opened again on this page shows the snapshot's lines.
 		const folded = this.at(name);
 		const meta = this.metas.get(folded);
+
+		// A window merged from two foldings may keep the line under either.
+		for (const target of meta?.targets ?? [this.fold(name)]) {
+			this.push({op: "redact", target, msgid, at: Date.now()});
+			this.redacted.add(idKey(convKey(this.uuid, target), msgid));
+		}
+
+		// A closed window opened again on this page shows the snapshot's lines.
 		const lines = this.restored.get(folded) ?? [];
-		const left = lines.filter(
-			(line) => line.msg.msgid !== msgid && !line.ids?.includes(idKey(line.c, msgid))
-		);
+		const left = this.withoutRedacted(lines);
 
 		if (meta && left.length < lines.length) {
 			this.restored.set(folded, left);
 			meta.n = Math.max(0, meta.n - 1);
 		}
+	}
 
-		// And a read started when it was closed may still bring the line back.
-		if (meta?.closed) {
-			void this.flush().then(() => this.reread(meta));
-		}
+	private withoutRedacted(lines: LineRecord[]): LineRecord[] {
+		return lines.filter((line) => !line.ids?.some((id) => this.redacted.has(id)));
 	}
 
 	/** A reaction added or taken off a kept line. */
@@ -1916,7 +1920,12 @@ export class ConversationStore {
 			const folded = this.fold(meta.name);
 
 			if (meta.closed && this.metas.get(folded) === meta) {
-				this.restored.set(folded, lines.sort((a, b) => a.t - b.t).slice(-RESTORE_LINES));
+				this.restored.set(
+					folded,
+					this.withoutRedacted(lines)
+						.sort((a, b) => a.t - b.t)
+						.slice(-RESTORE_LINES)
+				);
 			}
 		} catch {
 			// the snapshot's lines stand

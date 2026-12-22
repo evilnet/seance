@@ -270,15 +270,36 @@ describe("Conversations kept on the device (irc/conversationStore.ts)", function
 			store.append("bob", "query", line(2));
 			await store.flush();
 
+			// The read that closing the window starts is held with the line in
+			// it, and none after it answers: nothing may count on a second one.
 			const page = new ConversationStore(UUID, fold);
+			const run = backend.run.bind(backend);
+			let release: () => void = () => {};
+			let reading: () => void = () => {};
+			let reads = 0;
+			const gate = new Promise<void>((resolve) => (release = resolve));
+			const read = new Promise<void>((resolve) => (reading = resolve));
+			backend.run = async (mode, fn) => {
+				const result = await run(mode, fn);
+
+				if (mode === "readonly") {
+					reading();
+					await (reads++ === 0 ? gate : new Promise(() => {}));
+				}
+
+				return result;
+			};
 			page.close("bob");
+			await read;
+
 			page.redact("bob", "m1");
-			// At once, on this page...
 			expect(page.restoredMessages("bob").map((m) => m.text)).to.deep.equal(["line 2"]);
+			release();
+			await new Promise((resolve) => setImmediate(resolve));
+			expect(page.restoredMessages("bob").map((m) => m.text)).to.deep.equal(["line 2"]);
+
+			backend.run = run;
 			await flushConversationStores();
-			await new Promise((resolve) => setTimeout(resolve, 5));
-			// ...once the read the close started has landed, and on the next page.
-			expect(page.restoredMessages("bob").map((m) => m.text)).to.deep.equal(["line 2"]);
 			expect(reloaded("bob").texts).to.deep.equal(["line 2"]);
 		});
 
@@ -409,6 +430,14 @@ describe("Conversations kept on the device (irc/conversationStore.ts)", function
 			]);
 			const older = await store.older("Nick[away]", line(2).time as Date, 10);
 			expect(older.map((m) => m.text)).to.deep.equal(["line 1", "line 2"]);
+
+			// Deleted under whichever of the two holds it.
+			store.redact("Nick[away]", "m1");
+			store.redact("Nick[away]", "m3");
+			await store.flush();
+			expect([...backend.lines.values()].flat().map((l) => l.msg.text)).to.deep.equal([
+				"line 2",
+			]);
 
 			store.clear("Nick[away]", line(3).time as Date);
 			store.close("Nick[away]");
