@@ -31,7 +31,7 @@ import org.unifiedpush.android.connector.UnifiedPush
  * - `seen({msgid})`: the page took this message while the user was looking
  *   at it; its push shows nothing ([PushSeen]).
  * - `prefs({muted, ignored})`: the mutes and ignore lists a push is checked
- *   against while no page runs ([PushPrefs]); replaces what was there.
+ *   against while no page runs ([PushPrefs]); what a call does not name stays.
  * - `show({network, conversation, from, text, msgid?, time?, notice, silent})`:
  *   the page's own alert for a message, shown as a push for it would be.
  * - `askPermission()`: `{permission}`, asking while it is undecided.
@@ -78,7 +78,7 @@ class NativePush(private val plugin: SeancePlugin) : SeancePlugin.Handler {
                 invoke.resolve()
             }
             "prefs" -> {
-                PushService.savePrefs(context, options.toString())
+                PushService.changePrefs(context, options)
                 invoke.resolve()
             }
             "show" -> show(options, invoke)

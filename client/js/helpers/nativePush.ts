@@ -127,15 +127,18 @@ export function nativeRecordSeen(msgid: string | undefined): void {
 	}
 }
 
-/** Hand the shell what the user muted and whom they ignore (push-prefs.ts):
- * its push service runs with no page and checks each push against it.
- * Settles once the shell has it: each call replaces the one before. */
-export async function nativePushPrefs(prefs: {muted?: unknown; ignored?: unknown}): Promise<void> {
+// One hand-over at a time: the shell runs each call on a thread of its own.
+let handOver: Promise<unknown> = Promise.resolve();
+
+/** Tell the shell a change of the mutes (the whole list) or of a network's
+ * ignore list (push-prefs.ts): its push service runs with no page and checks
+ * each push against them. What a change does not name stays as it was. */
+export function nativePushPrefs(change: {
+	muted?: string[];
+	ignored?: Record<string, unknown[]>;
+}): void {
 	if (isAndroidShell()) {
-		await nativeCall("NativePush", "prefs", {
-			muted: prefs.muted ?? [],
-			ignored: prefs.ignored ?? {},
-		});
+		handOver = handOver.then(() => nativeCall("NativePush", "prefs", change));
 	}
 }
 

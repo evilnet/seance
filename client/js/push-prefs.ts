@@ -9,7 +9,8 @@
  * quietly, and each network's ignore list (ignore.ts, as a list loads and
  * on every change), from which a push shows nothing new. The Android
  * shell's push service runs with no page and cannot read IndexedDB, so it is
- * handed its share too (NativePush `prefs`, PushPrefs.java).
+ * handed each change of the mutes and ignore lists itself (NativePush
+ * `prefs`, PushPrefs.java).
  */
 import {nativePushPrefs} from "./helpers/nativePush";
 import {idbGet, idbSet} from "./idb";
@@ -36,24 +37,20 @@ export const PREFS_KEY = "prefs";
 // what it read and drop the other's field.
 let queue: Promise<void> = Promise.resolve();
 
-/** What the last write could not store (a full disk): the base of the next
- * update in place of the entry, which is behind it. */
-let unsaved: Partial<PushPrefs> | undefined;
-
 export function mirrorPushPrefs(
 	patch: Partial<PushPrefs> | ((prev: Partial<PushPrefs>) => Partial<PushPrefs>)
 ): Promise<void> {
+	if (typeof patch !== "function" && patch.muted) {
+		nativePushPrefs({muted: patch.muted});
+	}
+
 	queue = queue.then(async () => {
 		try {
-			const prev = unsaved ?? (await idbGet<Partial<PushPrefs>>(PREFS_KEY)) ?? {};
-			const next = {...prev, ...(typeof patch === "function" ? patch(prev) : patch)};
-			unsaved = next;
-			await nativePushPrefs(next);
-			await idbSet(PREFS_KEY, next);
-			unsaved = undefined;
-		} catch {
-			// Not read (no IndexedDB, private mode): nothing is replaced by a
-			// part of itself. Not written: the worker has what it had.
+			const prev = (await idbGet<Partial<PushPrefs>>(PREFS_KEY)) ?? {};
+			const next = typeof patch === "function" ? patch(prev) : patch;
+			await idbSet(PREFS_KEY, {...prev, ...next});
+		} catch (error) {
+			// No IndexedDB (private mode, quota): the worker uses the default.
 		}
 	});
 
@@ -62,6 +59,8 @@ export function mirrorPushPrefs(
 
 /** One network's ignore list, in place of what was mirrored for it before. */
 export function mirrorIgnoreList(networkUuid: string, masks: IgnoredMask[]): Promise<void> {
+	nativePushPrefs({ignored: {[networkUuid]: masks}});
+
 	return mirrorPushPrefs((prev) => {
 		const ignored = {...prev.ignored};
 

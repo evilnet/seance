@@ -8,16 +8,10 @@ import {afterEach, beforeEach, describe, it} from "mocha";
 import {mirrorIgnoreList, mirrorPushPrefs, PREFS_KEY} from "../../client/js/push-prefs";
 
 type Req = {result?: unknown; onsuccess?: () => void; onupgradeneeded?: () => void};
-type Tx = {
-	objectStore(): unknown;
-	oncomplete?: () => void;
-	onerror?: () => void;
-	error?: unknown;
-};
+type Tx = {objectStore(): unknown; oncomplete?: () => void};
 
 describe("push prefs mirror (client/js/push-prefs.ts)", function () {
 	let kv: Map<string, unknown>;
-	let failWrites = false;
 	const scope = globalThis as {indexedDB?: unknown};
 
 	beforeEach(function () {
@@ -34,7 +28,7 @@ describe("push prefs mirror (client/js/push-prefs.ts)", function () {
 				return req;
 			},
 			put(value: unknown, key: string) {
-				later(() => failWrites || kv.set(key, value));
+				later(() => kv.set(key, value));
 				return {};
 			},
 		};
@@ -42,7 +36,7 @@ describe("push prefs mirror (client/js/push-prefs.ts)", function () {
 			createObjectStore: () => store,
 			transaction() {
 				const tx: Tx = {objectStore: () => store};
-				later(() => later(() => (failWrites ? tx.onerror?.() : tx.oncomplete?.())));
+				later(() => later(() => tx.oncomplete?.()));
 				return tx;
 			},
 			close() {},
@@ -78,22 +72,24 @@ describe("push prefs mirror (client/js/push-prefs.ts)", function () {
 	});
 
 	describe("in the Android shell", function () {
-		type Call = {plugin: string; method: string; options: unknown};
 		const globals = globalThis as {window?: unknown};
-		let calls: Call[];
-		/** The shell answers once this settles. */
-		let held: Promise<void> | undefined;
+		const troll = {nick: "troll", ident: "*", hostname: "*"};
+		let calls: unknown[];
 
 		/** `fn` in a page of `platform`'s shell; the window goes before mocha's leak check. */
-		async function inShell(platform: string, fn: () => Promise<unknown>): Promise<void> {
+		async function inShell(
+			platform: string,
+			fn: () => Promise<unknown>,
+			answer: Promise<void> = Promise.resolve()
+		): Promise<void> {
 			calls = [];
 			globals.window = {
 				seanceShell: {
 					platform,
 					version: "1.0.0",
 					call(plugin: string, method: string, options: unknown) {
-						calls.push({plugin, method, options});
-						return held ?? Promise.resolve();
+						calls.push([`${plugin}.${method}`, options]);
+						return answer;
 					},
 					listen() {},
 				},
@@ -106,60 +102,45 @@ describe("push prefs mirror (client/js/push-prefs.ts)", function () {
 			}
 		}
 
-		const troll = {nick: "troll", ident: "*", hostname: "*"};
-
-		it("hands the push service every mute and ignore list on each change", async function () {
-			kv.set(PREFS_KEY, {markdown: true, muted: ["net-1/#busy"]});
-			await inShell("android", () => mirrorIgnoreList("net-1", [troll]));
+		it("hands the push service each change of the mutes and ignore lists, nothing else", async function () {
+			await inShell("android", async () => {
+				await mirrorPushPrefs({muted: ["net-1/#busy"]});
+				await mirrorPushPrefs({markdown: true});
+				await mirrorIgnoreList("net-1", [troll]);
+				await mirrorIgnoreList("net-1", []);
+			});
 
 			expect(calls).to.deep.equal([
-				{
-					plugin: "NativePush",
-					method: "prefs",
-					options: {muted: ["net-1/#busy"], ignored: {"net-1": [troll]}},
-				},
+				["NativePush.prefs", {muted: ["net-1/#busy"]}],
+				["NativePush.prefs", {ignored: {"net-1": [troll]}}],
+				["NativePush.prefs", {ignored: {"net-1": []}}],
 			]);
 		});
 
-		it("still hands over every list while the disk is full", async function () {
-			failWrites = true;
-			await inShell("android", async () => {
-				await mirrorPushPrefs({muted: ["net-1/#busy"]});
-				await mirrorIgnoreList("net-1", [troll]);
-			});
-			const last = calls[calls.length - 1].options;
-			failWrites = false;
-			await mirrorPushPrefs({markdown: true});
-
-			expect(last).to.deep.equal({muted: ["net-1/#busy"], ignored: {"net-1": [troll]}});
-			expect(kv.get(PREFS_KEY), "stored once there is room").to.deep.equal({
-				markdown: true,
-				muted: ["net-1/#busy"],
-				ignored: {"net-1": [troll]},
-			});
-		});
-
-		it("replaces nothing when the stored lists cannot be read", async function () {
+		it("does so where there is no IndexedDB", async function () {
 			delete scope.indexedDB;
 			await inShell("android", () => mirrorPushPrefs({muted: ["net-1/#busy"]}));
-			expect(calls).to.deep.equal([]);
+			expect(calls).to.deep.equal([["NativePush.prefs", {muted: ["net-1/#busy"]}]]);
 		});
 
-		it("waits for the shell to have one update before it sends the next", async function () {
+		it("waits for the shell to have one change before it sends the next", async function () {
 			let release: () => void = () => {};
-			held = new Promise((resolve) => (release = resolve));
-			await inShell("android", async () => {
-				const both = Promise.all([
-					mirrorPushPrefs({muted: ["net-1/#busy"]}),
-					mirrorIgnoreList("net-1", [troll]),
-				]);
-				await new Promise((resolve) => setTimeout(resolve, 30));
-				expect(calls).to.have.length(1);
-				release();
-				await both;
-			});
-			held = undefined;
-			expect(calls).to.have.length(2);
+			const answer = new Promise<void>((resolve) => (release = resolve));
+
+			await inShell(
+				"android",
+				async () => {
+					await Promise.all([
+						mirrorPushPrefs({muted: ["net-1/#busy"]}),
+						mirrorIgnoreList("net-1", [troll]),
+					]);
+					expect(calls).to.have.length(1);
+					release();
+					await new Promise((resolve) => setImmediate(resolve));
+					expect(calls).to.have.length(2);
+				},
+				answer
+			);
 		});
 
 		it("asks nothing of the other shells", async function () {

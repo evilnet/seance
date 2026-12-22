@@ -349,7 +349,11 @@ final class PushLine {
         return !target.isEmpty() && "#&!+".indexOf(target.charAt(0)) != -1;
     }
 
-    /** `@#chan`, a message to a channel's ops or voices alone. */
+    /**
+     * `@#chan`, a message to a channel's ops or voices alone. A push does not
+     * say what the network's prefixes are: these are the usual ones, so on a
+     * network with `+` channels a channel named `+#chan` is taken for `#chan`.
+     */
     private static final Pattern STATUS_TARGET = Pattern.compile("^[~@%+]+([#&].*)$");
 
     /**

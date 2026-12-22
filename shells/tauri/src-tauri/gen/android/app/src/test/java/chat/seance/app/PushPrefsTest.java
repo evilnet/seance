@@ -3,6 +3,7 @@ package chat.seance.app;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import org.json.JSONObject;
 import org.junit.Test;
 
 /** The rules test/push/ignore.ts and test/tests/service-worker.ts pin for the service worker. */
@@ -70,6 +71,35 @@ public class PushPrefsTest {
 
         assertTrue(PREFS.silences("net-1", troll));
         assertFalse(PREFS.silences("net-1", other));
+    }
+
+    @Test
+    public void wildcardsCountAsThePagesDo() {
+        PushPrefs prefs = PushPrefs.fromJson(
+            "{\"ignored\":{\"n\":[{\"nick\":\"??x\",\"ident\":\"*\",\"hostname\":\"*.a*.example\"}]}}"
+        );
+
+        assertTrue(prefs.ignored("n", "\uD83D\uDE00x", "u", "b.ab.a.example"));
+        assertFalse(prefs.ignored("n", "\uD83D\uDE00x", "u", "b.ab.a.example.org"));
+        assertFalse(prefs.ignored("n", "ax", "u", "b.a.example"));
+    }
+
+    @Test
+    public void aChangeLeavesWhatItDoesNotName() throws Exception {
+        String troll = ":troll!t@host PRIVMSG me :hello";
+        String busy = ":alice!a@host PRIVMSG #busy :hello";
+        JSONObject unmuted = new JSONObject("{\"muted\":[]}");
+        JSONObject second = new JSONObject("{\"ignored\":{\"net-2\":[{\"nick\":\"troll\",\"ident\":\"*\",\"hostname\":\"*\"}]}}");
+        JSONObject forgiven = new JSONObject("{\"ignored\":{\"net-1\":[]}}");
+
+        PushPrefs prefs = PushPrefs.fromJson(PREFS.with(unmuted).toJson());
+        assertFalse(prefs.silences("net-1", PushLine.parse(busy)));
+        assertTrue(prefs.silences("net-1", PushLine.parse(troll)));
+
+        prefs = PushPrefs.fromJson(PREFS.with(second).with(forgiven).toJson());
+        assertTrue(prefs.silences("net-1", PushLine.parse(busy)));
+        assertFalse(prefs.silences("net-1", PushLine.parse(troll)));
+        assertTrue(prefs.silences("net-2", PushLine.parse(troll)));
     }
 
     @Test

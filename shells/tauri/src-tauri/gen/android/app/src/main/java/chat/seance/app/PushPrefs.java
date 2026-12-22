@@ -1,7 +1,7 @@
 package chat.seance.app;
 
+import java.util.Iterator;
 import java.util.Locale;
-import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -34,6 +34,45 @@ final class PushPrefs {
             return new PushPrefs(prefs.optJSONArray("muted"), prefs.optJSONObject("ignored"));
         } catch (JSONException e) {
             return new PushPrefs(null, null);
+        }
+    }
+
+    /**
+     * These with the page's change: `muted` replaces the list, and each
+     * network under `ignored` its own list (an empty one removes it).
+     */
+    PushPrefs with(JSONObject change) {
+        JSONArray nextMuted = change.optJSONArray("muted");
+        JSONObject lists = change.optJSONObject("ignored");
+        JSONObject nextIgnored = new JSONObject();
+        try {
+            copyLists(ignored, nextIgnored);
+            if (lists != null) {
+                copyLists(lists, nextIgnored);
+            }
+        } catch (JSONException e) {
+            return this; // no key here is null
+        }
+        return new PushPrefs(nextMuted == null ? muted : nextMuted, nextIgnored);
+    }
+
+    private static void copyLists(JSONObject from, JSONObject to) throws JSONException {
+        for (Iterator<String> networks = from.keys(); networks.hasNext(); ) {
+            String network = networks.next();
+            JSONArray masks = from.optJSONArray(network);
+            if (masks == null || masks.length() == 0) {
+                to.remove(network);
+            } else {
+                to.put(network, masks);
+            }
+        }
+    }
+
+    String toJson() {
+        try {
+            return new JSONObject().put("muted", muted).put("ignored", ignored).toString();
+        } catch (JSONException e) {
+            return "{}"; // no value here is a number JSON cannot hold
         }
     }
 
@@ -86,17 +125,40 @@ final class PushPrefs {
         return false;
     }
 
-    /** irc/hostmask.ts `compareWithWildcard`: `*` any run, `?` exactly one, any case, no escaping. */
-    private static boolean matches(Object pattern, String subject) {
-        if (!(pattern instanceof String)) {
+    /**
+     * irc/hostmask.ts `compareWithWildcard`: `*` any run, `?` exactly one, any
+     * case, no escaping. By UTF-16 unit as there, so an emoji is two `?`.
+     */
+    private static boolean matches(Object mask, String subject) {
+        if (!(mask instanceof String)) {
             return false;
         }
-        StringBuilder regex = new StringBuilder();
-        // By code point: half of an emoji matches nothing.
-        ((String) pattern).codePoints().forEach(c ->
-            regex.append(c == '*' ? ".*" : c == '?' ? "." : Pattern.quote(new String(Character.toChars(c))))
-        );
-        int flags = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.DOTALL;
-        return Pattern.compile(regex.toString(), flags).matcher(subject).matches();
+        String pattern = (String) mask;
+        int p = 0;
+        int s = 0;
+        int star = -1; // the last `*`, and where what it covers ends
+        int covered = 0;
+        while (s < subject.length()) {
+            if (p < pattern.length() && pattern.charAt(p) == '*') {
+                star = p++;
+                covered = s;
+            } else if (p < pattern.length() && (pattern.charAt(p) == '?' || sameLetter(pattern.charAt(p), subject.charAt(s)))) {
+                p++;
+                s++;
+            } else if (star != -1) {
+                p = star + 1;
+                s = ++covered;
+            } else {
+                return false;
+            }
+        }
+        while (p < pattern.length() && pattern.charAt(p) == '*') {
+            p++;
+        }
+        return p == pattern.length();
+    }
+
+    private static boolean sameLetter(char a, char b) {
+        return a == b || Character.toUpperCase(a) == Character.toUpperCase(b);
     }
 }

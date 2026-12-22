@@ -192,9 +192,12 @@ public class PushService extends org.unifiedpush.android.connector.PushService {
         }
     }
 
-    /** The page's mutes and ignore lists, as it last handed them over (NativePush `prefs`). */
-    static void savePrefs(Context context, String json) {
-        context.getSharedPreferences(READER_PREFS, Context.MODE_PRIVATE).edit().putString(READER_KEY, json).apply();
+    /** The page changed its mutes or an ignore list (NativePush `prefs`). */
+    static void changePrefs(Context context, JSONObject change) {
+        synchronized (lock) {
+            String json = prefs(context).with(change).toJson();
+            context.getSharedPreferences(READER_PREFS, Context.MODE_PRIVATE).edit().putString(READER_KEY, json).apply();
+        }
     }
 
     private static PushPrefs prefs(Context context) {
