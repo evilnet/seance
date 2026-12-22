@@ -534,7 +534,7 @@ import {useStore} from "../../js/store";
 import {brandingFeatures, expandNick, nickFromAccount} from "../../js/branding";
 import {autoconnectSavedNetworks, clientForNetwork, createNetwork} from "../../js/irc/manager";
 import * as saved from "../../js/irc/saved-networks";
-import {defaultPort, SavedNetwork} from "../../js/irc/saved-networks";
+import {defaultPort, isSuggestedPort, SavedNetwork} from "../../js/irc/saved-networks";
 import {isShell, macDragRegion} from "../../js/helpers/shell";
 import {isImeComposing} from "../../js/helpers/ime";
 import {mergeJoinLists} from "../../js/helpers/linkTarget";
@@ -632,6 +632,29 @@ export default defineComponent({
 			}
 		};
 
+		// The one kind of connection with two suggested ports: switching away
+		// from wss:// and back returns to 8443 where that is what it was.
+		const wssPorts = new Map<string, number>();
+
+		/** The kind of connection changed: a suggested port follows it, the user's own stays. */
+		const swapPort = (
+			fromTls: boolean,
+			from: ConnectOptions["transport"],
+			toTls: boolean,
+			to: ConnectOptions["transport"]
+		) => {
+			if (!isSuggestedPort(form.port, fromTls, from)) {
+				return;
+			}
+
+			if (fromTls && from !== "tcp") {
+				wssPorts.set(form.host, form.port);
+			}
+
+			const left = toTls && to !== "tcp" ? wssPorts.get(form.host) : undefined;
+			form.port = left ?? defaultPort(toTls, to);
+		};
+
 		// IRC over TCP: only the app shell can open a raw socket.
 		const canUseTcp = isShell();
 		const connection = computed({
@@ -639,9 +662,7 @@ export default defineComponent({
 			set(value: string) {
 				const next = value === "tcp" ? "tcp" : "websocket";
 
-				if (form.port === defaultPort(form.tls, form.transport)) {
-					form.port = defaultPort(form.tls, next);
-				}
+				swapPort(form.tls, form.transport, form.tls, next);
 
 				form.transport = next;
 			},
@@ -845,9 +866,7 @@ export default defineComponent({
 		watch(
 			() => form.tls,
 			(useTls) => {
-				if (form.port === defaultPort(!useTls, form.transport)) {
-					form.port = defaultPort(useTls, form.transport);
-				}
+				swapPort(!useTls, form.transport, useTls, form.transport);
 			}
 		);
 

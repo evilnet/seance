@@ -1406,6 +1406,8 @@ export class ConversationStore {
 	private readonly metas = new Map<string, ConvMeta>();
 	/** The snapshot's lines per folded name, oldest first. */
 	private readonly restored = new Map<string, LineRecord[]>();
+	/** Lines deleted on this page ({@link idKey}): a read under way may still hold one. */
+	private readonly redacted = new Set<string>();
 	/** What {@link FOLD_PROBE} folds to under the casemapping the maps are keyed by. */
 	private folding: string;
 	private queue: StoreOp[] = [];
@@ -1705,9 +1707,31 @@ export class ConversationStore {
 
 	/** A deletion: the line is not kept (best effort: a device that never hears of it keeps it). */
 	redact(name: string, msgid: string): void {
-		if (this.on) {
-			this.push({op: "redact", target: this.target(name), msgid, at: Date.now()});
+		if (!this.on) {
+			return;
 		}
+
+		const folded = this.at(name);
+		const meta = this.metas.get(folded);
+
+		// A window merged from two foldings may keep the line under either.
+		for (const target of meta?.targets ?? [this.fold(name)]) {
+			this.push({op: "redact", target, msgid, at: Date.now()});
+			this.redacted.add(idKey(convKey(this.uuid, target), msgid));
+		}
+
+		// A closed window opened again on this page shows the snapshot's lines.
+		const lines = this.restored.get(folded) ?? [];
+		const left = this.withoutRedacted(lines);
+
+		if (meta && left.length < lines.length) {
+			this.restored.set(folded, left);
+			meta.n = Math.max(0, meta.n - 1);
+		}
+	}
+
+	private withoutRedacted(lines: LineRecord[]): LineRecord[] {
+		return lines.filter((line) => !line.ids?.some((id) => this.redacted.has(id)));
 	}
 
 	/** A reaction added or taken off a kept line. */
@@ -1896,7 +1920,12 @@ export class ConversationStore {
 			const folded = this.fold(meta.name);
 
 			if (meta.closed && this.metas.get(folded) === meta) {
-				this.restored.set(folded, lines.sort((a, b) => a.t - b.t).slice(-RESTORE_LINES));
+				this.restored.set(
+					folded,
+					this.withoutRedacted(lines)
+						.sort((a, b) => a.t - b.t)
+						.slice(-RESTORE_LINES)
+				);
 			}
 		} catch {
 			// the snapshot's lines stand
