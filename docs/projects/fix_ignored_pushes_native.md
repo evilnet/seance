@@ -3,7 +3,9 @@
 _Noted 2026-11-15 (Locke bug sweep, BUG-127). Status: built 2026-12-22 as
 proposed below (`PushPrefs.java`, `NativePush` `prefs`, `push-prefs.ts`); a
 muted conversation shows nothing. Only `muted` and `ignored` cross the bridge.
-Not yet tried on a phone. The rest of this page describes the code before it._
+Left as in the service worker: a private NOTICE from someone with no open
+window alerts although the whole network was muted (the page files it in the
+lobby, whose mute a push cannot see). Not yet tried on a phone. The rest of this page describes the code before it._
 
 ## Symptom
 

@@ -349,8 +349,18 @@ final class PushLine {
         return !target.isEmpty() && "#&!+".indexOf(target.charAt(0)) != -1;
     }
 
-    /** The window this message belongs to: its channel, or a private one's sender. */
+    /** `@#chan`, a message to a channel's ops or voices alone. */
+    private static final Pattern STATUS_TARGET = Pattern.compile("^[~@%+]+([#&].*)$");
+
+    /**
+     * The window this message belongs to: its channel (also when it went to
+     * the channel's ops or voices alone), or a private one's sender.
+     */
     String conversation() {
+        Matcher status = STATUS_TARGET.matcher(target);
+        if (status.matches()) {
+            return status.group(1);
+        }
         return isChannel(target) ? target : nick;
     }
 }

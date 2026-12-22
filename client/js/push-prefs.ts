@@ -36,29 +36,24 @@ export const PREFS_KEY = "prefs";
 // what it read and drop the other's field.
 let queue: Promise<void> = Promise.resolve();
 
-/** What was last mirrored: the base of the next update where there is no
- * IndexedDB, so that the Android shell still gets every field. */
-let mirrored: Partial<PushPrefs> = {};
+/** What the last write could not store (a full disk): the base of the next
+ * update in place of the entry, which is behind it. */
+let unsaved: Partial<PushPrefs> | undefined;
 
 export function mirrorPushPrefs(
 	patch: Partial<PushPrefs> | ((prev: Partial<PushPrefs>) => Partial<PushPrefs>)
 ): Promise<void> {
 	queue = queue.then(async () => {
-		let prev = mirrored;
-
 		try {
-			prev = (await idbGet<Partial<PushPrefs>>(PREFS_KEY)) ?? {};
+			const prev = unsaved ?? (await idbGet<Partial<PushPrefs>>(PREFS_KEY)) ?? {};
+			const next = {...prev, ...(typeof patch === "function" ? patch(prev) : patch)};
+			unsaved = next;
+			await nativePushPrefs(next);
+			await idbSet(PREFS_KEY, next);
+			unsaved = undefined;
 		} catch {
-			// No IndexedDB (private mode): what this page mirrored so far.
-		}
-
-		mirrored = {...prev, ...(typeof patch === "function" ? patch(prev) : patch)};
-		nativePushPrefs(mirrored);
-
-		try {
-			await idbSet(PREFS_KEY, mirrored);
-		} catch {
-			// No IndexedDB, or no room: the worker uses the default.
+			// Not read (no IndexedDB, private mode): nothing is replaced by a
+			// part of itself. Not written: the worker has what it had.
 		}
 	});
 

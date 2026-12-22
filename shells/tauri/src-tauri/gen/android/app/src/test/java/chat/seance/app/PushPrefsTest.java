@@ -47,6 +47,23 @@ public class PushPrefsTest {
     }
 
     @Test
+    public void namesOutsideAsciiAreMutedAndIgnoredToo() {
+        PushPrefs prefs = PushPrefs.fromJson(
+            "{\"muted\":[\"n/#русский\"],\"ignored\":{\"n\":[{\"nick\":\"\uD83D\uDE00x\",\"ident\":\"*\",\"hostname\":\"*\"}]}}"
+        );
+
+        assertTrue(prefs.silences("n", PushLine.parse(":a!a@h PRIVMSG #Русский :hello")));
+        assertTrue(prefs.silences("n", PushLine.parse(":\uD83D\uDE00x!a@h PRIVMSG me :hello")));
+    }
+
+    @Test
+    public void aMessageToAChannelsOpsBelongsToTheChannel() {
+        assertTrue(silenced("net-1", ":alice!a@host PRIVMSG @#busy :hello"));
+        assertTrue(silenced("net-1", ":alice!a@host PRIVMSG +#busy :hello"));
+        assertFalse(silenced("net-1", ":chatty[m]!c@host PRIVMSG @#seance :hello"));
+    }
+
+    @Test
     public void aPushWithTheNickAloneMatchesOnlyANickMask() {
         PushLine troll = PushLine.ofPayload("{\"t\":\"msg\",\"from\":\"troll\",\"target\":\"me\",\"text\":\"hi\"}");
         PushLine other = PushLine.ofPayload("{\"t\":\"msg\",\"from\":\"any\",\"target\":\"me\",\"text\":\"hi\"}");

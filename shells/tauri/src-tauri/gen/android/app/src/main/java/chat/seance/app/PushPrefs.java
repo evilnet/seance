@@ -1,5 +1,6 @@
 package chat.seance.app;
 
+import java.util.Locale;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -45,11 +46,16 @@ final class PushPrefs {
         return muted(network, line.conversation()) || ignored(network, line.nick, line.user, line.host);
     }
 
-    /** A conversation muted on this device, under IRC's case folding. */
+    /** Lowered as the page's keys are (mute.ts `mutedKey`, every script), then under IRC's case folding. */
+    private static String muteKey(String key) {
+        return PushLine.foldName(key.toLowerCase(Locale.ROOT));
+    }
+
+    /** A conversation muted on this device. */
     boolean muted(String network, String conversation) {
-        String key = PushLine.foldName(network + "/" + conversation);
+        String key = muteKey(network + "/" + conversation);
         for (int i = 0; i < muted.length(); i++) {
-            if (muted.opt(i) instanceof String && PushLine.foldName(muted.optString(i)).equals(key)) {
+            if (muted.opt(i) instanceof String && muteKey(muted.optString(i)).equals(key)) {
                 return true;
             }
         }
@@ -86,9 +92,10 @@ final class PushPrefs {
             return false;
         }
         StringBuilder regex = new StringBuilder();
-        for (char c : ((String) pattern).toCharArray()) {
-            regex.append(c == '*' ? ".*" : c == '?' ? "." : Pattern.quote(String.valueOf(c)));
-        }
+        // By code point: half of an emoji matches nothing.
+        ((String) pattern).codePoints().forEach(c ->
+            regex.append(c == '*' ? ".*" : c == '?' ? "." : Pattern.quote(new String(Character.toChars(c))))
+        );
         int flags = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.DOTALL;
         return Pattern.compile(regex.toString(), flags).matcher(subject).matches();
     }

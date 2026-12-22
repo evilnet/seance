@@ -128,10 +128,11 @@ export function nativeRecordSeen(msgid: string | undefined): void {
 }
 
 /** Hand the shell what the user muted and whom they ignore (push-prefs.ts):
- * its push service runs with no page and checks each push against it. */
-export function nativePushPrefs(prefs: {muted?: unknown; ignored?: unknown}): void {
+ * its push service runs with no page and checks each push against it.
+ * Settles once the shell has it: each call replaces the one before. */
+export async function nativePushPrefs(prefs: {muted?: unknown; ignored?: unknown}): Promise<void> {
 	if (isAndroidShell()) {
-		void nativeCall("NativePush", "prefs", {
+		await nativeCall("NativePush", "prefs", {
 			muted: prefs.muted ?? [],
 			ignored: prefs.ignored ?? {},
 		});

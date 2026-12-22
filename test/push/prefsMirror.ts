@@ -8,10 +8,16 @@ import {afterEach, beforeEach, describe, it} from "mocha";
 import {mirrorIgnoreList, mirrorPushPrefs, PREFS_KEY} from "../../client/js/push-prefs";
 
 type Req = {result?: unknown; onsuccess?: () => void; onupgradeneeded?: () => void};
-type Tx = {objectStore(): unknown; oncomplete?: () => void};
+type Tx = {
+	objectStore(): unknown;
+	oncomplete?: () => void;
+	onerror?: () => void;
+	error?: unknown;
+};
 
 describe("push prefs mirror (client/js/push-prefs.ts)", function () {
 	let kv: Map<string, unknown>;
+	let failWrites = false;
 	const scope = globalThis as {indexedDB?: unknown};
 
 	beforeEach(function () {
@@ -28,7 +34,7 @@ describe("push prefs mirror (client/js/push-prefs.ts)", function () {
 				return req;
 			},
 			put(value: unknown, key: string) {
-				later(() => kv.set(key, value));
+				later(() => failWrites || kv.set(key, value));
 				return {};
 			},
 		};
@@ -36,7 +42,7 @@ describe("push prefs mirror (client/js/push-prefs.ts)", function () {
 			createObjectStore: () => store,
 			transaction() {
 				const tx: Tx = {objectStore: () => store};
-				later(() => later(() => tx.oncomplete?.()));
+				later(() => later(() => (failWrites ? tx.onerror?.() : tx.oncomplete?.())));
 				return tx;
 			},
 			close() {},
@@ -75,6 +81,8 @@ describe("push prefs mirror (client/js/push-prefs.ts)", function () {
 		type Call = {plugin: string; method: string; options: unknown};
 		const globals = globalThis as {window?: unknown};
 		let calls: Call[];
+		/** The shell answers once this settles. */
+		let held: Promise<void> | undefined;
 
 		/** `fn` in a page of `platform`'s shell; the window goes before mocha's leak check. */
 		async function inShell(platform: string, fn: () => Promise<unknown>): Promise<void> {
@@ -85,7 +93,7 @@ describe("push prefs mirror (client/js/push-prefs.ts)", function () {
 					version: "1.0.0",
 					call(plugin: string, method: string, options: unknown) {
 						calls.push({plugin, method, options});
-						return Promise.resolve();
+						return held ?? Promise.resolve();
 					},
 					listen() {},
 				},
@@ -113,18 +121,45 @@ describe("push prefs mirror (client/js/push-prefs.ts)", function () {
 			]);
 		});
 
-		it("keeps the other list where there is no IndexedDB", async function () {
-			await mirrorPushPrefs({markdown: true}); // from an empty entry
-			delete scope.indexedDB;
+		it("still hands over every list while the disk is full", async function () {
+			failWrites = true;
 			await inShell("android", async () => {
 				await mirrorPushPrefs({muted: ["net-1/#busy"]});
 				await mirrorIgnoreList("net-1", [troll]);
 			});
+			const last = calls[calls.length - 1].options;
+			failWrites = false;
+			await mirrorPushPrefs({markdown: true});
 
-			expect(calls[calls.length - 1].options).to.deep.equal({
+			expect(last).to.deep.equal({muted: ["net-1/#busy"], ignored: {"net-1": [troll]}});
+			expect(kv.get(PREFS_KEY), "stored once there is room").to.deep.equal({
+				markdown: true,
 				muted: ["net-1/#busy"],
 				ignored: {"net-1": [troll]},
 			});
+		});
+
+		it("replaces nothing when the stored lists cannot be read", async function () {
+			delete scope.indexedDB;
+			await inShell("android", () => mirrorPushPrefs({muted: ["net-1/#busy"]}));
+			expect(calls).to.deep.equal([]);
+		});
+
+		it("waits for the shell to have one update before it sends the next", async function () {
+			let release: () => void = () => {};
+			held = new Promise((resolve) => (release = resolve));
+			await inShell("android", async () => {
+				const both = Promise.all([
+					mirrorPushPrefs({muted: ["net-1/#busy"]}),
+					mirrorIgnoreList("net-1", [troll]),
+				]);
+				await new Promise((resolve) => setTimeout(resolve, 30));
+				expect(calls).to.have.length(1);
+				release();
+				await both;
+			});
+			held = undefined;
+			expect(calls).to.have.length(2);
 		});
 
 		it("asks nothing of the other shells", async function () {
