@@ -1705,8 +1705,28 @@ export class ConversationStore {
 
 	/** A deletion: the line is not kept (best effort: a device that never hears of it keeps it). */
 	redact(name: string, msgid: string): void {
-		if (this.on) {
-			this.push({op: "redact", target: this.target(name), msgid, at: Date.now()});
+		if (!this.on) {
+			return;
+		}
+
+		this.push({op: "redact", target: this.target(name), msgid, at: Date.now()});
+
+		// A closed window opened again on this page shows the snapshot's lines.
+		const folded = this.at(name);
+		const meta = this.metas.get(folded);
+		const lines = this.restored.get(folded) ?? [];
+		const left = lines.filter(
+			(line) => line.msg.msgid !== msgid && !line.ids?.includes(idKey(line.c, msgid))
+		);
+
+		if (meta && left.length < lines.length) {
+			this.restored.set(folded, left);
+			meta.n = Math.max(0, meta.n - 1);
+		}
+
+		// And a read started when it was closed may still bring the line back.
+		if (meta?.closed) {
+			void this.flush().then(() => this.reread(meta));
 		}
 	}
 

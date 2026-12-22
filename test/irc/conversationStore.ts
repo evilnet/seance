@@ -264,6 +264,24 @@ describe("Conversations kept on the device (irc/conversationStore.ts)", function
 			expect(new ConversationStore(UUID, fold).windows()).to.deep.equal([]);
 		});
 
+		it("a line deleted while its window is closed is gone when it is opened again", async function () {
+			const store = new ConversationStore(UUID, fold);
+			store.append("bob", "query", line(1, "secret"));
+			store.append("bob", "query", line(2));
+			await store.flush();
+
+			const page = new ConversationStore(UUID, fold);
+			page.close("bob");
+			page.redact("bob", "m1");
+			// At once, on this page...
+			expect(page.restoredMessages("bob").map((m) => m.text)).to.deep.equal(["line 2"]);
+			await flushConversationStores();
+			await new Promise((resolve) => setTimeout(resolve, 5));
+			// ...once the read the close started has landed, and on the next page.
+			expect(page.restoredMessages("bob").map((m) => m.text)).to.deep.equal(["line 2"]);
+			expect(reloaded("bob").texts).to.deep.equal(["line 2"]);
+		});
+
 		it("a line said in a closed private chat opens it again", async function () {
 			const store = new ConversationStore(UUID, fold);
 			store.append("bob", "query", line(1));
@@ -1020,6 +1038,26 @@ describe("Conversations kept on the device (irc/conversationStore.ts)", function
 			const join = h.transport.sent.find((l) => l.startsWith("JOIN "))!;
 			expect(join).to.include("#byhand");
 			expect(join).to.not.include("#rough");
+		});
+
+		it("a REDACT for a private chat whose window is closed deletes the kept line", async function () {
+			const uuid = savedNet("");
+			const h = setup({uuid, join: ""});
+			register(h, ALL_CAPS);
+			h.transport.line(
+				"@time=2026-08-25T12:00:30.000Z;msgid=q1 :bob!bob@host PRIVMSG alice :secret"
+			);
+			h.transport.line(
+				"@time=2026-08-25T12:00:31.000Z;msgid=q2 :bob!bob@host PRIVMSG alice :hello"
+			);
+			h.client.removeChannel(h.client.findChannel("bob")!);
+			await flushConversationStores();
+
+			h.transport.line(":bob!bob@host REDACT alice q1");
+			await flushConversationStores();
+
+			expect(h.client.findChannel("bob"), "stays closed").to.equal(undefined);
+			expect(reloaded("bob", uuid).texts).to.deep.equal(["hello"]);
 		});
 
 		it("a closed channel is hidden and not joined; joined again, its lines are back and the walk starts from them", async function () {

@@ -725,10 +725,11 @@ Not in Locke's report; noticed by the agents fixing it.
       `client/js/irc/multiline.ts` `multilineBatch` skips batches with a
       parent, so such an echo leaves the 30 s verdict timeout to settle it.
       nefarious2 labels the opener instead, so it is not hit there.
-- [ ] **14c. The connect screen's TLS toggle does not treat 8443 as a TLS
+- [x] **14c. The connect screen's TLS toggle does not treat 8443 as a TLS
       port** (Low)
       `client/components/Windows/Connect.vue:755` swaps only `defaultPort`
       values; the edit form (5k) now also knows 8443.
+      _Fixed: the connect form uses `isSuggestedPort` too._
 - [ ] **14d. `thelounge.sort.networks` keeps a removed network's uuid** (Low)
       Until the next reorder; 5d pruned only the channel order.
 - [ ] **14e. CLAUDE.md and the codebase guide say a plain `pnpm build` is not
@@ -739,15 +740,17 @@ Not in Locke's report; noticed by the agents fixing it.
       (Low)
       Nothing has read it since e7b0fbaa4.
 
-- [ ] **14g. Except and invite masks render as Markdown** (Low-Medium)
+- [x] **14g. Except and invite masks render as Markdown** (Low-Medium)
       `client/components/Special/ListExcepts.vue:13` (and `ListInvites.vue`)
       pass the hostmask to `ParsedMessage`, so `nick!*@*` shows as `nick!`
       with an italic `@`, and `x!*@example.org` becomes a link. Seen in the
       browser check; present before this pass.
-- [ ] **14h. "has changed the topic to:" runs into the topic** (Low)
+      _Fixed: masks are plain text, as in the Bans window._
+- [x] **14h. "has changed the topic to:" runs into the topic** (Low)
       `client/components/MessageTypes/topic.vue:3-8`: Vue drops the
       whitespace before `<span class="new-topic">`, so the line reads
       "…changed the topic to:first topic".
+      _Fixed: an explicit space._
 
 ## Dropped on 2026-11-15
 

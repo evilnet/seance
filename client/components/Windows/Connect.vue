@@ -534,7 +534,7 @@ import {useStore} from "../../js/store";
 import {brandingFeatures, expandNick, nickFromAccount} from "../../js/branding";
 import {autoconnectSavedNetworks, clientForNetwork, createNetwork} from "../../js/irc/manager";
 import * as saved from "../../js/irc/saved-networks";
-import {defaultPort, SavedNetwork} from "../../js/irc/saved-networks";
+import {defaultPort, isSuggestedPort, SavedNetwork} from "../../js/irc/saved-networks";
 import {isShell, macDragRegion} from "../../js/helpers/shell";
 import {isImeComposing} from "../../js/helpers/ime";
 import {mergeJoinLists} from "../../js/helpers/linkTarget";
@@ -639,7 +639,7 @@ export default defineComponent({
 			set(value: string) {
 				const next = value === "tcp" ? "tcp" : "websocket";
 
-				if (form.port === defaultPort(form.tls, form.transport)) {
+				if (isSuggestedPort(form.port, form.tls, form.transport)) {
 					form.port = defaultPort(form.tls, next);
 				}
 
@@ -845,7 +845,7 @@ export default defineComponent({
 		watch(
 			() => form.tls,
 			(useTls) => {
-				if (form.port === defaultPort(!useTls, form.transport)) {
+				if (isSuggestedPort(form.port, !useTls, form.transport)) {
 					form.port = defaultPort(useTls, form.transport);
 				}
 			}
