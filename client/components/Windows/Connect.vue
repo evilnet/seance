@@ -632,6 +632,27 @@ export default defineComponent({
 			}
 		};
 
+		// The suggested port the user's server was on per kind of connection:
+		// switching away and back returns to 8443 where that is what it was.
+		const leftPorts = new Map<string, number>();
+
+		/** The kind of connection changed: a suggested port follows it, the user's own stays. */
+		const swapPort = (
+			fromTls: boolean,
+			from: ConnectOptions["transport"],
+			toTls: boolean,
+			to: ConnectOptions["transport"]
+		) => {
+			if (!isSuggestedPort(form.port, fromTls, from)) {
+				return;
+			}
+
+			const key = (secure: boolean, transport: ConnectOptions["transport"]) =>
+				`${form.host} ${secure} ${transport ?? "websocket"}`;
+			leftPorts.set(key(fromTls, from), form.port);
+			form.port = leftPorts.get(key(toTls, to)) ?? defaultPort(toTls, to);
+		};
+
 		// IRC over TCP: only the app shell can open a raw socket.
 		const canUseTcp = isShell();
 		const connection = computed({
@@ -639,9 +660,7 @@ export default defineComponent({
 			set(value: string) {
 				const next = value === "tcp" ? "tcp" : "websocket";
 
-				if (isSuggestedPort(form.port, form.tls, form.transport)) {
-					form.port = defaultPort(form.tls, next);
-				}
+				swapPort(form.tls, form.transport, form.tls, next);
 
 				form.transport = next;
 			},
@@ -845,9 +864,7 @@ export default defineComponent({
 		watch(
 			() => form.tls,
 			(useTls) => {
-				if (isSuggestedPort(form.port, !useTls, form.transport)) {
-					form.port = defaultPort(useTls, form.transport);
-				}
+				swapPort(!useTls, form.transport, useTls, form.transport);
 			}
 		);
 

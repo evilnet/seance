@@ -729,7 +729,8 @@ Not in Locke's report; noticed by the agents fixing it.
       port** (Low)
       `client/components/Windows/Connect.vue:755` swaps only `defaultPort`
       values; the edit form (5k) now also knows 8443.
-      _Fixed: the connect form uses `isSuggestedPort` too._
+      _Fixed: the connect form uses `isSuggestedPort` too, and goes back to 8443
+      when switched back._
 - [ ] **14d. `thelounge.sort.networks` keeps a removed network's uuid** (Low)
       Until the next reorder; 5d pruned only the channel order.
 - [ ] **14e. CLAUDE.md and the codebase guide say a plain `pnpm build` is not
