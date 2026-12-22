@@ -10,7 +10,7 @@
 		<tbody>
 			<tr v-for="except in channel.data" :key="except.hostmask">
 				<td class="hostmask">
-					<ParsedMessage :network="network" :text="except.hostmask" />
+					<bdi dir="ltr">{{ except.hostmask }}</bdi>
 				</td>
 				<td class="banned_by">{{ except.banned_by }}</td>
 				<td class="banned_at">{{ fullTime(except.banned_at) }}</td>
@@ -20,7 +20,6 @@
 </template>
 
 <script lang="ts">
-import ParsedMessage from "../ParsedMessage.vue";
 import {formatDateTime} from "../../js/i18n/dates";
 import {defineComponent, PropType} from "vue";
 import type {ClientNetwork, ClientChan} from "../../js/types";
@@ -33,9 +32,6 @@ import {useI18n} from "../../js/i18n";
  */
 export default defineComponent({
 	name: "ListExcepts",
-	components: {
-		ParsedMessage,
-	},
 	props: {
 		network: {type: Object as PropType<ClientNetwork>, required: true},
 		channel: {type: Object as PropType<ClientChan>, required: true},

@@ -264,6 +264,45 @@ describe("Conversations kept on the device (irc/conversationStore.ts)", function
 			expect(new ConversationStore(UUID, fold).windows()).to.deep.equal([]);
 		});
 
+		it("a line deleted while its window is closed is gone when it is opened again", async function () {
+			const store = new ConversationStore(UUID, fold);
+			store.append("bob", "query", line(1, "secret"));
+			store.append("bob", "query", line(2));
+			await store.flush();
+
+			// The read that closing the window starts is held with the line in
+			// it, and none after it answers: nothing may count on a second one.
+			const page = new ConversationStore(UUID, fold);
+			const run = backend.run.bind(backend);
+			let release: () => void = () => {};
+			let reading: () => void = () => {};
+			let reads = 0;
+			const gate = new Promise<void>((resolve) => (release = resolve));
+			const read = new Promise<void>((resolve) => (reading = resolve));
+			backend.run = async (mode, fn) => {
+				const result = await run(mode, fn);
+
+				if (mode === "readonly") {
+					reading();
+					await (reads++ === 0 ? gate : new Promise(() => {}));
+				}
+
+				return result;
+			};
+			page.close("bob");
+			await read;
+
+			page.redact("bob", "m1");
+			expect(page.restoredMessages("bob").map((m) => m.text)).to.deep.equal(["line 2"]);
+			release();
+			await new Promise((resolve) => setImmediate(resolve));
+			expect(page.restoredMessages("bob").map((m) => m.text)).to.deep.equal(["line 2"]);
+
+			backend.run = run;
+			await flushConversationStores();
+			expect(reloaded("bob").texts).to.deep.equal(["line 2"]);
+		});
+
 		it("a line said in a closed private chat opens it again", async function () {
 			const store = new ConversationStore(UUID, fold);
 			store.append("bob", "query", line(1));
@@ -391,6 +430,14 @@ describe("Conversations kept on the device (irc/conversationStore.ts)", function
 			]);
 			const older = await store.older("Nick[away]", line(2).time as Date, 10);
 			expect(older.map((m) => m.text)).to.deep.equal(["line 1", "line 2"]);
+
+			// Deleted under whichever of the two holds it.
+			store.redact("Nick[away]", "m1");
+			store.redact("Nick[away]", "m3");
+			await store.flush();
+			expect([...backend.lines.values()].flat().map((l) => l.msg.text)).to.deep.equal([
+				"line 2",
+			]);
 
 			store.clear("Nick[away]", line(3).time as Date);
 			store.close("Nick[away]");
@@ -1020,6 +1067,26 @@ describe("Conversations kept on the device (irc/conversationStore.ts)", function
 			const join = h.transport.sent.find((l) => l.startsWith("JOIN "))!;
 			expect(join).to.include("#byhand");
 			expect(join).to.not.include("#rough");
+		});
+
+		it("a REDACT for a private chat whose window is closed deletes the kept line", async function () {
+			const uuid = savedNet("");
+			const h = setup({uuid, join: ""});
+			register(h, ALL_CAPS);
+			h.transport.line(
+				"@time=2026-08-25T12:00:30.000Z;msgid=q1 :bob!bob@host PRIVMSG alice :secret"
+			);
+			h.transport.line(
+				"@time=2026-08-25T12:00:31.000Z;msgid=q2 :bob!bob@host PRIVMSG alice :hello"
+			);
+			h.client.removeChannel(h.client.findChannel("bob")!);
+			await flushConversationStores();
+
+			h.transport.line(":bob!bob@host REDACT alice q1");
+			await flushConversationStores();
+
+			expect(h.client.findChannel("bob"), "stays closed").to.equal(undefined);
+			expect(reloaded("bob", uuid).texts).to.deep.equal(["hello"]);
 		});
 
 		it("a closed channel is hidden and not joined; joined again, its lines are back and the walk starts from them", async function () {
