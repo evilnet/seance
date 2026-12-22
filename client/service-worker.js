@@ -249,6 +249,15 @@ function cacheKeyFor(path) {
 	return path === "index.html" ? shellUrl : new URL(path, shellUrl).href;
 }
 
+/** The app's own page: the scope itself or its index.html (the router
+ * keeps its place in the hash, so the app has no other path). */
+function isAppPage(url) {
+	// Every URL the fetch handler serves starts with shellUrl.
+	const path = url.slice(shellUrl.length).split(/[?#]/)[0];
+
+	return path === "" || path === "index.html";
+}
+
 function isNavigation(request) {
 	return request.mode === "navigate" || request.destination === "document";
 }
@@ -394,28 +403,15 @@ async function putInCache(request, response) {
 	await cache.put(request, response);
 }
 
-async function cleanRedirect(response) {
-	// Not all browsers support the Response.body stream, so fall back
-	// to reading the entire body into memory as a blob.
-	const bodyPromise = "body" in response ? Promise.resolve(response.body) : response.blob();
-
-	const body = await bodyPromise;
-
-	// new Response() is happy when passed either a stream or a Blob.
-	return new Response(body, {
-		headers: response.headers,
-		status: response.status,
-		statusText: response.statusText,
-	});
-}
-
 async function networkOrCache(event) {
 	// Read alongside the fetch, not before it: the flag costs a navigation
 	// no time of its own.
 	const wanted = wantsIsolation(event.request);
 	const response = await fromNetworkOrCache(event);
 
-	return (await wanted) ? isolate(response) : response;
+	// A page the server refused (a sign-in proxy's 401 or 403) is not the
+	// app's: it goes out as it came.
+	return response.ok && (await wanted) ? isolate(response) : response;
 }
 
 async function fromNetworkOrCache(event) {
@@ -423,22 +419,34 @@ async function fromNetworkOrCache(event) {
 	const navigation = isNavigation(request);
 
 	try {
-		let response = await fetch(request, {
-			cache: "no-cache",
-			redirect: "follow",
-		});
+		// The request keeps its own redirect mode: a page load's is
+		// `manual`, so its redirect goes back to the browser to follow. A
+		// sign-in proxy in front of the app (Cloudflare Access, oauth2-proxy,
+		// Authelia) answers every request with a redirect to its own login
+		// page on another origin, which a followed fetch here cannot reach
+		// (the request's mode is no longer `navigate`): it failed, the shell
+		// came from the cache, and the login page never showed.
+		const response = await fetch(request, {cache: "no-cache"});
 
-		if (response.redirected) {
-			response = await cleanRedirect(response.clone());
+		if (response.type === "opaqueredirect") {
+			return response;
 		}
 
 		if (response.ok) {
-			if (!isDevBuild) {
-				// Navigations are stored under the shell key so that offline
-				// opens of "/", "/index.html" and "/?anything" all find it.
+			// Navigations are stored under the shell key so that offline
+			// opens of "/", "/index.html" and "/?anything" all find it. Only
+			// the app's own page is the shell: a same-origin sign-in page (a
+			// proxy's redirect to /login) is shown, never stored as the app.
+			if (!isDevBuild && (!navigation || isAppPage(request.url))) {
 				event.waitUntil(putInCache(navigation ? shellUrl : request, response.clone()));
 			}
 
+			return response;
+		}
+
+		// A sign-in proxy's own 401 or 403 page is shown as it is. Any other
+		// error, or no answer, falls back to the shell.
+		if (navigation && (response.status === 401 || response.status === 403)) {
 			return response;
 		}
 

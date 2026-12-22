@@ -3403,17 +3403,17 @@ describe("service worker cross-origin isolation headers", function () {
 	async function serveFetch(
 		sw: SWHarness,
 		request: {url: string; mode: string; destination: string},
-		network: (() => Response) | "offline",
+		network: ((init?: RequestInit) => Response) | "offline",
 		cached?: () => Response
 	): Promise<Served> {
 		const put: Response[] = [];
 		const waited: Promise<unknown>[] = [];
 		let responded: Promise<Response> | undefined;
 
-		sw.sandbox.fetch = (): Promise<Response> =>
+		sw.sandbox.fetch = (_request: unknown, init?: RequestInit): Promise<Response> =>
 			network === "offline"
 				? Promise.reject(new TypeError("Failed to fetch"))
-				: Promise.resolve(network());
+				: Promise.resolve(network(init));
 		sw.sandbox.caches.open = (): Promise<any> =>
 			Promise.resolve({
 				match: (): Promise<Response | undefined> => Promise.resolve(cached?.()),
@@ -3473,6 +3473,100 @@ describe("service worker cross-origin isolation headers", function () {
 		expect(response?.headers.get(COOP)).to.equal("same-origin");
 		expect(response?.headers.get(COEP)).to.equal("credentialless");
 		expect(await response?.text()).to.equal("<!doctype html><title>app</title>");
+	});
+
+	describe("behind a sign-in proxy", function () {
+		// Cloudflare Access, oauth2-proxy, Authelia: once the session expires
+		// a page load gets a redirect to a login page on another origin, or
+		// the proxy's own 401/403. Either must reach the browser, not the
+		// cached shell, or the login page never shows.
+		const shell = () => new Response("cached shell", {status: 200});
+
+		it("hands a page load's redirect to the browser instead of the cached shell", async function () {
+			// Node cannot make an opaqueredirect; a followed cross-origin
+			// redirect fails the fetch, as it does in the worker.
+			const redirect = {type: "opaqueredirect", status: 0, ok: false} as Response;
+			const {response, put} = await serveFetch(
+				makeSW(on),
+				navigation,
+				(init) => {
+					// A page load's own mode is manual; overriding it to
+					// follow is what failed.
+					if (init?.redirect === "follow") {
+						throw new TypeError("Failed to fetch");
+					}
+
+					return redirect;
+				},
+				shell
+			);
+
+			expect(response).to.equal(redirect);
+			expect(put).to.deep.equal([]);
+		});
+
+		it("shows a page load's 401 or 403 as it is, without isolation headers", async function () {
+			for (const status of [401, 403]) {
+				const {response, put} = await serveFetch(
+					makeSW(on),
+					navigation,
+					() => new Response("sign in", {status}),
+					shell
+				);
+
+				expect(response?.status).to.equal(status);
+				expect(response?.headers.get(COEP)).to.equal(null);
+				expect(await response?.text()).to.equal("sign in");
+				expect(put).to.deep.equal([]);
+			}
+		});
+
+		it("still serves the cached shell on any other error", async function () {
+			for (const status of [404, 429, 502]) {
+				const {response} = await serveFetch(
+					makeSW(),
+					navigation,
+					() => new Response("error", {status}),
+					shell
+				);
+
+				expect(await response?.text()).to.equal("cached shell");
+			}
+		});
+
+		it("shows a same-origin sign-in page without storing it as the app", async function () {
+			const {response, put} = await serveFetch(
+				makeSW(),
+				{...navigation, url: `${SCOPE}login?rd=%2F`},
+				() => new Response("sign in", {status: 200}),
+				shell
+			);
+
+			expect(await response?.text()).to.equal("sign in");
+			expect(put).to.deep.equal([]);
+		});
+
+		it("stores the app's own page as the shell, at the scope and at index.html", async function () {
+			for (const url of [SCOPE, `${SCOPE}index.html?x=1`]) {
+				const {put} = await serveFetch(makeSW(), {...navigation, url}, page());
+
+				expect(put).to.have.length(1);
+			}
+		});
+
+		it("leaves every request its own redirect mode", async function () {
+			let redirect: RequestRedirect | undefined = "error";
+			await serveFetch(
+				makeSW(),
+				{url: `${SCOPE}config.json`, mode: "cors", destination: ""},
+				(init) => {
+					redirect = init?.redirect;
+					return new Response("{}", {status: 200});
+				}
+			);
+
+			expect(redirect).to.equal(undefined);
+		});
 	});
 
 	describe("only while translation is on", function () {

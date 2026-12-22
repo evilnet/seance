@@ -75,7 +75,7 @@ const promptOpened = `document.querySelector("#push-prompt-overlay")?.classList.
 // A prompt takes no answer in its first moments (webpush.ts PROMPT_ARM_MS);
 // `data-armed` marks it ready.
 const promptArmed = `document.querySelector("#push-prompt[data-armed]") !== null`;
-/** The overlay fades out over 0.2 s and swallows clicks until it is hidden. */
+/** The overlay is hidden once the prompt closes (it closes without a fade). */
 const promptGone = `getComputedStyle(document.querySelector("#push-prompt-overlay")).visibility === "hidden"`;
 
 /** Wait for the *next* registration after `before` (PERSISTENCE SET ON goes

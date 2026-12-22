@@ -162,12 +162,10 @@ export default defineComponent({
 		let shown = 0;
 		let pressedOn = -1;
 
-		// A closed prompt's card goes at once and its backdrop fades for
-		// 0.2 s, taking no pointer events meanwhile (style.css). The second
-		// click of a double-click that answered it would land on the app
-		// behind, still dimmed: swallowed for the fade, by the clock rather
-		// than the fade's frames, which a throttled page can hold.
-		const FADE_MS = 250;
+		// A closed prompt goes at once, card and backdrop (style.css). The
+		// second click of a double-click that answered it would land on the
+		// app behind: swallowed for a double-click's span, by the clock.
+		const DOUBLE_CLICK_MS = 250;
 		let swallowUntil = 0;
 
 		watch(
@@ -176,7 +174,7 @@ export default defineComponent({
 				if (visible) {
 					shown++;
 				} else if (was) {
-					swallowUntil = performance.now() + FADE_MS;
+					swallowUntil = performance.now() + DOUBLE_CLICK_MS;
 				}
 			}
 		);
