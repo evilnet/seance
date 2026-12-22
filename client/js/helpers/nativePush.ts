@@ -127,6 +127,17 @@ export function nativeRecordSeen(msgid: string | undefined): void {
 	}
 }
 
+/** Hand the shell what the user muted and whom they ignore (push-prefs.ts):
+ * its push service runs with no page and checks each push against it. */
+export function nativePushPrefs(prefs: {muted?: unknown; ignored?: unknown}): void {
+	if (isAndroidShell()) {
+		void nativeCall("NativePush", "prefs", {
+			muted: prefs.muted ?? [],
+			ignored: prefs.ignored ?? {},
+		});
+	}
+}
+
 /** Close the notifications for one conversation, a network's, or all of them. */
 export function nativeClearNotifications(network?: string, target?: string): void {
 	if (isAndroidShell()) {

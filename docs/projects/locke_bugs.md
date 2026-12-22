@@ -2,7 +2,7 @@
 
 Status, 2026-11-17: of the 87 entries, 84 are fixed, in #325 (released in
 v5.8.0); 13a is won't-fix, 5g is superseded by the conversation store (#326),
-and 10e is deferred to the native-shell review. 4e's remaining half waits on
+and 10e, deferred then, is fixed since. 4e's remaining half waits on
 nefarious2 forwarding the label for CHECK. Section 14 lists what the fixing
 turned up.
 
@@ -493,13 +493,13 @@ with a fake transport.
       prefix of the previews' URLs. Exclude nested deploy directories, or have
       the page ignore messages from a worker outside its own registration.
       _Fixed in b638e20c7: workers address only their own deploy's windows, and pages ignore other deploys' workers._
-- [ ] **10e. BUG-127: the Android shell's native push ignores the ignore list
+- [x] **10e. BUG-127: the Android shell's native push ignores the ignore list
       and mutes** (Low-Medium, privacy)
       `shells/tauri/src-tauri/gen/android/app/src/main/java/chat/seance/app/PushService.java:107-123`,
       `:156-175`. The service-worker path was fixed in eab4a2237. The Android
       `PushService` shows every PRIVMSG/NOTICE and never consults the page's
       ignore list or this device's muted conversations.
-      _Deferred to the native-shell review: `docs/projects/fix_ignored_pushes_native.md`._
+      _Fixed as `docs/projects/fix_ignored_pushes_native.md` proposed; not yet tried on a phone._
 - [x] **10f. BUG-140: an empty CTCP ACTION shows raw in a notification**
       (Low)
       `client/js/push/strip.ts:57-61`; the inline fallback in

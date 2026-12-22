@@ -1,7 +1,9 @@
 # Android push ignores the ignore list and mutes
 
-_Noted 2026-11-15 (Locke bug sweep, BUG-127). Status: proposed fix, waiting
-for someone who works on the native shells to evaluate it. No code changed._
+_Noted 2026-11-15 (Locke bug sweep, BUG-127). Status: built 2026-12-22 as
+proposed below (`PushPrefs.java`, `NativePush` `prefs`, `push-prefs.ts`); a
+muted conversation shows nothing. Only `muted` and `ignored` cross the bridge.
+Not yet tried on a phone. The rest of this page describes the code before it._
 
 ## Symptom
 

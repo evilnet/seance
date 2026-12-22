@@ -22,6 +22,9 @@ final class PushLine {
     final Map<String, String> tags;
     /** The prefix's nick, or the server name. */
     final String nick;
+    /** The prefix's user and host; "" when it has none (a server, the JSON tier). */
+    final String user;
+    final String host;
     /** Upper-cased. */
     final String command;
     /** First parameter: the message target, or MARKREAD's target. */
@@ -32,8 +35,23 @@ final class PushLine {
     final String timestamp;
 
     PushLine(Map<String, String> tags, String nick, String command, String target, String text, String timestamp) {
+        this(tags, nick, "", "", command, target, text, timestamp);
+    }
+
+    PushLine(
+        Map<String, String> tags,
+        String nick,
+        String user,
+        String host,
+        String command,
+        String target,
+        String text,
+        String timestamp
+    ) {
         this.tags = tags;
         this.nick = nick;
+        this.user = user;
+        this.host = host;
         this.command = command;
         this.target = target;
         this.text = text;
@@ -76,8 +94,12 @@ final class PushLine {
         }
 
         String prefix = rest.substring(1, first);
-        int bang = prefix.indexOf('!');
-        String nick = bang == -1 ? prefix : prefix.substring(0, bang);
+        int at = prefix.indexOf('@');
+        String host = at == -1 ? "" : prefix.substring(at + 1);
+        String userhost = at == -1 ? prefix : prefix.substring(0, at);
+        int bang = userhost.indexOf('!');
+        String nick = bang == -1 ? userhost : userhost.substring(0, bang);
+        String user = bang == -1 ? "" : userhost.substring(bang + 1);
         String tail = rest.substring(first + 1).replaceFirst("^ +", "");
         int second = tail.indexOf(' ');
         String command = (second == -1 ? tail : tail.substring(0, second)).toUpperCase(java.util.Locale.ROOT);
@@ -114,7 +136,7 @@ final class PushLine {
             }
         }
 
-        return new PushLine(tags, nick, command, target, text, timestamp);
+        return new PushLine(tags, nick, user, host, command, target, text, timestamp);
     }
 
     /**
@@ -325,5 +347,10 @@ final class PushLine {
     /** Channel targets start with a channel prefix (helpers/pendingTarget.ts). */
     static boolean isChannel(String target) {
         return !target.isEmpty() && "#&!+".indexOf(target.charAt(0)) != -1;
+    }
+
+    /** The window this message belongs to: its channel, or a private one's sender. */
+    String conversation() {
+        return isChannel(target) ? target : nick;
     }
 }

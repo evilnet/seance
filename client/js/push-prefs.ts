@@ -7,8 +7,11 @@
  * (client/js/i18n) for the worker's own copy, the conversations muted on
  * this device (mute.ts, at load and on every change), which a push shows
  * quietly, and each network's ignore list (ignore.ts, as a list loads and
- * on every change), from which a push shows nothing new.
+ * on every change), from which a push shows nothing new. The Android
+ * shell's push service runs with no page and cannot read IndexedDB, so it is
+ * handed its share too (NativePush `prefs`, PushPrefs.java).
  */
+import {nativePushPrefs} from "./helpers/nativePush";
 import {idbGet, idbSet} from "./idb";
 
 /** `muted`: the conversations muted on this device (`<network uuid>/<name
@@ -33,16 +36,29 @@ export const PREFS_KEY = "prefs";
 // what it read and drop the other's field.
 let queue: Promise<void> = Promise.resolve();
 
+/** What was last mirrored: the base of the next update where there is no
+ * IndexedDB, so that the Android shell still gets every field. */
+let mirrored: Partial<PushPrefs> = {};
+
 export function mirrorPushPrefs(
 	patch: Partial<PushPrefs> | ((prev: Partial<PushPrefs>) => Partial<PushPrefs>)
 ): Promise<void> {
 	queue = queue.then(async () => {
+		let prev = mirrored;
+
 		try {
-			const prev = (await idbGet<Partial<PushPrefs>>(PREFS_KEY)) ?? {};
-			const next = typeof patch === "function" ? patch(prev) : patch;
-			await idbSet(PREFS_KEY, {...prev, ...next});
-		} catch (error) {
-			// No IndexedDB (private mode, quota): the worker uses the default.
+			prev = (await idbGet<Partial<PushPrefs>>(PREFS_KEY)) ?? {};
+		} catch {
+			// No IndexedDB (private mode): what this page mirrored so far.
+		}
+
+		mirrored = {...prev, ...(typeof patch === "function" ? patch(prev) : patch)};
+		nativePushPrefs(mirrored);
+
+		try {
+			await idbSet(PREFS_KEY, mirrored);
+		} catch {
+			// No IndexedDB, or no room: the worker uses the default.
 		}
 	});
 

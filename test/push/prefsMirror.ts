@@ -71,6 +71,68 @@ describe("push prefs mirror (client/js/push-prefs.ts)", function () {
 		expect(kv.get(PREFS_KEY)).to.deep.equal({markdown: false, muted: ["net-1/#help"]});
 	});
 
+	describe("in the Android shell", function () {
+		type Call = {plugin: string; method: string; options: unknown};
+		const globals = globalThis as {window?: unknown};
+		let calls: Call[];
+
+		/** `fn` in a page of `platform`'s shell; the window goes before mocha's leak check. */
+		async function inShell(platform: string, fn: () => Promise<unknown>): Promise<void> {
+			calls = [];
+			globals.window = {
+				seanceShell: {
+					platform,
+					version: "1.0.0",
+					call(plugin: string, method: string, options: unknown) {
+						calls.push({plugin, method, options});
+						return Promise.resolve();
+					},
+					listen() {},
+				},
+			};
+
+			try {
+				await fn();
+			} finally {
+				delete globals.window;
+			}
+		}
+
+		const troll = {nick: "troll", ident: "*", hostname: "*"};
+
+		it("hands the push service every mute and ignore list on each change", async function () {
+			kv.set(PREFS_KEY, {markdown: true, muted: ["net-1/#busy"]});
+			await inShell("android", () => mirrorIgnoreList("net-1", [troll]));
+
+			expect(calls).to.deep.equal([
+				{
+					plugin: "NativePush",
+					method: "prefs",
+					options: {muted: ["net-1/#busy"], ignored: {"net-1": [troll]}},
+				},
+			]);
+		});
+
+		it("keeps the other list where there is no IndexedDB", async function () {
+			await mirrorPushPrefs({markdown: true}); // from an empty entry
+			delete scope.indexedDB;
+			await inShell("android", async () => {
+				await mirrorPushPrefs({muted: ["net-1/#busy"]});
+				await mirrorIgnoreList("net-1", [troll]);
+			});
+
+			expect(calls[calls.length - 1].options).to.deep.equal({
+				muted: ["net-1/#busy"],
+				ignored: {"net-1": [troll]},
+			});
+		});
+
+		it("asks nothing of the other shells", async function () {
+			await inShell("ios", () => mirrorPushPrefs({muted: ["net-1/#busy"]}));
+			expect(calls).to.deep.equal([]);
+		});
+	});
+
 	it("mirrors each network's ignore list on its own, an empty one as none", async function () {
 		const troll = {nick: "troll", ident: "*", hostname: "*"};
 		const host = {nick: "*", ident: "*", hostname: "evil.example"};

@@ -47,7 +47,9 @@ import org.unifiedpush.android.connector.data.PushMessage;
  * nothing. A MARKREAD from another device takes away what it read. A push
  * for a message this device already surfaced shows nothing
  * ({@link PushSeen}: what the page showed the user, what this service
- * showed before), the service worker's rule.
+ * showed before), the service worker's rule. Nor does one from someone on
+ * the network's ignore list or for a conversation muted on this device
+ * ({@link PushPrefs}).
  */
 public class PushService extends org.unifiedpush.android.connector.PushService {
 
@@ -64,6 +66,8 @@ public class PushService extends org.unifiedpush.android.connector.PushService {
     private static final String EXTRA_ENTRIES = "seance.entries";
     private static final String SEEN_PREFS = "seance.push.seen";
     private static final String SEEN_KEY = "seen";
+    private static final String READER_PREFS = "seance.push.prefs";
+    private static final String READER_KEY = "prefs";
 
     /** One read-merge-post at a time: two pushes for a conversation must not both start from the same list. */
     private static final Object lock = new Object();
@@ -114,7 +118,9 @@ public class PushService extends org.unifiedpush.android.connector.PushService {
         if (line != null && line.command.equals("MARKREAD")) {
             markRead(this, network, line.target, line.timestamp);
         } else if (line != null && (line.command.equals("PRIVMSG") || line.command.equals("NOTICE"))) {
-            show(this, network, null, line, false);
+            if (!prefs(this).silences(network, line)) {
+                show(this, network, null, line, false);
+            }
         } else {
             // Something the ircd pushed that is not a message this build
             // can read: say so rather than drop it, as the service worker does.
@@ -155,7 +161,7 @@ public class PushService extends org.unifiedpush.android.connector.PushService {
      */
     static void show(Context context, String network, String conversation, PushLine line, boolean silent) {
         if (conversation == null) {
-            conversation = PushLine.isChannel(line.target) ? line.target : line.nick;
+            conversation = line.conversation();
         }
         String key = key(network, conversation);
 
@@ -184,6 +190,15 @@ public class PushService extends org.unifiedpush.android.connector.PushService {
             seen.add(msgid);
             saveSeen(context, seen);
         }
+    }
+
+    /** The page's mutes and ignore lists, as it last handed them over (NativePush `prefs`). */
+    static void savePrefs(Context context, String json) {
+        context.getSharedPreferences(READER_PREFS, Context.MODE_PRIVATE).edit().putString(READER_KEY, json).apply();
+    }
+
+    private static PushPrefs prefs(Context context) {
+        return PushPrefs.fromJson(context.getSharedPreferences(READER_PREFS, Context.MODE_PRIVATE).getString(READER_KEY, null));
     }
 
     /** Under {@link #lock}. */
