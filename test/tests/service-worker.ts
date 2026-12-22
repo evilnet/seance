@@ -3521,15 +3521,37 @@ describe("service worker cross-origin isolation headers", function () {
 			}
 		});
 
-		it("still serves the cached shell when the server errors", async function () {
-			const {response} = await serveFetch(
+		it("still serves the cached shell on any other error", async function () {
+			for (const status of [404, 429, 502]) {
+				const {response} = await serveFetch(
+					makeSW(),
+					navigation,
+					() => new Response("error", {status}),
+					shell
+				);
+
+				expect(await response?.text()).to.equal("cached shell");
+			}
+		});
+
+		it("shows a same-origin sign-in page without storing it as the app", async function () {
+			const {response, put} = await serveFetch(
 				makeSW(),
-				navigation,
-				() => new Response("bad gateway", {status: 502}),
+				{...navigation, url: `${SCOPE}login?rd=%2F`},
+				() => new Response("sign in", {status: 200}),
 				shell
 			);
 
-			expect(await response?.text()).to.equal("cached shell");
+			expect(await response?.text()).to.equal("sign in");
+			expect(put).to.deep.equal([]);
+		});
+
+		it("stores the app's own page as the shell, at the scope and at index.html", async function () {
+			for (const url of [SCOPE, `${SCOPE}index.html?x=1`]) {
+				const {put} = await serveFetch(makeSW(), {...navigation, url}, page());
+
+				expect(put).to.have.length(1);
+			}
 		});
 
 		it("leaves every request its own redirect mode", async function () {

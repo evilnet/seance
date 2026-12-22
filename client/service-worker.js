@@ -249,6 +249,15 @@ function cacheKeyFor(path) {
 	return path === "index.html" ? shellUrl : new URL(path, shellUrl).href;
 }
 
+/** The app's own page: the scope itself or its index.html (the router
+ * keeps its place in the hash, so the app has no other path). */
+function isAppPage(url) {
+	// Every URL the fetch handler serves starts with shellUrl.
+	const path = url.slice(shellUrl.length).split(/[?#]/)[0];
+
+	return path === "" || path === "index.html";
+}
+
 function isNavigation(request) {
 	return request.mode === "navigate" || request.destination === "document";
 }
@@ -424,19 +433,20 @@ async function fromNetworkOrCache(event) {
 		}
 
 		if (response.ok) {
-			if (!isDevBuild) {
-				// Navigations are stored under the shell key so that offline
-				// opens of "/", "/index.html" and "/?anything" all find it.
+			// Navigations are stored under the shell key so that offline
+			// opens of "/", "/index.html" and "/?anything" all find it. Only
+			// the app's own page is the shell: a same-origin sign-in page (a
+			// proxy's redirect to /login) is shown, never stored as the app.
+			if (!isDevBuild && (!navigation || isAppPage(request.url))) {
 				event.waitUntil(putInCache(navigation ? shellUrl : request, response.clone()));
 			}
 
 			return response;
 		}
 
-		// The server answered a page load: a proxy's 401 or 403 sign-in page
-		// is shown as it is. Only an error of the server's own, or no
-		// answer, falls back to the shell.
-		if (navigation && response.status < 500) {
+		// A sign-in proxy's own 401 or 403 page is shown as it is. Any other
+		// error, or no answer, falls back to the shell.
+		if (navigation && (response.status === 401 || response.status === 403)) {
 			return response;
 		}
 
