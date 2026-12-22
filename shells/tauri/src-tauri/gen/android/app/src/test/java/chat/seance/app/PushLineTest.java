@@ -16,6 +16,8 @@ public class PushLineTest {
         PushLine line = PushLine.parse("@msgid=abc;time=2026-10-06T12:00:00.000Z :alice!a@host PRIVMSG #seance :hello \u0002there\u0002");
 
         assertEquals("alice", line.nick);
+        assertEquals("a", line.user);
+        assertEquals("host", line.host);
         assertEquals("PRIVMSG", line.command);
         assertEquals("#seance", line.target);
         assertEquals("hello there", PushLine.notificationText(line.text));

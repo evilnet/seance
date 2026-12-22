@@ -7,8 +7,12 @@
  * (client/js/i18n) for the worker's own copy, the conversations muted on
  * this device (mute.ts, at load and on every change), which a push shows
  * quietly, and each network's ignore list (ignore.ts, as a list loads and
- * on every change), from which a push shows nothing new.
+ * on every change), from which a push shows nothing new. The Android
+ * shell's push service runs with no page and cannot read IndexedDB, so it is
+ * handed each change of the mutes and ignore lists itself (NativePush
+ * `prefs`, PushPrefs.java).
  */
+import {nativePushPrefs} from "./helpers/nativePush";
 import {idbGet, idbSet} from "./idb";
 
 /** `muted`: the conversations muted on this device (`<network uuid>/<name
@@ -36,6 +40,10 @@ let queue: Promise<void> = Promise.resolve();
 export function mirrorPushPrefs(
 	patch: Partial<PushPrefs> | ((prev: Partial<PushPrefs>) => Partial<PushPrefs>)
 ): Promise<void> {
+	if (typeof patch !== "function" && patch.muted) {
+		nativePushPrefs({muted: patch.muted});
+	}
+
 	queue = queue.then(async () => {
 		try {
 			const prev = (await idbGet<Partial<PushPrefs>>(PREFS_KEY)) ?? {};
@@ -51,6 +59,8 @@ export function mirrorPushPrefs(
 
 /** One network's ignore list, in place of what was mirrored for it before. */
 export function mirrorIgnoreList(networkUuid: string, masks: IgnoredMask[]): Promise<void> {
+	nativePushPrefs({ignored: {[networkUuid]: masks}});
+
 	return mirrorPushPrefs((prev) => {
 		const ignored = {...prev.ignored};
 

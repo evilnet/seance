@@ -127,6 +127,21 @@ export function nativeRecordSeen(msgid: string | undefined): void {
 	}
 }
 
+// One hand-over at a time: the shell runs each call on a thread of its own.
+let handOver: Promise<unknown> = Promise.resolve();
+
+/** Tell the shell a change of the mutes (the whole list) or of a network's
+ * ignore list (push-prefs.ts): its push service runs with no page and checks
+ * each push against them. What a change does not name stays as it was. */
+export function nativePushPrefs(change: {
+	muted?: string[];
+	ignored?: Record<string, unknown[]>;
+}): void {
+	if (isAndroidShell()) {
+		handOver = handOver.then(() => nativeCall("NativePush", "prefs", change));
+	}
+}
+
 /** Close the notifications for one conversation, a network's, or all of them. */
 export function nativeClearNotifications(network?: string, target?: string): void {
 	if (isAndroidShell()) {
