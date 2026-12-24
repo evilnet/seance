@@ -240,7 +240,7 @@ describe("IrcClient SASL", function () {
 		let clock: sinon.SinonFakeTimers;
 
 		beforeEach(function () {
-			clock = sinon.useFakeTimers();
+			clock = sinon.useFakeTimers(1_000_000);
 		});
 
 		afterEach(function () {
@@ -251,6 +251,11 @@ describe("IrcClient SASL", function () {
 		function register(status?: string): {client: IrcClient; transport: FakeTransport} {
 			const {client, transport} = setup();
 			offer(transport, `${OFFERED_CAPS} sasl=PLAIN draft/persistence`);
+			welcome(transport, status);
+			return {client, transport};
+		}
+
+		function welcome(transport: FakeTransport, status?: string): void {
 			transport.lines(
 				"AUTHENTICATE +",
 				":irc.test 903 alice :SASL authentication successful",
@@ -262,7 +267,6 @@ describe("IrcClient SASL", function () {
 			}
 
 			transport.line(":irc.test 422 alice :MOTD File is missing");
-			return {client, transport};
 		}
 
 		it("is 1.5 s for a held session, once the connection has lasted 45 s", function () {
@@ -291,6 +295,24 @@ describe("IrcClient SASL", function () {
 			clock.tick(45_000);
 			transport.abandon("no reply to PING");
 			transport.open();
+			offer(transport, `${OFFERED_CAPS} sasl=PLAIN draft/persistence`);
+			welcome(transport, "ON ON");
+			expect(client.foregroundProbeMs()).to.equal(4000);
+			clock.tick(45_000);
+			expect(client.foregroundProbeMs()).to.equal(1500);
+		});
+
+		it("is 1.5 s behind soju, but not while a reconnect is still logging in", function () {
+			const {client, transport} = setup();
+			const caps = `${OFFERED_CAPS} sasl=PLAIN soju.im/bouncer-networks`;
+			offer(transport, caps);
+			welcome(transport);
+			clock.tick(45_000);
+			expect(client.foregroundProbeMs()).to.equal(1500);
+
+			transport.abandon("no reply to PING");
+			transport.open();
+			offer(transport, caps);
 			expect(client.foregroundProbeMs()).to.equal(4000);
 		});
 	});
