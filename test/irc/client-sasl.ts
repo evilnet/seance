@@ -236,6 +236,65 @@ describe("IrcClient SASL", function () {
 		expect(client.isConnected).to.equal(true);
 	});
 
+	describe("the foreground poke's PONG deadline", function () {
+		let clock: sinon.SinonFakeTimers;
+
+		beforeEach(function () {
+			clock = sinon.useFakeTimers();
+		});
+
+		afterEach(function () {
+			clock.restore();
+		});
+
+		/** A registered login; `status` is what the server says of its session. */
+		function register(status?: string): {client: IrcClient; transport: FakeTransport} {
+			const {client, transport} = setup();
+			offer(transport, `${OFFERED_CAPS} sasl=PLAIN draft/persistence`);
+			transport.lines(
+				"AUTHENTICATE +",
+				":irc.test 903 alice :SASL authentication successful",
+				":irc.test 001 alice :Welcome"
+			);
+
+			if (status) {
+				transport.line(`:irc.test PERSISTENCE STATUS ${status}`);
+			}
+
+			transport.line(":irc.test 422 alice :MOTD File is missing");
+			return {client, transport};
+		}
+
+		it("is 1.5 s for a held session, once the connection has lasted 30 s", function () {
+			const {client} = register("ON ON");
+			clock.tick(29_999);
+			expect(client.foregroundProbeMs()).to.equal(4000);
+			clock.tick(1);
+			expect(client.foregroundProbeMs()).to.equal(1500);
+		});
+
+		it("is 1.5 s for a device attached to a live session", function () {
+			const {client, transport} = register("ON OFF");
+			transport.line(":irc.test NOTE BOUNCER ALIAS_ATTACHED :Attached to session x as alias");
+			clock.tick(30_000);
+			expect(client.foregroundProbeMs()).to.equal(1500);
+		});
+
+		it("stays 4 s for a login whose session nobody keeps", function () {
+			const {client} = register();
+			clock.tick(30_000);
+			expect(client.foregroundProbeMs()).to.equal(4000);
+		});
+
+		it("starts at 4 s again on the next connection", function () {
+			const {client, transport} = register("ON ON");
+			clock.tick(30_000);
+			transport.abandon("no reply to PING");
+			transport.open();
+			expect(client.foregroundProbeMs()).to.equal(4000);
+		});
+	});
+
 	it("aborts the connection on a 904, quoting what the server said", function () {
 		const {client, transport} = setup();
 		offer(transport, `${OFFERED_CAPS} sasl=PLAIN`);

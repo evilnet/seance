@@ -161,9 +161,13 @@ const DEFAULTS = {
 	maxLineBytes: 500,
 	keepaliveMs: KEEPALIVE_MS,
 };
-const STABLE_CONNECTION_MS = 30_000; // open at least this long → backoff resets
+export const STABLE_CONNECTION_MS = 30_000; // open at least this long → backoff resets
 const MAX_ATTEMPTS = 100; // the attempt counter stops growing here
 export const PROBE_TIMEOUT_MS = 10_000; // probe(): no inbound data for this long → the socket is dead
+/** probe() deadline for the foreground poke: the user is looking at the screen. */
+export const FOREGROUND_PROBE_MS = 4_000;
+/** The same where the session outlives the socket (`IrcClient.foregroundProbeMs`). */
+export const KEPT_SESSION_PROBE_MS = 1_500;
 /** A dial that has not opened by then is abandoned and retried with the
  * usual backoff: a phone whose radio was off can leave a WebSocket in
  * CONNECTING for a minute or more, during which connect() is a no-op. */

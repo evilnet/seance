@@ -705,3 +705,32 @@ Still open, seen on the way (each its own piece of work):
   JOIN, and channels joined by hand do not come back — the saved
   autojoin list changes only on a drag in the sidebar
   (`client-features.md` § Channel order), never on `/join` or `/part`.
+
+## Round eleven: a dead socket nobody closed (2026-12-24)
+
+Reported: 5 to 10 s to be back on AfterNET, logged in. Timed with the
+built app in headless Chromium, 40 ms each way, against nefarious2
+`815d619` with stock fake lag and the bouncer on, 8 channels:
+
+| what happened to the socket                   | dial   | in every channel |
+| --------------------------------------------- | ------ | ---------------- |
+| closed, and the page saw it                   | 0.01 s | 0.6 s            |
+| page reloaded                                 | 0.17 s | 0.8 s            |
+| died without a close, then the page got focus | 4.0 s  | 4.9 s            |
+
+So neither the flood limits nor the login is slow; noticing a dead socket
+is. The poke's PING waited 4 s for an answer that was not coming. It now
+waits 1.5 s (`KEPT_SESSION_PROBE_MS`) where a needless redial costs
+nothing: logged in, with a session the server or a bouncer keeps, on a
+connection at least 30 s old (`IrcClient.foregroundProbeMs`). The age keeps
+a slow link from answering each poke with one more dial, which would run
+into the server's connection throttle. Everyone else keeps 4 s: their
+redial is a quit and a join in their channels.
+
+The other part is the server's. A guest's 001 from AfterNET's fractal came
+2.0 s after the connection opened, twice in a row, with `CAP END` sent at
+0.3 s; with `CAP END` held back to 3.8 s it came at once. Some check that
+starts with the connection holds registration for 2 s, whoever it is for.
+
+Tests: `test/irc/client-sasl.ts` § the foreground poke's PONG deadline.
+Browser check: `tools/scenarios/reconnect-dead-socket.mjs`.
