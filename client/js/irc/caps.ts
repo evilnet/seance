@@ -60,7 +60,9 @@ export interface CapResult {
  * see multiline.ts); `draft/webpush` is requested bare too, its key read
  * from the `vapid=` value (nefarious2) or the `VAPID` 005 token (the spec),
  * and without either nothing subscribes (see webpush.ts and
- * docs/projects/push-subscription.md) — and `draft/metadata-2` carries the
+ * docs/projects/push-subscription.md); `evilnet.github.io/webpush-manage` lets
+ * a connection list the account's push subscriptions and remove one by its id
+ * (nefarious2) — and `draft/metadata-2` carries the
  * account settings push needs (payload tier, the push mute list (do not
  * disturb)), and
  * `draft/pre-away` lets the away state be declared before `CAP END`, so a
@@ -95,6 +97,7 @@ export const SEANCE_CAPS: CapNegotiatorOptions = {
 		"draft/message-redaction",
 		"draft/webpush",
 		"soju.im/webpush",
+		"evilnet.github.io/webpush-manage",
 		"draft/authtoken",
 		"draft/metadata-2",
 		"draft/persistence",
