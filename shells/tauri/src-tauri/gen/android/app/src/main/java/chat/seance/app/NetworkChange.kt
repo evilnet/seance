@@ -30,8 +30,13 @@ class NetworkChange(context: Context, private val changed: () -> Unit) {
     }
 
     init {
-        connectivity.registerDefaultNetworkCallback(callback)
+        // Some Android versions refuse now and then with a SecurityException:
+        // the app then goes without these events, not without its plugins.
+        runCatching { connectivity.registerDefaultNetworkCallback(callback) }
     }
 
-    fun destroy() = connectivity.unregisterNetworkCallback(callback)
+    /** Throws for a callback that was never registered. */
+    fun destroy() {
+        runCatching { connectivity.unregisterNetworkCallback(callback) }
+    }
 }

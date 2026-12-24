@@ -2,7 +2,7 @@ import Foundation
 import Network
 
 /// Says when the phone's connections start going over another network: Wi-Fi
-/// to mobile data and back, a VPN, or the first one after none. A socket
+/// to mobile data and back, or the first one after none. A socket
 /// opened on the old network is usually dead then without a close, so the
 /// page asks each of its own for an answer (client/js/native.ts).
 final class NetworkChange {
