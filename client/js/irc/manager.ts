@@ -610,7 +610,7 @@ export function syncPresenceAll(): void {
 export function reconnectAll(opts: {networkBack?: boolean} = {}): void {
 	const now = Date.now();
 
-	// The network coming back is rare and the one signal an offline wait
+	// The network coming back, or changing, is rare and the one signal an offline wait
 	// waits for: never folded into a focus poke a moment before it.
 	if (!opts.networkBack && now - lastPokeAt < POKE_INTERVAL_MS) {
 		return;

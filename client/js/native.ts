@@ -225,6 +225,11 @@ export function installNativeHooks(): void {
 		}
 	});
 
+	// The phone moved between Wi-Fi and mobile data: a socket opened on the
+	// old network is often dead without a close, and the page hears `online`
+	// (foreground.ts) only when there was no network in between.
+	nativeListen("App", "networkChange", () => reconnectAll({networkBack: true}));
+
 	// The system's text size (iOS's Dynamic Type, Android's Font size)
 	// scales the whole interface (helpers/systemTextSize.ts).
 	followSystemTextSize();

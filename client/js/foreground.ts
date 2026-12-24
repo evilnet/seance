@@ -7,7 +7,8 @@
 // back/forward cache, every connection is poked (`reconnectAll`): the ones
 // waiting to reconnect dial now, open ones probe their socket and treat
 // silence as a dead connection. The phone shells do the same from
-// `appStateChange` (native.ts); reconnectAll de-bounces the overlap.
+// `appStateChange` and `networkChange` (native.ts); reconnectAll de-bounces
+// the overlap.
 //
 // The same moments are when a window that stayed open should look for a
 // newer build (pwa.ts checkForUpdate, throttled there).
