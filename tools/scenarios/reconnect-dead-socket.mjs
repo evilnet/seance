@@ -33,10 +33,11 @@ const WATCH = `(() => {
 	window.WebSocket = class extends Orig {
 		constructor(...args) {
 			super(...args);
-			const dial = {at: Date.now(), welcomed: 0};
+			const dial = {at: Date.now(), welcomed: 0, joined: 0};
 			dials.push(dial);
 			this.addEventListener("message", (e) => {
 				if (/^(@\\S+ )?:\\S+ 001 /m.test(String(e.data))) dial.welcomed = Date.now();
+				if (/ JOIN :?#seance( |$)/m.test(String(e.data))) dial.joined = Date.now();
 			});
 		}
 	};
@@ -74,24 +75,23 @@ export default async function run(page) {
 	);
 	await page.send("Page.reload", {});
 	await page.waitFor(JOINED, {timeout: 30000, label: "joined #seance (SASL)"});
-	await page.sleep(31000); // the short deadline is for a connection that lasted
+	await page.sleep(46000); // the short deadline is for a connection that lasted
 
 	proxy.stall();
 	const start = await page.evaluate(
 		`window.__dials.length = 0, window.dispatchEvent(new Event("focus")), Date.now()`
 	);
-	await page.waitFor("window.__dials.some((d) => d.welcomed)", {
+	// The store still says joined from before: the new socket's own JOIN counts.
+	await page.waitFor("window.__dials.some((d) => d.joined)", {
 		timeout: 15000,
-		label: "welcomed on a new socket",
+		label: "back in #seance on a new socket",
 	});
-	await page.waitFor(JOINED, {timeout: 15000, label: "back in #seance"});
-	const back = await page.evaluate("Date.now()");
 	const [dial] = await page.evaluate("window.__dials");
 	const dialled = dial.at - start;
 
 	console.log(
 		`focus → dial ${dialled} ms, 001 ${dial.welcomed - start} ms, in the channel ${
-			back - start
+			dial.joined - start
 		} ms`
 	);
 	page.check(`redials after 1.5 s (${dialled} ms)`, dialled >= 1400 && dialled < 2500);

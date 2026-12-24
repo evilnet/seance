@@ -217,8 +217,8 @@ import {tokenKeeper, tokenKeeperFor, type TokenAnswer} from "./oauth";
 type OAuthAnswer = TokenAnswer | {error: "account"};
 import {
 	FOREGROUND_PROBE_MS,
+	KEPT_SESSION_PROBE_AGE_MS,
 	KEPT_SESSION_PROBE_MS,
-	STABLE_CONNECTION_MS,
 	isOffline,
 	ReconnectOptions,
 	RetryReason,
@@ -924,16 +924,16 @@ export class IrcClient {
 	/**
 	 * How long the foreground poke (manager.ts `reconnectAll`) waits for a
 	 * PONG before it takes the socket for dead and dials again: coming back
-	 * to a phone's app, most of the reconnect. A session the server or a
-	 * bouncer keeps loses nothing by a needless redial, so it waits less;
-	 * anyone else would quit and rejoin in front of everyone.
-	 * Only once the connection has lasted: on a link too slow for the short
-	 * deadline each poke would cost another dial, and nefarious2 refuses the
-	 * fourth in a row.
+	 * to a phone's app, most of the reconnect. Nobody sees a
+	 * needless redial of a session the server or a bouncer keeps, so it waits
+	 * less; anyone else would quit and rejoin in front of everyone. Only on a
+	 * connection that has lasted: a link too slow for the short deadline
+	 * redials at every poke, and nefarious2 refuses the fourth dial in a row
+	 * with gaps of 40 s or less.
 	 */
 	foregroundProbeMs(): number {
 		const kept = this.persistenceHold || this.bouncerAlias || this.behindBouncer;
-		const lasted = this.isWelcomed && Date.now() - this.welcomedAt >= STABLE_CONNECTION_MS;
+		const lasted = this.isWelcomed && Date.now() - this.welcomedAt >= KEPT_SESSION_PROBE_AGE_MS;
 
 		return kept && lasted ? KEPT_SESSION_PROBE_MS : FOREGROUND_PROBE_MS;
 	}

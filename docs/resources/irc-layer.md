@@ -57,7 +57,7 @@ Replies, reactions, deletion and edits (bus-contract §1.4): `Channel.idByMsgid`
 
 ## The foreground poke gives a kept session 1.5 s to answer
 
-**The foreground poke gives a kept session 1.5 s to answer.** An open socket is probed when the page comes back (`reconnectAll`), and no answer in time means it is dead. The wait is 4 s, or 1.5 s for a session the server or a bouncer keeps, on a connection at least 30 s old (`IrcClient.foregroundProbeMs`): there a needless redial is invisible to others. Timings: `docs/projects/seamless-reconnect.md` § Round eleven. Tests: `test/irc/client-sasl.ts`; browser: `tools/scenarios/reconnect-dead-socket.mjs`.
+**The foreground poke gives a kept session 1.5 s to answer.** An open socket is probed when the page comes back (`reconnectAll`), and no answer in time means it is dead. The wait is 4 s, or 1.5 s for a session the server or a bouncer keeps, on a connection at least 45 s old (past the 40 s within which nefarious2 counts dials) (`IrcClient.foregroundProbeMs`): there a needless redial is invisible to others. Timings: `docs/projects/seamless-reconnect.md` § Round eleven. Tests: `test/irc/client-sasl.ts`; browser: `tools/scenarios/reconnect-dead-socket.mjs`.
 
 ## A quiet socket gets a keepalive PING
 
