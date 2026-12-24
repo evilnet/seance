@@ -33,11 +33,22 @@ const WATCH = `(() => {
 	window.WebSocket = class extends Orig {
 		constructor(...args) {
 			super(...args);
-			const dial = {at: Date.now(), welcomed: 0, joined: 0};
+			const dial = {at: Date.now(), welcomed: 0, joined: 0, nick: ""};
 			dials.push(dial);
 			this.addEventListener("message", (e) => {
-				if (/^(@\\S+ )?:\\S+ 001 /m.test(String(e.data))) dial.welcomed = Date.now();
-				if (/ JOIN :?#seance( |$)/m.test(String(e.data))) dial.joined = Date.now();
+				// Our own nick, from the 001: another user's JOIN is not ours.
+				const line = String(e.data).replace(/^@\\S+ /, "");
+				const [source, command, target] = line.trim().split(" ");
+				if (command === "001") {
+					dial.welcomed = Date.now();
+					dial.nick = target;
+				} else if (
+					command === "JOIN" &&
+					source.split("!")[0] === ":" + dial.nick &&
+					target.replace(":", "").split(",").includes("#seance")
+				) {
+					dial.joined = Date.now();
+				}
 			});
 		}
 	};
@@ -86,8 +97,9 @@ export default async function run(page) {
 		timeout: 15000,
 		label: "back in #seance on a new socket",
 	});
-	const [dial] = await page.evaluate("window.__dials");
-	const dialled = dial.at - start;
+	const dials = await page.evaluate("window.__dials");
+	const dial = dials.find((d) => d.joined);
+	const dialled = dials[0].at - start;
 
 	console.log(
 		`focus → dial ${dialled} ms, 001 ${dial.welcomed - start} ms, in the channel ${
