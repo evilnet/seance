@@ -14,7 +14,7 @@ final class NetworkChange {
         var current: String?
 
         monitor.pathUpdateHandler = { path in
-            // In order of preference: the first is the one in use.
+            // In order of preference: the first is what a new connection gets.
             let next = path.status == .satisfied ? path.availableInterfaces.first?.name : nil
             // The first path is the one the app started on.
             if started, let next, next != current {

@@ -22,6 +22,11 @@ class NetworkChange(context: Context, private val changed: () -> Unit) {
                 changed()
             }
         }
+
+        /** No network is left; the same one may come back. */
+        override fun onLost(network: Network) {
+            current = null
+        }
     }
 
     init {

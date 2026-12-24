@@ -628,10 +628,12 @@ export function reconnectAll(opts: {networkBack?: boolean} = {}): void {
 		} else if (transport.state === "connecting") {
 			// A dial started while the OS had the radio off can sit in
 			// CONNECTING for a long time; past the grace, start over now.
+			// One from before the network changed is likely lost: its grace
+			// is only that of `online` and `networkChange` coming together.
 			if (
 				transport.connectingForMs &&
 				transport.redial &&
-				transport.connectingForMs() > STALE_DIAL_MS
+				transport.connectingForMs() > (opts.networkBack ? POKE_INTERVAL_MS : STALE_DIAL_MS)
 			) {
 				client.redial();
 			}
