@@ -20,8 +20,17 @@ export interface SearchAttrs {
  * - `unsupported`: the server has no such thing; search what is loaded instead.
  * - `offline`: nothing was sent, there is no connection.
  * - `invalid`: nothing was sent, the request cannot be put on the wire.
+ * - `denied`: the server will not search that conversation for us (not in
+ *   it, or its history is for logged-in accounts); search what is loaded instead.
  */
-export type SearchStatus = "ok" | "unsupported" | "offline" | "invalid" | "fail" | "timeout";
+export type SearchStatus =
+	| "ok"
+	| "unsupported"
+	| "offline"
+	| "invalid"
+	| "denied"
+	| "fail"
+	| "timeout";
 
 export interface SearchHit {
 	/** The conversation: a channel, or the other side of a private one. */

@@ -418,6 +418,24 @@ describe("historysearch", function () {
 			expect(payloads("msg")).to.have.length(0);
 		});
 
+		it("a search the server refuses for its conversation is denied, not failed", function () {
+			const {client, transport} = setup();
+
+			requestSearch(client, 4, {text: "x", in: "#linux"});
+			transport.line(
+				`@label=${labelOf(
+					transport.sent[0]
+				)} :irc.test FAIL SEARCH INVALID_PARAMS in :No access to target`
+			);
+
+			expect(payloads<ResultsPayload>("search:results")[0]).to.include({
+				requestId: 4,
+				status: "denied",
+				error: "No access to target",
+			});
+			expect(payloads("msg")).to.have.length(0);
+		});
+
 		it("times out, and a late answer never shows as live messages", function () {
 			const {client, transport} = setup();
 
