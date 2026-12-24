@@ -216,6 +216,9 @@ import {tokenKeeper, tokenKeeperFor, type TokenAnswer} from "./oauth";
 /** A token answer, or a sign-in for another account than the network's. */
 type OAuthAnswer = TokenAnswer | {error: "account"};
 import {
+	FOREGROUND_PROBE_MS,
+	KEPT_SESSION_PROBE_AGE_MS,
+	KEPT_SESSION_PROBE_MS,
 	isOffline,
 	ReconnectOptions,
 	RetryReason,
@@ -723,6 +726,8 @@ export class IrcClient {
 	private networkName: string;
 	private _state: IrcClientState = "disconnected";
 	private connected = false;
+	/** When this connection's 001 came ({@link foregroundProbeMs}). */
+	private welcomedAt = 0;
 	/** 001 seen on this connection: the server takes commands (`isWelcomed`). */
 	private welcomed = false;
 	/**
@@ -907,12 +912,30 @@ export class IrcClient {
 	/** The 001 handler: see {@link isWelcomed}. */
 	markWelcomed(): void {
 		this.welcomed = true;
+		this.welcomedAt = Date.now();
 		this.connectionSerial++;
 
 		this.fakeLag.start();
 		avatarsWelcomed(this); // the join burst brings the avatars again
 		this.background.pump(); // anything queued before 001 can go now
 		this.flushPayloadTier(); // a tier asked for before 001
+	}
+
+	/**
+	 * How long the foreground poke (manager.ts `reconnectAll`) waits for a
+	 * PONG before it takes the socket for dead and dials again: coming back
+	 * to a phone's app, most of the reconnect. Nobody sees a
+	 * needless redial of a session the server or a bouncer keeps, so it waits
+	 * less; anyone else would quit and rejoin in front of everyone. Only on a
+	 * connection that has lasted: a link too slow for the short deadline
+	 * redials at every poke, and nefarious2 refuses the fourth dial in a row
+	 * with gaps of 40 s or less.
+	 */
+	foregroundProbeMs(): number {
+		const kept = this.persistenceHold || this.bouncerAlias || this.behindBouncer;
+		const lasted = this.isWelcomed && Date.now() - this.welcomedAt >= KEPT_SESSION_PROBE_AGE_MS;
+
+		return kept && lasted ? KEPT_SESSION_PROBE_MS : FOREGROUND_PROBE_MS;
 	}
 
 	get name(): string {
