@@ -13666,6 +13666,12 @@ msgctxt "search.window.dayAndTime"
 msgid "{day}, {time}"
 msgstr ""
 
+#. Search window (searching the chat history of the server, or of what is loaded on this device): warning heading when the chat server refused to search one conversation for this user (they are not in the channel, or the network keeps history for logged-in accounts only). {scope} is the conversation's name. Followed by a line saying the messages loaded on this device are searched instead.
+#: client/components/Windows/SearchResults.vue
+msgctxt "search.window.denied"
+msgid "The server won't search {scope} for you"
+msgstr ""
+
 #. Search window (searching the chat history of the server, or of what is loaded on this device): button that opens the filters sheet. Two words.
 #: client/components/Windows/SearchResults.vue
 msgctxt "search.window.editFilters"

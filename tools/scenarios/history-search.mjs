@@ -341,6 +341,15 @@ export default async function run(page) {
 		"3. nothing loaded either is just no matches",
 		(await count(page, ROWS)) === 0 && (await count(page, `${WINDOW} .search-banner`)) === 0
 	);
+	// A channel we are not in: the server refuses it (as it refuses every channel
+	// to someone not logged in where history wants a login). Not a failure.
+	await search(page, `fake in:#nothere${RUN}`);
+	page.check(
+		"3. a conversation the server will not search says so, and is no failure",
+		(await count(page, `${WINDOW} .search-banner`)) === 1 &&
+			(await count(page, `${WINDOW} .search-center[role="alert"]`)) === 0
+	);
+	await page.screenshot("3-denied");
 	await search(page, "fake lag in:*");
 	page.check(
 		"3. and names it on the row",
