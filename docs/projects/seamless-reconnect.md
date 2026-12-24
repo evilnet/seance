@@ -721,10 +721,9 @@ built app in headless Chromium, 40 ms each way, against nefarious2
 So neither the flood limits nor the login is slow; noticing a dead socket
 is. The poke's PING waited 4 s for an answer that was not coming. It now
 waits 1.5 s (`KEPT_SESSION_PROBE_MS`) where a needless redial costs
-nothing: logged in, with a session the server or a bouncer keeps, on a
-connection at least 30 s old (`IrcClient.foregroundProbeMs`). The age keeps
-a slow link from answering each poke with one more dial, which would run
-into the server's connection throttle. Everyone else keeps 4 s: their
+nothing: a session the server or a bouncer keeps, on a connection at
+least 30 s old (`IrcClient.foregroundProbeMs`). The age keeps a slow
+link from answering each poke with one more dial, which would run into the server's connection throttle. Everyone else keeps 4 s: their
 redial is a quit and a join in their channels.
 
 The other part is the server's. A guest's 001 from AfterNET's fractal came

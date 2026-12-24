@@ -924,16 +924,15 @@ export class IrcClient {
 	/**
 	 * How long the foreground poke (manager.ts `reconnectAll`) waits for a
 	 * PONG before it takes the socket for dead and dials again: coming back
-	 * to a phone's app, most of the reconnect. A login whose session the
-	 * server or a bouncer keeps loses nothing by a needless redial, so it
-	 * waits less; anyone else would quit and rejoin in front of everyone.
+	 * to a phone's app, most of the reconnect. A session the server or a
+	 * bouncer keeps loses nothing by a needless redial, so it waits less;
+	 * anyone else would quit and rejoin in front of everyone.
 	 * Only once the connection has lasted: on a link too slow for the short
 	 * deadline each poke would cost another dial, and nefarious2 refuses the
 	 * fourth in a row.
 	 */
 	foregroundProbeMs(): number {
-		const kept =
-			this.saslOk && (this.persistenceHold || this.bouncerAlias || this.behindBouncer);
+		const kept = this.persistenceHold || this.bouncerAlias || this.behindBouncer;
 		const lasted = this.isWelcomed && Date.now() - this.welcomedAt >= STABLE_CONNECTION_MS;
 
 		return kept && lasted ? KEPT_SESSION_PROBE_MS : FOREGROUND_PROBE_MS;

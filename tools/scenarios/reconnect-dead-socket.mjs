@@ -1,7 +1,7 @@
 // Coming back to a page whose socket died without a close (a phone's app
 // after a while in the background): the foreground poke's PING gets no
-// answer, and a login whose session the server keeps redials after 1.5 s
-// rather than 4 s (IrcClient.foregroundProbeMs). Prints how long each step
+// answer, and a session the server keeps redials after 1.5 s rather than
+// 4 s (IrcClient.foregroundProbeMs). Prints how long each step
 // took. docs/projects/seamless-reconnect.md § Round eleven.
 //
 // Needs what reconnect-quiet.mjs needs: an ircd with SASL and the bouncer
