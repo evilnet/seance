@@ -35,8 +35,8 @@ class NetworkChange(context: Context, private val changed: () -> Unit) {
         runCatching { connectivity.registerDefaultNetworkCallback(callback) }
     }
 
-    /** Throws for a callback that was never registered. */
     fun destroy() {
+        // Throws where the registration did.
         runCatching { connectivity.unregisterNetworkCallback(callback) }
     }
 }
