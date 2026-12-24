@@ -149,19 +149,19 @@ Rust API; its notification plugin is not used, as it injects a
 `window.Notification` shim into the page. `gen/android` and `gen/apple` are
 the Tauri CLI's projects, committed with the shell's own files in them.
 
-| Plugin                | Android (`gen/android/…/SeancePlugin.kt`)            | iOS (`ios/Sources/SeanceIOS/SeancePlugin.swift`)                   |
-| --------------------- | ---------------------------------------------------- | ------------------------------------------------------------------ |
-| `App`                 | `backButton`, `appStateChange`, `minimizeApp`, links | `appStateChange`, links                                            |
-| `KeepAlive`           | `ConnectionService`, a foreground service            | —                                                                  |
-| `NativePush`          | UnifiedPush with its embedded FCM distributor        | —                                                                  |
-| `SystemAccessibility` | contrast, animation scale, font scale, battery saver | —                                                                  |
-| `LocalNotifications`  | — (alerts go through `NativePush` `show`)            | `swift/` SeanceNotifications, the macOS shell's code               |
-| `Power`               | —                                                    | Low Power Mode                                                     |
-| `Keyboard`            | —                                                    | `keyboardWillShow`/`Hide`, accessory bar hidden, `reset`           |
-| `StatusBar`           | both bars' style                                     | style (wry's view controller's `preferredStatusBarStyle`, swapped) |
-| `Badge`               | answered, nothing to set                             | the app icon's count                                               |
-| `Haptics`             | `tauri-plugin-haptics`                               | `tauri-plugin-haptics`                                             |
-| `AppleTranslate`      | —                                                    | `swift/` SeanceTranslate, shared with the macOS shell              |
+| Plugin                | Android (`gen/android/…/SeancePlugin.kt`)                             | iOS (`ios/Sources/SeanceIOS/SeancePlugin.swift`)                   |
+| --------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `App`                 | `backButton`, `appStateChange`, `networkChange`, `minimizeApp`, links | `appStateChange`, `networkChange`, links                           |
+| `KeepAlive`           | `ConnectionService`, a foreground service                             | —                                                                  |
+| `NativePush`          | UnifiedPush with its embedded FCM distributor                         | —                                                                  |
+| `SystemAccessibility` | contrast, animation scale, font scale, battery saver                  | —                                                                  |
+| `LocalNotifications`  | — (alerts go through `NativePush` `show`)                             | `swift/` SeanceNotifications, the macOS shell's code               |
+| `Power`               | —                                                                     | Low Power Mode                                                     |
+| `Keyboard`            | —                                                                     | `keyboardWillShow`/`Hide`, accessory bar hidden, `reset`           |
+| `StatusBar`           | both bars' style                                                      | style (wry's view controller's `preferredStatusBarStyle`, swapped) |
+| `Badge`               | answered, nothing to set                                              | the app icon's count                                               |
+| `Haptics`             | `tauri-plugin-haptics`                                                | `tauri-plugin-haptics`                                             |
+| `AppleTranslate`      | —                                                                     | `swift/` SeanceTranslate, shared with the macOS shell              |
 
 Links (`web+irc:`, `web+ircs:`, `irc:`, `ircs:`) are declared to the deep-link plugin
 (`tauri.conf.json` `plugins.deep-link.mobile`), which writes the Android
