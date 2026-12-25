@@ -130,10 +130,10 @@ public final class AppleTranslate {
         switch await availability.status(from: from, to: to) {
         case .installed: return "installed"
         case .supported:
-            // Not proof that the pack is missing: until an app has used a
-            // pair, the low-latency check can answer `supported` for a pack
-            // that is on the device (measured on macOS 27.2: 8 of 10 pairs,
-            // each translating at once). The session knows.
+            // Not proof that the pack is missing: the low-latency check can
+            // answer `supported` for a pack that is on the device (measured
+            // on macOS 27.2: 8 of 10 pairs, each translating at once, and
+            // `installed` from then on). The session knows.
             return await makeSession(from: from, to: to, high: high).isReady ? "installed" : "supported"
         case .unsupported: return "unsupported"
         @unknown default: return "unsupported"

@@ -663,7 +663,7 @@ and marker form are chosen with the answer known.
   first time it needs a pack; Settings keeps its own pack button.
   `LanguageAvailability` alone does not say a pack is missing: under the
   low-latency strategy it can answer `supported` for a pack that is on the
-  device until the app has used the pair (measured on macOS 27.2), so the
+  device (measured on macOS 27.2; what sets it right is not known), so the
   shell's `availability` also asks a session's `isReady` before it says so
   (`AppleTranslate.swift` `status`).
 - **The UI's verdict knows Apple's packs.** `reader.ts` `pairVerdict` (the
