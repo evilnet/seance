@@ -129,10 +129,23 @@ public final class AppleTranslate {
         }
         switch await availability.status(from: from, to: to) {
         case .installed: return "installed"
-        case .supported: return "supported"
+        case .supported:
+            // Not proof that the pack is missing: the low-latency check can
+            // answer `supported` for a pack that is on the device (measured
+            // on macOS 27.2: 8 of 10 pairs, each translating at once, and
+            // `installed` from then on). The session knows.
+            return await makeSession(from: from, to: to, high: high).isReady ? "installed" : "supported"
         case .unsupported: return "unsupported"
         @unknown default: return "unsupported"
         }
+    }
+
+    /// A session on the installed packs, which never downloads.
+    static func makeSession(from: Locale.Language, to: Locale.Language, high: Bool) -> TranslationSession {
+        if #available(iOS 26.4, macOS 26.4, *) {
+            return TranslationSession(installedSource: from, target: to, preferredStrategy: high ? .highFidelity : .lowLatency)
+        }
+        return TranslationSession(installedSource: from, target: to)
     }
 
     static func describe(_ error: Error) -> (String, String) {
@@ -176,12 +189,7 @@ actor SerialTranslator {
     private func session(from: Locale.Language, to: Locale.Language, high: Bool) -> TranslationSession {
         let key = "\(from.maximalIdentifier)>\(to.maximalIdentifier)>\(high)"
         if let session = sessions[key] { return session }
-        let session: TranslationSession
-        if #available(iOS 26.4, macOS 26.4, *) {
-            session = TranslationSession(installedSource: from, target: to, preferredStrategy: high ? .highFidelity : .lowLatency)
-        } else {
-            session = TranslationSession(installedSource: from, target: to)
-        }
+        let session = AppleTranslate.makeSession(from: from, to: to, high: high)
         sessions[key] = session
         return session
     }

@@ -661,6 +661,11 @@ and marker form are chosen with the answer known.
   pair per page load. Get it opens the system's sheet (`offer`); once the
   pack lands, the pair is Apple's. The composer still offers the sheet the
   first time it needs a pack; Settings keeps its own pack button.
+  `LanguageAvailability` alone does not say a pack is missing: under the
+  low-latency strategy it can answer `supported` for a pack that is on the
+  device (measured on macOS 27.2; what sets it right is not known), so the
+  shell's `availability` also asks a session's `isReady` before it says so
+  (`AppleTranslate.swift` `status`).
 - **The UI's verdict knows Apple's packs.** `reader.ts` `pairVerdict` (the
   sheet's rows, the panel, the source picker, the composer's suggestion
   card) answers with the system translator for a pair whose pack is
