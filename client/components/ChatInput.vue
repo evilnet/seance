@@ -885,7 +885,7 @@ export default defineComponent({
 				}
 			}
 
-			if (text[0] === "/" && runClientCommand(text)) {
+			if (!editing && text[0] === "/" && runClientCommand(text)) {
 				return false;
 			}
 
@@ -1743,8 +1743,9 @@ export default defineComponent({
 				autocompletionRef.value = undefined;
 			}
 
+			// An upload under way goes on: its link is for this conversation's
+			// draft, wherever the user is by then.
 			upload.unmounted();
-			upload.abort();
 			typing.dispose();
 		});
 

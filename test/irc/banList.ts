@@ -176,6 +176,21 @@ describe("channel bans (banList.ts)", function () {
 			).to.have.length(0);
 		});
 
+		it("lists every ban when the server labels only the first", async function () {
+			const {client, transport} = setup();
+
+			client.requestBanList("#seance");
+			transport.lines(
+				"@label=r1 :irc.test 367 alice #seance c!*@* bob 3",
+				":irc.test 367 alice #seance b!*@* bob 2",
+				":irc.test 368 alice #seance :End of Channel Ban List"
+			);
+			await settle();
+
+			expect(last()?.list.status).to.equal("done");
+			expect(masks(last()?.list)).to.have.members(["c!*@*", "b!*@*"]);
+		});
+
 		it("says what the server said when it refuses", async function () {
 			const {client, transport} = setup();
 

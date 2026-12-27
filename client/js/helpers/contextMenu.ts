@@ -37,6 +37,7 @@ import {
 	type Favorite,
 	type FavoriteType,
 } from "../favorites";
+import {channelByName} from "./channelByName";
 import {favoriteRows} from "./sidebarOrder";
 
 type BaseContextMenuItem = {
@@ -350,12 +351,6 @@ export function generateInlineChannelContextMenu(
 	network: ClientNetwork
 ): ContextMenuItem[] {
 	const join = () => {
-		const channel = network.channels.find((c) => c.name === chan);
-
-		if (channel) {
-			switchToChannel(channel);
-		}
-
 		// Sent on the network the channel was named on: the active channel
 		// when it is there, else that network's lobby.
 		const active = store.state.activeChannel;
@@ -367,7 +362,7 @@ export function generateInlineChannelContextMenu(
 		});
 	};
 
-	const channel = network.channels.find((c) => c.name === chan);
+	const channel = channelByName(network, chan);
 
 	if (channel) {
 		return [

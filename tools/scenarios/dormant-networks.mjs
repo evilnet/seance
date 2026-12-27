@@ -16,7 +16,8 @@
 //      filled from it, asking for the password, and dials nothing;
 //   4. /quit on a live network puts it back as a greyed row;
 //   5. with nothing live, the greyed rows replace the "not connected" text;
-//   6. no console errors.
+//   6. Connect on the password network in Settings → Account does as 3;
+//   7. no console errors.
 
 import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
 
@@ -173,6 +174,18 @@ export default async function run(page) {
 		);
 		page.check("password network not dialled", (await page.count(live("locked-0000"))) === 0);
 		await page.screenshot("dormant-password-form");
+
+		// 6
+		await page.evaluate(`location.hash = "#/settings/networks"`);
+		const settingsRow = `.network-settings-item:has([href$="/locked-0000"])`;
+		await page.click(`${settingsRow} .network-settings-connect`);
+		await page.waitFor(`location.hash.startsWith("#/connect")`, {
+			label: "connect form from the settings",
+		});
+		page.check(
+			"password network not dialled from the settings either",
+			(await page.count(live("locked-0000"))) === 0
+		);
 
 		// 5
 		await page.evaluate(
