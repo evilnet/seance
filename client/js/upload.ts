@@ -64,11 +64,15 @@ export interface FilehostSource {
 export interface UploadHost {
 	/** Uploader config from branding; `undefined` when uploads are off. */
 	uploads(): BrandingUploads | undefined;
-	/** The current network's upload host, when it advertises one (takes precedence). */
+	/** The open conversation's network's upload host, when it advertises one (takes precedence). */
 	filehost?(): FilehostSource | undefined;
 	isConnected(): boolean;
 	showError(message: string): void;
-	insertUrl(url: string): void;
+	/**
+	 * What puts a link in the draft of the conversation open now, whichever
+	 * is open by the time the upload is done.
+	 */
+	draftInserter(): (url: string) => void;
 	/**
 	 * Show `files` to the user and resolve with the ones they want sent, in
 	 * order; an empty list cancels the lot.
@@ -767,13 +771,7 @@ export function fileNameForType(name: string, type: string): string {
 }
 
 /** Insert `url` at the cursor of the chat input, padded with spaces. */
-export function insertUploadUrl(url: string): void {
-	const textbox = document.getElementById("input");
-
-	if (!(textbox instanceof HTMLTextAreaElement)) {
-		throw new Error("Could not find textbox in upload");
-	}
-
+function insertAtCursor(textbox: HTMLTextAreaElement, url: string): void {
 	const initStart = textbox.selectionStart;
 
 	// Get the text before the cursor, and add a space if it's not in the beginning
@@ -829,7 +827,32 @@ export function storeUploadHost(
 		isConnected: () => store.state.isConnected,
 		accepting: () => store.state.activeChannel !== undefined,
 		showError: (message) => store.commit("currentUserVisibleError", message),
-		insertUrl: insertUploadUrl,
+		draftInserter() {
+			const id = store.state.activeChannel?.channel.id;
+
+			return (url) => {
+				const textbox = document.getElementById("input");
+
+				if (
+					textbox instanceof HTMLTextAreaElement &&
+					store.state.activeChannel?.channel.id === id
+				) {
+					insertAtCursor(textbox, url);
+					return;
+				}
+
+				// Another conversation, a dialog or a page without a chat is
+				// open: the end of the draft, for when the user is back. A
+				// conversation closed meanwhile took its draft with it.
+				const channel =
+					id === undefined ? undefined : store.getters.findChannel(id)?.channel;
+
+				if (channel) {
+					const draft = channel.pendingMessage;
+					channel.pendingMessage = `${draft}${/\S$/.test(draft) ? " " : ""}${url} `;
+				}
+			};
+		},
 		confirm: (files) =>
 			new Promise((resolve) => {
 				const request: UploadConfirmRequest = {files, resolve, claimed: false};
@@ -844,9 +867,20 @@ export function storeUploadHost(
 	};
 }
 
+/**
+ * A file the user chose to send, with where it goes and where its link
+ * lands: both are the conversation's it was offered in, not the one's open
+ * when its turn comes.
+ */
+interface QueuedUpload {
+	file: File;
+	filehost: FilehostSource | undefined;
+	insertUrl: (url: string) => void;
+}
+
 export class Uploader {
 	host: UploadHost | null;
-	fileQueue: File[] = [];
+	fileQueue: QueuedUpload[] = [];
 	/** Controller of the upload in flight, if any. */
 	controller: AbortController | null = null;
 	fetchImpl: typeof fetch | undefined;
@@ -1024,6 +1058,8 @@ export class Uploader {
 			return;
 		}
 
+		const insertUrl = host.draftInserter();
+
 		// A FILEHOST says what it takes only in its OPTIONS reply; the host
 		// answers 413/415 itself, so only the deploy's limits apply here.
 		const maxFileSize = config ? uploadMaxSize(config) : DEFAULT_UPLOAD_MAX_BYTES;
@@ -1069,7 +1105,7 @@ export class Uploader {
 			return this.drain ?? undefined;
 		}
 
-		this.fileQueue.push(...chosen);
+		this.fileQueue.push(...chosen.map((file) => ({file, filehost, insertUrl})));
 		this.runCount += chosen.length;
 
 		if (this.drain === null) {
@@ -1083,12 +1119,12 @@ export class Uploader {
 
 	private async drainQueue(): Promise<void> {
 		try {
-			let file = this.fileQueue.shift();
+			let next = this.fileQueue.shift();
 
-			while (file !== undefined) {
+			while (next !== undefined) {
 				this.runDone += 1;
-				await this.uploadOne(file, this.runDone);
-				file = this.fileQueue.shift();
+				await this.uploadOne(next, this.runDone);
+				next = this.fileQueue.shift();
 			}
 		} finally {
 			this.runDone = 0;
@@ -1097,9 +1133,10 @@ export class Uploader {
 		}
 	}
 
-	private async uploadOne(file: File, index: number): Promise<void> {
+	private async uploadOne(upload: QueuedUpload, index: number): Promise<void> {
 		const host = this.host;
-		const filehost = host?.filehost?.();
+		const {filehost, insertUrl} = upload;
+		let {file} = upload;
 		const config = filehost ? undefined : host?.uploads();
 
 		if (!host || (!config && !filehost)) {
@@ -1157,7 +1194,7 @@ export class Uploader {
 				return;
 			}
 
-			host.insertUrl(url);
+			insertUrl(url);
 		} catch (e: unknown) {
 			// A cancel the user asked for is not an error to report.
 			if (!controller.signal.aborted) {
@@ -1172,7 +1209,9 @@ export class Uploader {
 
 	/**
 	 * Re-draw an image through a canvas, dropping its metadata; falls back to
-	 * the original file. The result carries the type the canvas actually
+	 * the original file when the browser cannot read it (the dialog says so).
+	 * One larger than the browser's canvas is drawn smaller, since the
+	 * original would go out with its location. The result carries the type the canvas actually
 	 * wrote (a browser that cannot encode the source format answers with
 	 * PNG) and an extension to match.
 	 */
@@ -1196,26 +1235,32 @@ export class Uploader {
 
 				img.onload = () => {
 					const canvas = document.createElement("canvas");
-					canvas.width = img.width;
-					canvas.height = img.height;
-					const ctx = canvas.getContext("2d");
 
-					if (!ctx) {
-						resolve(file);
-						return;
-					}
+					const draw = (scale: number) => {
+						canvas.width = Math.floor(img.width * scale);
+						canvas.height = Math.floor(img.height * scale);
+						const ctx = canvas.getContext("2d");
 
-					ctx.drawImage(img, 0, 0);
-
-					canvas.toBlob((blob) => {
-						if (!blob) {
+						if (!ctx) {
 							resolve(file);
 							return;
 						}
 
-						const type = blob.type || file.type;
-						resolve(new File([blob], fileNameForType(file.name, type), {type}));
-					}, file.type);
+						ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+						canvas.toBlob((blob) => {
+							if (blob) {
+								const type = blob.type || file.type;
+								resolve(new File([blob], fileNameForType(file.name, type), {type}));
+							} else if (canvas.width > 1 && canvas.height > 1) {
+								draw(scale * 0.75);
+							} else {
+								resolve(file);
+							}
+						}, file.type);
+					};
+
+					draw(1);
 				};
 
 				img.src = fileReader.result;
