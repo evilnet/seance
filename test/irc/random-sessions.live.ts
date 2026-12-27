@@ -47,6 +47,7 @@ const describeLive = url ? describe : describe.skip;
 const FIRST_SEED = Number(process.env.SEANCE_SEED ?? 1);
 const SESSIONS = Number(process.env.SEANCE_SESSIONS ?? 12);
 const STEPS = 60;
+const RELAY_JITTER_MS = 5;
 
 const RealDate = Date;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -480,8 +481,13 @@ async function expectSameAsServer(user: User, host: Peer, channel: string): Prom
 	const ids = shown.map((msg) => msg.msgid);
 	expect(ids, `${channel}: a line shown twice`).to.deep.equal([...new Set(ids)]);
 
+	// Two people's lines of the same moment can be relayed in the other order
+	// than their times (Ergo: 1 ms off), and a live line stands as it came.
 	const times = shown.map((msg) => new RealDate(msg.time).getTime());
-	expect(times, `${channel}: lines out of order`).to.deep.equal(times.toSorted((a, b) => a - b));
+	const early = times.filter(
+		(time, i) => time < Math.max(...times.slice(0, i)) - RELAY_JITTER_MS
+	);
+	expect(early, `${channel}: lines out of order`).to.deep.equal([]);
 
 	// Every line below the last gap marker, or below the oldest line loaded.
 	const marker = lines.findLast((msg) => msg.gapBefore) ?? lines[0];
