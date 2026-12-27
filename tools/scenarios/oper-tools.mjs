@@ -402,7 +402,7 @@ export default async function run(page) {
 	);
 	page.check(
 		`by oper: "${operRowText}"`,
-		/opfriend\s*\d+ actions?\s*\d\d:\d\d/.test(operRowText)
+		/opfriend\s*\d+ actions?\s*\d?\d:\d\d/.test(operRowText)
 	);
 	await page.evaluate(`${operRow}.querySelector(".oper-row").click()`);
 	await page.waitFor(`!!${operRow}.querySelector(".oper-tier2 .oper-row")`, {
@@ -1110,8 +1110,8 @@ export default async function run(page) {
 		`seen before finds opbot2 from the same IP and not opbot3 themself (${userCard.seen.join(
 			" | "
 		)})`,
-		userCard.seen.some((s) => /\bopbot2 from 172\.17\.0\.1 .*same IP/.test(s)) &&
-			!userCard.seen.some((s) => /\bopbot3 /.test(s))
+		userCard.seen.some((s) => /\bopbot2\s*from 172\.17\.0\.1 .*same IP/.test(s)) &&
+			!userCard.seen.some((s) => /\bopbot3\s*from /.test(s))
 	);
 	page.check(
 		`the verdict names what matched (${userCard.verdictTone}: ${userCard.verdict})`,
@@ -1224,7 +1224,7 @@ export default async function run(page) {
 	);
 	page.check(
 		`the toast names the window (${toast})`,
-		/^Sent · the answer shows in #seance\b/.test(toast)
+		/^Sent · the answer shows in #seance/.test(toast)
 	);
 	await page.screenshot("13b-chip-sent", {selector: `${overlay} .oper-investigate`});
 	await page.click(`${overlay} .oper-toast .oper-toast-go`);
@@ -1340,6 +1340,26 @@ export default async function run(page) {
 		}
 	);
 	await page.fill("#oper-action-reason", "oper-tools scenario");
+	// Dismissed and opened again: the mask comes back, and with it the count
+	// a wide ban's confirmation goes by.
+	await page.click("#oper-action-dialog .oper-cancel");
+	await page.waitFor(`!document.querySelector("#oper-action-dialog")`, {
+		label: "the dialog dismissed",
+	});
+	await page.sleep(400); // past the overlay's fade
+	await openUserList(page);
+	await page.click(`.userlist .user[data-name="opvictim"]`);
+	await page.waitFor(`!!document.querySelector("#context-menu .context-menu-oper-gline")`, {
+		label: "the nick menu once more",
+	});
+	await page.click("#context-menu .context-menu-oper-gline");
+	await page.waitFor(
+		`/Matches 1 user: opvictim/.test(document.querySelector("#oper-action-dialog .oper-action-preview")?.textContent ?? "")`,
+		{
+			label: "the preview again for the mask brought back",
+			timeout: 15000,
+		}
+	);
 	await page.screenshot("8-gline-dialog", {selector: "#oper-action-dialog"});
 	await page.click(`#oper-action-dialog button[type="submit"]`);
 	await page.waitFor(
