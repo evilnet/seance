@@ -946,7 +946,8 @@ p {
 .jump-to-input::before,
 .password-container .reveal-password span,
 #sidebar .collapse-network-icon::before,
-#sidebar .presence-pill-caret::before {
+#sidebar .presence-pill-caret::before,
+.avatar-veiled .avatar-initial::before {
 	font: normal normal normal 14px/1 FontAwesome;
 	font-size: inherit; /* Can't have font-size inherit on line above, so need to override */
 	-webkit-font-smoothing: antialiased;
@@ -3751,7 +3752,6 @@ html[data-reduce-motion] #chat .connecting-indicator {
  *                              the window background
  *   --avatar-tile-fg           the initial; default: that colour itself
  *   --avatar-initial-transform text-transform of the initial (none)
- *   --avatar-dot-color         the not-loaded dot (the tile's text colour)
  * Sizes are rem, so they follow the font size setting. */
 .avatar {
 	display: inline-flex;
@@ -3838,23 +3838,13 @@ html[data-reduce-motion] .avatar img {
 	content: attr(data-initial);
 }
 
-/* There is a picture the reader has not loaded (avatars/policy.ts): a ring
- * and a dot, so the tile reads as "something here", not "nothing set". */
-.avatar-veiled {
-	overflow: visible;
-	box-shadow: inset 0 0 0 1px color-mix(in srgb, currentcolor 45%, transparent);
-}
-
-.avatar-veiled::after {
-	content: "";
-	position: absolute;
-	inset-inline-end: -0.0625rem;
-	inset-block-end: -0.0625rem;
-	width: 0.375em;
-	height: 0.375em;
-	border-radius: 50%;
-	background: var(--avatar-dot-color, currentcolor);
-	box-shadow: 0 0 0 0.125em var(--window-bg-color, #fff);
+/* There is a picture the reader has not loaded (avatars/policy.ts): the
+ * picture glyph stands in for the initial, as it does on a media preview
+ * that is not loaded (.media-veil-icon), so the tile reads as "a picture,
+ * not shown" and not as "nothing set". Nothing sits in the tile's corner:
+ * a dot there reads as presence. */
+.avatar-veiled .avatar-initial::before {
+	content: "\f03e"; /* https://fontawesome.com/icons/image?style=solid */
 }
 
 /* The nick column makes room for the avatar. The avatar goes wherever the

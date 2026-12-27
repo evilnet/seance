@@ -4095,6 +4095,20 @@ describe("service worker away on close", function () {
 		]);
 	});
 
+	it("logs in with an account and password beyond ASCII, as UTF-8", async function () {
+		const net = {...STASH.networks[0], saslAccount: "zoë", saslPassword: "pässwörd€"};
+		const sw = makeSW({
+			fastTimers: true,
+			script: {preAway: true},
+			stash: {vapid: STASH.vapid, networks: [net]},
+		});
+		const {post, done} = poster(sw);
+		post(["net-1"]);
+		await done();
+		const auth = sw.lastSent().find((l) => l.startsWith("AUTHENTICATE ") && l.length > 20)!;
+		expect(Buffer.from(auth.slice(13), "base64").toString("utf8")).to.equal("\0zoë\0pässwörd€");
+	});
+
 	it("a close while the run is logging in is queued for one more run after it", async function () {
 		let release = (): void => undefined;
 		const held = new Promise<void>((r) => (release = r));

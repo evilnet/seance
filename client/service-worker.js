@@ -844,6 +844,11 @@ async function idbAppend(key, value, cap) {
 	});
 }
 
+/** Base64 of the text's UTF-8 bytes (as client/js/irc/sasl.ts): `btoa` alone takes no other. */
+function utf8Base64(text) {
+	return btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+}
+
 /** How long a throwaway connection may take to reach 001 (or finish). */
 const SW_IRC_TIMEOUT_MS = 15000;
 
@@ -1014,7 +1019,9 @@ function swIrcOpen(net, pre, onReady, optional = []) {
 
 			if (stage === 2 && /^AUTHENTICATE \+$/.test(l)) {
 				stage = 3;
-				ws.send("AUTHENTICATE " + btoa("\0" + net.saslAccount + "\0" + net.saslPassword));
+				ws.send(
+					"AUTHENTICATE " + utf8Base64("\0" + net.saslAccount + "\0" + net.saslPassword)
+				);
 				return;
 			}
 

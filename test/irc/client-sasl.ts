@@ -236,6 +236,87 @@ describe("IrcClient SASL", function () {
 		expect(client.isConnected).to.equal(true);
 	});
 
+	describe("the foreground poke's PONG deadline", function () {
+		let clock: sinon.SinonFakeTimers;
+
+		beforeEach(function () {
+			clock = sinon.useFakeTimers(1_000_000);
+		});
+
+		afterEach(function () {
+			clock.restore();
+		});
+
+		/** A registered login; `status` is what the server says of its session. */
+		function register(status?: string): {client: IrcClient; transport: FakeTransport} {
+			const {client, transport} = setup();
+			offer(transport, `${OFFERED_CAPS} sasl=PLAIN draft/persistence`);
+			welcome(transport, status);
+			return {client, transport};
+		}
+
+		function welcome(transport: FakeTransport, status?: string): void {
+			transport.lines(
+				"AUTHENTICATE +",
+				":irc.test 903 alice :SASL authentication successful",
+				":irc.test 001 alice :Welcome"
+			);
+
+			if (status) {
+				transport.line(`:irc.test PERSISTENCE STATUS ${status}`);
+			}
+
+			transport.line(":irc.test 422 alice :MOTD File is missing");
+		}
+
+		it("is 1.5 s for a held session, once the connection has lasted 45 s", function () {
+			const {client} = register("ON ON");
+			clock.tick(44_999);
+			expect(client.foregroundProbeMs()).to.equal(4000);
+			clock.tick(1);
+			expect(client.foregroundProbeMs()).to.equal(1500);
+		});
+
+		it("is 1.5 s for a device attached to a live session", function () {
+			const {client, transport} = register("ON OFF");
+			transport.line(":irc.test NOTE BOUNCER ALIAS_ATTACHED :Attached to session x as alias");
+			clock.tick(45_000);
+			expect(client.foregroundProbeMs()).to.equal(1500);
+		});
+
+		it("stays 4 s for a login whose session nobody keeps", function () {
+			const {client} = register();
+			clock.tick(45_000);
+			expect(client.foregroundProbeMs()).to.equal(4000);
+		});
+
+		it("starts at 4 s again on the next connection", function () {
+			const {client, transport} = register("ON ON");
+			clock.tick(45_000);
+			transport.abandon("no reply to PING");
+			transport.open();
+			offer(transport, `${OFFERED_CAPS} sasl=PLAIN draft/persistence`);
+			welcome(transport, "ON ON");
+			expect(client.foregroundProbeMs()).to.equal(4000);
+			clock.tick(45_000);
+			expect(client.foregroundProbeMs()).to.equal(1500);
+		});
+
+		it("is 1.5 s behind soju, but not while a reconnect is still logging in", function () {
+			const {client, transport} = setup();
+			const caps = `${OFFERED_CAPS} sasl=PLAIN soju.im/bouncer-networks`;
+			offer(transport, caps);
+			welcome(transport);
+			clock.tick(45_000);
+			expect(client.foregroundProbeMs()).to.equal(1500);
+
+			transport.abandon("no reply to PING");
+			transport.open();
+			offer(transport, caps);
+			expect(client.foregroundProbeMs()).to.equal(4000);
+		});
+	});
+
 	it("aborts the connection on a 904, quoting what the server said", function () {
 		const {client, transport} = setup();
 		offer(transport, `${OFFERED_CAPS} sasl=PLAIN`);

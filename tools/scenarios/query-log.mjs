@@ -208,7 +208,7 @@ export default async function run(page) {
 	await page.sleep(300);
 	await page.sleep(1500);
 	await page.check("kept again before the switch", (await page.evaluate(LOGS)) >= 1);
-	await page.evaluate(`location.hash = "#/settings"`);
+	await page.evaluate(`location.hash = "#/settings/privacy"`);
 	await page.waitFor(`!!document.querySelector('input[name="keepPrivateConversations"]')`, {
 		timeout: 10000,
 		label: "the setting in Settings",

@@ -32,7 +32,7 @@
 								alt=""
 								decoding="async"
 								@load="onImageLoad(item, $event)"
-								@error="item.kind = 'file'"
+								@error="onImageError(item)"
 							/>
 							<video
 								v-else-if="item.kind === 'video' && item.url"
@@ -419,7 +419,7 @@ export default defineComponent({
 			// raw object never re-renders, and the plan lands after the fact.
 			for (const item of items.value) {
 				void metadataPlan(item.file).then((plan) => {
-					item.plan = plan;
+					item.plan ??= plan;
 				});
 			}
 
@@ -439,6 +439,12 @@ export default defineComponent({
 			const img = event.target as HTMLImageElement;
 			item.width = img.naturalWidth;
 			item.height = img.naturalHeight;
+		};
+
+		/** What this browser cannot show it cannot redraw either (a HEIC in Chrome). */
+		const onImageError = (item: PreviewItem) => {
+			item.kind = "file";
+			item.plan = "unsupported";
 		};
 
 		const extensionOf = (file: File) => {
@@ -493,6 +499,7 @@ export default defineComponent({
 			remove,
 			onOverlayShown,
 			onImageLoad,
+			onImageError,
 			extensionOf,
 			details,
 			noteFor,

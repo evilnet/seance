@@ -44,7 +44,16 @@ export function startProxy({port, host = "127.0.0.1", target}) {
 		pairs.clear();
 	};
 
+	/** Leave the open connections up but pass nothing more: a socket dead without a close. */
+	const stall = () => {
+		for (const {socket, backend} of pairs) {
+			socket.unpipe(backend);
+			backend.unpipe(socket);
+		}
+	};
+
 	return {
+		stall,
 		listen: () => new Promise((resolve) => server.listen(port, host, resolve)),
 		cut,
 		refuse: () => {

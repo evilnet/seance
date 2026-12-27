@@ -20,7 +20,6 @@
 	--avatar-tile-bg: linear-gradient(#a7a7ad, #8e8e93);
 	--avatar-tile-fg: #fff;
 	--avatar-initial-transform: uppercase;
-	--avatar-dot-color: var(--mac-accent, #007aff);
 
 	color-scheme: light dark;
 

@@ -24,6 +24,7 @@
  */
 
 import {t} from "../../i18n/core";
+import {awaitReplay} from "../persistence";
 import type {Handler} from "../types";
 
 const persistence: Handler = (client, msg) => {
@@ -102,6 +103,7 @@ const persistence: Handler = (client, msg) => {
 		client.serverReplay = true;
 		// Before anything live: its replay goes above what arrives meanwhile.
 		client.replayIds = client.reserveIds();
+		awaitReplay(client);
 		return;
 	}
 

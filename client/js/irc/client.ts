@@ -216,6 +216,9 @@ import {tokenKeeper, tokenKeeperFor, type TokenAnswer} from "./oauth";
 /** A token answer, or a sign-in for another account than the network's. */
 type OAuthAnswer = TokenAnswer | {error: "account"};
 import {
+	FOREGROUND_PROBE_MS,
+	KEPT_SESSION_PROBE_AGE_MS,
+	KEPT_SESSION_PROBE_MS,
 	isOffline,
 	ReconnectOptions,
 	RetryReason,
@@ -723,6 +726,8 @@ export class IrcClient {
 	private networkName: string;
 	private _state: IrcClientState = "disconnected";
 	private connected = false;
+	/** When this connection's 001 came ({@link foregroundProbeMs}). */
+	private welcomedAt = 0;
 	/** 001 seen on this connection: the server takes commands (`isWelcomed`). */
 	private welcomed = false;
 	/**
@@ -778,6 +783,11 @@ export class IrcClient {
 	private readonly typingState = new Map<string, TypingEntry>();
 	/** Pending throttled write of {@link cursor} (see {@link noteCursor}). */
 	private cursorTimer: ReturnType<typeof setTimeout> | null = null;
+	/**
+	 * The cursor the server is replaying from ({@link holdCursor}): the one
+	 * saved, and offered again if the connection ends before the replay does.
+	 */
+	private heldCursor: NetworkCursor | undefined;
 
 	constructor(options: IrcClientOptions) {
 		const host = options.host.trim();
@@ -907,12 +917,30 @@ export class IrcClient {
 	/** The 001 handler: see {@link isWelcomed}. */
 	markWelcomed(): void {
 		this.welcomed = true;
+		this.welcomedAt = Date.now();
 		this.connectionSerial++;
 
 		this.fakeLag.start();
 		avatarsWelcomed(this); // the join burst brings the avatars again
 		this.background.pump(); // anything queued before 001 can go now
 		this.flushPayloadTier(); // a tier asked for before 001
+	}
+
+	/**
+	 * How long the foreground poke (manager.ts `reconnectAll`) waits for a
+	 * PONG before it takes the socket for dead and dials again: coming back
+	 * to a phone's app, most of the reconnect. Nobody sees a
+	 * needless redial of a session the server or a bouncer keeps, so it waits
+	 * less; anyone else would quit and rejoin in front of everyone. Only on a
+	 * connection that has lasted: a link too slow for the short deadline
+	 * redials at every poke, and nefarious2 refuses the fourth dial in a row
+	 * with gaps of 40 s or less.
+	 */
+	foregroundProbeMs(): number {
+		const kept = this.persistenceHold || this.bouncerAlias || this.behindBouncer;
+		const lasted = this.isWelcomed && Date.now() - this.welcomedAt >= KEPT_SESSION_PROBE_AGE_MS;
+
+		return kept && lasted ? KEPT_SESSION_PROBE_MS : FOREGROUND_PROBE_MS;
 	}
 
 	get name(): string {
@@ -2405,6 +2433,8 @@ export class IrcClient {
 		resetSearches(this);
 		cancelCatchup(this);
 		cancelRestoration(this);
+		this.cursor = this.heldCursor ?? this.cursor; // cut off mid-replay
+		this.heldCursor = undefined;
 		this.saveCursor(); // the newest one must not die with the connection
 		void this.conversations.flush();
 		this.noticeLog.flush();
@@ -4666,10 +4696,9 @@ export class IrcClient {
 	 * next history page, would bring the cleared lines back.
 	 */
 	clearHistory(chan: Channel): void {
-		const newest = Math.max(
-			chan.newestServerAt ?? 0,
-			...[...chan.msgRefs.values()].map((ref) => ref.time.getTime())
-		);
+		// By the server's clock where it stamped a line: a local one (an error
+		// shown while offline) on a clock ahead would keep out what comes next.
+		const newest = Math.max(chan.newestServerAt ?? 0, chan.catchupRef()?.time.getTime() ?? 0);
 		chan.forget([...chan.msgRefs.keys()]);
 		chan.shared.unread = 0;
 		chan.shared.highlight = 0;
@@ -5023,8 +5052,8 @@ export class IrcClient {
 			const ids = this.historyIds(messages.length);
 			let lastRef: MsgRef | undefined;
 			// Lines this device had not read when the page went away count
-			// again; where no read point was kept, nothing does.
-			const read = meta?.read === undefined ? undefined : new Date(meta.read);
+			// again; where neither a read point nor one was kept, nothing does.
+			const read = this.conversations.readPoint(chan.name);
 			const page: Array<[SharedMsg, MsgRef]> = [];
 			let lastRead = 0;
 
@@ -5071,7 +5100,9 @@ export class IrcClient {
 				device: this.conversations.hasOlder(chan.name),
 			});
 
-			if (read && read.getTime() > 0) {
+			// Only what was really read: a bound taken from the oldest unread
+			// line would pass off an older one the catch-up brings as read.
+			if (meta?.read) {
 				chan.readMarker = read;
 			}
 
@@ -5124,7 +5155,7 @@ export class IrcClient {
 		// Closed: not brought back by itself. Its lines stay for the day it
 		// is opened again.
 		if (this.storeKind(chan)) {
-			this.conversations.close(chan.name, chan.newestRef?.time);
+			this.conversations.close(chan.name, chan.catchupRef()?.time);
 		}
 
 		const idx = this.channels.indexOf(chan);
@@ -5258,6 +5289,11 @@ export class IrcClient {
 			if (replay ? countsAsUnread(msg, chan) : increasesUnread || msg.highlight) {
 				shared.unread++;
 				ref.unread = true;
+				const kind = chan.readMarker ? undefined : this.storeKind(chan);
+
+				if (kind) {
+					this.conversations.setUnread(chan.name, kind, ref.time);
+				}
 			}
 
 			// Placed among older rows by its time (history.ts `placeByTime`),
@@ -5419,6 +5455,23 @@ export class IrcClient {
 		}
 	}
 
+	/**
+	 * The server's replay (persistence.ts) comes one channel at a time and
+	 * moves the cursor past those whose turn has not come: until it is over
+	 * ({@link releaseCursor}) the old one stands.
+	 */
+	holdCursor(): void {
+		this.heldCursor = this.cursor;
+	}
+
+	/** The replay is over: the cursor counts again. */
+	releaseCursor(): void {
+		if (this.heldCursor) {
+			this.heldCursor = undefined;
+			this.saveCursor();
+		}
+	}
+
 	/** Write the cursor now, throttle or not (the connection is going away). */
 	private saveCursor(): void {
 		if (this.cursorTimer !== null) {
@@ -5426,9 +5479,11 @@ export class IrcClient {
 			this.cursorTimer = null;
 		}
 
-		if (this.cursor) {
+		const cursor = this.heldCursor ?? this.cursor;
+
+		if (cursor) {
 			// A network the user never saved has nowhere to keep it: skip.
-			setCursor(this.uuid, this.cursor);
+			setCursor(this.uuid, cursor);
 		}
 	}
 

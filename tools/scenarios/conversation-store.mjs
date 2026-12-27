@@ -253,7 +253,7 @@ export default async function run(page) {
 		);
 
 		// 7
-		await page.evaluate(`location.hash = "#/settings"`);
+		await page.evaluate(`location.hash = "#/settings/privacy"`);
 		await page.waitFor(`!!document.querySelector('input[name="keepPrivateConversations"]')`, {
 			timeout: 10000,
 			label: "the setting in Settings",

@@ -27,6 +27,7 @@ final class SeancePlugin: Plugin {
     private let appleTranslate = AppleTranslate()
     private weak var webview: WKWebView?
     private var observers: [NSObjectProtocol] = []
+    private var network: NetworkChange?
 
     override func load(webview: WKWebView) {
         self.webview = webview
@@ -50,6 +51,10 @@ final class SeancePlugin: Plugin {
         }
         on(UIApplication.willResignActiveNotification) { [weak self] _ in
             self?.emit("App", "appStateChange", ["isActive": false], retain: false)
+        }
+
+        network = NetworkChange { [weak self] in
+            self?.emit("App", "networkChange", [:], retain: false)
         }
 
         // The keyboard's height, which iOS never tells a page straight

@@ -111,7 +111,7 @@ function fakeHost(config: BrandingUploads | undefined): FakeHost {
 		uploads: () => host.config,
 		isConnected: () => host.connected,
 		showError: (message) => host.errors.push(message),
-		insertUrl: (url) => host.urls.push(url),
+		draftInserter: () => (url) => host.urls.push(url),
 		confirm(files) {
 			host.confirmed.push(files);
 			return host.decide(files);

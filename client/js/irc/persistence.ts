@@ -79,11 +79,18 @@ const REPLAY_SUMMARY = /^Session resumed\. (?:Replayed \d+ message|You are in \d
 export const RESTORE_WAIT_MS = 2000;
 /** …and how long after the last sign of one (an unbatched burst arriving line by line). */
 export const RESTORE_QUIET_MS = 750;
+/**
+ * How long a replay the server took our cursor for may take to start. An
+ * account with replay switched off gets the ack and nothing after it.
+ */
+export const REPLAY_START_MS = 60_000;
 /** Hard ceiling: the autojoin is never held longer than this. */
 export const RESTORE_MAX_WAIT_MS = 8000;
 
 interface RestoreState {
 	timer: ReturnType<typeof setTimeout> | null;
+	/** {@link awaitReplay}'s, until the replay is over or the connection closes. */
+	replayTimer?: ReturnType<typeof setTimeout>;
 	/** No extension past this point, whatever keeps arriving. */
 	deadline: number;
 }
@@ -199,6 +206,7 @@ function arm(client: IrcClient, state: RestoreState, delay: number): void {
 export function cancelRestoration(client: IrcClient): void {
 	const state = stateOf(client);
 	state.deadline = 0;
+	clearTimeout(state.replayTimer);
 	clearWait(state);
 }
 
@@ -340,6 +348,31 @@ export function persistenceFailed(client: IrcClient, msg: IrcMessage): boolean {
 	return false;
 }
 
+/**
+ * The server took our cursor: hold it until the replay is over
+ * (IrcClient.holdCursor), which the close of the outer batch or the summary
+ * NOTICE says ({@link replayEnded}). A replay that has not started within
+ * {@link REPLAY_START_MS} is not coming; one under way takes as long as it
+ * takes.
+ */
+export function awaitReplay(client: IrcClient): void {
+	const state = stateOf(client);
+	client.holdCursor();
+	clearTimeout(state.replayTimer);
+	state.replayTimer = setTimeout(() => {
+		const open = [...openBatchesOf(client).values()];
+
+		if (!open.some((batch) => inBouncerReplay(batch))) {
+			client.releaseCursor();
+		}
+	}, REPLAY_START_MS);
+}
+
+function replayEnded(client: IrcClient): void {
+	clearTimeout(stateOf(client).replayTimer);
+	client.releaseCursor();
+}
+
 /** True when `batch` is, or is nested in, the server's bouncer-replay wrapper. */
 export function inBouncerReplay(batch: OpenBatch): boolean {
 	return within(batch, BOUNCER_REPLAY_TYPES);
@@ -384,21 +417,24 @@ export const bouncerReplayBatch: BatchHandler = (client, batch) => {
 	}
 
 	client.replayIds = undefined; // the replay is over
+	replayEnded(client);
 	presenceResumed(client);
 };
 
 /**
  * The `Session resumed…` NOTICE that closes a server-driven replay
- * (`replay.c` `replay_send_summary`, sent just after the outer batch). Inside
- * the settling window it is setup chatter like `NOTE BOUNCER ALIAS_ATTACHED`
- * and is hidden; the same text later is shown as any other server notice.
+ * (`replay.c` `replay_send_summary`, sent just after the outer batch, and the
+ * only sign of the end where nothing was missed). True when it is hidden:
+ * inside the settling window it is setup chatter like `NOTE BOUNCER
+ * ALIAS_ATTACHED`; the same text later is shown as any other server notice.
  */
-export function isRoutineReplayNotice(client: IrcClient, msg: IrcMessage): boolean {
-	return (
-		msg.source?.user === undefined &&
-		REPLAY_SUMMARY.test(msg.params[1] ?? "") &&
-		inRestorationWindow(client)
-	);
+export function replaySummary(client: IrcClient, msg: IrcMessage): boolean {
+	if (msg.source?.user !== undefined || !REPLAY_SUMMARY.test(msg.params[1] ?? "")) {
+		return false;
+	}
+
+	replayEnded(client);
+	return inRestorationWindow(client);
 }
 
 /**
