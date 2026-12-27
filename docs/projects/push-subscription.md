@@ -875,12 +875,38 @@ opened. That panel, its bus events, its reply parsing in
 `handlers/webpush.ts`, and the client accessor methods behind it have all
 been removed.
 
-The client now relies only on the draft's `REGISTER`/`UNREGISTER <endpoint>`
-for hygiene: it re-sends `REGISTER` on every connect (the draft's renewal
-mechanism), it `UNREGISTER`s the endpoint its own browser replaced whenever
-a subscription is recreated (`subscribe(uuid)` unregisters the endpoint it replaces, in
-`webpush.ts`), and the server expires whatever a device stops renewing.
-There is no client-side way to view or clear another device's registration.
+Without that subcommand the client relies on the draft's
+`REGISTER`/`UNREGISTER <endpoint>` for hygiene: it re-sends `REGISTER` on
+every connect (the draft's renewal mechanism), and it `UNREGISTER`s the
+endpoint its own browser replaced whenever a subscription is recreated
+(`subscribe(uuid)` unregisters the endpoint it replaces, in `webpush.ts`).
+Nothing there clears a device that never connects again: nefarious2 drops
+what a device stops renewing only where the network sets `WEBPUSH_EXPIRE`,
+which is off by default.
+
+## The device list, behind a capability (2026-12-27)
+
+nefarious2 (evilnet/nefarious2, `m_webpush.c`) now offers its management
+subcommands only to a connection holding `evilnet.github.io/webpush-manage`,
+so the client knows beforehand whether they exist, and the false alarm above
+cannot come back: without the cap (or without a SASL login) nothing is asked
+and nothing is shown.
+
+| Sent                      | Answer                                                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `WEBPUSH LIST`            | `WEBPUSH LIST <16-hex id> <last renewed, unix s> <endpoint or *>` per subscription, then `WEBPUSH LIST *`; one labeled response |
+| `WEBPUSH UNREGISTER <id>` | `WEBPUSH UNREGISTER <endpoint>`, or `FAIL WEBPUSH INVALID_PARAMS UNREGISTER <id>` when there is no such subscription            |
+| `WEBPUSH UNREGISTER *`    | removes them all; the client never sends it                                                                                     |
+
+`irc/pushList.ts` asks and parses, over a labeled `request()`, so neither
+answer reaches `handlers/webpush.ts` and its state.
+`Settings/PushDevices.vue` shows it: a closed fold under a network's rows in
+Settings → Notifications, which asks each time it opens. A row is the push
+service (`helpers/pushService.ts`; the server knows no device name) and when
+the device last renewed. This device's own row has no Remove, since the
+network's switch does that and more, and a removed device that is still in
+use registers again at its next connect, which the note under the list says.
+Checked end to end by `tools/scenarios/push-devices.mjs`.
 
 ## VAPID rotation: the renew prompt (2026-09-05)
 

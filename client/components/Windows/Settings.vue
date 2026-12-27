@@ -122,6 +122,13 @@
 	text-transform: none;
 }
 
+/* The tint above outranks style.css's solid hover, whose text colour is for
+ * that solid: on the tint it was dark on dark. */
+#settings .settings-modal-body .btn:is(:hover, :focus, :disabled) {
+	border-color: var(--button-color);
+	color: var(--button-color);
+}
+
 #settings .settings-modal-body input[type="time"],
 #settings .settings-modal-body input.input,
 #settings .settings-modal-body textarea.input {
@@ -811,6 +818,19 @@
 	margin: 0 1rem 0.375rem;
 	color: var(--body-color);
 	font-size: 0.9375rem;
+}
+
+#settings .push-devices {
+	margin: 0.5rem 1rem 0;
+	font-size: 0.875rem;
+}
+
+#settings .push-devices-list {
+	margin-inline: -1rem;
+}
+
+#settings .settings-list > .push-device {
+	padding: 0.625rem 1rem;
 }
 
 #settings .settings-list > .network-alerts-stale {

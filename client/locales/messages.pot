@@ -13106,6 +13106,78 @@ msgctxt "profile.updated"
 msgid "Updated {time}"
 msgstr ""
 
+#. Settings → Notifications, under a network's push switch: the list of devices (phones, browsers) that get this network's push notifications. The server did not answer or refused.
+#: client/components/Settings/PushDevices.vue
+msgctxt "push.devices.failed"
+msgid "The list could not be loaded."
+msgstr ""
+
+#. Settings → Notifications, under a network's push switch: the list of devices (phones, browsers) that get this network's push notifications. Label that opens the list.
+#: client/components/Settings/PushDevices.vue
+msgctxt "push.devices.heading"
+msgid "Devices that get notifications"
+msgstr ""
+
+#. Settings → Notifications, under a network's push switch: the list of devices (phones, browsers) that get this network's push notifications. While the server is asked.
+#: client/components/Settings/PushDevices.vue
+msgctxt "push.devices.loading"
+msgid "Loading…"
+msgstr ""
+
+#. Settings → Notifications, under a network's push switch: the list of devices (phones, browsers) that get this network's push notifications. The list is empty.
+#: client/components/Settings/PushDevices.vue
+msgctxt "push.devices.none"
+msgid "No devices."
+msgstr ""
+
+#. Settings → Notifications, under a network's push switch: the list of devices (phones, browsers) that get this network's push notifications. Line under the list.
+#: client/components/Settings/PushDevices.vue
+msgctxt "push.devices.note"
+msgid "Remove the ones you no longer use. A device that is still in use comes back when it next connects."
+msgstr ""
+
+#. Settings → Notifications, under a network's push switch: the list of devices (phones, browsers) that get this network's push notifications. Button: stop sending notifications to that device.
+#: client/components/Settings/PushDevices.vue
+msgctxt "push.devices.remove"
+msgid "Remove"
+msgstr ""
+
+#. Settings → Notifications, under a network's push switch: the list of devices (phones, browsers) that get this network's push notifications. Error after pressing Remove.
+#: client/components/Settings/PushDevices.vue
+msgctxt "push.devices.removeFailed"
+msgid "That device could not be removed."
+msgstr ""
+
+#. Settings → Notifications, under a network's push switch: the list of devices (phones, browsers) that get this network's push notifications. Screen-reader label of the Remove button. {device} is the push service's name, such as 'Mozilla (Firefox)'.
+#: client/components/Settings/PushDevices.vue
+msgctxt "push.devices.removeLabel"
+msgid "Remove {device}"
+msgstr ""
+
+#. Settings → Notifications, under a network's push switch: the list of devices (phones, browsers) that get this network's push notifications. Under a device's name: when it last connected and renewed its registration. {when} is a phrase such as '5m ago', '3d 2h ago' or 'now'.
+#: client/components/Settings/PushDevices.vue
+msgctxt "push.devices.renewed"
+msgid "Last seen {when}"
+msgstr ""
+
+#. Settings → Notifications, under a network's push switch: the list of devices (phones, browsers) that get this network's push notifications. Button beside that error.
+#: client/components/Settings/PushDevices.vue
+msgctxt "push.devices.retry"
+msgid "Try again"
+msgstr ""
+
+#. Settings → Notifications, under a network's push switch: the list of devices (phones, browsers) that get this network's push notifications. Marks the row of the device in use; it stands where the others have a Remove button.
+#: client/components/Settings/PushDevices.vue
+msgctxt "push.devices.thisDevice"
+msgid "This device"
+msgstr ""
+
+#. Settings → Notifications, under a network's push switch: the list of devices (phones, browsers) that get this network's push notifications. Stands for the name of a device whose push service the server could not say.
+#: client/components/Settings/PushDevices.vue
+msgctxt "push.devices.unknown"
+msgid "Unknown device"
+msgstr ""
+
 #. Body of the push opt-in prompt; explains what allowing push does and that it is chosen per network.
 #: client/components/PushPrompt.vue
 msgctxt "push.enableBody"

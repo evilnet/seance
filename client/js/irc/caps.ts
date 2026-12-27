@@ -62,7 +62,7 @@ export interface CapResult {
  * and without either nothing subscribes (see webpush.ts and
  * docs/projects/push-subscription.md); `evilnet.github.io/webpush-manage` lets
  * a connection list the account's push subscriptions and remove one by its id
- * (nefarious2) — and `draft/metadata-2` carries the
+ * (nefarious2, pushList.ts) — and `draft/metadata-2` carries the
  * account settings push needs (payload tier, the push mute list (do not
  * disturb)), and
  * `draft/pre-away` lets the away state be declared before `CAP END`, so a

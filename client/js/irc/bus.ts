@@ -9,6 +9,7 @@ import type {EventBus} from "../socket";
 import {t} from "../i18n/core";
 import {bouncerRequest} from "./bouncer";
 import type {IrcClient} from "./client";
+import {listPush, removePush} from "./pushList";
 import {requestFill, requestMore} from "./history";
 import {requestReplyParent, requestSearch, requestSearchContext} from "./historysearch";
 import {changeBans} from "./banList";
@@ -157,6 +158,22 @@ export function registerBusHandlers(bus: EventBus, registry: ClientRegistry): vo
 		if (client) {
 			client.webpushUnregister(endpoint);
 		}
+	});
+
+	// Every device's subscription on the account (irc/pushList.ts), answered
+	// as `webpush:list` and `webpush:list:removed`.
+	bus.handle("webpush:list:ask", ({network}) => {
+		const client = registry.clientForNetwork(network);
+		void (client ? listPush(client) : Promise.resolve(undefined)).then((subscriptions) =>
+			bus.dispatch("webpush:list", {network, subscriptions})
+		);
+	});
+
+	bus.handle("webpush:list:remove", ({network, id}) => {
+		const client = registry.clientForNetwork(network);
+		void (client ? removePush(client, id) : Promise.resolve(false)).then((ok) =>
+			bus.dispatch("webpush:list:removed", {network, id, ok})
+		);
 	});
 
 	// Account metadata writes for webpush settings (the payload tier; the
