@@ -8,7 +8,7 @@ import {SEANCE_CAPS} from "../../client/js/irc/caps";
 import {MARKREAD_DEBOUNCE_MS} from "../../client/js/irc/handlers/markread";
 import type {Transport} from "../../client/js/irc/types";
 import type {TransportEvent, TransportState} from "../../client/js/irc/transport";
-import type {SharedMsg} from "../../shared/types/msg";
+import {MessageType, type SharedMsg} from "../../shared/types/msg";
 import type {InboxEntry} from "../../shared/types/mention";
 import {NO_FAKE_LAG} from "../../client/js/irc/fakelag";
 
@@ -351,6 +351,25 @@ describe("Read markers (handlers/markread.ts)", function () {
 		expect(payloads<{unread: number}>("markread").map((p) => p.unread)).to.deep.equal(
 			Array(told + 1).fill(0)
 		);
+	});
+
+	it("reads up to the server's newest line, not to a local one on a clock that runs ahead", function () {
+		const h = setup();
+		const chanId = joined(h);
+		live(h, 1);
+		// 12:30 on this device's clock; the server is at 12:01.
+		h.client.pushMessage(h.client.findChannel("#seance")!, {
+			type: MessageType.ERROR,
+			text: "said by this device",
+		});
+		h.sent();
+		socket.emit("open", chanId);
+		clock.tick(MARKREAD_DEBOUNCE_MS);
+		expect(h.sent()).to.include("MARKREAD #seance timestamp=2026-08-25T12:01:00.000Z");
+
+		socket.emit("open", h.client.lobby.id);
+		live(h, 2);
+		expect(h.client.findChannel("#seance")!.shared.unread).to.equal(1);
 	});
 
 	it("marks messages read as they arrive in the open channel, one send per second", function () {

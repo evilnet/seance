@@ -50,6 +50,8 @@ SEANCE_IRC_URL=wss://localhost:8443/ NODE_ENV=test \
   pnpm exec mocha --config=test/.mocharc.yml test/irc/client.live.ts
 ```
 
+`test/irc/random-sessions.live.ts` is the one CI runs, against [Ergo](https://ergo.chat) in Docker (`tools/ergo-dev/run.sh -d`, then `SEANCE_IRC_URL=ws://127.0.0.1:8097/`). Nothing in it is scripted: people chat, edit and change nicks at random while the connection is cut, the page reloaded and the clock wrong, and at the end the client must agree with the server and a reload must change nothing. A change to reconnects, history or the conversation store is better checked there first (`SEANCE_SESSIONS=60`) than with another scripted exchange; a scripted test then pins what it found.
+
 `SEANCE_IRC_CHANNEL` overrides the channel the newer files join (default `#seance`), so they can be pointed at a public network. They relax TLS verification for `localhost` only (self-signed dev cert). Run live files **one at a time** — they share module singletons (the bus spy, the network manager, the id allocator) and time out waiting for `init` when several run in one mocha process (verified 2026-08-25: all pass individually, 4/6 fail combined; the ircd was not throttling). Making them coexist is an open follow-up. Quick headless smoke check after a build (expects the connect form and no console errors):
 
 ```sh
