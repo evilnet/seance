@@ -778,6 +778,11 @@ export class IrcClient {
 	private readonly typingState = new Map<string, TypingEntry>();
 	/** Pending throttled write of {@link cursor} (see {@link noteCursor}). */
 	private cursorTimer: ReturnType<typeof setTimeout> | null = null;
+	/**
+	 * The cursor the server is replaying from ({@link holdCursor}): the one
+	 * saved, and offered again if the connection ends before the replay does.
+	 */
+	private heldCursor: NetworkCursor | undefined;
 
 	constructor(options: IrcClientOptions) {
 		const host = options.host.trim();
@@ -2405,6 +2410,8 @@ export class IrcClient {
 		resetSearches(this);
 		cancelCatchup(this);
 		cancelRestoration(this);
+		this.cursor = this.heldCursor ?? this.cursor; // cut off mid-replay
+		this.heldCursor = undefined;
 		this.saveCursor(); // the newest one must not die with the connection
 		void this.conversations.flush();
 		this.noticeLog.flush();
@@ -4666,10 +4673,9 @@ export class IrcClient {
 	 * next history page, would bring the cleared lines back.
 	 */
 	clearHistory(chan: Channel): void {
-		const newest = Math.max(
-			chan.newestServerAt ?? 0,
-			...[...chan.msgRefs.values()].map((ref) => ref.time.getTime())
-		);
+		// By the server's clock where it stamped a line: a local one (an error
+		// shown while offline) on a clock ahead would keep out what comes next.
+		const newest = Math.max(chan.newestServerAt ?? 0, chan.catchupRef()?.time.getTime() ?? 0);
 		chan.forget([...chan.msgRefs.keys()]);
 		chan.shared.unread = 0;
 		chan.shared.highlight = 0;
@@ -5023,8 +5029,8 @@ export class IrcClient {
 			const ids = this.historyIds(messages.length);
 			let lastRef: MsgRef | undefined;
 			// Lines this device had not read when the page went away count
-			// again; where no read point was kept, nothing does.
-			const read = meta?.read === undefined ? undefined : new Date(meta.read);
+			// again; where neither a read point nor one was kept, nothing does.
+			const read = this.conversations.readPoint(chan.name);
 			const page: Array<[SharedMsg, MsgRef]> = [];
 			let lastRead = 0;
 
@@ -5124,7 +5130,7 @@ export class IrcClient {
 		// Closed: not brought back by itself. Its lines stay for the day it
 		// is opened again.
 		if (this.storeKind(chan)) {
-			this.conversations.close(chan.name, chan.newestRef?.time);
+			this.conversations.close(chan.name, chan.catchupRef()?.time);
 		}
 
 		const idx = this.channels.indexOf(chan);
@@ -5258,6 +5264,11 @@ export class IrcClient {
 			if (replay ? countsAsUnread(msg, chan) : increasesUnread || msg.highlight) {
 				shared.unread++;
 				ref.unread = true;
+				const kind = chan.readMarker ? undefined : this.storeKind(chan);
+
+				if (kind) {
+					this.conversations.setUnread(chan.name, kind, ref.time);
+				}
 			}
 
 			// Placed among older rows by its time (history.ts `placeByTime`),
@@ -5419,6 +5430,25 @@ export class IrcClient {
 		}
 	}
 
+	/**
+	 * The server took our cursor and replays the gap one channel at a time
+	 * (persistence.ts). What it brings moves the cursor past the channels
+	 * whose turn has not come, so until the replay is over
+	 * ({@link releaseCursor}) the old one stands: a page that goes away
+	 * before that is replayed the whole span again, less what it holds.
+	 */
+	holdCursor(): void {
+		this.heldCursor = this.cursor;
+	}
+
+	/** The replay is over: the cursor counts again. */
+	releaseCursor(): void {
+		if (this.heldCursor) {
+			this.heldCursor = undefined;
+			this.saveCursor();
+		}
+	}
+
 	/** Write the cursor now, throttle or not (the connection is going away). */
 	private saveCursor(): void {
 		if (this.cursorTimer !== null) {
@@ -5426,9 +5456,11 @@ export class IrcClient {
 			this.cursorTimer = null;
 		}
 
-		if (this.cursor) {
+		const cursor = this.heldCursor ?? this.cursor;
+
+		if (cursor) {
 			// A network the user never saved has nowhere to keep it: skip.
-			setCursor(this.uuid, this.cursor);
+			setCursor(this.uuid, cursor);
 		}
 	}
 

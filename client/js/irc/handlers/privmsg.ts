@@ -9,7 +9,7 @@ import type {IrcClient} from "../client";
 import {authorOf, type Author, type Channel} from "../channel";
 import type {IrcMessage} from "../message";
 import {settleEcho} from "../pending";
-import {inRestorationWindow, isRoutineReplayNotice} from "../persistence";
+import {inRestorationWindow, replaySummary} from "../persistence";
 import {privilegesModified} from "../oper";
 import {noteServicesLine, snoopNicks} from "../servicesfeed";
 import {handleServerNotice, handleWallops} from "../snotice";
@@ -476,7 +476,7 @@ const notice: Handler = (client, msg) => {
 	// "Session resumed. Replayed N message(s)…" closes the server-driven
 	// catch-up; inside the settling window that is setup chatter, like the
 	// bouncer's attach note (../persistence.ts).
-	if (isRoutineReplayNotice(client, msg)) {
+	if (replaySummary(client, msg)) {
 		return;
 	}
 

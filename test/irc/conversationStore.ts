@@ -7,6 +7,7 @@ import {
 	LEGACY_LOG_PREFIX,
 	MAX_LINES,
 	MemoryBackend,
+	RESTORE_LINES,
 	flushConversationStores,
 	forgetNetworkConversations,
 	lineKey,
@@ -126,6 +127,22 @@ describe("Conversations kept on the device (irc/conversationStore.ts)", function
 			store.append("#seance", "channel", line(9));
 			await store.flush();
 			expect(reloaded("#seance").texts).to.deep.equal(["line 2", "line 5", "line 9"]);
+		});
+
+		it("keeps the order of lines said in the same millisecond", async function () {
+			const store = new ConversationStore(UUID, fold);
+
+			for (const msgid of ["zz", "aa", "mm"]) {
+				store.append("#seance", "channel", line(1, msgid, {msgid}));
+			}
+
+			// Enough later ones that a page load's limit falls in between them.
+			for (let i = 1; i < RESTORE_LINES; i++) {
+				store.append("#seance", "channel", line(1 + i, "later"));
+			}
+
+			await store.flush();
+			expect(reloaded("#seance").texts.slice(0, 3)).to.deep.equal(["zz", "aa", "mm"]);
 		});
 
 		it("matches a line without a msgid by time, sender, kind and text", async function () {
@@ -817,6 +834,42 @@ describe("Conversations kept on the device (irc/conversationStore.ts)", function
 			expect(h.transport.sent).to.deep.equal([]);
 		});
 
+		it("what nobody has read yet still counts as unread, in a window never opened", async function () {
+			const uuid = savedNet();
+			await firstPage(uuid, [said(1), said(2, "psst", "alice"), said(3, "hello?", "alice")]);
+
+			const h = setup({uuid});
+			h.client.connect();
+			expect(h.client.findChannel("bob")!.shared).to.include({unread: 2, highlight: 2});
+			expect(h.client.findChannel("#seance")!.shared.unread).to.equal(1);
+		});
+
+		it("a first fill sent ahead of a reconnect's JOIN leaves no gap marker", async function () {
+			const uuid = savedNet();
+			const first = setup({uuid, join: "#seance,#other"});
+			const join = (msgid: string) =>
+				first.transport.lines(
+					`@time=2026-08-25T12:10:00.000Z;msgid=${msgid} :alice!alice@host JOIN #seance`,
+					":irc.test 366 alice #seance :End of /NAMES list."
+				);
+			register(first, ALL_CAPS);
+			join("join-1");
+			first.transport.closed(); // before any history was asked for
+			first.client.open(first.client.findChannel("#seance")!.id);
+			first.transport.sent.length = 0;
+			register(first, ALL_CAPS);
+			const asked = [...first.transport.sent];
+			join("join-2");
+			first.transport.line(said(20, "live"));
+			batch(first, [said(1), said(2)], {label: labelOf(asked)});
+			await flushConversationStores();
+			first.client.conversations.dispose();
+
+			const kept = reloaded("#seance", uuid).store.restoredMessages("#seance");
+			expect(kept.map((m) => m.text)).to.include.members(["line 1", "line 2", "live"]);
+			expect(kept.filter((m) => m.gapBefore)).to.deep.equal([]);
+		});
+
 		it("the JOIN is quiet and starts the catch-up walk, which adds only what is new", async function () {
 			const uuid = savedNet();
 			await firstPage(uuid, [said(1), said(2)]);
@@ -1245,6 +1298,20 @@ describe("Conversations kept on the device (irc/conversationStore.ts)", function
 			const more = h.payloads<{messages: SharedMsg[]; moreAvailable?: boolean}>("more");
 			expect(more[more.length - 1].messages).to.deep.equal([]);
 			expect(more[more.length - 1].moreAvailable).to.equal(false);
+		});
+
+		it("clearing takes away nothing said later, on a clock that runs ahead", async function () {
+			const uuid = savedNet();
+			const first = setup({uuid});
+			joined(first, ALL_CAPS);
+			const chan = first.client.findChannel("#seance")!;
+			// This device's clock is well past the server's.
+			first.client.pushMessage(chan, {type: MessageType.ERROR, text: "local"});
+			first.client.clearHistory(chan);
+			first.transport.line(said(40, "after the clear"));
+			await flushConversationStores();
+			first.client.conversations.dispose();
+			expect(reloaded("#seance", uuid).texts).to.include("after the clear");
 		});
 
 		it("show older reads the device first, without a connection", async function () {

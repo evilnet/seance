@@ -10,7 +10,7 @@ import sinon from "sinon";
 import {CURSOR_SAVE_INTERVAL_MS} from "../../client/js/irc/client";
 import {CapNegotiator, SEANCE_CAPS} from "../../client/js/irc/caps";
 import {parseLine} from "../../client/js/irc/message";
-import {supportsAttachCursor} from "../../client/js/irc/persistence";
+import {REPLAY_START_MS, supportsAttachCursor} from "../../client/js/irc/persistence";
 import {requestHistory, requestMore} from "../../client/js/irc/history";
 import {MARKREAD_DEBOUNCE_MS} from "../../client/js/irc/handlers/markread";
 import * as saved from "../../client/js/irc/saved-networks";
@@ -276,6 +276,70 @@ describe("PERSISTENCE ATTACH catch-up cursor (irc/persistence.ts)", function () 
 		});
 	});
 
+	// The replay comes channel by channel: a cursor moved by the first one
+	// would skip what the others missed (issue #405).
+	describe("a replay cut off half way", function () {
+		const OLD = {msgid: "m9", time: Date.parse("2026-08-28T11:00:00.000Z")};
+		const kept = () => saved.get(UUID)?.cursor?.msgid;
+
+		/** The server took the cursor and has replayed the first of its channels. */
+		function halfReplayed(): Harness {
+			store(OLD);
+			const h = saslClient();
+			authenticate(h);
+			h.transport.line(":irc.test PERSISTENCE ATTACH default");
+			finishRegistration(h, HOLD);
+			restore(h);
+			h.transport.lines(
+				":irc.test BATCH +outer evilnet.github.io/bouncer-replay",
+				"@batch=outer :irc.test BATCH +one chathistory #seance",
+				"@batch=one;time=2026-08-28T11:30:00.000Z;msgid=r1 :bob!bob@host PRIVMSG #seance :missed",
+				"@batch=outer :irc.test BATCH -one"
+			);
+			return h;
+		}
+
+		it("offers the old cursor again, after a drop and after a page load", function () {
+			const h = halfReplayed();
+			clock.tick(CURSOR_SAVE_INTERVAL_MS); // a page killed here saves nothing more
+			expect(kept()).to.equal("m9");
+			h.transport.closed();
+			expect(kept()).to.equal("m9");
+			expect(h.client.cursor?.msgid).to.equal("m9");
+		});
+
+		it("moves the cursor on once the whole replay is in", function () {
+			const h = halfReplayed();
+			h.transport.line(":irc.test BATCH -outer");
+			expect(kept()).to.equal("r1");
+		});
+
+		it("moves it on when nothing was missed, or when no replay comes at all", function () {
+			for (const end of [
+				(h: Harness) =>
+					h.transport.line(
+						":irc.test NOTICE alice :Session resumed. You are in 1 channel(s). No missed messages."
+					),
+				() => clock.tick(REPLAY_START_MS),
+			]) {
+				saved.remove(UUID);
+				store(OLD);
+				const h = saslClient();
+				authenticate(h);
+				h.transport.line(":irc.test PERSISTENCE ATTACH default");
+				finishRegistration(h, HOLD);
+				restore(h);
+				h.transport.line(
+					"@time=2026-08-28T12:00:05.000Z;msgid=live :bob!bob@host PRIVMSG #seance :hi"
+				);
+				end(h);
+				clock.tick(CURSOR_SAVE_INTERVAL_MS);
+				expect(kept()).to.equal("live");
+				h.transport.closed();
+			}
+		});
+	});
+
 	describe("offering it", function () {
 		it("sends PERSISTENCE ATTACH in the same flush as CAP END, after 903", function () {
 			store({msgid: "m9", time: 123});
@@ -495,6 +559,27 @@ describe("PERSISTENCE ATTACH catch-up cursor (irc/persistence.ts)", function () 
 			const query = h.client.findChannel("bob")!;
 			expect(query, "query window opened").to.not.equal(undefined);
 			expect(h.messages(query.id).map((m) => m.text)).to.deep.equal(["you there?"]);
+		});
+
+		it("does not show a private message again when its sender has changed nick since", function () {
+			const h = resumed();
+			h.transport.line(
+				"@time=2026-08-28T11:30:00.000Z;msgid=p1 :bob!bob@host PRIVMSG alice :hello"
+			);
+			h.dispatch.resetHistory();
+
+			// The server names the conversation by the nick bob has now.
+			bouncerReplay(h, "bobby", [
+				"@time=2026-08-28T11:30:00.000Z;msgid=p1 :bob!bob@host PRIVMSG alice :hello",
+			]);
+			expect(h.messages()).to.deep.equal([]);
+			expect(h.client.findChannel("bobby"), "no window for a repeat").to.equal(undefined);
+
+			bouncerReplay(h, "bobby", [
+				"@time=2026-08-28T11:30:00.000Z;msgid=p1 :bob!bob@host PRIVMSG alice :hello",
+				"@time=2026-08-28T11:31:00.000Z;msgid=p2 :bobby!bob@host PRIVMSG alice :new nick",
+			]);
+			expect(h.messages().map((m) => m.text)).to.deep.equal(["new nick"]);
 		});
 
 		it("puts an edit in its original's place when a query's replay carries both", function () {

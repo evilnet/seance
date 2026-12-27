@@ -234,7 +234,9 @@ export function readNow(client: IrcClient, chan: Channel): void {
  * due before registration waits for it.
  */
 export function scheduleMarkRead(client: IrcClient, chan: Channel): void {
-	const newest = chan.newestRef;
+	// Not a local line below it: on a clock ahead of the server's, that would
+	// read everything the server sends until the clock gets there.
+	const newest = chan.catchupRef();
 
 	if (!newest || !markable(chan)) {
 		return;

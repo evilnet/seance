@@ -1078,6 +1078,12 @@ function resolve(
 	// reading fullness stopped the scrollback where the server had more
 	// (2026-09-06). An older server that never sends the tag ends with an
 	// empty page, which still closes the button.
+	if (request.mode === "prepend" && request.subcommand === "LATEST") {
+		// The JOIN behind which it was sent (catchup.ts prefetchCatchup) took
+		// it for a walk where the window held any line at all.
+		client.settleWalkGap(chan, outcome === "timeout");
+	}
+
 	if (answered && request.mode === "prepend" && request.subcommand === "LATEST") {
 		chan.historyFilled = true;
 
@@ -1325,6 +1331,16 @@ function deliverCatchup(client: IrcClient, target: string, lines: IrcMessage[], 
 	}
 
 	let chan = client.findChannel(target);
+
+	if (!client.isChannelName(target)) {
+		// The server names a conversation by the nick the other side has now:
+		// what a window under their earlier nick shows is not shown again.
+		const queries = client.channels.filter((c) => c !== chan && c.type === ChanType.QUERY);
+		lines = lines.filter((line) => {
+			const msgid = line.tags.get("msgid");
+			return !msgid || !queries.some((query) => query.idOf(msgid) !== undefined);
+		});
+	}
 
 	if (!chan && !client.isChannelName(target)) {
 		// A query the user closed: only what was said since opens it again,
