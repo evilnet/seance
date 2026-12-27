@@ -299,7 +299,7 @@ describe("PERSISTENCE ATTACH catch-up cursor (irc/persistence.ts)", function () 
 			return h;
 		}
 
-		it("offers the old cursor again, after a drop and after a page load", function () {
+		it("keeps the old cursor across a save and a drop", function () {
 			const h = halfReplayed();
 			clock.tick(CURSOR_SAVE_INTERVAL_MS); // a page killed here saves nothing more
 			expect(kept()).to.equal("m9");
@@ -332,6 +332,8 @@ describe("PERSISTENCE ATTACH catch-up cursor (irc/persistence.ts)", function () 
 				h.transport.line(
 					"@time=2026-08-28T12:00:05.000Z;msgid=live :bob!bob@host PRIVMSG #seance :hi"
 				);
+				clock.tick(CURSOR_SAVE_INTERVAL_MS);
+				expect(kept(), "until then").to.equal("m9");
 				end(h);
 				clock.tick(CURSOR_SAVE_INTERVAL_MS);
 				expect(kept()).to.equal("live");

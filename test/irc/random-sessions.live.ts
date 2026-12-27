@@ -51,8 +51,8 @@ const STEPS = 60;
 const RealDate = Date;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function until(what: string, test: () => boolean, ms = 15_000): Promise<void> {
-	const end = performance.now() + ms;
+async function until(what: string, test: () => boolean): Promise<void> {
+	const end = performance.now() + 15_000;
 
 	while (!test()) {
 		if (performance.now() > end) {
@@ -352,13 +352,7 @@ class User {
 }
 
 /** Everyone does something at random, `STEPS` times. */
-async function live(
-	rnd: () => number,
-	user: User,
-	host: Peer,
-	peers: Peer[],
-	channels: string[]
-): Promise<void> {
+async function live(rnd: () => number, user: User, host: Peer, peers: Peer[]): Promise<void> {
 	const pick = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
 	const tag = user.nick.slice(2);
 	let n = 0;
@@ -448,7 +442,7 @@ async function live(
 	while (n < STEPS) {
 		let at = rnd() * total;
 		const act = actions.find(([weight]) => (at -= weight) < 0) ?? actions[0];
-		await act[1](pick(peers), pick(channels));
+		await act[1](pick(peers), pick(user.channels));
 		n++;
 
 		if (rnd() < 0.5) {
@@ -513,8 +507,8 @@ function expectSamePage(before: Page, after: Page): void {
 		const is = now.get(name)!;
 		// A page loads the newest lines only: as many as both have.
 		const both = Math.min(was.said.length, is.said.length);
-		expect(is.said.slice(-both || Infinity), `${name} after a reload`).to.deep.equal(
-			was.said.slice(-both || Infinity)
+		expect(is.said.slice(is.said.length - both), `${name} after a reload`).to.deep.equal(
+			was.said.slice(was.said.length - both)
 		);
 		// Of a long absence only the lines loaded count again. What a reload
 		// does not bring back, a deleted line or an error, leaves the count.
@@ -530,7 +524,7 @@ describeLive("Random sessions (live server)", function () {
 	const storage = new Map<string, string>();
 	/* eslint-disable no-console */
 	const consoleError = console.error;
-	let handlerErrors: unknown[] = [];
+	const handlerErrors: unknown[] = [];
 
 	before(function () {
 		saved.useStorageBackend({
@@ -551,7 +545,7 @@ describeLive("Random sessions (live server)", function () {
 	});
 
 	beforeEach(function () {
-		handlerErrors = [];
+		handlerErrors.length = 0;
 	});
 
 	afterEach(function () {
@@ -587,7 +581,7 @@ describeLive("Random sessions (live server)", function () {
 
 				user = new User(`me${tag}`, channels, cable);
 				await user.settled();
-				await live(random(seed), user, host, peers, channels);
+				await live(random(seed), user, host, peers);
 				await user.settled();
 
 				for (const channel of channels) {

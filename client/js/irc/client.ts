@@ -5077,7 +5077,9 @@ export class IrcClient {
 				device: this.conversations.hasOlder(chan.name),
 			});
 
-			if (read && read.getTime() > 0) {
+			// Only what was really read: a bound taken from the oldest unread
+			// line would pass off an older one the catch-up brings as read.
+			if (meta?.read) {
 				chan.readMarker = read;
 			}
 
@@ -5431,11 +5433,9 @@ export class IrcClient {
 	}
 
 	/**
-	 * The server took our cursor and replays the gap one channel at a time
-	 * (persistence.ts). What it brings moves the cursor past the channels
-	 * whose turn has not come, so until the replay is over
-	 * ({@link releaseCursor}) the old one stands: a page that goes away
-	 * before that is replayed the whole span again, less what it holds.
+	 * The server's replay (persistence.ts) comes one channel at a time and
+	 * moves the cursor past those whose turn has not come: until it is over
+	 * ({@link releaseCursor}) the old one stands.
 	 */
 	holdCursor(): void {
 		this.heldCursor = this.cursor;

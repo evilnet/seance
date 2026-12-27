@@ -1081,7 +1081,7 @@ function resolve(
 	if (request.mode === "prepend" && request.subcommand === "LATEST") {
 		// The JOIN behind which it was sent (catchup.ts prefetchCatchup) took
 		// it for a walk where the window held any line at all.
-		client.settleWalkGap(chan, outcome === "timeout");
+		client.settleWalkGap(chan, !answered);
 	}
 
 	if (answered && request.mode === "prepend" && request.subcommand === "LATEST") {

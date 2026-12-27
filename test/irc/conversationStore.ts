@@ -844,31 +844,56 @@ describe("Conversations kept on the device (irc/conversationStore.ts)", function
 			expect(h.client.findChannel("#seance")!.shared.unread).to.equal(1);
 		});
 
-		it("a first fill sent ahead of a reconnect's JOIN leaves no gap marker", async function () {
+		it("an older line the catch-up brings to a window never opened is unread too", async function () {
 			const uuid = savedNet();
-			const first = setup({uuid, join: "#seance,#other"});
-			const join = (msgid: string) =>
-				first.transport.lines(
-					`@time=2026-08-25T12:10:00.000Z;msgid=${msgid} :alice!alice@host JOIN #seance`,
-					":irc.test 366 alice #seance :End of /NAMES list."
-				);
-			register(first, ALL_CAPS);
-			join("join-1");
-			first.transport.closed(); // before any history was asked for
-			first.client.open(first.client.findChannel("#seance")!.id);
-			first.transport.sent.length = 0;
-			register(first, ALL_CAPS);
-			const asked = [...first.transport.sent];
-			join("join-2");
-			first.transport.line(said(20, "live"));
-			batch(first, [said(1), said(2)], {label: labelOf(asked)});
-			await flushConversationStores();
-			first.client.conversations.dispose();
-
-			const kept = reloaded("#seance", uuid).store.restoredMessages("#seance");
-			expect(kept.map((m) => m.text)).to.include.members(["line 1", "line 2", "live"]);
-			expect(kept.filter((m) => m.gapBefore)).to.deep.equal([]);
+			await firstPage(uuid, [said(10, "psst", "alice")]);
+			const h = setup({uuid});
+			h.client.connect();
+			register(h, ALL_CAPS);
+			h.transport.line(said(9, "missed", "alice"));
+			expect(h.client.findChannel("bob")!.shared.unread).to.equal(2);
 		});
+
+		for (const [answer, marked] of [
+			["answered", []],
+			["refused", ["live"]],
+		] as const) {
+			it(`a first fill sent ahead of a reconnect's JOIN, ${answer}, ${
+				marked.length ? "leaves its gap marked" : "leaves no gap marker"
+			}`, async function () {
+				const uuid = savedNet();
+				const first = setup({uuid, join: "#seance,#other"});
+				const join = (msgid: string) =>
+					first.transport.lines(
+						`@time=2026-08-25T12:10:00.000Z;msgid=${msgid} :alice!alice@host JOIN #seance`,
+						":irc.test 366 alice #seance :End of /NAMES list."
+					);
+				register(first, ALL_CAPS);
+				join("join-1");
+				first.transport.closed(); // before any history was asked for
+				first.client.open(first.client.findChannel("#seance")!.id);
+				first.transport.sent.length = 0;
+				register(first, ALL_CAPS);
+				const label = labelOf([...first.transport.sent]);
+				join("join-2");
+				first.transport.line(said(20, "live"));
+
+				if (marked.length) {
+					first.transport.line(
+						`@label=${label} :irc.test FAIL CHATHISTORY MESSAGE_ERROR LATEST #seance :No`
+					);
+				} else {
+					batch(first, [said(1), said(2)], {label});
+				}
+
+				await flushConversationStores();
+				first.client.conversations.dispose();
+
+				const kept = reloaded("#seance", uuid).store.restoredMessages("#seance");
+				expect(kept.map((m) => m.text)).to.include("live");
+				expect(kept.filter((m) => m.gapBefore).map((m) => m.text)).to.deep.equal(marked);
+			});
+		}
 
 		it("the JOIN is quiet and starts the catch-up walk, which adds only what is new", async function () {
 			const uuid = savedNet();
