@@ -13,7 +13,9 @@
  *   batch closes.
  * - **labeled lines**: a single numeric (008, 284, an error), or a list the
  *   server does not batch (GLINE's 280… 281). With `end` numerics given,
- *   lines collect until one of them; without, the first line answers.
+ *   lines collect until one of them; without, the first line answers. The
+ *   server may label only the first line of the list (live, 2026-12: GLINE's
+ *   280… 281, MODE b's 367… 368): the untagged rest is taken after it.
  * - **`ACK`**: the command produced nothing it would label (KILL, a GLINE
  *   that worked). Also how a reply sent *without* the label ends — see below.
  *
@@ -256,6 +258,26 @@ export function interceptRequestLine(client: IrcClient, msg: IrcMessage): boolea
 			batch.messages.push(msg);
 			return true;
 		}
+	}
+
+	// The rest of a list whose first line alone had the label.
+	const listing = fromServer
+		? registry.pending.find(
+				({lines, opts}) =>
+					opts.end !== undefined &&
+					lines.length > 0 &&
+					(lines[0].command === msg.command || opts.end.includes(msg.command))
+		  )
+		: undefined;
+
+	if (listing) {
+		listing.lines.push(msg);
+
+		if (listing.opts.end?.includes(msg.command)) {
+			finish(client, listing, "lines");
+		}
+
+		return true;
 	}
 
 	// #120: the untagged reply a waiting request named; its ACK follows.

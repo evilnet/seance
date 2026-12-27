@@ -726,7 +726,15 @@ export function searchFailed(client: IrcClient, msg: IrcMessage): void {
 	}
 
 	if (request) {
-		settle(client, request, "fail", msg.params[msg.params.length - 1]);
+		// `INVALID_PARAMS in` for a conversation we named: the server will not
+		// search it for us. nefarious2 says so for a channel we are not in and,
+		// with CHATHISTORY_REQUIRE_AUTH (AfterNET), for every channel to someone
+		// not logged in: a routine answer, so the window searches what it holds.
+		const denied =
+			request.attrs?.in !== undefined &&
+			msg.params[1] === "INVALID_PARAMS" &&
+			msg.params[2]?.toLowerCase() === "in";
+		settle(client, request, denied ? "denied" : "fail", msg.params[msg.params.length - 1]);
 	}
 }
 

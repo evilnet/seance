@@ -50,6 +50,8 @@ SEANCE_IRC_URL=wss://localhost:8443/ NODE_ENV=test \
   pnpm exec mocha --config=test/.mocharc.yml test/irc/client.live.ts
 ```
 
+`test/irc/random-sessions.live.ts` is the one CI runs, against [Ergo](https://ergo.chat) in Docker (`tools/ergo-dev/run.sh -d`, then `SEANCE_IRC_URL=ws://127.0.0.1:8097/`). Nothing in it is scripted: people chat, edit and change nicks at random while the connection is cut, the page reloaded and the clock wrong, and at the end the client must agree with the server and a reload must change nothing. A change to reconnects, history or the conversation store is better checked there first (`SEANCE_SESSIONS=60`) than with another scripted exchange; a scripted test then pins what it found.
+
 `SEANCE_IRC_CHANNEL` overrides the channel the newer files join (default `#seance`), so they can be pointed at a public network. They relax TLS verification for `localhost` only (self-signed dev cert). Run live files **one at a time** — they share module singletons (the bus spy, the network manager, the id allocator) and time out waiting for `init` when several run in one mocha process (verified 2026-08-25: all pass individually, 4/6 fail combined; the ircd was not throttling). Making them coexist is an open follow-up. Quick headless smoke check after a build (expects the connect form and no console errors):
 
 ```sh
@@ -81,7 +83,7 @@ Vue 3 + Vuex + Vue Router SPA built by Vite (`vite.config.mts`, helpers in `scri
 - **Increase Contrast and Reduce Motion** — moved to `docs/resources/client-features.md` § Increase Contrast and Reduce Motion.
 - **Switches** — moved to `docs/resources/client-features.md` § Switches.
 - **Backdrops** — a modal's backdrop closes it through `v-backdrop` (`helpers/backdrop.ts`), never `@click.self` (`test/tests/backdrop.ts` fails one): only a click pressed and released on the backdrop itself counts, so a text selection dragged out of a dialog no longer closes it. A scenario closes one with `clickBackdrop` (`tools/scenarios/lib/backdrop.mjs`); a bare `element.click()` does nothing. Tests: `test/helpers/backdrop.ts`; browser check: `tools/scenarios/backdrop-drag.mjs`.
-- **`client/js/foreground.ts`** — browser-side "the app is back": `visibilitychange`/`online`/bfcache `pageshow` call `reconnectAll()` (`irc/manager.ts`, de-bounced), which dials waiting networks now and probes open sockets (`WsTransport.probe()`: PING, 10 s of silence = dead socket → normal reconnect). The phone shells do the same from `native.ts` (`App.appStateChange`).
+- **`client/js/foreground.ts`** — browser-side "the app is back": `visibilitychange`/`online`/bfcache `pageshow` call `reconnectAll()` (`irc/manager.ts`, de-bounced), which dials waiting networks now and probes open sockets (`WsTransport.probe()`: PING, a few seconds of silence = dead socket → normal reconnect). The phone shells do the same from `native.ts` (`App.appStateChange`, and `App.networkChange` when the phone moves between Wi-Fi and mobile data; `tools/scenarios/network-change.mjs`).
 - **`client/js/pwa.ts`** — moved to `docs/resources/client-features.md` § `client/js/pwa.ts`.
 - **Install guide** — moved to `docs/resources/client-features.md` § Install guide.
 - **Last opened conversation** — moved to `docs/resources/client-features.md` § Last opened conversation.

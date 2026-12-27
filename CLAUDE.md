@@ -32,9 +32,9 @@ There is no `pnpm dev`/`pnpm start`; build and serve `public/` statically. One m
 NODE_ENV=test pnpm exec mocha --config=test/.mocharc.yml test/irc/client.ts
 ```
 
-CI (`.github/workflows/ci.yml`) runs on every pull request and push to `develop`, in two parallel jobs after a frozen-lockfile install: `lint` (`pnpm lint`, `pnpm typecheck`) and `check` (the production build, mocha against it with `pnpm test:mocha:built`, and `tools/scenarios/smoke.mjs`: the built app boots in Chromium with no console error).
+CI (`.github/workflows/ci.yml`) runs on every pull request and push to `develop`, in three parallel jobs after a frozen-lockfile install: `lint` (`pnpm lint`, `pnpm typecheck`) and `check` (the production build, mocha against it with `pnpm test:mocha:built`, and `tools/scenarios/smoke.mjs`: the built app boots in Chromium with no console error), and `irc` (random sessions against Ergo).
 
-Live tests (`test/irc/*.live.ts`) are skipped unless `SEANCE_IRC_URL` is set; run them one file at a time. The dev ircd is `tools/nefarious-dev/run.sh` (Docker; `ws://` 8067, `wss://` 8443, channel `#seance`). Both: `docs/resources/nefarious2-dev.md`.
+Live tests (`test/irc/*.live.ts`) are skipped unless `SEANCE_IRC_URL` is set; run them one file at a time. `random-sessions.live.ts` runs in CI against Ergo (`tools/ergo-dev/run.sh`): run it for a change to reconnects, history or the conversation store. The dev ircd is `tools/nefarious-dev/run.sh` (Docker; `ws://` 8067, `wss://` 8443, channel `#seance`). Both: `docs/resources/nefarious2-dev.md`.
 
 The dev soju (for `soju.im/bouncer-networks`) is `tools/soju-dev/` (`docker build -t soju:dev tools/soju-dev`, then `tools/soju-dev/run.sh -d`; `ws://127.0.0.1:8090`, user `seance`/`seance`); notes in `docs/resources/irc-layer.md` § Bouncers, browser check `tools/scenarios/bouncer-networks.mjs`.
 

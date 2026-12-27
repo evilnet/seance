@@ -34,7 +34,7 @@ Decided (rdrake, 2026-10-30):
 
 | Plugin                                                                        | Methods / events                                                                     | Desktop                                                     |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| `App`                                                                         | `appUrlOpen`, `appStateChange`, `backButton`; `minimizeApp`                          | **needed**: `appUrlOpen` is the warm `web+irc:` hand-off    |
+| `App`                                                                         | `appUrlOpen`, `appStateChange`, `networkChange`, `backButton`; `minimizeApp`         | **needed**: `appUrlOpen` is the warm `web+irc:` hand-off    |
 | `LocalNotifications`                                                          | `checkPermissions`, `requestPermissions`, `schedule`, `removeDeliveredNotifications` | **needed**                                                  |
 | `Badge`                                                                       | `checkPermissions`, `requestPermissions`, `set`, `clear`                             | **needed**: dock / taskbar overlay / launcher count         |
 | `SystemAccessibility`                                                         | `status`, `changed`                                                                  | probably not: the media queries are live on desktop engines |
