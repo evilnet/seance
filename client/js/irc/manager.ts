@@ -525,8 +525,6 @@ if (typeof window !== "undefined") {
 
 /** Foreground signals arrive in clusters (visibility + focus + native); one poke per second is plenty. */
 const POKE_INTERVAL_MS = 1000;
-/** probe() deadline for the foreground poke (the default is 10 s). */
-const FOREGROUND_PROBE_MS = 4_000;
 /** A dial older than this at foreground time is presumed stuck. */
 const STALE_DIAL_MS = 3_000;
 let lastPokeAt = 0;
@@ -639,7 +637,7 @@ export function reconnectAll(opts: {networkBack?: boolean} = {}): void {
 			if (transport.probe) {
 				// Shorter than the background probe: the user is looking at the
 				// screen, and a live server answers a PING well within this.
-				transport.probe(FOREGROUND_PROBE_MS);
+				transport.probe(client.foregroundProbeMs());
 			} else {
 				transport.send("PING :resume");
 			}
