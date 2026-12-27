@@ -38,8 +38,8 @@
 					>
 						<input
 							ref="topicInput"
+							v-model="topicDraft"
 							dir="auto"
-							:value="channel.topic"
 							class="topic-input"
 							:placeholder="topicPlaceholder"
 							enterkeyhint="done"
@@ -228,6 +228,8 @@ export default defineComponent({
 
 		const messageList = ref<typeof MessageList>();
 		const topicInput = ref<HTMLInputElement | null>(null);
+		/** The topic as typed: bound to the channel's own, any re-render would put that back. */
+		const topicDraft = ref("");
 
 		const pastStatus = computed(() => {
 			if (props.channel.pastOpening) {
@@ -383,15 +385,13 @@ export default defineComponent({
 		const saveTopic = () => {
 			props.channel.editTopic = false;
 
-			if (!topicInput.value) {
-				return;
-			}
+			const {id: target, name, topic} = props.channel;
+			const newTopic = topicDraft.value;
 
-			const newTopic = topicInput.value.value;
-
-			if (props.channel.topic !== newTopic) {
-				const target = props.channel.id;
-				const text = `/topic ${newTopic}`;
+			if (topic !== newTopic) {
+				// The channel is named, or a topic beginning with a channel's
+				// name would be set there; an empty /topic only asks.
+				const text = newTopic.trim() ? `/topic ${name} ${newTopic}` : "/cleartopic";
 				socket.emit("input", {target, text});
 			}
 		};
@@ -450,14 +450,16 @@ export default defineComponent({
 		);
 
 		watch(
-			() => props.channel.editTopic,
-			(newTopic) => {
-				if (newTopic) {
+			[() => props.channel, () => props.channel.editTopic],
+			([channel, editing]) => {
+				if (editing) {
+					topicDraft.value = channel.topic;
 					void nextTick(() => {
 						topicInput.value?.focus();
 					});
 				}
-			}
+			},
+			{immediate: true}
 		);
 
 		const chatPane = ref<HTMLElement | null>(null);
@@ -473,12 +475,6 @@ export default defineComponent({
 			}
 
 			channelChanged();
-
-			if (props.channel.editTopic) {
-				void nextTick(() => {
-					topicInput.value?.focus();
-				});
-			}
 		});
 
 		return {
@@ -491,6 +487,7 @@ export default defineComponent({
 			t,
 			messageList,
 			topicInput,
+			topicDraft,
 			plainTopic,
 			openTitle,
 			topicPlaceholder,
