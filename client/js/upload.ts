@@ -1211,9 +1211,9 @@ export class Uploader {
 	 * Re-draw an image through a canvas, dropping its metadata; falls back to
 	 * the original file when the browser cannot read it (the dialog says so).
 	 * One larger than the browser's canvas is drawn smaller, since the
-	 * original would go out with its location. The result carries the type the canvas actually
-	 * wrote (a browser that cannot encode the source format answers with
-	 * PNG) and an extension to match.
+	 * original would go out with its location. The result carries the type
+	 * the canvas actually wrote (a browser that cannot encode the source
+	 * format answers with PNG) and an extension to match.
 	 */
 	renderImage(file: File): Promise<File> {
 		return new Promise((resolve) => {
