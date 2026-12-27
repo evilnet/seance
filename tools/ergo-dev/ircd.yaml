@@ -1,0 +1,68 @@
+# Ergo for test/irc/random-sessions.live.ts: small, strict about the IRCv3
+# specs, and nothing kept between runs. Every limit that would throttle a
+# burst of test clients from one address is off.
+network:
+    name: ErgoTest
+server:
+    name: ergo.test
+    listeners:
+        ":8097":
+            websocket: true
+    casemapping: ascii
+    enforce-utf8: true
+    max-sendq: 1M
+    ip-limits:
+        count: false
+        throttle: false
+    ip-cloaking:
+        enabled: false
+accounts:
+    authentication-enabled: false
+    registration:
+        enabled: false
+    multiclient:
+        enabled: false
+channels:
+    default-modes: +nt
+    registration:
+        enabled: false
+datastore:
+    path: /tmp/ircd.db
+    autoupgrade: true
+languages:
+    enabled: false
+logging:
+    - method: stderr
+      type: "* -userinput -useroutput"
+      level: warn
+fakelag:
+    enabled: false
+history:
+    enabled: true
+    channel-length: 2048
+    client-length: 256
+    autoresize-window: 0s
+    autoreplay-on-join: 0
+    chathistory-maxmessages: 1000
+    znc-maxmessages: 2048
+    persistent:
+        enabled: false
+    retention:
+        allow-individual-delete: true
+    tagmsg-storage:
+        default: true
+limits:
+    nicklen: 32
+    identlen: 20
+    realnamelen: 150
+    channellen: 64
+    awaylen: 390
+    kicklen: 390
+    topiclen: 390
+    monitor-entries: 100
+    whowas-entries: 100
+    chan-list-modes: 100
+    registration-messages: 1024
+    multiline:
+        max-bytes: 4096
+        max-lines: 100

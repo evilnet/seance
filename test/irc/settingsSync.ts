@@ -53,14 +53,25 @@ describe("the settings sync pointer on the wire (seance/sync)", function () {
 		expect(h.client.syncPointer).to.equal(POINTER);
 	});
 
-	it("takes a private notification under another nick: another device of the account", function () {
-		// nefarious2 sends a private key's change to the account's own
-		// sessions only, under the nick of the one that set it.
+	it("does not take a private notification under another nick; reads our own instead", function () {
+		// Nothing in the line says whose key it is: taken, an oper's view of
+		// a member (or a server that sends it wider) would merge another
+		// user's settings file into ours. Our own GET's 761 names our nick.
 		const h = connected();
-		h.transport.line(`:irc.test METADATA alice_ ${SYNC_KEY} private :${POINTER}`);
+		const read = `METADATA * GET ${SYNC_KEY}`;
+		h.transport.line(`:irc.test METADATA keeki ${SYNC_KEY} private :${POINTER}`);
 
-		expect(h.client.syncPointer).to.equal(POINTER);
-		expect(pointers(h)).to.deep.equal([{network: h.client.uuid}]);
+		expect(h.client.syncPointer).to.equal(undefined);
+		expect(pointers(h)).to.deep.equal([]);
+		expect(
+			h.sent().includes(read) ||
+				h.client.background.keys().includes(`metadata:get:${SYNC_KEY}`)
+		).to.equal(true);
+
+		const own = `1 https://files.example/f/2 ${"B".repeat(43)} 1800000000000`;
+		h.transport.line(`:irc.test 761 alice alice ${SYNC_KEY} private :${own}`);
+
+		expect(h.client.syncPointer).to.equal(own);
 	});
 
 	it("ignores someone else's key of the same name", function () {

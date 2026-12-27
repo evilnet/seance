@@ -776,7 +776,7 @@ describe("push mute on the wire (irc/pushMute.ts)", function () {
 		expect(h.client.muteOwned).to.equal(true);
 	});
 
-	it("takes a private value under another nick, never a public one", function () {
+	it("takes only our own value: a private one under another nick reads ours again", function () {
 		const h = connect();
 		h.transport.line(":irc.test 766 alice alice draft/webpush/mute :key not set");
 		h.sent();
@@ -784,8 +784,10 @@ describe("push mute on the wire (irc/pushMute.ts)", function () {
 		h.transport.line(`:irc.test 761 alice bob draft/webpush/mute * :*:${NOW_S + 600}`);
 		expect(h.client.remoteDnd).to.equal(false);
 		h.transport.line(`:irc.test METADATA alice_ draft/webpush/mute private :*:${NOW_S + 600}`);
+		expect(h.client.remoteDnd).to.equal(false);
+		expect(h.transport.sent).to.include("METADATA * GET draft/webpush/mute");
+		h.transport.line(`:irc.test 761 alice alice draft/webpush/mute private :*:${NOW_S + 600}`);
 		expect(h.client.remoteDnd).to.equal(true);
-		expect(h.sent()).to.deep.equal(["AWAY *"]);
 	});
 
 	it("a timed DND ending clears itself", function () {

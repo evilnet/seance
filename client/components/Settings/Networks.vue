@@ -234,12 +234,13 @@
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, ref} from "vue";
+import {computed, defineComponent} from "vue";
 import {brandingFeatures} from "../../js/branding";
 import AccountSettings from "./Account.vue";
 import Avatar from "../Avatar.vue";
 import {syncState} from "../../js/sync";
-import {createNetwork} from "../../js/irc/manager";
+import {connectSaved} from "../../js/favoriteActions";
+import useSavedNetworks from "../../js/hooks/use-saved-networks";
 import * as saved from "../../js/irc/saved-networks";
 import type {SavedNetwork} from "../../js/irc/saved-networks";
 import {switchToChannel} from "../../js/router";
@@ -259,7 +260,7 @@ export default defineComponent({
 		// A sign-in deploy that keeps its network as it set it shows the
 		// Account page instead of the list (`features.editNetworks`).
 		const editable = brandingFeatures(store.state.branding).editNetworks;
-		const networks = ref(saved.list());
+		const networks = useSavedNetworks();
 		const live = (uuid: string) => store.getters.findNetwork(uuid);
 		const canAddNetwork = computed(
 			() =>
@@ -293,7 +294,7 @@ export default defineComponent({
 			const current = live(network.uuid);
 
 			if (!current) {
-				createNetwork(network);
+				connectSaved(network.uuid);
 				return;
 			}
 

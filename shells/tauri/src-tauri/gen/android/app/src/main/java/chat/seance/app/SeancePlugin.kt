@@ -50,6 +50,7 @@ class SeancePlugin(val activity: Activity) : Plugin(activity) {
     private lateinit var keepAlive: KeepAlive
     private lateinit var accessibility: SystemAccessibility
     private lateinit var push: NativePush
+    private lateinit var network: NetworkChange
     private var handlers: Map<String, Handler> = emptyMap()
     private val backButton = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -101,6 +102,8 @@ class SeancePlugin(val activity: Activity) : Plugin(activity) {
         keepAlive = KeepAlive(this)
         accessibility = SystemAccessibility(this)
         push = NativePush(this)
+        // Heard on a thread of ConnectivityManager's; emit() is the main thread's.
+        network = NetworkChange(context) { activity.runOnUiThread { emit("App", "networkChange") } }
         handlers = mapOf(
             "App" to AppHandler(),
             "StatusBar" to BarsHandler(),
@@ -161,6 +164,7 @@ class SeancePlugin(val activity: Activity) : Plugin(activity) {
         keepAlive.destroy(activity.isChangingConfigurations)
         accessibility.destroy()
         push.destroy()
+        network.destroy()
         if (instance === this) {
             instance = null
         }

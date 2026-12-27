@@ -351,7 +351,6 @@ async function permissionLate(page) {
 	await page.waitFor(promptArmed, {label: "the prompt to take answers"});
 	await page.click("#pushPromptYes");
 	await page.waitFor(`window.__permissionAsk.asked`, {label: "the permission request"});
-	// The overlay's visibility fades over 0.2 s, so wait for it.
 	await page.waitFor(promptGone, {label: "the prompt to close on Yes"});
 
 	// The second network connects and announces push while permission is

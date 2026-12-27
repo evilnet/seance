@@ -525,8 +525,6 @@ if (typeof window !== "undefined") {
 
 /** Foreground signals arrive in clusters (visibility + focus + native); one poke per second is plenty. */
 const POKE_INTERVAL_MS = 1000;
-/** probe() deadline for the foreground poke (the default is 10 s). */
-const FOREGROUND_PROBE_MS = 4_000;
 /** A dial older than this at foreground time is presumed stuck. */
 const STALE_DIAL_MS = 3_000;
 let lastPokeAt = 0;
@@ -610,7 +608,7 @@ export function syncPresenceAll(): void {
 export function reconnectAll(opts: {networkBack?: boolean} = {}): void {
 	const now = Date.now();
 
-	// The network coming back is rare and the one signal an offline wait
+	// The network coming back, or changing, is rare and the one signal an offline wait
 	// waits for: never folded into a focus poke a moment before it.
 	if (!opts.networkBack && now - lastPokeAt < POKE_INTERVAL_MS) {
 		return;
@@ -628,10 +626,12 @@ export function reconnectAll(opts: {networkBack?: boolean} = {}): void {
 		} else if (transport.state === "connecting") {
 			// A dial started while the OS had the radio off can sit in
 			// CONNECTING for a long time; past the grace, start over now.
+			// One from before the network changed is likely lost: its grace
+			// is only that of `online` and `networkChange` coming together.
 			if (
 				transport.connectingForMs &&
 				transport.redial &&
-				transport.connectingForMs() > STALE_DIAL_MS
+				transport.connectingForMs() > (opts.networkBack ? POKE_INTERVAL_MS : STALE_DIAL_MS)
 			) {
 				client.redial();
 			}
@@ -639,7 +639,7 @@ export function reconnectAll(opts: {networkBack?: boolean} = {}): void {
 			if (transport.probe) {
 				// Shorter than the background probe: the user is looking at the
 				// screen, and a live server answers a PING well within this.
-				transport.probe(FOREGROUND_PROBE_MS);
+				transport.probe(client.foregroundProbeMs());
 			} else {
 				transport.send("PING :resume");
 			}

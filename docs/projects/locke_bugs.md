@@ -2,7 +2,7 @@
 
 Status, 2026-11-17: of the 87 entries, 84 are fixed, in #325 (released in
 v5.8.0); 13a is won't-fix, 5g is superseded by the conversation store (#326),
-and 10e is deferred to the native-shell review. 4e's remaining half waits on
+and 10e, deferred then, is fixed since. 4e's remaining half waits on
 nefarious2 forwarding the label for CHECK. Section 14 lists what the fixing
 turned up.
 
@@ -493,13 +493,13 @@ with a fake transport.
       prefix of the previews' URLs. Exclude nested deploy directories, or have
       the page ignore messages from a worker outside its own registration.
       _Fixed in b638e20c7: workers address only their own deploy's windows, and pages ignore other deploys' workers._
-- [ ] **10e. BUG-127: the Android shell's native push ignores the ignore list
+- [x] **10e. BUG-127: the Android shell's native push ignores the ignore list
       and mutes** (Low-Medium, privacy)
       `shells/tauri/src-tauri/gen/android/app/src/main/java/chat/seance/app/PushService.java:107-123`,
       `:156-175`. The service-worker path was fixed in eab4a2237. The Android
       `PushService` shows every PRIVMSG/NOTICE and never consults the page's
       ignore list or this device's muted conversations.
-      _Deferred to the native-shell review: `docs/projects/fix_ignored_pushes_native.md`._
+      _Fixed as `docs/projects/fix_ignored_pushes_native.md` proposed; not yet tried on a phone._
 - [x] **10f. BUG-140: an empty CTCP ACTION shows raw in a notification**
       (Low)
       `client/js/push/strip.ts:57-61`; the inline fallback in
@@ -725,10 +725,12 @@ Not in Locke's report; noticed by the agents fixing it.
       `client/js/irc/multiline.ts` `multilineBatch` skips batches with a
       parent, so such an echo leaves the 30 s verdict timeout to settle it.
       nefarious2 labels the opener instead, so it is not hit there.
-- [ ] **14c. The connect screen's TLS toggle does not treat 8443 as a TLS
+- [x] **14c. The connect screen's TLS toggle does not treat 8443 as a TLS
       port** (Low)
       `client/components/Windows/Connect.vue:755` swaps only `defaultPort`
       values; the edit form (5k) now also knows 8443.
+      _Fixed: the connect form uses `isSuggestedPort` too, and goes back to 8443
+      when switched back._
 - [ ] **14d. `thelounge.sort.networks` keeps a removed network's uuid** (Low)
       Until the next reorder; 5d pruned only the channel order.
 - [ ] **14e. CLAUDE.md and the codebase guide say a plain `pnpm build` is not
@@ -739,15 +741,17 @@ Not in Locke's report; noticed by the agents fixing it.
       (Low)
       Nothing has read it since e7b0fbaa4.
 
-- [ ] **14g. Except and invite masks render as Markdown** (Low-Medium)
+- [x] **14g. Except and invite masks render as Markdown** (Low-Medium)
       `client/components/Special/ListExcepts.vue:13` (and `ListInvites.vue`)
       pass the hostmask to `ParsedMessage`, so `nick!*@*` shows as `nick!`
       with an italic `@`, and `x!*@example.org` becomes a link. Seen in the
       browser check; present before this pass.
-- [ ] **14h. "has changed the topic to:" runs into the topic** (Low)
+      _Fixed: masks are plain text, as in the Bans window._
+- [x] **14h. "has changed the topic to:" runs into the topic** (Low)
       `client/components/MessageTypes/topic.vue:3-8`: Vue drops the
       whitespace before `<span class="new-topic">`, so the line reads
       "…changed the topic to:first topic".
+      _Fixed: an explicit space._
 
 ## Dropped on 2026-11-15
 

@@ -4,7 +4,7 @@ _Compiled 2026-10-09 from `ircv3.2-upgrade` at `346a1c0` by reading the source a
 
 ## 1. The envelope
 
-- **Numerics** go through `send_reply()` (`ircd/ircd_reply.c:88`): `[@batch=<id>|@label=<l>][;time=…] :<server> NNN <me> …`. The server name is always the real one (never HIS_SERVERNAME). Every numeric carries the label when the request had one, the first and all later lines alike.
+- **Numerics** go through `send_reply()` (`ircd/ircd_reply.c:88`): `[@batch=<id>|@label=<l>][;time=…] :<server> NNN <me> …`. The server name is always the real one (never HIS_SERVERNAME). Outside a batch the label is on the first line of the reply only (live, 2026-12: `MODE #chan b`'s 367… 368, `GLINE`'s 280… 281); builds before that put it on every line, and `irc/request.ts` takes both.
 - **`labeled-response` batches.** With both `labeled-response` and `batch` negotiated and a labeled request, these commands open `BATCH +<id> labeled-response` around their whole reply (`labeled_batch_start()`, `ircd/send.c:4154`; closed by `parse.c:1734` after the handler returns):
   - STATS, CHECK, TRACE, MAP, LINKS, LUSERS, ADMIN, INFO, VERSION
   - WHO, WHOIS, WHOWAS, NAMES, LIST, MOTD, OPERMOTD, RULES, HELP, IRCOPS
@@ -515,7 +515,7 @@ None of these carries tags.
 - **The reason must be a trailing parameter.** The parser takes expire = `parv[parc-2]` and reason = `parv[parc-1]`.
 - **Removing a local entry still needs dummy expire and reason:** `GLINE -mask 1 :x`.
   - Live: a bare `GLINE -*@10.9.8.7` → `461 GLINE :Not enough parameters`.
-- **Listing** (no batch; each line is labeled; live for the empty case):
+- **Listing** (no batch; the label is on the first line only, live):
 
 | Command | Rows                                                                                                                                                                                                                                                                        | End                       |
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |

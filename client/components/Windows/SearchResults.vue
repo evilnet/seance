@@ -766,7 +766,7 @@ const LIVE_GAP_MS = 2000;
 /** How soon to look again while an answer is on its way. */
 const LIVE_RETRY_MS = 500;
 
-type Mode = "server" | "unsupported" | "offline" | "partial";
+type Mode = "server" | "unsupported" | "offline" | "partial" | "denied";
 
 interface Chip {
 	id: "from" | "account" | "date" | "has" | "without";
@@ -932,6 +932,10 @@ export default defineComponent({
 
 			if (mode.value === "partial") {
 				return t("search.window.scopeEmpty", {scope: scopeLabel.value});
+			}
+
+			if (mode.value === "denied") {
+				return t("search.window.denied", {scope: scopeLabel.value});
 			}
 
 			return mode.value === "offline" ? t("search.window.offline") : "";
@@ -1103,6 +1107,14 @@ export default defineComponent({
 
 			if (data.status === "invalid") {
 				error.value = data.error ?? t("search.window.errorInvalid");
+				return;
+			}
+
+			// Refused for this conversation: a routine answer where history is for
+			// logged-in accounts or members only. What is loaded can still be searched.
+			if (data.status === "denied" && !older) {
+				mode.value = "denied";
+				searchLoaded();
 				return;
 			}
 

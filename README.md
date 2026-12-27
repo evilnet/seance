@@ -118,6 +118,7 @@ If linting fails, `pnpm format:prettier` usually fixes it.
 
 Live tests against a real ircd (`test/irc/*.live.ts`) run when
 `SEANCE_IRC_URL` points at one, e.g. `SEANCE_IRC_URL=wss://localhost:8443/`.
+CI runs `random-sessions.live.ts` against Ergo (`tools/ergo-dev/run.sh`).
 
 Where things live:
 

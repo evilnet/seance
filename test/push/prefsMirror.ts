@@ -71,6 +71,84 @@ describe("push prefs mirror (client/js/push-prefs.ts)", function () {
 		expect(kv.get(PREFS_KEY)).to.deep.equal({markdown: false, muted: ["net-1/#help"]});
 	});
 
+	describe("in the Android shell", function () {
+		const globals = globalThis as {window?: unknown};
+		const troll = {nick: "troll", ident: "*", hostname: "*"};
+		let calls: unknown[];
+
+		/** `fn` in a page of `platform`'s shell; the window goes before mocha's leak check. */
+		async function inShell(
+			platform: string,
+			fn: () => Promise<unknown>,
+			answer: Promise<void> = Promise.resolve()
+		): Promise<void> {
+			calls = [];
+			globals.window = {
+				seanceShell: {
+					platform,
+					version: "1.0.0",
+					call(plugin: string, method: string, options: unknown) {
+						calls.push([`${plugin}.${method}`, options]);
+						return answer;
+					},
+					listen() {},
+				},
+			};
+
+			try {
+				await fn();
+			} finally {
+				delete globals.window;
+			}
+		}
+
+		it("hands the push service each change of the mutes and ignore lists, nothing else", async function () {
+			await inShell("android", async () => {
+				await mirrorPushPrefs({muted: ["net-1/#busy"]});
+				await mirrorPushPrefs({markdown: true});
+				await mirrorIgnoreList("net-1", [troll]);
+				await mirrorIgnoreList("net-1", []);
+			});
+
+			expect(calls).to.deep.equal([
+				["NativePush.prefs", {muted: ["net-1/#busy"]}],
+				["NativePush.prefs", {ignored: {"net-1": [troll]}}],
+				["NativePush.prefs", {ignored: {"net-1": []}}],
+			]);
+		});
+
+		it("does so where there is no IndexedDB", async function () {
+			delete scope.indexedDB;
+			await inShell("android", () => mirrorPushPrefs({muted: ["net-1/#busy"]}));
+			expect(calls).to.deep.equal([["NativePush.prefs", {muted: ["net-1/#busy"]}]]);
+		});
+
+		it("waits for the shell to have one change before it sends the next", async function () {
+			let release: () => void = () => {};
+			const answer = new Promise<void>((resolve) => (release = resolve));
+
+			await inShell(
+				"android",
+				async () => {
+					await Promise.all([
+						mirrorPushPrefs({muted: ["net-1/#busy"]}),
+						mirrorIgnoreList("net-1", [troll]),
+					]);
+					expect(calls).to.have.length(1);
+					release();
+					await new Promise((resolve) => setImmediate(resolve));
+					expect(calls).to.have.length(2);
+				},
+				answer
+			);
+		});
+
+		it("asks nothing of the other shells", async function () {
+			await inShell("ios", () => mirrorPushPrefs({muted: ["net-1/#busy"]}));
+			expect(calls).to.deep.equal([]);
+		});
+	});
+
 	it("mirrors each network's ignore list on its own, an empty one as none", async function () {
 		const troll = {nick: "troll", ident: "*", hostname: "*"};
 		const host = {nick: "*", ident: "*", hostname: "evil.example"};

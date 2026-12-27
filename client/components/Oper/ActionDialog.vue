@@ -746,7 +746,9 @@ export default defineComponent({
 				  };
 		};
 
-		watch([mask, banType], () => {
+		// `request` too: a dialog opened again on the mask it was closed with
+		// changes neither of the others, and a wide ban went unasked about.
+		watch([mask, banType, request], () => {
 			// A CHECK still out for the old mask must not land on the new one.
 			preview.value = null;
 			previewFor = "";

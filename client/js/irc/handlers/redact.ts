@@ -38,8 +38,10 @@ const redact: Handler = (client, msg) => {
 	// The kept line goes by msgid, loaded or not: a line trimmed off the
 	// screen would otherwise come back with the next page load. Best effort:
 	// a device that never hears of the deletion keeps the line.
-	if (chan && client.storeKind(chan)) {
-		client.conversations.redact(chan.name, msgid);
+	// A closed window has no channel here, yet its lines are kept for the day
+	// it is opened again.
+	if (!chan || client.storeKind(chan)) {
+		client.conversations.redact(conversation, msgid);
 	}
 
 	if (chan) {

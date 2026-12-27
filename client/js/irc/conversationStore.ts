@@ -115,6 +115,8 @@ export interface ConvRecord {
 	touched: number;
 	/** Epoch ms this device last knew it read up to; absent when never known. */
 	read?: number;
+	/** Without {@link read}: epoch ms of the oldest line counted as unread. */
+	unreadFrom?: number;
 	/** The device held everything up to the newest line when last written (Channel.historyFilled). */
 	filled?: boolean;
 	/**
@@ -134,6 +136,8 @@ export interface ConvRecord {
 	clearedAt?: number;
 	/** Lines kept. */
 	n: number;
+	/** Lines ever added, for {@link LineRecord.seq}. */
+	seq?: number;
 	/** The newest line the server stamped (the catch-up cursor's bound). */
 	last?: {msgid: string; time: number};
 	/**
@@ -153,8 +157,17 @@ export interface LineRecord {
 	k: string;
 	/** `<c>\n<msgid>` for the msgid and for every edit folded in (the lookup index). */
 	ids?: string[];
+	/** When it was added, counted per conversation: the order of lines of one millisecond. */
+	seq?: number;
 	msg: StoredMsg;
 }
+
+/**
+ * Oldest first. Lines of one millisecond (a bot's answer, a paste) stand in
+ * the order they were added: the database's own order there is their msgids',
+ * which are random on most servers.
+ */
+const byAge = (a: LineRecord, b: LineRecord): number => a.t - b.t || (a.seq ?? 0) - (b.seq ?? 0);
 
 /** A change one tab queues. */
 export type StoreOp =
@@ -179,6 +192,7 @@ export type StoreOp =
 			/** Make the record when there is none (a channel joined, not a query without a line). */
 			create?: boolean;
 			read?: number;
+			unreadFrom?: number;
 			filled?: boolean;
 			joined?: boolean;
 			key?: string;
@@ -202,7 +216,12 @@ export interface StoreTx {
 	lineById(c: string, msgid: string): Promise<LineRecord | undefined>;
 	putLine(rec: LineRecord): void;
 	deleteLine(c: string, t: number, k: string): void;
-	/** Up to `limit` lines of `c` at or before `upTo` (epoch ms; all when undefined), newest first. */
+	/**
+	 * The newest `limit` lines of `c` at or before `upTo` (epoch ms; all when
+	 * undefined), newest first, and any more of the oldest one's millisecond:
+	 * within one the order here is not the order they were said in
+	 * ({@link byAge}), so a cut there would take out lines from its middle.
+	 */
 	newest(c: string, limit: number, upTo?: number): Promise<LineRecord[]>;
 	/** Delete the `count` oldest lines of `c`. */
 	deleteOldest(c: string, count: number): Promise<void>;
@@ -330,19 +349,25 @@ function addToSnapshot(snapshot: Snapshot, conv: ConvRecord, lines: LineRecord[]
 		snapshot.convs.set(conv.uuid, [conv]);
 	}
 
-	snapshot.lines.set(conv.c, lines);
+	snapshot.lines.set(conv.c, lines.sort(byAge));
 }
 
 /** Read one network's windows and newest lines into `snapshot`. */
 async function readNetwork(tx: StoreTx, convs: ConvRecord[], snapshot: Snapshot): Promise<void> {
 	for (const conv of convs) {
 		const lines = conv.n > 0 ? await tx.newest(conv.c, RESTORE_LINES) : [];
-		addToSnapshot(snapshot, conv, lines.reverse());
+		addToSnapshot(snapshot, conv, lines);
 		snapshot.epochs.set(conv.uuid, await tx.getEpoch(conv.uuid));
 	}
 }
 
 // ------------------------------------------------------------ memory backend
+
+/** {@link StoreTx.newest} of `lines`, which are oldest first. */
+function newestOf(lines: LineRecord[], limit: number): LineRecord[] {
+	const cut = lines.at(-limit)?.t ?? -Infinity;
+	return lines.filter((line) => line.t >= cut).reverse();
+}
 
 /**
  * The store in memory, for the tests: two {@link ConversationStore}s on one
@@ -364,7 +389,7 @@ export class MemoryBackend implements ConversationBackend {
 			addToSnapshot(
 				snapshot,
 				structuredClone(conv),
-				structuredClone((this.lines.get(conv.c) ?? []).slice(-RESTORE_LINES))
+				structuredClone(newestOf(this.lines.get(conv.c) ?? [], RESTORE_LINES))
 			);
 		}
 
@@ -446,7 +471,7 @@ export class MemoryBackend implements ConversationBackend {
 			},
 			newest: (c, limit, upTo) => {
 				const list = this.linesOf(c).filter((l) => upTo === undefined || l.t <= upTo);
-				return Promise.resolve(structuredClone(list.slice(-limit).reverse()));
+				return Promise.resolve(structuredClone(newestOf(list, limit)));
 			},
 			deleteOldest: (c, count) => {
 				this.linesOf(c).splice(0, count);
@@ -553,12 +578,14 @@ function view(tx: IDBTransaction): StoreTx {
 				req.onsuccess = () => {
 					const cursor = req.result;
 
-					if (!cursor || out.length >= limit) {
+					const line = cursor?.value as LineRecord | undefined;
+
+					if (!cursor || !line || (out.length >= limit && line.t !== out.at(-1)?.t)) {
 						resolve(out);
 						return;
 					}
 
-					out.push(cursor.value as LineRecord);
+					out.push(line);
 					cursor.continue();
 				};
 
@@ -755,6 +782,7 @@ export async function applyOps(
 					t: op.t,
 					k: op.k,
 					...(msgid ? {ids: [idKey(c, msgid)]} : {}),
+					seq: (rec.seq = (rec.seq ?? 0) + 1),
 					msg: op.msg,
 				});
 				rec.n++;
@@ -865,6 +893,11 @@ export async function applyOps(
 
 				if (op.read !== undefined && (rec.read ?? -1) < op.read) {
 					rec.read = op.read;
+					dirty.add(c);
+				}
+
+				if (op.unreadFrom !== undefined && op.unreadFrom < (rec.unreadFrom ?? Infinity)) {
+					rec.unreadFrom = op.unreadFrom;
 					dirty.add(c);
 				}
 
@@ -1372,6 +1405,7 @@ export interface ConvMeta {
 	kind: ConvKind;
 	touched: number;
 	read?: number;
+	unreadFrom?: number;
 	filled: boolean;
 	joined: boolean;
 	key?: string;
@@ -1406,6 +1440,8 @@ export class ConversationStore {
 	private readonly metas = new Map<string, ConvMeta>();
 	/** The snapshot's lines per folded name, oldest first. */
 	private readonly restored = new Map<string, LineRecord[]>();
+	/** Lines deleted on this page ({@link idKey}): a read under way may still hold one. */
+	private readonly redacted = new Set<string>();
 	/** What {@link FOLD_PROBE} folds to under the casemapping the maps are keyed by. */
 	private folding: string;
 	private queue: StoreOp[] = [];
@@ -1442,6 +1478,7 @@ export class ConversationStore {
 						kind: conv.kind,
 						touched: conv.touched,
 						read: conv.read,
+						unreadFrom: conv.unreadFrom,
 						filled: !!conv.filled,
 						joined: !!conv.joined,
 						key: conv.key,
@@ -1515,6 +1552,10 @@ export class ConversationStore {
 			held.read = Math.max(held.read ?? 0, meta.read);
 		}
 
+		if (meta.unreadFrom !== undefined) {
+			held.unreadFrom = Math.min(held.unreadFrom ?? Infinity, meta.unreadFrom);
+		}
+
 		// Cleared in either: nothing at or before the later of the two is shown.
 		if (meta.clearedAt !== undefined) {
 			held.clearedAt = Math.max(held.clearedAt ?? 0, meta.clearedAt);
@@ -1527,7 +1568,7 @@ export class ConversationStore {
 		const cleared = held.clearedAt ?? -Infinity;
 		const merged = [...(this.restored.get(folded) ?? []), ...lines]
 			.filter((line) => line.t > cleared)
-			.sort((a, b) => a.t - b.t);
+			.sort(byAge);
 		this.restored.set(folded, merged.slice(-RESTORE_LINES));
 	}
 
@@ -1650,7 +1691,7 @@ export class ConversationStore {
 				return found;
 			});
 			return lines
-				.sort((a, b) => a.t - b.t)
+				.sort(byAge)
 				.slice(-limit)
 				.map((line) => fromStored(line.msg));
 		} catch {
@@ -1705,9 +1746,31 @@ export class ConversationStore {
 
 	/** A deletion: the line is not kept (best effort: a device that never hears of it keeps it). */
 	redact(name: string, msgid: string): void {
-		if (this.on) {
-			this.push({op: "redact", target: this.target(name), msgid, at: Date.now()});
+		if (!this.on) {
+			return;
 		}
+
+		const folded = this.at(name);
+		const meta = this.metas.get(folded);
+
+		// A window merged from two foldings may keep the line under either.
+		for (const target of meta?.targets ?? [this.fold(name)]) {
+			this.push({op: "redact", target, msgid, at: Date.now()});
+			this.redacted.add(idKey(convKey(this.uuid, target), msgid));
+		}
+
+		// A closed window opened again on this page shows the snapshot's lines.
+		const lines = this.restored.get(folded) ?? [];
+		const left = this.withoutRedacted(lines);
+
+		if (meta && left.length < lines.length) {
+			this.restored.set(folded, left);
+			meta.n = Math.max(0, meta.n - 1);
+		}
+	}
+
+	private withoutRedacted(lines: LineRecord[]): LineRecord[] {
+		return lines.filter((line) => !line.ids?.some((id) => this.redacted.has(id)));
 	}
 
 	/** A reaction added or taken off a kept line. */
@@ -1732,6 +1795,31 @@ export class ConversationStore {
 			meta.read = time.getTime();
 			this.push({op: "meta", target: this.target(name), name, kind, read: meta.read});
 		}
+	}
+
+	/**
+	 * The line at `time` counts as unread in `name`. Kept only where nothing
+	 * says how far it was read (a private conversation never opened, a
+	 * channel joined and left alone), so that a page load counts it again.
+	 */
+	setUnread(name: string, kind: ConvKind, time: Date): void {
+		const meta = this.meta(name);
+		const at = time.getTime();
+
+		if (meta && meta.read === undefined && at < (meta.unreadFrom ?? Infinity)) {
+			meta.unreadFrom = at;
+			this.push({op: "meta", target: this.target(name), name, kind, unreadFrom: at});
+		}
+	}
+
+	/**
+	 * How far `name` was read when the last page went away; without a read
+	 * point, up to just before the oldest line that counted as unread.
+	 */
+	readPoint(name: string): Date | undefined {
+		const meta = this.meta(name);
+		const at = meta?.read ?? (meta?.unreadFrom === undefined ? undefined : meta.unreadFrom - 1);
+		return at === undefined ? undefined : new Date(at);
 	}
 
 	/** Whether `name` holds everything up to its newest line (Channel.historyFilled). */
@@ -1896,7 +1984,10 @@ export class ConversationStore {
 			const folded = this.fold(meta.name);
 
 			if (meta.closed && this.metas.get(folded) === meta) {
-				this.restored.set(folded, lines.sort((a, b) => a.t - b.t).slice(-RESTORE_LINES));
+				this.restored.set(
+					folded,
+					this.withoutRedacted(lines).sort(byAge).slice(-RESTORE_LINES)
+				);
 			}
 		} catch {
 			// the snapshot's lines stand

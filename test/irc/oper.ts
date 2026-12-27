@@ -296,6 +296,21 @@ describe("oper tools: labeled requests (irc/request.ts)", function () {
 		expect(unit.lines.map((m) => m.command)).to.deep.equal(["280", "281"]);
 	});
 
+	it("takes the rest of a list whose first line alone is labeled", async function () {
+		const {client, transport} = setup();
+		const reply = request(client, "GLINE", {end: ["281"]});
+		const label = lastLabel(transport);
+
+		transport.lines(
+			`@label=${label} :irc.test 280 opr *@1.2.3.4 1791600000 1791500000 1791600000 * + :spam`,
+			":irc.test 280 opr *@1.2.3.5 1791600000 1791500000 1791600000 * + :spam",
+			":irc.test 281 opr :End of G-line List"
+		);
+
+		const unit = await reply;
+		expect(unit.lines.map((m) => m.command)).to.deep.equal(["280", "280", "281"]);
+	});
+
 	it("ends on an error numeric even with end numerics given", async function () {
 		const {client, transport} = setup();
 		const reply = request(client, "GLINE +x@y * 1h :z", {end: ["281"]});

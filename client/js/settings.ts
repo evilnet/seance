@@ -16,6 +16,7 @@ import {forgetPrivateTerms, loadAll} from "./translate/channelStore";
 import {setKeepAlive} from "./helpers/keepAlive";
 import {effectiveTheme, heldHalf, pairMedia, themePartner} from "./helpers/themeAppearance";
 import {themeHref, themeNameOf} from "./helpers/themeHref";
+import {noteTheme} from "./helpers/themeTrace";
 import {currentPlatform, PLATFORM_DEFAULTS} from "./helpers/platformDefaults";
 import {setMatchSystemTextSize} from "./helpers/systemTextSize";
 import {setScriptingEnabled} from "./irc/scripting/enabled";
@@ -96,6 +97,17 @@ function loadTheme(store: TypedStore): void {
 
 	if (!hrefAttr) {
 		throw new Error("theme is missing href attribute");
+	}
+
+	// What the early loader (loading-error-handlers.js) linked, the first
+	// time through: recorded when it is neither the chosen theme nor its
+	// partner, the one case where the screen and the setting disagree.
+	if (appliedTheme === null) {
+		const early = themeNameOf(hrefAttr.value);
+
+		if (early && early !== chosen && early !== themePartner(chosen)) {
+			noteTheme("early-loader", early, chosen);
+		}
 	}
 
 	// Following the system with a paired theme, both halves are linked, each

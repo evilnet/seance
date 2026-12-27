@@ -10,11 +10,14 @@
  * the avatar registry, and the replies to the GETs and SETs this client
  * sends for it are kept quiet.
  *
- * Only our own entry counts. We write the key private, which the server
- * shows only to the account's own sessions; a public value is someone's
- * own only under their nick, and a subscriber also hears the public keys
- * of users it shares a channel with. So a value is taken when it says
- * `private` or names our nick (our own legacy public value).
+ * Only our own entry counts, and a line only proves it is ours when it
+ * names our nick. One under another nick that says `private` may be
+ * another device of the account, but nothing in it says whose key it is:
+ * taken, an oper's view of a member or a server that sends it wider would
+ * hand us another user's value (their settings file, mute list, closed
+ * queries). So it only makes us ask the server for our own (`METADATA *
+ * GET`), whose 761 names our nick; a public value under another nick is
+ * someone else's and is left alone.
  */
 import type {Handler} from "../types";
 import type {BatchHandler} from "./batch";
@@ -44,8 +47,8 @@ const ownKey = (key: string | undefined) => key !== undefined && OWN_KEYS.has(ke
 /** A key this client reads and writes itself (its FAILs are not news, standard-replies.ts). */
 export const isOwnMetadataKey = ownKey;
 
-const ours = (client: Parameters<Handler>[0], target: string, visibility: string) =>
-	visibility === "private" || client.isSelf(target);
+/** The keys whose notifications this client reads (the payload tier's are not news). */
+const NOTIFIED_KEYS = new Set([MUTE_KEY, PRESENCE_KEY, MODE_KEY, CLOSED_KEY, SYNC_KEY]);
 
 // METADATA <target> <key> <visibility> [:<value>]
 const metadata: Handler = (client, msg) => {
@@ -55,29 +58,41 @@ const metadata: Handler = (client, msg) => {
 		return;
 	}
 
-	if (msg.params[1] === MUTE_KEY && ours(client, msg.params[0] ?? "", msg.params[2] ?? "")) {
-		onMuteValue(client, msg.params[3] ?? "");
+	const target = msg.params[0] ?? "";
+	const key = msg.params[1] ?? "";
+	const value = msg.params[3] ?? "";
+
+	if (!NOTIFIED_KEYS.has(key)) {
+		return;
 	}
 
-	const onShared = SHARED.get(msg.params[1] ?? "");
+	// Taken only under our own nick. A `private` one under another nick is a
+	// hint that the account's value changed, so our own is read again instead
+	// (its 761 answer names our nick); anything else is someone else's.
+	if (!client.isSelf(target)) {
+		if ((msg.params[2] ?? "") === "private") {
+			client.rereadOwnMetadata(key);
+		}
 
-	if (onShared && ours(client, msg.params[0] ?? "", msg.params[2] ?? "")) {
-		onShared(client, msg.params[3] ?? "");
+		return;
 	}
+
+	if (key === MUTE_KEY) {
+		onMuteValue(client, value);
+	}
+
+	SHARED.get(key)?.(client, value);
 
 	// The closed queries (irc/closedQueries.ts): a notification is adopted
 	// but is not this connection's read.
-	if (msg.params[1] === CLOSED_KEY && ours(client, msg.params[0] ?? "", msg.params[2] ?? "")) {
-		onClosedValue(client, msg.params[3] ?? "", false);
+	if (key === CLOSED_KEY) {
+		onClosedValue(client, value, false);
 	}
 
-	// The settings sync pointer (sync/file.ts). A private key's notification
-	// says `private` and goes only to the account's own sessions, under the
-	// nick of the one that set it: another device of the account logged in
-	// under another nick is still ours. A public key of this name on our
-	// nick is ours too; on anyone else's it is theirs.
-	if (msg.params[1] === SYNC_KEY && ours(client, msg.params[0] ?? "", msg.params[2] ?? "")) {
-		client.onSyncPointer(msg.params[3] ?? "");
+	// The settings sync pointer (sync/file.ts): the file it names is
+	// merged into this device's settings, so another user's would be too.
+	if (key === SYNC_KEY) {
+		client.onSyncPointer(value);
 	}
 };
 

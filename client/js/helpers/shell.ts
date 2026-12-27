@@ -38,7 +38,8 @@ const PLATFORMS: readonly string[] = [...DESKTOP, "ios", "android"];
 
 /** The shell around this page, or null in a browser. */
 export function shellBridge(): SeanceShell | null {
-	const shell = window.seanceShell;
+	// No window under mocha.
+	const shell = typeof window === "undefined" ? undefined : window.seanceShell;
 
 	if (
 		!shell ||

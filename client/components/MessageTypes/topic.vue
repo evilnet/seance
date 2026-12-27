@@ -4,9 +4,10 @@
 			><bdi><Username :user="message.from" /></bdi> {{ t("msg.topicChanged") }}</template
 		>
 		<template v-else>{{ t("msg.topicIs") }}</template>
-		<span v-if="message.text" class="new-topic"
-			><ParsedMessage :network="network" :message="message"
-		/></span>
+		<template v-if="message.text"
+			>{{ " "
+			}}<span class="new-topic"><ParsedMessage :network="network" :message="message" /></span
+		></template>
 	</span>
 </template>
 
