@@ -1237,8 +1237,8 @@ export class Uploader {
 					const canvas = document.createElement("canvas");
 
 					const draw = (scale: number) => {
-						canvas.width = Math.floor(img.width * scale);
-						canvas.height = Math.floor(img.height * scale);
+						canvas.width = Math.max(1, Math.floor(img.width * scale));
+						canvas.height = Math.max(1, Math.floor(img.height * scale));
 						const ctx = canvas.getContext("2d");
 
 						if (!ctx) {
@@ -1252,7 +1252,7 @@ export class Uploader {
 							if (blob) {
 								const type = blob.type || file.type;
 								resolve(new File([blob], fileNameForType(file.name, type), {type}));
-							} else if (canvas.width > 1 && canvas.height > 1) {
+							} else if (canvas.width > 1 || canvas.height > 1) {
 								draw(scale * 0.75);
 							} else {
 								resolve(file);

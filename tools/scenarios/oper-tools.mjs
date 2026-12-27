@@ -1340,6 +1340,8 @@ export default async function run(page) {
 		}
 	);
 	await page.fill("#oper-action-reason", "oper-tools scenario");
+	const maskValue = `document.querySelector("#oper-action-mask").value`;
+	const maskTyped = await page.evaluate(maskValue);
 	// Dismissed and opened again: the mask comes back, and with it the count
 	// a wide ban's confirmation goes by.
 	await page.click("#oper-action-dialog .oper-cancel");
@@ -1360,6 +1362,8 @@ export default async function run(page) {
 			timeout: 15000,
 		}
 	);
+	const maskAfter = await page.evaluate(maskValue);
+	page.check(`the mask came back (${maskAfter})`, maskAfter === maskTyped);
 	await page.screenshot("8-gline-dialog", {selector: "#oper-action-dialog"});
 	await page.click(`#oper-action-dialog button[type="submit"]`);
 	await page.waitFor(

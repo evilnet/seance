@@ -77,7 +77,10 @@ export default async function run(page) {
 		);
 		await page.fill(FIELD, "half a new to");
 		say(":ann!a@tiny TOPIC #one :ann's topic");
-		await page.sleep(300);
+		await page.waitFor(
+			`document.querySelector("#chat .messages").textContent.includes("ann's topic")`,
+			{label: "their change"}
+		);
 		const kept = await page.evaluate(`document.querySelector("${FIELD}").value`);
 		page.check(`1. so does someone else's change (${kept})`, kept === "half a new to");
 
