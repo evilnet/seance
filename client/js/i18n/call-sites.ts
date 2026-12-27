@@ -2194,6 +2194,7 @@ export const STATIC_CALL_SITES = new Set<string>([
 	"search.window.clearRecent",
 	"search.window.close",
 	"search.window.dayAndTime",
+	"search.window.denied",
 	"search.window.editFilters",
 	"search.window.errorFailed",
 	"search.window.errorInvalid",
