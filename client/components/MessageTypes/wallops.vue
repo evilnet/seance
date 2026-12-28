@@ -1,6 +1,5 @@
 <template>
 	<span :class="['content', 'wallops', 'wallops-' + kind]">
-		<NoticeBadge :info="info" type="wallops" :network="network" />
 		<template v-if="message.from && message.from.nick">
 			<Username
 				v-if="fromUser"
@@ -8,7 +7,7 @@
 				:network="network"
 				class="wallops-from"
 			/><span v-else class="oper-server wallops-from">{{ message.from.nick }}</span
-			>&#32;</template
+			>{{ " " }}</template
 		><ParsedMessage :network="network" :message="message" />
 	</span>
 </template>
@@ -17,18 +16,18 @@
 import {computed, defineComponent, PropType} from "vue";
 import type {SnoticeInfo} from "../../../shared/types/oper";
 import type {ClientMessage, ClientNetwork} from "../../js/types";
-import NoticeBadge from "../Oper/NoticeBadge.vue";
 import ParsedMessage from "../ParsedMessage.vue";
 import Username from "../Username.vue";
 
 /**
- * WALLOPS, WALLUSERS and DESYNCH (irc/snotice.ts tells them apart): a badge
- * (a button: where this kind shows), who sent it — a person or a server —
- * and the text.
+ * WALLOPS, WALLUSERS and DESYNCH (irc/snotice.ts tells them apart): who
+ * sent it — a person or a server — and the text. The badge is the row's
+ * `.from` (Message.vue). The space after the sender is an interpolation: the compiler
+ * drops a whitespace-only text node that ends a `<template>`, entity or not.
  */
 export default defineComponent({
 	name: "MessageTypeWallops",
-	components: {NoticeBadge, ParsedMessage, Username},
+	components: {ParsedMessage, Username},
 	props: {
 		network: {type: Object as PropType<ClientNetwork>, required: true},
 		message: {type: Object as PropType<ClientMessage>, required: true},

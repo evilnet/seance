@@ -4732,8 +4732,9 @@ html[data-message-layout="bubbles"] #chat .chat .msg[data-type="condensed"] .msg
 /* With avatars (a channel: a private conversation has no gutter), the icon
  * stands under them, centred in their column, and the words start where a
  * bubble's do (the user, 2026-11-24). A line whose `.from` holds words (an
- * unhandled command, a plugin's name) keeps them before its text. */
-html[data-message-layout="bubbles"] #chat.avatars-on .chat-view:not([data-type="query"]) .chat .msg:not([data-type="message"], [data-type="notice"], [data-type="action"], [data-type="unhandled"], [data-type="plugin"]) > .from {
+ * unhandled command, a plugin's name, a notice's badge) keeps them before
+ * its text. */
+html[data-message-layout="bubbles"] #chat.avatars-on .chat-view:not([data-type="query"]) .chat .msg:not([data-type="message"], [data-type="notice"], [data-type="action"], [data-type="unhandled"], [data-type="plugin"], [data-type="snotice"], [data-type="wallops"]) > .from {
 	inline-size: 2.25rem;
 	margin-inline: calc(-0.625rem - var(--bubble-gutter)) calc(var(--bubble-gutter) - 2.125rem);
 	padding: 0;
@@ -5259,7 +5260,7 @@ html[data-message-layout="workspace"] #chat .chat .condensed-summary > .from::be
  * gutter, at the avatar's end, and the words start at the text column. A
  * line whose `.from` holds words (an unhandled command, a plugin's name)
  * keeps them before its text. */
-html[data-message-layout="workspace"] #chat.avatars-on .chat .msg:not([data-type="message"], [data-type="notice"], [data-type="unhandled"], [data-type="plugin"]) > .from,
+html[data-message-layout="workspace"] #chat.avatars-on .chat .msg:not([data-type="message"], [data-type="notice"], [data-type="unhandled"], [data-type="plugin"], [data-type="snotice"], [data-type="wallops"]) > .from,
 html[data-message-layout="workspace"] #chat.avatars-on .chat .condensed-summary > .from {
 	inline-size: var(--workspace-avatar);
 	margin-inline: calc(-1 * var(--bubble-gutter)) calc(var(--bubble-gutter) - var(--workspace-avatar));
@@ -6593,6 +6594,12 @@ button.snotice-badge {
 button.snotice-badge:hover,
 button.snotice-badge:focus-visible {
 	background: color-mix(in oklab, currentcolor 24%, transparent);
+}
+
+/* In a chat row the badge is the row's `.from` (Message.vue): it stands
+ * before the separator, where a sender does, and needs no gap of its own. */
+#chat .msg > .from > .snotice-badge {
+	margin-inline-end: 0;
 }
 
 html[data-contrast="more"] .snotice-badge {
