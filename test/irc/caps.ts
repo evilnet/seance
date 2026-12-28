@@ -61,13 +61,14 @@ describe("irc/caps", function () {
 
 			const requested = reqCaps(second.send[0]);
 			// Everything wanted that nefarious2 offers: all but soju's own names
-			// and the vendor persistence cap, which this transcript (a build
-			// before it) does not offer.
+			// and the vendor caps, which this transcript (a build before them)
+			// does not offer.
 			const notOffered = [
 				"soju.im/webpush",
 				"soju.im/bouncer-networks",
 				"soju.im/bouncer-networks-notify",
 				"evilnet.github.io/persistence",
+				"evilnet.github.io/webpush-manage",
 			];
 			expect(requested).to.deep.equal(
 				SEANCE_CAPS.wanted.filter((cap) => !notOffered.includes(cap))

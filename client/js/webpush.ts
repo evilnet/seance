@@ -140,7 +140,9 @@ let promptArmTimer: ReturnType<typeof setTimeout> | undefined;
 /** Per connected network, as announced by `webpush:available`: the server's
  * VAPID key (undefined when it cannot push) and whether this connection
  * logged in with SASL. Reactive so the per-network rows re-render. */
-const servers = reactive(new Map<string, {vapid: string | undefined; sasl: boolean}>());
+const servers = reactive(
+	new Map<string, {vapid: string | undefined; sasl: boolean; manage: boolean}>()
+);
 
 /** Persisted subscriptions by network uuid. Reactive for the same reason;
  * one object identity, mutated in place and saved through {@link saveSubs}. */
@@ -921,8 +923,8 @@ function unregisterLegacy(uuid: string, vapid: string | undefined): void {
 	saveLegacy();
 }
 
-socket.on("webpush:available", ({network, vapid, sasl}) => {
-	servers.set(network, {vapid, sasl});
+socket.on("webpush:available", ({network, vapid, sasl, manage}) => {
+	servers.set(network, {vapid, sasl, manage});
 
 	// The Android shell's stand-in for the `init` sweep below: this network
 	// registered in front of the user, who catches up on it in-app. The
@@ -1731,7 +1733,14 @@ function notifyOn(uuid: string): boolean {
 	return Boolean(notifyFlags.get(uuid));
 }
 
+/** The endpoint this device registered with a network, if any. */
+function ownEndpoint(uuid: string): string | undefined {
+	return subs[uuid]?.endpoint;
+}
+
 function networkPushInfo(uuid: string): {
+	/** The account's subscriptions, every device's, can be listed. */
+	manage: boolean;
 	enabled: boolean;
 	vapid: boolean;
 	subscribed: boolean;
@@ -1744,6 +1753,7 @@ function networkPushInfo(uuid: string): {
 	const entry = subs[uuid];
 
 	return {
+		manage: servers.get(uuid)?.manage === true,
 		enabled: pushOn(uuid),
 		vapid: vapid !== undefined,
 		subscribed:
@@ -2386,6 +2396,7 @@ export default {
 	refresh,
 	onNetworkSaved,
 	networkPushInfo,
+	ownEndpoint,
 	notifyOn,
 	pushWorkerFor,
 	keepPageNotification,

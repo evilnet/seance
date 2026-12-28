@@ -157,6 +157,7 @@ import {IdAllocator, type IdBlock, sharedIds} from "./ids";
 import {NoticeLog} from "./noticelog";
 import {initialOper, OperState, operRegistered, resetOper} from "./oper";
 import {detectProfile, type ServerProfile} from "./profiles";
+import {canManagePush} from "./pushList";
 import {canRequest, interceptRequestLine, request, resetRequests} from "./request";
 import {noticeMessage} from "./snotice";
 import {ISupport} from "./isupport";
@@ -2606,6 +2607,7 @@ export class IrcClient {
 			network: this.uuid,
 			vapid: this.webpushVapid(),
 			sasl: this.saslOk,
+			manage: this.saslOk && canManagePush(this),
 		});
 
 		if (this.persistenceHold || this.serverReplay) {

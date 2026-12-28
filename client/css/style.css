@@ -12073,6 +12073,39 @@ html[data-reduce-motion] #form .upload-bar-track.indeterminate .upload-bar-fill 
 	margin-inline-start: 0.5rem;
 }
 
+/* Settings → Notifications: the devices a network pushes to. */
+.push-devices summary {
+	cursor: pointer;
+}
+
+.push-devices-list {
+	margin: 0.5rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.push-device {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem 1rem;
+}
+
+.push-device-text {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.push-device-when,
+.push-device-own {
+	font-size: 0.8125rem;
+	color: var(--body-color-muted);
+}
+
+.push-device-when {
+	display: block;
+}
+
 /* Settings → Notifications → Diagnostics: the push report to copy. */
 .push-diagnostics {
 	margin-top: 0.75rem;

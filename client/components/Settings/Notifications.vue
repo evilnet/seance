@@ -208,6 +208,7 @@
 						</button>
 					</div>
 				</div>
+				<PushDevices v-if="row.manage" :uuid="row.uuid" />
 			</div>
 			<p
 				v-if="!desktopShell && store.state.settings.pushKeyChange !== 'ask'"
@@ -282,13 +283,14 @@ import {isAndroidShell, isDesktopShell} from "../../js/helpers/shell";
 import {askNativeAlertPermission, nativeAlertsAvailable} from "../../js/helpers/nativeAlerts";
 import {playNotificationSound} from "../../js/helpers/notificationSound";
 import * as saved from "../../js/irc/saved-networks";
+import PushDevices from "./PushDevices.vue";
 import StayConnected from "./StayConnected.vue";
 import WordChips from "./WordChips.vue";
 import {themeTraceText} from "../../js/helpers/themeTrace";
 
 export default defineComponent({
 	name: "NotificationSettings",
-	components: {StayConnected, WordChips},
+	components: {PushDevices, StayConnected, WordChips},
 	setup() {
 		const store = useStore();
 		const {t, locale} = useI18n();
@@ -361,6 +363,7 @@ export default defineComponent({
 				// The editor offers push only with an account to sign in to.
 				pushable: !desktopShell && net.sasl === "plain",
 				stale: webpush.networkPushInfo(net.uuid).stale,
+				manage: webpush.networkPushInfo(net.uuid).manage,
 			}));
 		});
 

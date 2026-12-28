@@ -1,3 +1,4 @@
+import type {PushSubscriptionRow} from "./push";
 import type {
 	LineChange,
 	SearchAttrs,
@@ -209,8 +210,17 @@ interface ServerToClientEvents {
 	/** Someone else's `+typing` TAGMSG in a loaded channel/query (never our own). */
 	typing: EventHandler<{chan: number; nick: string; state: TypingState}>;
 
-	/** Web Push (draft/webpush): one dispatch per network at registration. `vapid` is the server's public key, or undefined when it cannot push (cap not negotiated or no key advertised). `sasl` is true when this connection logged in via SASL (903 seen). Consumed by `client/js/webpush.ts` (re-register + the subscribe prompt). */
-	"webpush:available": EventHandler<{network: string; vapid: string | undefined; sasl: boolean}>;
+	/** Web Push (draft/webpush): one dispatch per network at registration. `vapid` is the server's public key, or undefined when it cannot push (cap not negotiated or no key advertised). `sasl` is true when this connection logged in via SASL (903 seen). `manage`: the account's subscriptions can be listed and removed (irc/pushList.ts). Consumed by `client/js/webpush.ts` (re-register + the subscribe prompt). */
+	"webpush:available": EventHandler<{
+		network: string;
+		vapid: string | undefined;
+		sasl: boolean;
+		manage: boolean;
+	}>;
+	/** The answer to `webpush:list:ask`; no `subscriptions` when they could not be read. */
+	"webpush:list": EventHandler<{network: string; subscriptions?: PushSubscriptionRow[]}>;
+	/** The answer to `webpush:list:remove`. */
+	"webpush:list:removed": EventHandler<{network: string; id: string; ok: boolean}>;
 	/** The server acknowledged (`ok: true`) or refused (`FAIL WEBPUSH`, `ok: false` + `code`/`reason`) a `WEBPUSH REGISTER|UNREGISTER`. */
 	"webpush:state": EventHandler<{
 		network: string;
@@ -425,6 +435,10 @@ interface ClientToServerEvents {
 		renewal?: boolean;
 	}>;
 	"webpush:unregister": EventHandler<{network: string; endpoint: string}>;
+	/** Ask for every push subscription of the account, any device's; answered by `webpush:list`. */
+	"webpush:list:ask": EventHandler<{network: string}>;
+	/** Remove one of them by the server's id; answered by `webpush:list:removed`. */
+	"webpush:list:remove": EventHandler<{network: string; id: string}>;
 	/** Account metadata write for webpush settings (payload tier; the mute list is irc/pushMute.ts's). An empty value deletes the key. */
 	"webpush:metadata": EventHandler<{network: string; key: string; value: string}>;
 	/** Ask the server for the account's bouncer session(s) (`PERSISTENCE LIST`); the reply arrives as `persistence:sessions`. The network is optional — any connected client sees the same session. */
