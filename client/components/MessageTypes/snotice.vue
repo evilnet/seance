@@ -1,7 +1,5 @@
 <template>
 	<span :class="['content', 'snotice', 'snotice-' + badge.family]">
-		<NoticeBadge v-if="message.snotice" :info="message.snotice" :network="network" />
-		<span v-else class="snotice-badge">{{ badge.label }}</span>
 		<SnoticeText
 			v-if="message.snotice"
 			:info="message.snotice"
@@ -22,20 +20,19 @@
 import {computed, defineComponent, PropType} from "vue";
 import type {ClientMessage, ClientNetwork} from "../../js/types";
 import {categoryBadge} from "../../js/helpers/operFormat";
-import NoticeBadge from "../Oper/NoticeBadge.vue";
 import SnoticeText from "../Oper/SnoticeText.vue";
 import {useI18n} from "../../js/i18n";
 import {frameSegments, KEEP} from "../../js/i18n/core";
 
 /**
- * A server notice, classified and routed (irc/snotice.ts): a category badge
- * (a button: where this kind shows) and the notice in plain words. A global
+ * A server notice, classified and routed (irc/snotice.ts): the notice in
+ * plain words, after its category badge in the row's `.from` (Message.vue). A global
  * notice relayed from another server names it at the end (irc/snotice.ts
  * sets `origin` only then).
  */
 export default defineComponent({
 	name: "MessageTypeSnotice",
-	components: {NoticeBadge, SnoticeText},
+	components: {SnoticeText},
 	props: {
 		network: {type: Object as PropType<ClientNetwork>, required: true},
 		message: {type: Object as PropType<ClientMessage>, required: true},

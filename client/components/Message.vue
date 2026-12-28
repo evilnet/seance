@@ -38,6 +38,15 @@
 			     any decorative space here would render. -->
 			<span class="content">{{ message.params.join(" ") }}</span>
 		</template>
+		<template v-else-if="noticeInfo">
+			<!-- A server notice or WALLOPS: its badge stands where a sender
+			     does, before the separator, so the row says what it is before
+			     who sent it (Oper/NoticeBadge.vue). -->
+			<span class="from"
+				><NoticeBadge :info="noticeInfo" :type="noticeType" :network="network"
+			/></span>
+			<component :is="messageComponent" :network="network" :message="message" />
+		</template>
 		<template v-else-if="isAction()">
 			<span class="from"><span class="only-copy" aria-hidden="true">***&nbsp;</span></span>
 			<component :is="messageComponent" :network="network" :message="message" />
@@ -301,6 +310,8 @@ import TranslationFlip from "./TranslationFlip.vue";
 import TranslationLine from "./TranslationLine.vue";
 import QuotePreview from "./QuotePreview.vue";
 import ReplyElbow from "./ReplyElbow.vue";
+import NoticeBadge from "./Oper/NoticeBadge.vue";
+import type {SnoticeInfo} from "../../shared/types/oper";
 import {replyQuote} from "../js/helpers/messageUpdates";
 import {readingLanguage, showOriginal} from "../js/translate/reader";
 import {languageName} from "../js/translate/languages";
@@ -387,6 +398,7 @@ export default defineComponent({
 		TranslationLine,
 		QuotePreview,
 		ReplyElbow,
+		NoticeBadge,
 	},
 	props: {
 		message: {type: Object as PropType<ClientMessage>, required: true},
@@ -735,6 +747,26 @@ export default defineComponent({
 		};
 		const translated = computed(() => replaced.value !== null);
 
+		// A server notice's or WALLOPS's badge (the row's `.from`); a line
+		// that came without its classification gets the family's plain one.
+		const noticeType = computed(() =>
+			props.message.type === MessageType.WALLOPS ? "wallops" : "snotice"
+		);
+		const noticeInfo = computed<SnoticeInfo | undefined>(() => {
+			switch (props.message.type) {
+				case MessageType.WALLOPS:
+					return (
+						props.message.snotice ?? {kind: "wallops", category: "WALLOPS", fields: {}}
+					);
+				case MessageType.SNOTICE:
+					return (
+						props.message.snotice ?? {kind: "unknown", category: "OTHER", fields: {}}
+					);
+				default:
+					return undefined;
+			}
+		});
+
 		const isAction = () => {
 			if (!props.message.type) {
 				return false;
@@ -879,6 +911,8 @@ export default defineComponent({
 			machineTranslatedTitle,
 			messageComponent,
 			isAction,
+			noticeInfo,
+			noticeType,
 			quote,
 			quotePlain,
 			quoteLabel,
