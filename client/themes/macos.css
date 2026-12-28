@@ -142,6 +142,16 @@
 	border-inline-start: 1px solid var(--mac-separator);
 }
 
+/* Where the sidebar slides over the window instead of standing beside it
+ * (style.css, the same query) there is nothing to separate, and the border
+ * would make the window a pixel narrower while the list is open: a message
+ * that only just fitted wrapped anew, and back when the list closed. */
+@media (max-width: 480px), (max-width: 768px) and (pointer: coarse), (max-height: 500px) and (hover: none) and (pointer: coarse) {
+	#viewport.menu-open > .window {
+		border-inline-start: 0;
+	}
+}
+
 body,
 #sidebar {
 	background: var(--mac-rail-bg);
