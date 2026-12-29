@@ -35,9 +35,12 @@
 //     in a new tab;
 //   * a refused login is reported in the lobby and the connection dropped,
 //     rather than quietly registering the user as a stranger
-//     (`features.saslDisconnectOnFail`), and the view follows the report to the
-//     lobby (`network:aborted`) instead of sitting on the empty autojoin channel
-//     the connect flow opened;
+//     (`features.saslDisconnectOnFail`), and the view comes back to the panel
+//     (`network:aborted`, helpers/signInRefusal.ts) with the reason above the
+//     button, the account filled in and the password empty and focused. The
+//     dev ircd offers no `sasl`, which is what nefarious2 does while its
+//     services are split away, so the reason here is "The login service is
+//     offline…"; a second try from there comes back the same way;
 //   * a refused login also stands the entry's `autoconnect` down, so the
 //     next visit asks again instead of failing the same way for ever with
 //     no route back to the panel (client.ts `onSaslRejected`);
@@ -158,7 +161,7 @@ export default async function run(page) {
 
 	// 2. Sign in on a first run, with credentials no services can confirm.
 	//    The account becomes the nick, the password goes out as SASL, and the
-	//    refusal is reported in the lobby, which the view moves to.
+	//    refusal brings the view back to the panel, which says why.
 	await page.evaluate(fill("#connect\\:saslAccount", "someaccount"));
 	await page.evaluate(fill("#connect\\:saslPassword", "wrong-password"));
 	await page.click('#connect input[name="rememberMe"]');
@@ -173,21 +176,58 @@ export default async function run(page) {
 			afterSignIn[0]?.sasl === "plain"
 	);
 	page.check('"Stay signed in" stored the password', afterSignIn[0]?.rememberPassword === true);
+	const NOTICE = `(document.querySelector("#connect form.sign-in .connect-notice")?.textContent ?? "").trim()`;
+	const ACCOUNT = `document.querySelector("[id='connect:saslAccount']")`;
+	const PASSWORD = `document.querySelector("[id='connect:saslPassword']")`;
+	const backOnPanel = `${PANEL} && ${NOTICE}.includes("login service is offline")`;
+	const panelState = `({
+		account: ${ACCOUNT}.value,
+		password: ${PASSWORD}.value,
+		focused: document.activeElement === ${PASSWORD},
+		notices: document.querySelectorAll("#connect form.sign-in .connect-notice").length,
+	})`;
+
 	page.check(
-		"the refusal is on screen: the view followed it to the lobby",
+		"the refusal brings the sign-in panel back, saying the login service is offline",
+		await eventually(backOnPanel, 20000, "the panel with the reason")
+	);
+	await page.sleep(300);
+	const back = await page.evaluate(panelState);
+	page.check(
+		`the account is filled in and the password is empty (${JSON.stringify(back)})`,
+		back.account === "someaccount" && back.password === ""
+	);
+	page.check("the password field has the focus", back.focused === true);
+	page.check('one notice only: no "Connecting as…" left over', back.notices === 1);
+	await page.screenshot("2-sasl-refused");
+
+	// Another try from the panel, with another account: the same network is
+	// dialled again and comes back the same way.
+	await page.evaluate(fill("[id='connect:saslAccount']", "otheraccount"));
+	await page.evaluate(fill("[id='connect:saslPassword']", "another-password"));
+	await page.click('#connect button[type="submit"]');
+	await page.sleep(500);
+	page.check(
+		"a second try is refused onto the panel too",
+		await eventually(
+			`${backOnPanel} && ${ACCOUNT}.value === "otheraccount" && ${PASSWORD}.value === ""`,
+			20000,
+			"the panel again"
+		)
+	);
+	page.check("still exactly one saved network", (await networks()).length === 1);
+	await page.screenshot("2c-second-refusal");
+
+	// The lobby still holds the report, for whoever looks.
+	await page.click('.channel-list-item[data-type="lobby"]');
+	page.check(
+		"the lobby keeps its report",
 		await eventually(
 			`${CHAT_TEXT}.includes("without the login you asked for")`,
-			20000,
+			5000,
 			"the SASL failure"
 		)
 	);
-	page.check(
-		"and the lobby is what is open",
-		(await page.evaluate(
-			`document.querySelector(".channel-list-item.active")?.dataset.type ?? ""`
-		)) === "lobby"
-	);
-	await page.screenshot("2-sasl-refused");
 	await page.screenshot("2b-lobby-report");
 
 	// 3. And it stood the entry down, so the next visit asks again instead of

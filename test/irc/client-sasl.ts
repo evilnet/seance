@@ -359,6 +359,23 @@ describe("IrcClient SASL", function () {
 		expect(aborted[0].args[1]).to.deep.equal({
 			network: client.uuid,
 			reason: "SASL authentication failed",
+			// What a sign-in panel words its report by (network.ts).
+			sasl: "unexplained",
+		});
+	});
+
+	it("says the login service was what failed when the sasl cap is missing", function () {
+		// nefarious2 withdraws `sasl` while its services are split away: a
+		// sign-in panel says "try again in a few minutes", not "wrong password".
+		const {client, transport} = setup();
+		transport.line(`:irc.test CAP * LS :${OFFERED_CAPS}`);
+
+		const aborted = dispatch.getCalls().filter((c) => c.args[0] === "network:aborted");
+		expect(aborted).to.have.length(1);
+		expect(aborted[0].args[1]).to.deep.equal({
+			network: client.uuid,
+			reason: "the server does not offer SASL",
+			sasl: "unavailable",
 		});
 	});
 

@@ -2450,6 +2450,18 @@ msgctxt "connect.signInOr"
 msgid "or"
 msgstr ""
 
+#. Sign-in panel: shown above the Sign in button after the server refused the sign-in for a reason other than a wrong password. {reason} is the server's own explanation, verbatim and untranslated.
+#: client/components/Windows/Connect.vue:1027
+msgctxt "connect.signInRefused"
+msgid "Sign-in failed: {reason}"
+msgstr ""
+
+#. Sign-in panel: shown above the Sign in button after a sign-in failed because the network's account service could not be reached (not because of the password). The user can try again later.
+#: client/components/Windows/Connect.vue:1027
+msgctxt "connect.signInServiceDown"
+msgid "The login service is offline. Please try again in a few minutes."
+msgstr ""
+
 #. Button that submits the sign-in form.
 #: client/js/branding.ts
 msgctxt "connect.signInSubmit"
@@ -2460,6 +2472,12 @@ msgstr ""
 #: client/js/branding.ts
 msgctxt "connect.signInTitle"
 msgid "Sign in"
+msgstr ""
+
+#. Sign-in panel: shown above the Sign in button after the server refused the account name and password the user typed.
+#: client/components/Windows/Connect.vue:1027
+msgctxt "connect.signInWrongLogin"
+msgid "That account name and password were not accepted. Check them and try again."
 msgstr ""
 
 #. Lobby status line when the connection is dropped to be redialled over TLS. {port} is the secure port the server's policy named.
