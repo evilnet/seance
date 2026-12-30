@@ -44,6 +44,8 @@
 //   * a refused login also stands the entry's `autoconnect` down, so the
 //     next visit asks again instead of failing the same way for ever with
 //     no route back to the panel (client.ts `onSaslRejected`);
+//   * only the deploy's own network does that: another network's refused
+//     login is reported in its lobby and leaves the panel alone;
 //   * a guest connects under the nick they typed, and nothing is kept;
 //   * and the deploy keeps exactly one saved network however often the way
 //     in changes — a guest's nick differs every visit, and `findMatching`
@@ -267,6 +269,47 @@ export default async function run(page) {
 	await page.waitFor(joined("#seance"), {timeout: 20000, label: "the second guest joined"});
 	page.check("one saved network after three ways in", (await networks()).length === 1);
 	await page.screenshot("4-guest-again");
+
+	// 6. Another network on the same deploy (`/server <host>`, or an entry
+	//    from before the deploy had a panel) whose login is refused reports
+	//    in its own lobby. On the panel it would show that network's account,
+	//    and a sign-in from there would overwrite its entry with the deploy's
+	//    server. `localhost` is the dev ircd under another name.
+	const OTHER = "0b0b0b0b-1111-4222-8333-444444444444";
+	await page.evaluate(`localStorage.setItem("thelounge.networks", JSON.stringify([
+		...${NETWORKS},
+		{
+			uuid: ${JSON.stringify(OTHER)},
+			name: "OtherNet",
+			host: "localhost",
+			port: 8067,
+			tls: false,
+			nick: ${JSON.stringify(`ot${RUN}`.slice(0, 15))},
+			join: "#other",
+			sasl: "plain",
+			saslAccount: "otheraccount",
+			saslPassword: "other-password",
+			rememberPassword: true,
+			autoconnect: true,
+		},
+	]))`);
+	await reload('.channel-list-item[data-name="#other"]');
+	page.check(
+		"another network's refused login is reported in its lobby",
+		await eventually(
+			`${CHAT_TEXT}.includes("without the login you asked for")`,
+			20000,
+			"the other network's SASL failure"
+		)
+	);
+	await page.sleep(500);
+	page.check("and the sign-in panel stays out of it", (await page.evaluate(PANEL)) === false);
+	const other = (await networks()).find((net) => net.uuid === OTHER);
+	page.check(
+		"its saved entry is as it was",
+		other?.host === "localhost" && other?.saslAccount === "otheraccount"
+	);
+	await page.screenshot("5-other-network-refused");
 
 	page.check("no console errors", page.consoleErrors.length === 0);
 }

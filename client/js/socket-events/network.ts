@@ -5,6 +5,7 @@ import {store} from "../store";
 import {findChannelByName, navigate, onStandalonePage, openQuery, switchToChannel} from "../router";
 import {brandingFeatures} from "../branding";
 import {noteSignInRefusal} from "../helpers/signInRefusal";
+import {get as savedNetwork, onDeployServer} from "../irc/saved-networks";
 import {toClientChan} from "../chan";
 import {ClientNetwork} from "../types";
 import {ChanState, ChanType} from "../../../shared/types/chan";
@@ -114,7 +115,9 @@ socket.on("network:options", function (data) {
  * client, and a login it did not take is the panel's to report: the view
  * goes back there with the reason (helpers/signInRefusal.ts), where the
  * user can try again, instead of to the lobby of a network that never
- * came up. The lobby keeps its report all the same.
+ * came up. The lobby keeps its report all the same. Any other network such
+ * a deploy holds (`/server <host>`, an entry from before it had a panel)
+ * reports in its lobby, as everywhere else.
  */
 socket.on("network:aborted", function (data) {
 	const network = store.getters.findNetwork(data.network);
@@ -133,7 +136,13 @@ socket.on("network:aborted", function (data) {
 		return;
 	}
 
-	if (data.sasl && brandingFeatures().signIn) {
+	// Only the deploy's own network: the panel signs in to that one and no
+	// other, so another network's refusal shown there would fill the panel
+	// with that network's account, and a sign-in from it would overwrite
+	// that network's saved entry with the deploy's server.
+	const entry = savedNetwork(data.network);
+
+	if (data.sasl && brandingFeatures().signIn && entry && onDeployServer(entry)) {
 		noteSignInRefusal({network: data.network, cause: data.sasl, reason: data.reason});
 		void navigate("Connect");
 		return;

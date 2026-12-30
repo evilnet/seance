@@ -875,6 +875,41 @@ describe("saved-networks", function () {
 		});
 	});
 
+	describe("onDeployServer", function () {
+		afterEach(resetBranding);
+
+		const deploy = {host: "irc.example.org", port: 8443};
+
+		it("is the deploy's host and port, however the host is typed", function () {
+			expect(saved.onDeployServer(entry(), deploy)).to.equal(true);
+			expect(saved.onDeployServer(entry({host: " IRC.Example.org"}), deploy)).to.equal(true);
+		});
+
+		it("is not another host, nor another port of the same one", function () {
+			// The network a sign-in deploy's user added with `/server`: its
+			// refused login is not the sign-in panel's (socket-events/network.ts).
+			expect(saved.onDeployServer(entry({host: "irc.other.example"}), deploy)).to.equal(
+				false
+			);
+			expect(saved.onDeployServer(entry({port: 9998}), deploy)).to.equal(false);
+		});
+
+		it("takes the port a deploy does not name from its TLS", function () {
+			const host = "irc.example.org";
+			expect(saved.onDeployServer(entry({port: 9998}), {host})).to.equal(true);
+			expect(saved.onDeployServer(entry({port: 8067}), {host, tls: false})).to.equal(true);
+			expect(saved.onDeployServer(entry({port: 8067}), {host})).to.equal(false);
+		});
+
+		it("reads the deploy from the loaded config, and a deploy with no network has none", function () {
+			expect(saved.onDeployServer(entry())).to.equal(false); // the default deploy
+
+			setBranding(normalizeBranding({defaultNetwork: deploy, features: {signIn: true}}));
+			expect(saved.onDeployServer(entry())).to.equal(true);
+			expect(saved.onDeployServer(entry({host: "irc.other.example"}))).to.equal(false);
+		});
+	});
+
 	describe("server password", function () {
 		it("is kept on disk only with rememberPassword, and marked when it is not", function () {
 			saved.save(entry({serverPassword: "bob/rig:pw", rememberPassword: true}));
