@@ -28,7 +28,11 @@ import type {
 	SharedNetworkStatus,
 	SharedServerOptions,
 } from "../../../shared/types/network";
-import type {PushSession, ServerToClientEvents} from "../../../shared/types/socket-events";
+import type {
+	PushSession,
+	SaslFailure,
+	ServerToClientEvents,
+} from "../../../shared/types/socket-events";
 import {
 	BOUNCER_NETWORKS_CAP,
 	BOUNCER_NOTIFY_CAP,
@@ -309,7 +313,7 @@ interface PendingEdit {
 export const EDIT_TIMEOUT_MS = 5000;
 
 /** How a SASL login failed, which decides whether another connection may help (`saslFailed`). */
-export type SaslFailureCause = "server" | "unavailable" | "unexplained" | "refused";
+export type SaslFailureCause = SaslFailure;
 
 /**
  * Unexplained 904s a login that has worked on the network gets retried
@@ -1880,8 +1884,9 @@ export class IrcClient {
 			this.pushMessage(this.lobby, {text: t("connect.serverPasswordHint")}, true);
 		}
 		// The connect flow has already opened an autojoin channel; the reason
-		// this network is empty is in the lobby, so the view goes there.
-		this.bus.dispatch("network:aborted", {network: this.uuid, reason});
+		// this network is empty is in the lobby, so the view goes there (or,
+		// on a deploy with a sign-in panel, back to the panel: `sasl`).
+		this.bus.dispatch("network:aborted", {network: this.uuid, reason, sasl: cause});
 
 		if (!keepsLogin) {
 			this.options.onSaslRejected?.();

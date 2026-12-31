@@ -27,6 +27,9 @@ import {SharedOperState, SnoticeInfo} from "./oper";
 import {BanChange, BanChangeOutcome, SharedBanList} from "./ban-list";
 import {SharedChannelList} from "./channel-list";
 
+/** How a SASL login failed (client/js/irc/client.ts `saslFailed`). */
+export type SaslFailure = "server" | "unavailable" | "unexplained" | "refused";
+
 type Session = {
 	current: boolean;
 	active: number;
@@ -108,9 +111,11 @@ interface ServerToClientEvents {
 	/**
 	 * A connect was dropped before it registered, for a reason the user has
 	 * to read (a refused SASL login the deploy insists on). The report is in
-	 * the lobby; the view follows it there.
+	 * the lobby; the view follows it there. `sasl` says a SASL login was what
+	 * failed, and how (client.ts `SaslFailureCause`): a deploy with a sign-in
+	 * panel shows the refusal there instead.
 	 */
-	"network:aborted": EventHandler<{network: string; reason: string}>;
+	"network:aborted": EventHandler<{network: string; reason: string; sasl?: SaslFailure}>;
 	"network:info": EventHandler<{uuid: string; services?: ServicesConfig}>;
 	"network:name": EventHandler<{uuid: string; name: string}>;
 

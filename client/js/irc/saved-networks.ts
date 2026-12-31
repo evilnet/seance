@@ -34,7 +34,7 @@ import {forgetIgnoreList} from "../ignore";
 import {forgetNetworkFavorites} from "../favorites";
 import {forgetSyncNetwork} from "../sync/state";
 import type {ConnectOptions} from "./types";
-import {accountRequired} from "../branding";
+import {accountRequired, getBranding, type BrandingNetwork} from "../branding";
 import {PRESENCE_MODES, type NetworkMode, type PresenceMode} from "../helpers/dnd";
 import type {ServicesConfig} from "../../../shared/types/network";
 import {effectiveServices, knownNetworkByHost, sameServices} from "./known-networks";
@@ -562,6 +562,24 @@ export function toConnectOptions(net: SavedNetwork): ConnectOptions {
 /** Whether two host names are the same server's, as typed or not. */
 export function sameHost(a: string, b: string): boolean {
 	return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/**
+ * Whether `net` is on the deploy's own server (`defaultNetwork`): the same
+ * host and the same port, which is how the sign-in panel finds its entry
+ * (Windows/Connect.vue `signInUuid`). A sign-in deploy can hold other
+ * networks as well (`/server <host>`, entries saved before it had a panel),
+ * and what becomes of those is not the panel's to report.
+ */
+export function onDeployServer(
+	net: Pick<SavedNetwork, "host" | "port">,
+	deploy: BrandingNetwork | undefined = getBranding().defaultNetwork
+): boolean {
+	return (
+		deploy !== undefined &&
+		sameHost(net.host, deploy.host) &&
+		net.port === (deploy.port ?? defaultPort(deploy.tls ?? true))
+	);
 }
 
 /**

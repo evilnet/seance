@@ -549,6 +549,11 @@ import {
 	providerSignInFor,
 	takeSignInFailure,
 } from "../../js/signIn";
+import {
+	pendingSignInRefusal,
+	signInServiceDown,
+	takeSignInRefusal,
+} from "../../js/helpers/signInRefusal";
 import RevealPassword from "../RevealPassword.vue";
 import SidebarToggle from "../SidebarToggle.vue";
 
@@ -1008,6 +1013,44 @@ export default defineComponent({
 				notice.value = t("connect.passkeyUnavailable");
 			}
 		};
+		// A sign-in the server did not take brings the user back here
+		// (socket-events/network.ts `network:aborted`): say why, with the
+		// account filled in and the password ready to type again. A second
+		// try from this panel never left it, hence the watch.
+		const showRefusal = (): boolean => {
+			const refusal = signInMode ? takeSignInRefusal() : undefined;
+
+			if (!refusal) {
+				return false;
+			}
+
+			const entry = saved.get(refusal.network);
+
+			if (entry) {
+				prefill(entry);
+				rememberMe.value = rememberPassword.value;
+			}
+
+			form.saslPassword = "";
+			submitted.value = null;
+			notice.value = signInServiceDown(refusal.cause)
+				? t("connect.signInServiceDown")
+				: refusal.cause === "unexplained"
+				? t("connect.signInWrongLogin")
+				: t("connect.signInRefused", {reason: refusal.reason});
+			return true;
+		};
+
+		if (showRefusal()) {
+			focusPassword = "sasl";
+		}
+
+		watch(pendingSignInRefusal, () => {
+			if (showRefusal()) {
+				passwordInput.value?.focus();
+			}
+		});
+
 		const signInFailure = takeSignInFailure();
 
 		if (signInFailure !== undefined) {

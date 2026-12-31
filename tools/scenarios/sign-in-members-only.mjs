@@ -46,7 +46,8 @@
 //     link to the deploy's own server (its dialog is the same guest-free
 //     panel, and Not now leaves it be) or to another one;
 //   * a wrong password ends disconnected, never registered (no CAP END, no
-//     001), and the lobby's hint does not offer "No authentication";
+//     001), the view comes back to the panel saying the login was not
+//     accepted, and the lobby's hint does not offer "No authentication";
 //   * `/server <host>` typed in that lobby is refused before it dials
 //     (client.ts `refusedWithoutLogin`), where it used to register a guest;
 //   * a guest's saved entry from before guests were turned off — even one
@@ -355,11 +356,23 @@ export default async function run(page) {
 	await page.fill("[id='connect:saslAccount']", ACCOUNT);
 	await page.fill("[id='connect:saslPassword']", `wrong-${RUN}`);
 	await page.click('#connect button[type="submit"]');
+	// The view comes back to the panel with the reason (helpers/
+	// signInRefusal.ts); the lobby keeps the full report.
+	page.check(
+		"the refusal brings the panel back, saying the login was not accepted",
+		await eventually(
+			`(document.querySelector("#connect form.sign-in .connect-notice")?.textContent ?? "").includes("were not accepted")`,
+			25000,
+			"the panel with the reason"
+		)
+	);
+	await shot("3-wrong-password-panel");
+	await page.click('.channel-list-item[data-type="lobby"]');
 	page.check(
 		"the refusal is reported in the lobby",
 		await eventually(
 			`${CHAT_TEXT}.includes("without the login you asked for")`,
-			25000,
+			5000,
 			"the SASL failure"
 		)
 	);

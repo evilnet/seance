@@ -2,7 +2,10 @@ import socket from "../socket";
 import {getPendingTarget, isChannelTarget, takePendingTarget} from "../helpers/pendingTarget";
 import {beginLanding, cancelLanding, pendingLanding, takeLanding} from "../helpers/lastChannel";
 import {store} from "../store";
-import {findChannelByName, onStandalonePage, openQuery, switchToChannel} from "../router";
+import {findChannelByName, navigate, onStandalonePage, openQuery, switchToChannel} from "../router";
+import {brandingFeatures} from "../branding";
+import {noteSignInRefusal} from "../helpers/signInRefusal";
+import {get as savedNetwork, onDeployServer} from "../irc/saved-networks";
 import {toClientChan} from "../chan";
 import {ClientNetwork} from "../types";
 import {ChanState, ChanType} from "../../../shared/types/chan";
@@ -107,6 +110,14 @@ socket.on("network:options", function (data) {
  * announce does. A landing still pending on this network is called off:
  * there is no conversation coming to land on. One on another network is
  * not: that network is still connecting.
+ *
+ * A deploy with a sign-in panel (`features.signIn`) is one network's own
+ * client, and a login it did not take is the panel's to report: the view
+ * goes back there with the reason (helpers/signInRefusal.ts), where the
+ * user can try again, instead of to the lobby of a network that never
+ * came up. The lobby keeps its report all the same. Any other network such
+ * a deploy holds (`/server <host>`, an entry from before it had a panel)
+ * reports in its lobby, as everywhere else.
  */
 socket.on("network:aborted", function (data) {
 	const network = store.getters.findNetwork(data.network);
@@ -122,6 +133,18 @@ socket.on("network:aborted", function (data) {
 	const active = store.state.activeChannel?.network;
 
 	if (onStandalonePage() || (active && active.uuid !== data.network)) {
+		return;
+	}
+
+	// Only the deploy's own network: the panel signs in to that one and no
+	// other, so another network's refusal shown there would fill the panel
+	// with that network's account, and a sign-in from it would overwrite
+	// that network's saved entry with the deploy's server.
+	const entry = savedNetwork(data.network);
+
+	if (data.sasl && brandingFeatures().signIn && entry && onDeployServer(entry)) {
+		noteSignInRefusal({network: data.network, cause: data.sasl, reason: data.reason});
+		void navigate("Connect");
 		return;
 	}
 
