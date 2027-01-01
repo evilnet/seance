@@ -858,7 +858,6 @@
   "loading.errorDetails": "More details",
   "loading.errorDevtools": "Open the developer tools of your browser for more information.",
   "loading.reload": "Reload page",
-  "loading.requiresJs": "This application requires a modern browser with JavaScript enabled.",
   "loading.slow": "This is taking longer than it should, there might be connectivity issues.",
   "loading.starting": "Loading the app…",
   "lobby.account": "Account",

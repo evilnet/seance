@@ -1,7 +1,3 @@
-#loading .window {
-	margin: 5px;
-}
-
 #viewport {
 	padding: 5px;
 }
@@ -16,10 +12,6 @@
 }
 
 @media (max-width: 768px) {
-	#loading .window {
-		margin: 0;
-	}
-
 	#viewport,
 	#viewport.menu-open {
 		padding: 0;

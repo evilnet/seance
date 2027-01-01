@@ -865,7 +865,6 @@
   "loading.errorDetails": "Więcej szczegółów",
   "loading.errorDevtools": "Otwórz narzędzia deweloperskie przeglądarki, aby uzyskać więcej informacji.",
   "loading.reload": "Odśwież stronę",
-  "loading.requiresJs": "Ta aplikacja wymaga nowoczesnej przeglądarki z włączonym JavaScriptem.",
   "loading.slow": "To trwa dłużej, niż powinno; mogą występować problemy z połączeniem.",
   "loading.starting": "Ładowanie aplikacji…",
   "lobby.account": "Konto",

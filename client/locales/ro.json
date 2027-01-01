@@ -832,7 +832,6 @@
   "loading.errorDetails": "Mai multe detalii",
   "loading.errorDevtools": "Deschide instrumentele de dezvoltare ale browser-ului tău pentru mai multe informații.",
   "loading.reload": "Reîncarcă pagina",
-  "loading.requiresJs": "Această aplicație necesită un browser modern cu JavaScript activat.",
   "loading.slow": "Durează mai mult decât ar trebui; pot exista probleme de conectivitate.",
   "loading.starting": "Se încarcă aplicația…",
   "lobby.account": "Cont",

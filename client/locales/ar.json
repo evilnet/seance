@@ -918,7 +918,6 @@
   "loading.errorDetails": "تفاصيل إضافية",
   "loading.errorDevtools": "افتح أدوات المطوّر في متصفحك للحصول على مزيد من المعلومات.",
   "loading.reload": "إعادة تحميل الصفحة",
-  "loading.requiresJs": "يتطلب هذا التطبيق متصفحًا حديثًا مع تمكين JavaScript.",
   "loading.slow": "يستغرق هذا وقتًا أطول من المعتاد، قد تكون هناك مشكلات في الاتصال.",
   "loading.starting": "جارٍ تحميل التطبيق…",
   "lobby.account": "الحساب",

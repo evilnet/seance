@@ -805,7 +805,6 @@
   "loading.errorDetails": "Fler detaljer",
   "loading.errorDevtools": "Öppna webbläsarens utvecklarverktyg för mer information.",
   "loading.reload": "Ladda om sidan",
-  "loading.requiresJs": "Denna applikation kräver en modern webbläsare med JavaScript aktiverat.",
   "loading.slow": "Det tar längre tid än det borde, det kan finnas problem med anslutningen.",
   "loading.starting": "Läser in appen…",
   "lobby.account": "Konto",

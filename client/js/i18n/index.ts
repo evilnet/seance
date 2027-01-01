@@ -196,10 +196,9 @@ export async function activate(setting: string): Promise<void> {
 	root.dir = isRTL(tag) ? "rtl" : "ltr";
 
 	// The splash is still in the DOM until boot removes it — localize what the
-	// reader would otherwise read flash by. Visitors without JavaScript still
-	// see English: there is no code to translate it for them.
+	// reader would otherwise read flash by. Its message is not here:
+	// loading-error-handlers.js localizes it, and it may hold an error.
 	for (const [id, key] of [
-		["loading-page-message", "loading.requiresJs"],
 		["loading-slow", "loading.slow"],
 		["loading-reload", "loading.reload"],
 	] as const) {

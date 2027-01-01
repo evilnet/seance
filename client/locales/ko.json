@@ -789,7 +789,6 @@
   "loading.errorDetails": "자세한 정보",
   "loading.errorDevtools": "브라우저 개발자 도구를 열어 더 많은 정보를 확인하세요.",
   "loading.reload": "페이지 새로고침",
-  "loading.requiresJs": "이 애플리케이션을 사용하려면 JavaScript가 활성화된 최신 브라우저가 필요합니다.",
   "loading.slow": "예상보다 오래 걸리고 있습니다. 연결에 문제가 있을 수 있습니다.",
   "loading.starting": "앱 로딩 중…",
   "lobby.account": "계정",

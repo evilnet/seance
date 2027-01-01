@@ -814,7 +814,6 @@
   "loading.errorDetails": "Daha fazla ayrıntı",
   "loading.errorDevtools": "Daha fazla bilgi için tarayıcının geliştirici araçlarını aç.",
   "loading.reload": "Sayfayı yeniden yükle",
-  "loading.requiresJs": "Bu uygulama, JavaScript etkin bir modern tarayıcı gerektiriyor.",
   "loading.slow": "Bu, olması gerekenden uzun sürüyor; bağlantı sorunları olabilir.",
   "loading.starting": "Uygulama yükleniyor…",
   "lobby.account": "Hesap",

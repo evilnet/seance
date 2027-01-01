@@ -4689,13 +4689,6 @@ msgctxt "loading.reload"
 msgid "Reload page"
 msgstr "Tải lại trang"
 
-#. Loading splash: the message for a browser without JavaScript; the static HTML copy in index.html matches it, so the en boot-time swap is invisible.
-#: client/index.html
-#: client/js/i18n/index.ts
-msgctxt "loading.requiresJs"
-msgid "This application requires a modern browser with JavaScript enabled."
-msgstr "Ứng dụng này yêu cầu một trình duyệt hiện đại với JavaScript được bật."
-
 #. Loading splash: the bundle is taking unusually long to arrive.
 #: client/index.html
 #: client/js/i18n/index.ts

@@ -72,7 +72,6 @@ export const ALLOWED_UNREFERENCED = new Set([
 	"dates.today",
 	"dates.yesterday",
 	"loading.reload",
-	"loading.requiresJs",
 	"loading.slow",
 	"loading.starting",
 	"loading.error",

@@ -806,7 +806,6 @@
   "loading.errorDetails": "Weitere Einzelheiten",
   "loading.errorDevtools": "Öffnen Sie die Entwickler-Tools Ihres Browsers für weitere Informationen.",
   "loading.reload": "Seite neu laden",
-  "loading.requiresJs": "Diese Anwendung benötigt einen modernen Browser mit aktiviertem JavaScript.",
   "loading.slow": "Das dauert länger als erwartet, möglicherweise gibt es Verbindungsprobleme.",
   "loading.starting": "App wird geladen…",
   "lobby.account": "Konto",

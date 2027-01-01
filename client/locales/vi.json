@@ -789,7 +789,6 @@
   "loading.errorDetails": "Chi tiết hơn",
   "loading.errorDevtools": "Mở công cụ phát triển của trình duyệt để biết thêm thông tin.",
   "loading.reload": "Tải lại trang",
-  "loading.requiresJs": "Ứng dụng này yêu cầu một trình duyệt hiện đại với JavaScript được bật.",
   "loading.slow": "Quá trình này lâu hơn bình thường, có thể đang có vấn đề về kết nối.",
   "loading.starting": "Đang tải ứng dụng…",
   "lobby.account": "Tài khoản",

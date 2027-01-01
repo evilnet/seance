@@ -788,7 +788,6 @@
   "loading.errorDetails": "更多详情",
   "loading.errorDevtools": "打开浏览器的开发者工具以获取更多信息。",
   "loading.reload": "重新加载页面",
-  "loading.requiresJs": "此应用需要启用了 JavaScript 的现代浏览器。",
   "loading.slow": "这比预期要慢，可能存在连接问题。",
   "loading.starting": "正在加载应用…",
   "lobby.account": "账户",

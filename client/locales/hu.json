@@ -814,7 +814,6 @@
   "loading.errorDetails": "További részletek",
   "loading.errorDevtools": "Nyisd meg a böngésző fejlesztőeszközeit további információkért.",
   "loading.reload": "Oldal újratöltése",
-  "loading.requiresJs": "Ez az alkalmazás modern, JavaScriptet engedélyező böngészőt igényel.",
   "loading.slow": "Ez a vártnál tovább tart, lehet, hogy kapcsolódási problémák vannak.",
   "loading.starting": "Az alkalmazás betöltése…",
   "lobby.account": "Fiók",

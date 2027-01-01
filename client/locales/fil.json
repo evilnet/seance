@@ -797,7 +797,6 @@
   "loading.errorDetails": "Higit pang detalye",
   "loading.errorDevtools": "Buksan ang developer tools ng browser mo para sa higit pang impormasyon.",
   "loading.reload": "I-reload ang page",
-  "loading.requiresJs": "Kailangan ng application na ito ng modernong browser na naka-enable ang JavaScript.",
   "loading.slow": "Mas matagal ito kaysa dapat; maaaring may problema sa koneksyon.",
   "loading.starting": "Nilo-load ang app…",
   "lobby.bouncerPanel": "Mga network ng bouncer…",

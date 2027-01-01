@@ -839,7 +839,6 @@
   "loading.errorDetails": "Více detailů",
   "loading.errorDevtools": "Další informace najdete ve vývojářských nástrojích prohlížeče.",
   "loading.reload": "Znovu načíst stránku",
-  "loading.requiresJs": "Tato aplikace vyžaduje moderní prohlížeč s aktivovaným JavaScriptem.",
   "loading.slow": "Trvá to déle, než by mělo; možná jsou potíže s připojením.",
   "loading.starting": "Načítání aplikace…",
   "lobby.account": "Účet",

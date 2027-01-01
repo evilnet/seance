@@ -811,7 +811,6 @@
   "loading.errorDetails": "Mais detalhes",
   "loading.errorDevtools": "Abra as ferramentas de desenvolvedor do seu navegador para mais informações.",
   "loading.reload": "Recarregar página",
-  "loading.requiresJs": "Este aplicativo exige um navegador moderno com JavaScript habilitado.",
   "loading.slow": "Isso está levando mais tempo do que deveria, pode haver problemas de conectividade.",
   "loading.starting": "Carregando o aplicativo…",
   "lobby.account": "Conta",
