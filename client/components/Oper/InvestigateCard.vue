@@ -325,7 +325,7 @@
 										  t("oper.investigate.card.nobody")
 								}}
 							</p>
-							<ul v-else class="oper-user-list">
+							<ul v-else class="oper-user-list oper-card">
 								<li
 									v-for="u in sortedUsers"
 									:key="u.nick"
@@ -525,7 +525,10 @@
 									})
 								}}
 							</p>
-							<ul v-else-if="model.recent.length" class="oper-recent-list oper-rows">
+							<ul
+								v-else-if="model.recent.length"
+								class="oper-recent-list oper-rows oper-card"
+							>
 								<li v-for="(e, i) in model.recent" :key="i">
 									<span class="oper-row-time">{{ clock(e.time) }}</span>
 									<span class="oper-row-main">{{ e.text }}</span>
@@ -610,7 +613,7 @@
 										>{{ compareModel.target }}
 									</span>
 								</div>
-								<ul v-if="compareSeen.length" class="oper-seen oper-rows">
+								<ul v-if="compareSeen.length" class="oper-seen oper-rows oper-card">
 									<li
 										v-for="s in compareSeen"
 										:key="s.entry.nick"

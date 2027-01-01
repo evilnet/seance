@@ -69,7 +69,9 @@
  * capitals; an on/off setting a row with its switch at the end; a choice of
  * a few a stack of cards, or, marked .settings-segmented, one row of them;
  * the page's one named group a card that unfolds. */
-:is(#settings, #help, #changelog, #bouncer, .settings-layer) .settings-modal-body > .container {
+:is(#settings, #help, #changelog, #bouncer, #oper, .settings-layer)
+	.settings-modal-body
+	> .container {
 	width: min(42rem, 100%);
 	padding: 1.25rem var(--page-inset) 2rem;
 	margin: 0;
@@ -77,27 +79,29 @@
 
 /* How far a page's content sits from the pane's sides, its title and the
  * cards under it alike. */
-:is(.settings-modal-header, .settings-modal-body) {
+:is(.settings-modal-header, .settings-modal-body, .settings-modal-footer) {
 	--page-inset: 1.5rem;
 }
 
 @container settings (max-width: 30rem) {
-	:is(.settings-modal-header, .settings-modal-body) {
+	:is(.settings-modal-header, .settings-modal-body, .settings-modal-footer) {
 		--page-inset: 1rem;
 	}
 }
 
 @container settings (min-width: 44rem) {
-	:is(.settings-modal-header, .settings-modal-body) {
+	:is(.settings-modal-header, .settings-modal-body, .settings-modal-footer) {
 		--page-inset: 2rem;
 	}
 
-	:is(#settings, #help, #changelog, #bouncer, .settings-layer) .settings-modal-body > .container {
+	:is(#settings, #help, #changelog, #bouncer, #oper, .settings-layer)
+		.settings-modal-body
+		> .container {
 		align-self: flex-start;
 	}
 }
 
-:is(#settings, #help, #changelog, #bouncer, .settings-layer) .settings-modal-body h2 {
+:is(#settings, #help, #changelog, #bouncer, #oper, .settings-layer) .settings-modal-body h2 {
 	margin: 2rem 0 0.5rem;
 	padding: 0;
 	border: 0;
@@ -262,7 +266,7 @@
 
 /* Every control on a page sits on the same card as the pictures: a soft
  * fill a step off the page, a hairline border, round corners. */
-:is(#settings, #help, #changelog, #bouncer, #connect, .settings-layer) {
+:is(#settings, #help, #changelog, #bouncer, #connect, #oper, .oper-investigate, .settings-layer) {
 	--settings-card-bg: color-mix(in srgb, var(--body-color) 5%, var(--window-bg-color));
 	--settings-card-line: rgb(128 128 128 / 26%);
 }
@@ -1276,7 +1280,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 1rem;
-	padding: 0.6rem 1rem;
+	padding: 0.6rem var(--page-inset);
 	/* An inset hairline, like the tab strip's, not a border: no box growth. */
 	box-shadow: inset 0 1px 0 rgb(128 128 128 / 30%);
 }

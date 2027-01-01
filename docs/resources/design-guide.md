@@ -74,6 +74,9 @@ Focus is a ring, never a fill: a filled Cancel reads as the answer to give.
 - A long reference folds: `.settings-group` (Help's commands and shortcuts).
 - Group what belongs together in a card with a small heading, one row per thing, the label at the start and the control at the end.
 - A checkbox is a switch (`v-switch`). A choice of a few is a select or a segmented control.
+- The oper pages follow the same rules: a list is an `.oper-card` of rows, an on/off row is `label.oper-switch-row`, and a choice of a few is an `.oper-seg`, which takes the row's width when it stands alone on a phone.
+- A strip of tabs names each one under its icon when there are few enough to fit (the oper panel's three). Every tab opens at its top.
+- What you cannot act on is not an error yet: a field nobody has typed in says nothing in red.
 - What a phone user needs comes first. Keyboard shortcuts come after gestures and commands, or in a section that opens.
 
 ## Lists from the server

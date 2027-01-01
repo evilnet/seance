@@ -2455,7 +2455,7 @@ input[type="checkbox"][switch] {
  * <input type="checkbox"> — checked state, change events and labels as
  * before. Sized off the font, like the checkbox it replaces. */
 html[data-platform="android"] input[type="checkbox"],
-:is(#settings .opt, #connect .opt, .oper-alert-row) > input[type="checkbox"]:not([switch]) {
+:is(#settings .opt, #connect .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch]) {
 	appearance: none;
 	position: relative;
 	width: 2.1em;
@@ -2469,7 +2469,7 @@ html[data-platform="android"] input[type="checkbox"],
 }
 
 html[data-platform="android"] input[type="checkbox"]::before,
-:is(#settings .opt, #connect .opt, .oper-alert-row) > input[type="checkbox"]:not([switch])::before {
+:is(#settings .opt, #connect .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch])::before {
 	content: "";
 	position: absolute;
 	top: 50%;
@@ -2483,13 +2483,13 @@ html[data-platform="android"] input[type="checkbox"]::before,
 }
 
 html[data-platform="android"] input[type="checkbox"]:checked,
-:is(#settings .opt, #connect .opt, .oper-alert-row) > input[type="checkbox"]:not([switch]):checked {
+:is(#settings .opt, #connect .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch]):checked {
 	border-color: var(--button-color);
 	background: var(--button-color);
 }
 
 html[data-platform="android"] input[type="checkbox"]:checked::before,
-:is(#settings .opt, #connect .opt, .oper-alert-row) > input[type="checkbox"]:not([switch]):checked::before {
+:is(#settings .opt, #connect .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch]):checked::before {
 	left: calc(100% - 0.95em);
 	width: 0.85em;
 	height: 0.85em;
@@ -2497,13 +2497,13 @@ html[data-platform="android"] input[type="checkbox"]:checked::before,
 }
 
 html[data-platform="android"] input[type="checkbox"]:focus-visible,
-:is(#settings .opt, #connect .opt, .oper-alert-row) > input[type="checkbox"]:not([switch]):focus-visible {
+:is(#settings .opt, #connect .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch]):focus-visible {
 	outline: 2px solid var(--button-color);
 	outline-offset: 2px;
 }
 
 html[data-platform="android"] input[type="checkbox"]:disabled,
-:is(#settings .opt, #connect .opt, .oper-alert-row) > input[type="checkbox"]:not([switch]):disabled {
+:is(#settings .opt, #connect .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch]):disabled {
 	opacity: 0.5;
 	cursor: default;
 }
@@ -6803,6 +6803,13 @@ html[data-contrast="more"] .snotice-badge {
 	color: var(--oper-amber);
 }
 
+/* A finger gets the height, and a choice that stands alone the row. */
+@media (pointer: coarse) {
+	.oper-seg button {
+		min-height: 2.5rem;
+	}
+}
+
 html[data-contrast="more"] .oper-seg button[aria-checked="true"],
 html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
 	box-shadow: 0 0 0 2px var(--body-color);
@@ -6811,6 +6818,9 @@ html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
 /* A folded row (`<details>`): a FontAwesome caret instead of the browser's
  * marker, turned when open. */
 #oper .oper-fold > summary {
+	display: flex;
+	align-items: center;
+	min-height: 2.75rem;
 	list-style: none;
 }
 
@@ -6822,7 +6832,7 @@ html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
 	content: "\f0da"; /* https://fontawesome.com/icons/caret-right?style=solid */
 	display: inline-block;
 	width: 0.8em;
-	margin-right: 0.3em;
+	margin-inline-end: 0.3em;
 }
 
 #oper .oper-fold[open] > summary::before {
@@ -6889,6 +6899,7 @@ html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
 	border-bottom: 1px dashed var(--oper-line-2);
 	border-radius: 0.3em;
 	padding: 0.05em 0.35em;
+	text-align: start;
 	cursor: pointer;
 	overflow-wrap: anywhere;
 }
@@ -6924,24 +6935,32 @@ html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
 	flex-wrap: nowrap;
 }
 
-/* The panel's section headings: small uppercase labels, not the window's
- * big underlined h2. */
-#oper .settings-modal-body > .container h2 {
-	margin: 1.75rem 0 0.5rem;
-	padding: 0;
-	border: 0;
-	color: var(--oper-faint);
-	font-size: 0.6875rem;
-	font-weight: 600;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
+/* What a tab lists is a card of rows, as in Settings: a hairline between
+ * them, the name at the start, the control or the count at the end. */
+.oper-card {
+	border: 1px solid var(--settings-card-line);
+	border-radius: 0.75rem;
+	background: var(--settings-card-bg);
 }
 
-/* The oper panel's tabs read wider than the Settings column: the Alerts
- * rows and the timelines need the room. */
-#oper .settings-modal-body > .container {
-	width: min(42rem, 100%);
-	padding: 0 var(--page-inset);
+.oper-card > li + li {
+	border-top: 1px solid var(--settings-card-line);
+}
+
+/* An on/off row: the whole row is the switch's label. */
+.oper-switch-row {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	box-sizing: border-box;
+	min-height: 2.75rem;
+	padding: 0.5rem 1rem;
+	cursor: pointer;
+}
+
+.oper-switch-row > input[type="checkbox"] {
+	order: 1;
+	margin-inline: auto 0;
 }
 
 .oper-chip-static {
@@ -7283,7 +7302,7 @@ html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
 	gap: 1.5rem;
 	width: 100%;
 	margin: 0;
-	padding: 0.5rem 1.5rem 1.75rem;
+	padding: 0 var(--page-inset);
 }
 
 .oper-investigate .oper-facts {
@@ -7362,6 +7381,8 @@ html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
 
 .oper-users-sort .input {
 	width: auto;
+	background-color: var(--window-bg-color);
+	color: var(--body-color);
 	margin: 0;
 	padding: 0.2em 1.6em 0.2em 0.6em;
 	height: auto;
@@ -7375,37 +7396,23 @@ html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
 	padding: 0;
 	display: flex;
 	flex-direction: column;
+	overflow: hidden;
 }
 
 .oper-user-block {
 	display: flex;
 	flex-direction: column;
 	gap: 0.3rem;
-	padding: 0.8rem 0 0.8rem 0.9rem;
-	box-shadow:
-		inset 0 1px 0 var(--oper-line),
-		inset 3px 0 0 transparent;
+	padding: 0.75rem 1rem;
 	line-height: 1.5;
 }
 
-.oper-user-block:first-child {
-	box-shadow: inset 3px 0 0 transparent;
-}
-
 .oper-user-block.same-all {
-	box-shadow:
-		inset 0 1px 0 var(--oper-line),
-		inset 3px 0 0 color-mix(in oklab, var(--oper-amber) 70%, transparent);
-}
-
-.oper-user-block.same-all:first-child {
 	box-shadow: inset 3px 0 0 color-mix(in oklab, var(--oper-amber) 70%, transparent);
 }
 
 .oper-user-block.odd {
-	box-shadow:
-		inset 0 1px 0 var(--oper-line),
-		inset 3px 0 0 var(--oper-line-2);
+	box-shadow: inset 3px 0 0 var(--oper-line-2);
 }
 
 .oper-user-line {
@@ -7901,7 +7908,7 @@ html[data-contrast="more"] .oper-tag {
 	align-items: center;
 	padding: 1rem 1.15rem;
 	border: 1px solid var(--oper-line-2);
-	border-radius: 0.55rem;
+	border-radius: 0.75rem;
 	background: var(--oper-panel);
 }
 
@@ -8028,7 +8035,7 @@ html[data-contrast="more"] .oper-tag {
 /* The card's header: who, where, and the card's own tools. */
 .oper-card-head {
 	gap: 0.9rem;
-	padding: 1.15rem 1rem 1.35rem 1.5rem;
+	padding: 1rem var(--page-inset);
 	box-shadow: inset 0 -1px 0 var(--oper-line);
 }
 
@@ -8079,6 +8086,7 @@ html[data-contrast="more"] .oper-tag {
 .oper-card-tools {
 	display: flex;
 	gap: 0.125rem;
+	margin-inline-end: -0.5rem;
 }
 
 .oper-investigate .settings-modal-close.oper-icon-btn {
@@ -8089,7 +8097,7 @@ html[data-contrast="more"] .oper-tag {
 /* The footer: actions on the user at the left in red, the rest at the
  * right. Under 34rem the right-hand buttons drop their words. */
 .oper-investigate .oper-investigate-footer {
-	padding: 0.9rem 1.5rem;
+	padding: 0.9rem var(--page-inset);
 	background: var(--oper-sunk);
 	box-shadow: inset 0 1px 0 var(--oper-line);
 }
@@ -8108,7 +8116,7 @@ html[data-contrast="more"] .oper-tag {
 /* stylelint-disable-next-line at-rule-no-unknown */
 @container settings (max-width: 34rem) {
 	.oper-investigate .oper-investigate-footer {
-		padding: 0.75rem 1rem;
+		padding-block: 0.75rem;
 	}
 
 	.oper-investigate .oper-investigate-actions {
@@ -8120,7 +8128,7 @@ html[data-contrast="more"] .oper-tag {
 	}
 
 	.oper-investigate-actions .oper-btn-secondary {
-		width: 2.4rem;
+		width: 2.75rem;
 		padding: 0;
 	}
 
@@ -8146,9 +8154,9 @@ html[data-contrast="more"] .oper-tag {
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 0;
 	margin: 0;
-	border: 1px solid var(--oper-line);
-	border-radius: 0.55rem;
-	background: var(--oper-panel);
+	border: 1px solid var(--settings-card-line);
+	border-radius: 0.75rem;
+	background: var(--settings-card-bg);
 	overflow: hidden;
 }
 
@@ -8249,7 +8257,7 @@ html[data-contrast="more"] .oper-tag {
 	margin: 0;
 	padding: 0.9rem 1.1rem;
 	border: 1px dashed var(--oper-line-2);
-	border-radius: 0.55rem;
+	border-radius: 0.75rem;
 	font-size: 0.875rem;
 }
 
@@ -8266,13 +8274,8 @@ html[data-contrast="more"] .oper-tag {
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr) auto;
 	align-items: center;
-	gap: 0.85rem;
-	padding: 0.75rem 0;
-	box-shadow: inset 0 1px 0 var(--oper-line);
-}
-
-.oper-rows li:first-child {
-	box-shadow: none;
+	gap: 0.5rem 0.85rem;
+	padding: 0.75rem 1rem;
 }
 
 .oper-rows .oper-row-time {
@@ -8283,6 +8286,7 @@ html[data-contrast="more"] .oper-tag {
 
 .oper-rows .oper-row-main {
 	min-width: 0;
+	overflow-wrap: anywhere;
 }
 
 .oper-rows .oper-row-fate {
@@ -8298,9 +8302,6 @@ html[data-contrast="more"] .oper-tag {
 	gap: 0.25rem;
 }
 
-.oper-rows .oper-chip {
-	white-space: nowrap;
-}
 
 /* A server name is a word, not a literal to copy: no mid-name break. */
 .oper-investigate .oper-props .oper-server {
@@ -8319,6 +8320,21 @@ html[data-contrast="more"] .oper-tag {
 		grid-column: 2;
 		justify-content: flex-start;
 	}
+
+	/* A ban: the mask and whether it is live, then the rest under them. */
+	.oper-rows.oper-bans li {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+
+	.oper-bans > li > .oper-chip {
+		justify-self: start;
+		text-align: start;
+	}
+
+	.oper-bans .oper-row-main {
+		grid-row: 2;
+		grid-column: 1 / -1;
+	}
 }
 
 /* On a phone the card is the page, like the settings modal. The phone
@@ -8333,9 +8349,121 @@ html[data-contrast="more"] .oper-tag {
 		border-radius: 0;
 	}
 
+	/* The card's tools and actions, a thumb's size. */
+	.oper-investigate .oper-icon-btn,
+	.oper-investigate-actions .oper-btn {
+		height: 2.75rem;
+	}
+
+	.oper-investigate .oper-icon-btn {
+		width: 2.75rem;
+	}
+
 	.oper-user-timing {
 		margin-left: 0;
 		flex-basis: 100%;
+	}
+}
+
+/* The biggest text sizes on a phone: a name takes its own line with its
+ * count or control under it, and the investigation card's tools stop growing
+ * (its close button was pushed off the screen). */
+/* stylelint-disable-next-line at-rule-no-unknown */
+@container settings (max-width: 18rem) {
+	.oper-seg {
+		flex-wrap: wrap;
+	}
+
+	.oper-seg button {
+		flex: 1 1 auto;
+	}
+
+	#oper .oper-row {
+		flex-wrap: wrap;
+	}
+
+	#oper .oper-row-name {
+		flex-basis: calc(100% - 2rem);
+	}
+
+	#oper .oper-row-count {
+		margin-inline-start: 1.5rem;
+	}
+
+	#oper .oper-tier2 > li > .oper-row {
+		padding-inline-start: 1.5rem;
+	}
+
+	#oper .oper-timeline {
+		padding-inline: 1rem;
+	}
+
+	#oper .oper-line-ctl {
+		flex: 1 1 100%;
+		flex-wrap: wrap;
+	}
+
+	#oper .oper-fold > summary {
+		flex-wrap: wrap;
+	}
+
+	#oper .oper-umodes .oper-switch-row {
+		flex-wrap: wrap;
+	}
+
+	#oper .oper-umode-text {
+		order: 2;
+		flex: 1 1 100%;
+	}
+
+	.oper-investigate .oper-avatar {
+		display: none;
+	}
+
+	.oper-investigate .oper-icon-btn {
+		width: 44px;
+		height: 44px;
+	}
+
+	.oper-investigate .oper-investigate-actions {
+		flex-wrap: wrap;
+	}
+
+	.oper-investigate .oper-props {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.oper-investigate .oper-section-head {
+		flex-wrap: wrap;
+	}
+
+	.oper-investigate .oper-card-head h1 {
+		display: block;
+	}
+
+	.oper-investigate .oper-tag,
+	.oper-investigate .oper-btn {
+		white-space: normal;
+	}
+
+	.oper-investigate .oper-btn {
+		height: auto;
+		min-height: 44px;
+	}
+
+	.oper-investigate-actions .oper-btn-danger {
+		font-size: 0.75em;
+	}
+
+	.oper-investigate .oper-verdict,
+	.oper-investigate .oper-rows li:not(.oper-cmp-seen) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.oper-investigate .oper-verdict > *,
+	.oper-investigate .oper-rows li:not(.oper-cmp-seen) > * {
+		grid-column: 1;
+		grid-row: auto;
 	}
 }
 
@@ -8602,10 +8730,11 @@ html[data-contrast="more"] .oper-tag {
 	min-height: 2.75rem;
 }
 
+/* A choice that is on, as in Settings: the accent's edge and a wash of it,
+ * so it is not read as the page's main button. */
 .oper-btn.active {
-	background: var(--button-color);
 	border-color: var(--button-color);
-	color: var(--window-bg-color);
+	background: color-mix(in srgb, var(--button-color) 22%, transparent);
 }
 
 .oper-alert-result {

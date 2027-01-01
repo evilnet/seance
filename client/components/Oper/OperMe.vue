@@ -38,9 +38,9 @@
 		</details>
 
 		<h2>{{ t("oper.me.userModes") }}</h2>
-		<ul class="oper-umodes">
+		<ul class="oper-umodes oper-card">
 			<li v-for="m in modes" :key="m.letter" :class="{unavailable: !allowed(m)}">
-				<label :title="m.description">
+				<label class="oper-switch-row" :title="m.description">
 					<input
 						v-switch
 						type="checkbox"
@@ -78,14 +78,6 @@
 	color: var(--body-color-muted);
 }
 
-.oper-me h2 {
-	margin: 1.25rem 0 0.5rem;
-	font-size: 1em;
-	color: var(--body-color-muted);
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
-}
-
 .oper-me-privs {
 	margin-top: 0;
 }
@@ -93,15 +85,16 @@
 .oper-me-privs > summary {
 	display: flex;
 	align-items: center;
-	gap: 0.75rem;
-	font-size: 1em;
+	gap: 0.35rem;
+	font-size: 0.8125rem;
+	font-weight: 600;
 	color: var(--body-color-muted);
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
 }
 
 .oper-me-privs > summary .oper-refresh {
-	margin: 0;
+	margin-inline-start: auto;
 	text-transform: none;
 	letter-spacing: normal;
 }
@@ -114,21 +107,10 @@
 	list-style: none;
 	margin: 0;
 	padding: 0;
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-	gap: 0.2rem 1rem;
 }
 
 .oper-umodes li.unavailable .oper-umode-label {
 	color: var(--body-color-muted);
-}
-
-.oper-umodes label {
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
-	cursor: pointer;
-	padding: 0.2rem 0;
 }
 
 .oper-umode-text {
