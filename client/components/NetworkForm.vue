@@ -1,7 +1,7 @@
 <template>
 	<div
 		id="connect"
-		:class="['window', {'network-form-embedded': embedded}]"
+		:class="['window', 'form-cards', {'network-form-embedded': embedded}]"
 		:role="embedded ? undefined : 'tabpanel'"
 		:aria-label="ariaEditLabel"
 	>
@@ -578,14 +578,13 @@
 	margin: 0.15em 0.5em 0 0;
 }
 
-/* In Settings (the only place this form is shown) each section is one
+/* The cards, for this form and the Connect screen's (`.form-cards`,
+ * Windows/Connect.vue): each section is one
  * grouped list, as a phone's own settings are: a card whose rows are
  * divided by hairlines, a field's name at the start of its row and the
  * field itself, unboxed, filling the rest; a switch or a choice is a row
- * of the same list. A line about a section sits under its card. The
- * Connect screen's #connect (style.css) is a different form and keeps
- * its own look. */
-#settings #connect.network-form-embedded .form-group {
+ * of the same list. A line about a section sits under its card. */
+#viewport #connect.form-cards .form-group {
 	margin-block: 0.5rem 0.75rem;
 	border: 1px solid var(--settings-card-line);
 	border-radius: 0.75rem;
@@ -595,22 +594,22 @@
 /* No overflow clip on the card, or a ? button's help laid over its row
  * would be cut off at the card's edge: the end rows round their own
  * corners instead, for a picked choice's tint. */
-#settings #connect.network-form-embedded .form-group.form-group > :first-child {
+#viewport #connect.form-cards .form-group.form-group > :first-child {
 	border-start-start-radius: calc(0.75rem - 1px);
 	border-start-end-radius: calc(0.75rem - 1px);
 }
 
-#settings #connect.network-form-embedded .form-group.form-group > :last-child {
+#viewport #connect.form-cards .form-group.form-group > :last-child {
 	border-end-start-radius: calc(0.75rem - 1px);
 	border-end-end-radius: calc(0.75rem - 1px);
 }
 
-#settings #connect.network-form-embedded .form-group > * + * {
+#viewport #connect.form-cards .form-group > * + * {
 	border-top: 1px solid var(--settings-card-line);
 }
 
 /* Every row: the same height and inset, whatever it holds. */
-#settings #connect.network-form-embedded .form-group > :is(.connect-row, .opt) {
+#viewport #connect.form-cards .form-group > :is(.connect-row, .opt) {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -625,16 +624,16 @@
 	box-sizing: border-box;
 }
 
-#settings #connect.network-form-embedded .form-group > .opt:not(:first-child) {
+#viewport #connect.form-cards .form-group > .opt:not(:first-child) {
 	border-top: 1px solid var(--settings-card-line);
 }
 
 /* A switch row: the words, then the switch at the end. */
-#settings #connect.network-form-embedded .form-group > .opt:has(> input[type="checkbox"]) {
+#viewport #connect.form-cards .form-group > .opt:has(> input[type="checkbox"]) {
 	gap: 0.5rem;
 }
 
-#settings #connect.network-form-embedded .form-group > .opt > input[type="checkbox"] {
+#viewport #connect.form-cards .form-group > .opt > input[type="checkbox"] {
 	order: 1;
 	float: none;
 	flex: none;
@@ -644,38 +643,38 @@
 
 /* A choice row (Authentication): the dot first, the chosen one in the
  * accent rather than a card of its own. */
-#settings #connect.network-form-embedded .form-group > .opt:has(> input[type="radio"]) > input {
+#viewport #connect.form-cards .form-group > .opt:has(> input[type="radio"]) > input {
 	flex: none;
 	margin: 0;
 }
 
-#settings #connect.network-form-embedded .form-group > .opt:has(> input[type="radio"]:checked) {
+#viewport #connect.form-cards .form-group > .opt:has(> input[type="radio"]:checked) {
 	color: var(--body-color);
 	background: color-mix(in srgb, var(--button-color) 10%, transparent);
 }
 
-#settings #connect.network-form-embedded label {
+#viewport #connect.form-cards label {
 	width: auto;
 	margin-top: 0;
 }
 
-#settings #connect.network-form-embedded label:empty {
+#viewport #connect.form-cards label:empty {
 	display: none;
 }
 
 /* A field's name: a column of its own, so the fields line up. */
-#settings #connect.network-form-embedded .connect-row > label {
+#viewport #connect.form-cards .connect-row > label {
 	flex: 0 0 7rem;
 	color: var(--body-color);
 }
 
-#settings #connect.network-form-embedded .connect-row > .input,
-#settings #connect.network-form-embedded .connect-row > .input-wrap {
+#viewport #connect.form-cards .connect-row > .input,
+#viewport #connect.form-cards .connect-row > .input-wrap {
 	flex: 1 1 auto;
 	min-width: 0;
 }
 
-#settings #connect.network-form-embedded .connect-row > .input-wrap {
+#viewport #connect.form-cards .connect-row > .input-wrap {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -683,7 +682,7 @@
 }
 
 /* The fields themselves, unboxed: the row is the box. */
-#settings #connect.network-form-embedded .connect-row .input {
+#viewport #connect.form-cards .connect-row .input {
 	width: 100%;
 	height: auto;
 	min-height: 2rem;
@@ -696,50 +695,50 @@
 	box-shadow: none;
 }
 
-#settings #connect.network-form-embedded .connect-row select.input {
+#viewport #connect.form-cards .connect-row select.input {
 	padding-inline-end: 1.75rem;
 }
 
-#settings #connect.network-form-embedded .connect-row textarea.input {
+#viewport #connect.form-cards .connect-row textarea.input {
 	min-height: 2rem;
 	resize: none;
 }
 
-#settings #connect.network-form-embedded .connect-row .input:focus {
+#viewport #connect.form-cards .connect-row .input:focus {
 	outline: none;
 }
 
-#settings #connect.network-form-embedded .form-group > .connect-row:focus-within > label {
+#viewport #connect.form-cards .form-group > .connect-row:focus-within > label {
 	color: var(--button-color);
 }
 
 /* Host and port on one line, the port as wide as five digits. */
-#settings #connect.network-form-embedded .connect-row > .input-wrap > .input {
+#viewport #connect.form-cards .connect-row > .input-wrap > .input {
 	flex: 1 1 auto;
 	width: auto;
 	min-width: 0;
 }
 
-#settings #connect.network-form-embedded #connect\:host {
+#viewport #connect.form-cards #connect\:host {
 	flex: 1 1 0;
 }
 
-#settings #connect.network-form-embedded #connect\:port {
+#viewport #connect.form-cards #connect\:port {
 	flex: 0 0 3.5rem;
 }
 
-#settings #connect.network-form-embedded .connect-row:has(#connect\:host) > .input-wrap {
+#viewport #connect.form-cards .connect-row:has(#connect\:host) > .input-wrap {
 	flex-wrap: nowrap;
 }
 
-#settings #connect.network-form-embedded #connect\:portseparator {
+#viewport #connect.form-cards #connect\:portseparator {
 	width: auto;
 	color: var(--body-color-muted);
 }
 
 /* Status: the state, then the action at the end; the state says what it
  * is, so its name is for a screen reader only. */
-#settings #connect.network-form-embedded .connect-status > label {
+#viewport #connect.form-cards .connect-status > label {
 	position: absolute;
 	width: 1px;
 	height: 1px;
@@ -748,30 +747,30 @@
 	white-space: nowrap;
 }
 
-#settings #connect.network-form-embedded .connect-status .input-wrap {
+#viewport #connect.form-cards .connect-status .input-wrap {
 	flex-wrap: nowrap;
 	justify-content: space-between;
 	margin: 0;
 }
 
-#settings #connect.network-form-embedded .connection-status {
+#viewport #connect.form-cards .connection-status {
 	flex: 1 1 auto;
 	min-width: 0;
 }
 
-#settings #connect.network-form-embedded .btn.connection-action {
+#viewport #connect.form-cards .btn.connection-action {
 	flex: none;
 	margin: 0;
 }
 
 /* A section's line of explanation, under its card. */
-#settings #connect.network-form-embedded :is(.connect-apply-note, .presence-mode-hint) {
+#viewport #connect.form-cards :is(.connect-apply-note, .presence-mode-hint) {
 	margin: -0.25rem 0.25rem 0.75rem;
 	color: var(--body-color-muted);
 	font-size: 0.8125rem;
 }
 
-#settings #connect.network-form-embedded .push-stale-hint {
+#viewport #connect.form-cards .push-stale-hint {
 	flex-basis: 100%;
 	margin: 0;
 	font-size: 0.875rem;
@@ -780,14 +779,33 @@
 }
 
 /* A password with its eye: the eye at the row's end, the text clear of it. */
-#settings #connect.network-form-embedded .password-container {
+#viewport #connect.form-cards .password-container {
 	position: relative;
 	display: block;
 }
 
-#settings #connect.network-form-embedded .password-container .input {
+#viewport #connect.form-cards .password-container .input {
 	padding-inline-end: 2.5rem;
 	text-overflow: ellipsis;
+}
+
+#viewport #connect.form-cards .password-container .reveal-password {
+	top: 0;
+	bottom: 0;
+	display: flex;
+	align-items: center;
+}
+
+/* No room for a name and its field side by side (the biggest text sizes):
+ * the name goes above. */
+@container viewport (max-width: 18rem) {
+	#viewport #connect.form-cards .form-group > .connect-row {
+		flex-wrap: wrap;
+	}
+
+	#viewport #connect.form-cards .connect-row > label {
+		flex-basis: 100%;
+	}
 }
 
 /* Save: the form's one primary action, filled in the accent, on a bar

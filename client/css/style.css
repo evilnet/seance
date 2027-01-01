@@ -2434,7 +2434,7 @@ input[type="checkbox"][switch] {
  * <input type="checkbox"> — checked state, change events and labels as
  * before. Sized off the font, like the checkbox it replaces. */
 html[data-platform="android"] input[type="checkbox"],
-#settings .opt > input[type="checkbox"]:not([switch]) {
+:is(#settings, #connect) .opt > input[type="checkbox"]:not([switch]) {
 	appearance: none;
 	position: relative;
 	width: 2.1em;
@@ -2448,7 +2448,7 @@ html[data-platform="android"] input[type="checkbox"],
 }
 
 html[data-platform="android"] input[type="checkbox"]::before,
-#settings .opt > input[type="checkbox"]:not([switch])::before {
+:is(#settings, #connect) .opt > input[type="checkbox"]:not([switch])::before {
 	content: "";
 	position: absolute;
 	top: 50%;
@@ -2462,13 +2462,13 @@ html[data-platform="android"] input[type="checkbox"]::before,
 }
 
 html[data-platform="android"] input[type="checkbox"]:checked,
-#settings .opt > input[type="checkbox"]:not([switch]):checked {
+:is(#settings, #connect) .opt > input[type="checkbox"]:not([switch]):checked {
 	border-color: var(--button-color);
 	background: var(--button-color);
 }
 
 html[data-platform="android"] input[type="checkbox"]:checked::before,
-#settings .opt > input[type="checkbox"]:not([switch]):checked::before {
+:is(#settings, #connect) .opt > input[type="checkbox"]:not([switch]):checked::before {
 	left: calc(100% - 0.95em);
 	width: 0.85em;
 	height: 0.85em;
@@ -2476,13 +2476,13 @@ html[data-platform="android"] input[type="checkbox"]:checked::before,
 }
 
 html[data-platform="android"] input[type="checkbox"]:focus-visible,
-#settings .opt > input[type="checkbox"]:not([switch]):focus-visible {
+:is(#settings, #connect) .opt > input[type="checkbox"]:not([switch]):focus-visible {
 	outline: 2px solid var(--button-color);
 	outline-offset: 2px;
 }
 
 html[data-platform="android"] input[type="checkbox"]:disabled,
-#settings .opt > input[type="checkbox"]:not([switch]):disabled {
+:is(#settings, #connect) .opt > input[type="checkbox"]:not([switch]):disabled {
 	opacity: 0.5;
 	cursor: default;
 }

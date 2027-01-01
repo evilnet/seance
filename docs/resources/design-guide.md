@@ -67,10 +67,20 @@ Focus is a ring, never a fill: a filled Cancel reads as the answer to give.
 
 ## Full pages
 
+![Help, one of its sections open, the connect form and a link's question on a phone](design/pages-phone.webp)
+
 - Settings is the model: one header with the title and **one** way out at its end. Not a ✕ above and a Done below as well.
+- A footer is only for a note or a link back, never for Done.
+- A long reference folds: `.settings-group` (Help's commands and shortcuts).
 - Group what belongs together in a card with a small heading, one row per thing, the label at the start and the control at the end.
 - A checkbox is a switch (`v-switch`). A choice of a few is a select or a segmented control.
 - What a phone user needs comes first. Keyboard shortcuts come after gestures and commands, or in a section that opens.
+
+## Forms
+
+- A form is cards of rows: `.form-cards` on the form's root, `.form-group` for a card, `.connect-row` for a name and its field, `label.opt` for a switch. `Windows/Connect.vue` and `NetworkForm.vue` share them.
+- The main button is filled and stays in view at the bottom; with a keyboard up it goes back to the form's end, so it never covers the field.
+- At the biggest text sizes the name goes above its field.
 
 ## Size, colour, space
 

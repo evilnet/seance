@@ -247,7 +247,7 @@
 
 /* Every control on a page sits on the same card as the pictures: a soft
  * fill a step off the page, a hairline border, round corners. */
-:is(#settings, #help, #changelog, #bouncer, .settings-layer) {
+:is(#settings, #help, #changelog, #bouncer, #connect, .settings-layer) {
 	--settings-card-bg: color-mix(in srgb, var(--body-color) 5%, var(--window-bg-color));
 	--settings-card-line: rgb(128 128 128 / 26%);
 }
@@ -257,15 +257,15 @@
  * on a button near the end of a phone's card it ran off the screen's start
  * edge. Primer's arrow is left out, since it no longer points at the
  * button. */
-#settings :is(.opt, .settings-row, .connect-row, h2):has(.tooltipped > .extra-help) {
+:is(#settings, #connect) :is(.opt, .settings-row, .connect-row, h2):has(.tooltipped > .extra-help) {
 	position: relative;
 }
 
-#settings .tooltipped:has(> .extra-help) {
+:is(#settings, #connect) .tooltipped:has(> .extra-help) {
 	position: static;
 }
 
-#settings .tooltipped:has(> .extra-help)::after {
+:is(#settings, #connect) .tooltipped:has(> .extra-help)::after {
 	inset-inline: 0;
 	bottom: calc(100% + 0.375rem);
 	width: auto;
@@ -280,7 +280,7 @@
 	box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 35%);
 }
 
-#settings .tooltipped:has(> .extra-help)::before {
+:is(#settings, #connect) .tooltipped:has(> .extra-help)::before {
 	display: none;
 }
 

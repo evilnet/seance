@@ -78,7 +78,7 @@ work with Lua off, and their row never greys out. The row opens
 `/settings/scripts/aliases` (a child route of Scripts, as a script's editor
 is; the old `/settings/aliases` redirects there), rendered by
 `Settings/AliasesOverlay.vue`: a `.settings-layer` over the settings
-(`Windows/Settings.vue`), the size of the settings pane, closed by Done, ✕,
+(`Windows/Settings.vue`), the size of the settings pane, closed by Done,
 Escape or the backdrop back to the list, which re-reads the aliases then.
 
 Inside it, `client/components/Settings/Aliases.vue`: one grid row per alias (name input
