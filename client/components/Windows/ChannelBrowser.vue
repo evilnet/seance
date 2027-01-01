@@ -377,13 +377,16 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
 	}
 }
 
+/* The chat's own header (style.css .header): the same bar, menu button and
+ * title, so nothing jumps between a channel and its list. */
 .browse-head {
+	box-sizing: border-box;
 	display: flex;
 	align-items: center;
-	gap: 0.5rem;
 	flex: none;
-	min-height: 3.125rem;
-	padding: 0.5rem 1rem 0;
+	height: 3rem;
+	padding: 0 6px;
+	border-block-end: 1px solid var(--chat-rule, var(--oper-line));
 }
 
 #viewport .browse-window .lt {
@@ -401,12 +404,13 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
 	align-items: baseline;
 	gap: 0.5rem;
 	min-width: 0;
+	padding-inline-start: 6px;
 }
 
 .browse-title h1 {
 	margin: 0;
 	min-width: 0;
-	font-size: min(1.375rem, 7cqi);
+	font-size: min(1.0625rem, 7cqi);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -1111,20 +1115,12 @@ html[data-reduce-motion] .browse-skeleton-topic {
 	}
 }
 
-@container viewport (max-width: 20rem) {
-	.browse-head {
-		flex-wrap: wrap;
-		justify-content: space-between;
-	}
+/* As the chat's header buttons, capped on a phone at the biggest sizes. */
+@container viewport (max-width: 24rem) {
+	#viewport .browse-window .lt {
+		--header-button-size: min(2.5rem, 56px);
 
-	.browse-title {
-		order: 1;
-		flex: 1 0 100%;
-		flex-wrap: wrap;
-	}
-
-	.browse-title h1 {
-		white-space: normal;
+		font-size: min(1.0625rem, 24px);
 	}
 }
 </style>

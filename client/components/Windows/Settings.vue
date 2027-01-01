@@ -71,14 +71,29 @@
  * the page's one named group a card that unfolds. */
 :is(#settings, #help, #changelog, #bouncer, .settings-layer) .settings-modal-body > .container {
 	width: min(42rem, 100%);
-	padding: 1.25rem 1.5rem 2rem;
+	padding: 1.25rem var(--page-inset) 2rem;
 	margin: 0;
 }
 
+/* How far a page's content sits from the pane's sides, its title and the
+ * cards under it alike. */
+:is(.settings-modal-header, .settings-modal-body) {
+	--page-inset: 1.5rem;
+}
+
+@container settings (max-width: 30rem) {
+	:is(.settings-modal-header, .settings-modal-body) {
+		--page-inset: 1rem;
+	}
+}
+
 @container settings (min-width: 44rem) {
+	:is(.settings-modal-header, .settings-modal-body) {
+		--page-inset: 2rem;
+	}
+
 	:is(#settings, #help, #changelog, #bouncer, .settings-layer) .settings-modal-body > .container {
 		align-self: flex-start;
-		padding-inline: 2rem;
 	}
 }
 
@@ -733,7 +748,7 @@
 
 /* What a list's card needs explaining, under it in a smaller muted line. */
 #settings .settings-modal-body .container .settings-list-foot {
-	margin: 0.375rem 1rem 0;
+	margin: 0.375rem 0 0;
 	color: var(--body-color-muted);
 	font-size: 0.8125rem;
 	line-height: 1.45;
@@ -819,7 +834,7 @@
 }
 
 #settings .network-alerts-name {
-	margin: 0 1rem 0.375rem;
+	margin: 0 0 0.375rem;
 	color: var(--body-color);
 	font-size: 0.9375rem;
 }
@@ -1077,6 +1092,15 @@
 	padding: 0.75rem 1rem 0;
 }
 
+/* A full page's is as tall as the chat's header, so its title and Done sit on
+ * the line the chat's title and buttons do. */
+.settings-modal-header:has(> .settings-modal-done) {
+	box-sizing: border-box;
+	min-height: 3rem;
+	padding-block: 0;
+	padding-inline-start: var(--page-inset);
+}
+
 .settings-modal-header h1 {
 	flex: 1 1 auto;
 	min-width: 0;
@@ -1187,6 +1211,11 @@
 		display: inline;
 	}
 
+	/* Done ends where the chat's last button does. */
+	.settings-modal-header:has(> .settings-modal-done) {
+		padding-inline-end: 6px;
+	}
+
 	/* At the biggest text sizes the name shrinks to the pane's width
 	 * rather than lose its end to the ellipsis. */
 	.settings-modal-header h1 {
@@ -1198,6 +1227,7 @@
  * it; changes save as they are made, so there is nothing to confirm. */
 :is(.settings-modal-header, .browse-head) .settings-modal-done {
 	flex-shrink: 0;
+	min-height: 2.75rem;
 	padding: 0.5rem 0.75rem;
 	border-radius: 0.5rem;
 	color: var(--button-ink);

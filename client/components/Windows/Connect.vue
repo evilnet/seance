@@ -492,11 +492,39 @@
 #viewport #connect.form-cards .container {
 	width: min(35rem, 100%);
 	box-sizing: border-box;
+	padding-inline: 1rem;
 }
 
 #viewport #connect.form-cards h1.title {
 	margin-block: 0 1rem;
 	font-size: 1.5rem;
+}
+
+/* On a phone the title is in the header, beside the menu button, where a
+ * channel's name is (the same list as PHONE_LAYOUT_QUERY, helpers/device.ts). */
+@media (max-width: 480px),
+	(max-width: 768px) and (pointer: coarse),
+	(max-height: 500px) and (hover: none) and (pointer: coarse) {
+	#viewport #connect.form-cards:not(.link-approval, .network-form-embedded) .header {
+		overflow: visible;
+	}
+
+	#viewport #connect.form-cards:not(.link-approval, .network-form-embedded) .header .lt {
+		--header-button-size: min(2.5rem, 56px);
+
+		font-size: min(1.0625rem, 24px);
+		z-index: 1;
+	}
+
+	#viewport #connect.form-cards:not(.link-approval, .network-form-embedded) h1.title {
+		margin-block: -3rem 0.5rem;
+		padding-inline-start: calc(min(2.5rem, 56px) + 12px - 1rem);
+		font-size: 1.0625rem;
+		line-height: 3rem;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
 }
 
 #viewport #connect.form-cards h2 {

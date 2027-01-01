@@ -174,10 +174,12 @@
 			</p>
 		</div>
 
-		<label v-if="!channel" class="avatar-settings-switch">
-			<input v-switch type="checkbox" :checked="enabled" @change="toggle" />
-			{{ t("avatar.showOnNetwork", {network: networkName}) }}
-		</label>
+		<div v-if="!channel" class="settings-list">
+			<label class="opt avatar-settings-switch">
+				<input v-switch type="checkbox" :checked="enabled" @change="toggle" />
+				{{ t("avatar.showOnNetwork", {network: networkName}) }}
+			</label>
+		</div>
 
 		<AvatarCrop
 			v-if="cropFile"
@@ -453,12 +455,6 @@ html[data-reduce-motion] .avatar-settings-preview {
 	.avatar-recent-forget {
 		opacity: 1;
 	}
-}
-
-.avatar-settings-switch {
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
 }
 </style>
 

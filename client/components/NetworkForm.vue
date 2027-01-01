@@ -765,7 +765,7 @@
 
 /* A section's line of explanation, under its card. */
 #viewport #connect.form-cards :is(.connect-apply-note, .presence-mode-hint) {
-	margin: -0.25rem 0.25rem 0.75rem;
+	margin: -0.25rem 0 0.75rem;
 	color: var(--body-color-muted);
 	font-size: 0.8125rem;
 }
@@ -816,8 +816,8 @@
 	position: sticky;
 	bottom: -2rem;
 	z-index: 1;
-	margin: 1.25rem -1.5rem -2rem;
-	padding: 0.75rem 1.5rem calc(0.75rem + 2rem + env(safe-area-inset-bottom, 0px));
+	margin: 1.25rem calc(-1 * var(--page-inset)) -2rem;
+	padding: 0.75rem var(--page-inset) calc(0.75rem + 2rem + env(safe-area-inset-bottom, 0px));
 	border-top: 1px solid var(--settings-card-line);
 	background: var(--window-bg-color);
 }
@@ -837,13 +837,6 @@
 		form:has(:is(input:not([type="checkbox"], [type="radio"]), textarea, select):focus)
 		.network-form-save {
 		position: static;
-	}
-}
-
-@container settings (min-width: 44rem) {
-	#settings #connect.network-form-embedded .network-form-save {
-		margin-inline: -2rem;
-		padding-inline: 2rem;
 	}
 }
 

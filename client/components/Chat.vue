@@ -93,7 +93,7 @@
 					<button class="menu" :aria-label="contextMenuLabel" @click="openContextMenu" />
 					<span
 						v-if="channel.type === 'channel'"
-						class="rt-tooltip tooltipped tooltipped-w"
+						class="rt-tooltip tooltipped tooltipped-w tooltipped-no-touch"
 						:aria-label="toggleUserlistLabel"
 					>
 						<button

@@ -641,16 +641,9 @@
  * the room. */
 .appearance-preview-wrap {
 	z-index: 2;
-	margin: -1.25rem -1.5rem 0;
-	padding: 1.25rem 1.5rem 0.5rem;
+	margin: -1.25rem calc(-1 * var(--page-inset)) 0;
+	padding: 1.25rem var(--page-inset) 0.5rem;
 	background: var(--window-bg-color);
-}
-
-@container settings (min-width: 44rem) {
-	.appearance-preview-wrap {
-		margin-inline: -2rem;
-		padding-inline: 2rem;
-	}
 }
 
 @media (min-height: 40rem) {

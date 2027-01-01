@@ -474,9 +474,7 @@ html[data-platform="macos"][dir="rtl"] #viewport:not(:has(> #search-panel:not(.c
 /* The channel browser's and the ban list's head is their own, not a .header: the same strip, kept
  * clear of the lights in the same places (ChannelBrowser.vue). */
 html[data-platform="macos"] .browse-window .browse-head {
-	box-sizing: border-box;
-	min-height: var(--mac-titlebar-height);
-	padding-block: 0;
+	height: var(--mac-titlebar-height);
 }
 
 html[data-platform="macos"]:not([dir="rtl"]) #viewport:not(.menu-open) .browse-window .browse-head,
@@ -6971,7 +6969,7 @@ html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
  * rows and the timelines need the room. */
 #oper .settings-modal-body > .container {
 	width: min(42rem, 100%);
-	padding: 0 1.5rem;
+	padding: 0 var(--page-inset);
 }
 
 .oper-chip-static {

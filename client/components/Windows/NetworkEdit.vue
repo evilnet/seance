@@ -36,7 +36,7 @@
 <style>
 .network-settings-back {
 	display: inline-block;
-	margin-top: 20px;
+	margin-bottom: 0.5rem;
 }
 
 /* Settings sync inside the form (SyncSwitch.vue): its label is the whole
