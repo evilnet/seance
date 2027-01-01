@@ -1090,7 +1090,6 @@
   "oper.alertBuilder.form.add": "+ aggiungi",
   "oper.alertBuilder.form.addPrompt": "un criterio…",
   "oper.alertBuilder.form.cancel": "Annulla",
-  "oper.alertBuilder.form.close": "Chiudi il generatore di allerte",
   "oper.alertBuilder.form.command": "Il comando",
   "oper.alertBuilder.form.copied": "Copiato.",
   "oper.alertBuilder.form.copy": "Copia comando",

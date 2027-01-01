@@ -94,94 +94,103 @@
 						</button>
 					</div>
 					<p v-if="group.missing" class="mentions-group-missing">{{ group.missing }}</p>
-					<!-- A click opens the conversation; Enter on a focused row does too.
-					     Vue's .delete is Delete and Backspace both. -->
-					<div
-						v-for="message in group.shown"
-						:key="message.key"
-						:class="[
-							'msg',
-							'mentions-entry',
-							message.type,
-							{
-								'mentions-entry-openable': group.conversation,
-								'mentions-entry-read': message.read,
-							},
-						]"
-						tabindex="0"
-						@click="openFromRow($event, group, message)"
-						@keydown.enter.self.prevent="openGroup(group, message)"
-						@keydown.delete.prevent="dismissRow($event, group, message)"
-					>
-						<div class="mentions-info">
-							<!-- A private conversation's name is its header. The nick alone:
-							     an op's @ would read like a mention. -->
-							<span v-if="!group.query" class="from" @click.stop>
-								<!-- A stored entry whose network is gone: plain text, since
-								     its menus could only act on another network. Its
-								     conversation closed, the menu acts from the network's
-								     lobby, never from whatever channel is open. -->
-								<span v-if="!group.network">{{ message.from.nick }}</span>
-								<Username
-									v-else
-									:user="(message.from as any)"
-									:network="group.network"
-									:channel="
-										group.conversation?.channel ?? group.network.channels[0]
-									"
-									>{{ message.from.nick }}</Username
+					<div class="mentions-card">
+						<!-- A click opens the conversation; Enter on a focused row does too.
+						     Vue's .delete is Delete and Backspace both. -->
+						<div
+							v-for="message in group.shown"
+							:key="message.key"
+							:class="[
+								'msg',
+								'mentions-entry',
+								message.type,
+								{
+									'mentions-entry-openable': group.conversation,
+									'mentions-entry-read': message.read,
+								},
+							]"
+							tabindex="0"
+							@click="openFromRow($event, group, message)"
+							@keydown.enter.self.prevent="openGroup(group, message)"
+							@keydown.delete.prevent="dismissRow($event, group, message)"
+						>
+							<div class="mentions-info">
+								<!-- A private conversation's name is its header. The nick alone:
+								     an op's @ would read like a mention. -->
+								<span v-if="!group.query" class="from" @click.stop>
+									<!-- A stored entry whose network is gone: plain text, since
+									     its menus could only act on another network. Its
+									     conversation closed, the menu acts from the network's
+									     lobby, never from whatever channel is open. -->
+									<span v-if="!group.network">{{ message.from.nick }}</span>
+									<Username
+										v-else
+										:user="(message.from as any)"
+										:network="group.network"
+										:channel="
+											group.conversation?.channel ?? group.network.channels[0]
+										"
+										>{{ message.from.nick }}</Username
+									>
+								</span>
+								<time
+									class="time"
+									:datetime="message.time"
+									:title="message.fullTime"
+									>{{ messageTime(message.time) }}</time
 								>
-							</span>
-							<time class="time" :datetime="message.time" :title="message.fullTime">{{
-								messageTime(message.time)
-							}}</time>
-							<span v-if="group.unreadLabel" class="mentions-group-unread">{{
-								group.unreadLabel
-							}}</span>
-							<button
-								class="msg-dismiss"
-								:title="t('mentions.dismissOne')"
-								:aria-label="t('mentions.dismissOne')"
-								@click.stop="dismissRow($event, group, message)"
-							></button>
-						</div>
-						<div class="content" dir="auto">
-							<!-- In a box of its own: WebKit paints no ::highlight on text
-							     directly inside a line clamp. -->
-							<div>
-								<template v-if="!group.network">{{
-									cleanIrcMessage(message.text)
-								}}</template>
-								<ParsedMessage
-									v-else
-									:message="(message as any)"
-									:network="group.network"
-								/>
+								<span v-if="group.unreadLabel" class="mentions-group-unread">{{
+									group.unreadLabel
+								}}</span>
+								<button
+									class="msg-dismiss"
+									:title="t('mentions.dismissOne')"
+									:aria-label="t('mentions.dismissOne')"
+									@click.stop="dismissRow($event, group, message)"
+								></button>
+							</div>
+							<div class="content" dir="auto">
+								<!-- In a box of its own: WebKit paints no ::highlight on text
+								     directly inside a line clamp. -->
+								<div>
+									<template v-if="!group.network">{{
+										cleanIrcMessage(message.text)
+									}}</template>
+									<ParsedMessage
+										v-else
+										:message="(message as any)"
+										:network="group.network"
+									/>
+								</div>
 							</div>
 						</div>
+						<!-- Below the rows: a group reads newest first, and what it brings is older. -->
+						<button
+							v-if="group.hidden"
+							class="oper-btn oper-btn-ghost mentions-more"
+							@click="showAll(group)"
+						>
+							{{
+								group.hiddenUnread
+									? tCount("mentions.showMoreUnread", group.hidden, {
+											count: group.hidden,
+											unread: group.hiddenUnread,
+									  })
+									: tCount("mentions.showMore", group.hidden, {
+											count: group.hidden,
+									  })
+							}}
+						</button>
 					</div>
-					<!-- Below the rows: a group reads newest first, and what it brings is older. -->
-					<button
-						v-if="group.hidden"
-						class="oper-btn oper-btn-ghost mentions-more"
-						@click="showAll(group)"
-					>
-						{{
-							group.hiddenUnread
-								? tCount("mentions.showMoreUnread", group.hidden, {
-										count: group.hidden,
-										unread: group.hiddenUnread,
-								  })
-								: tCount("mentions.showMore", group.hidden, {count: group.hidden})
-						}}
-					</button>
 				</section>
 			</div>
 
 			<!-- Dismiss all takes a lot at once, so it can be taken back until the pane closes. -->
 			<div v-if="undoableMentions.length" class="mentions-undo" role="status">
 				<span>{{ tCount("mentions.dismissedHere", undoableMentions.length) }}</span>
-				<button class="btn btn-sm" @click="undoDismiss">{{ t("mentions.undo") }}</button>
+				<button class="btn btn-cancel btn-sm" @click="undoDismiss">
+					{{ t("mentions.undo") }}
+				</button>
 			</div>
 		</div>
 	</div>
@@ -207,16 +216,26 @@
 .mentions-popup .oper-btn {
 	height: 2rem;
 	padding: 0 0.5rem;
-	font-size: 0.8125rem;
+}
+
+:where(html[data-input="touch"]) .mentions-popup .oper-btn {
+	height: 2.75rem;
+}
+
+/* A conversation's mentions: a card of rows under its name. */
+.mentions-card {
+	margin: 0 0.75rem 0.75rem;
+	border: 1px solid var(--oper-line);
+	border-radius: 0.75rem;
+	background: var(--oper-panel);
+	overflow: hidden;
+}
+
+.mentions-card > * + * {
+	border-top: 1px solid var(--oper-line);
 }
 
 /* One conversation: a header that opens it, then its mentions as it reads. */
-.mentions-group + .mentions-group {
-	margin-top: 0.25rem;
-	border-top: 1px solid var(--oper-line);
-	padding-top: 0.25rem;
-}
-
 .mentions-group-head {
 	display: flex;
 	align-items: center;
@@ -251,7 +270,7 @@
 }
 
 .mentions-group-name {
-	font-weight: 700;
+	font-weight: 600;
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -292,9 +311,7 @@
 }
 
 .mentions-popup .mentions-entry {
-	margin: 0 0.375rem;
-	padding: 0.375rem;
-	border-radius: 0.375rem;
+	padding: 0.625rem 0.75rem;
 	user-select: text;
 }
 
@@ -323,7 +340,9 @@ html[data-contrast="more"] .mentions-popup .mentions-entry-read > * {
 
 .mentions-popup .mentions-more {
 	display: block;
-	margin: 0 0.375rem;
+	width: 100%;
+	min-height: 2.75rem;
+	border-radius: 0;
 }
 
 .mentions-popup .mentions-info {
@@ -403,9 +422,10 @@ html[data-contrast="more"] .mentions-popup .mentions-entry-read > * {
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.75rem;
-	margin: 0.375rem;
-	padding: 0.25rem 0.25rem 0.25rem 0.625rem;
-	border-radius: 0.3125rem;
+	margin: 0.75rem;
+	padding-block: 0.375rem;
+	padding-inline: 0.75rem 0.375rem;
+	border-radius: 0.75rem;
 	background: var(--highlight-bg-color);
 	font-size: 0.8125rem;
 }
@@ -433,7 +453,7 @@ html[data-contrast="more"] .mentions-popup .mentions-entry-read > * {
 
 .mentions-empty-title {
 	margin: 0.75rem 0 0.25rem;
-	font-weight: 700;
+	font-weight: 600;
 }
 
 .mentions-empty-hint {
@@ -441,6 +461,31 @@ html[data-contrast="more"] .mentions-popup .mentions-entry-read > * {
 	max-width: 18rem;
 	font-size: 0.875rem;
 	color: var(--body-color-muted);
+}
+/* The bigger text sizes on a phone: Dismiss all goes on a line of its own,
+ * and a row's time is cut short before its nick. */
+@container viewport (max-width: 18rem) {
+	.mentions-popup-title {
+		flex-wrap: wrap;
+	}
+
+	.mentions-popup-title .oper-btn {
+		order: 1;
+		margin-inline-start: -0.5rem;
+	}
+
+	.mentions-popup .mentions-info .from {
+		flex-shrink: 0;
+		max-width: 60%;
+	}
+
+	.mentions-popup .mentions-info .time {
+		flex-shrink: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 }
 </style>
 

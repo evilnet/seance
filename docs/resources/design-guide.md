@@ -87,13 +87,17 @@ Focus is a ring, never a fill: a filled Cancel reads as the answer to give.
 - The list is one card, a row for each thing, with a hairline between them.
 - When the whole row is the button, its action is only a tinted label (`.browse-action`). A list of filled buttons has no main one.
 - An action on everything shown ("Unban these 4") comes after the list, in red words.
+- Results under dates, recent searches and mentions are the same card under a small heading: `.search-hits` (`Windows/SearchResults.vue`), `.mentions-card` (`Mentions.vue`).
 - One answer at a time: when a search names a channel the list lacks, its join row is the answer, with no "nothing matches" under it.
+
+![Mentions, message search and the oper alert form on a phone](design/results-phone.webp)
 
 ## Forms
 
 - A form is cards of rows: `.form-cards` on the form's root, `.form-group` for a card, `.connect-row` for a name and its field, `label.opt` for a switch. `Windows/Connect.vue` and `NetworkForm.vue` share them.
 - The main button is filled and stays in view at the bottom; with a keyboard up it goes back to the form's end, so it never covers the field.
 - At the biggest text sizes the name goes above its field.
+- A form over the app, such as the oper alert form, has Cancel, then the other buttons, then the main one in its foot, and no ✕ in its head.
 
 ## Size, colour, space
 

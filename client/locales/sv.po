@@ -6197,12 +6197,6 @@ msgctxt "oper.alertBuilder.form.cancel"
 msgid "Cancel"
 msgstr "Avbryt"
 
-#. Oper tools, alert builder (a form for the X3 oper service O3's 'addalert' command, shown as an overlay): aria-label of the ✕ button in the header, read by screen readers. Keep IRC/oper jargon as is (G-line, shun, Z-line, K-line, oper, X3, O3, AuthServ, ChanServ) and every {placeholder} verbatim.
-#: client/components/Oper/AlertBuilder.vue
-msgctxt "oper.alertBuilder.form.close"
-msgid "Close the alert builder"
-msgstr "Stäng larmbyggaren"
-
 #. Oper tools, alert builder (a form for the X3 oper service O3's 'addalert' command, shown as an overlay): label over the read-only box showing the exact O3 command the form builds. Short. Keep IRC/oper jargon as is (G-line, shun, Z-line, K-line, oper, X3, O3, AuthServ, ChanServ) and every {placeholder} verbatim.
 #: client/components/Oper/AlertBuilder.vue
 msgctxt "oper.alertBuilder.form.command"

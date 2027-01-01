@@ -1098,7 +1098,6 @@
   "oper.alertBuilder.form.add": "+ añadir",
   "oper.alertBuilder.form.addPrompt": "un criterio…",
   "oper.alertBuilder.form.cancel": "Cancelar",
-  "oper.alertBuilder.form.close": "Cerrar el creador de alertas",
   "oper.alertBuilder.form.command": "El comando",
   "oper.alertBuilder.form.copied": "Copiado.",
   "oper.alertBuilder.form.copy": "Copiar comando",

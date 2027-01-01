@@ -18,14 +18,6 @@
 				<h1>
 					{{ title }}<span class="oper-modal-network"> · {{ network.name }}</span>
 				</h1>
-				<button
-					class="settings-modal-close"
-					type="button"
-					:aria-label="t('oper.alertBuilder.form.close')"
-					@click="dismiss"
-				>
-					✕
-				</button>
 			</div>
 
 			<div class="settings-modal-body">
@@ -34,7 +26,7 @@
 						{{ t("oper.alertBuilder.form.noService") }}
 					</p>
 
-					<div class="oper-alert-grid">
+					<div class="oper-alert-card">
 						<div class="oper-alert-field">
 							<label class="oper-alert-label" for="oper-alert-name">{{
 								t("oper.alertBuilder.form.name")
@@ -92,123 +84,126 @@
 								</option>
 							</select>
 						</div>
+						<div class="oper-alert-field">
+							<label class="oper-alert-label" for="oper-alert-reason">{{
+								t("oper.alertBuilder.form.reason")
+							}}</label>
+							<input
+								id="oper-alert-reason"
+								v-model="reason"
+								class="input"
+								type="text"
+								maxlength="250"
+								:placeholder="t('oper.alertBuilder.form.reasonPlaceholder')"
+							/>
+						</div>
 					</div>
 
 					<div class="oper-alert-section">
 						<div class="oper-alert-section-title">
 							{{ t("oper.alertBuilder.form.matchUsers") }}
 						</div>
-						<ul class="oper-alert-rows">
-							<li
-								v-for="row in rows"
-								:key="row.id"
-								:class="['oper-alert-row', {off: !row.on}]"
-								:data-key="row.key"
-							>
-								<input
-									:id="`oper-alert-on-${row.id}`"
-									v-model="row.on"
-									v-switch
-									class="oper-alert-switch"
-									type="checkbox"
-									role="switch"
-									:aria-label="
-										t('oper.alertBuilder.form.useCriterion', {
-											criterion: labelOf(row.key),
-										})
-									"
-									:aria-checked="row.on"
-								/>
-								<!-- A label, so the words toggle the row as the switch does. -->
-								<label
-									class="oper-alert-row-label"
-									:for="`oper-alert-on-${row.id}`"
-									:title="row.key"
+						<div class="oper-alert-card">
+							<ul class="oper-alert-rows">
+								<li
+									v-for="row in rows"
+									:key="row.id"
+									:class="['oper-alert-row', {off: !row.on}]"
+									:data-key="row.key"
 								>
-									{{ labelOf(row.key) }}
-									<span
-										v-if="wide(row)"
-										class="oper-wide"
-										:title="t('oper.alertBuilder.form.wideTitle', {reason: wide(row)!})"
-										>{{ t("oper.alertBuilder.form.wide") }}</span
+									<input
+										:id="`oper-alert-on-${row.id}`"
+										v-model="row.on"
+										v-switch
+										class="oper-alert-switch"
+										type="checkbox"
+										role="switch"
+										:aria-label="
+											t('oper.alertBuilder.form.useCriterion', {
+												criterion: labelOf(row.key),
+											})
+										"
+										:aria-checked="row.on"
+									/>
+									<!-- A label, so the words toggle the row as the switch does. -->
+									<label
+										class="oper-alert-row-label"
+										:for="`oper-alert-on-${row.id}`"
+										:title="row.key"
 									>
-									<span v-if="wide(row)" class="oper-touch-hint">{{
-										t("oper.alertBuilder.form.wideTitle", {reason: wide(row)!})
-									}}</span>
-								</label>
-								<input
-									v-if="row.key !== 'log'"
-									v-model="row.value"
-									class="input oper-mono oper-alert-value"
-									type="text"
-									spellcheck="false"
-									autocomplete="off"
-									:placeholder="placeholderOf(row.key)"
-									:aria-label="
-										t('oper.alertBuilder.form.valueFor', {
-											criterion: labelOf(row.key),
-										})
-									"
-								/>
-								<button
-									type="button"
-									class="oper-alert-remove"
-									:aria-label="
-										t('oper.alertBuilder.form.removeCriterion', {
-											criterion: labelOf(row.key),
-										})
-									"
-									:title="t('oper.alertBuilder.form.remove')"
-									@click="remove(row)"
+										{{ labelOf(row.key) }}
+										<span
+											v-if="wide(row)"
+											class="oper-wide"
+											:title="t('oper.alertBuilder.form.wideTitle', {reason: wide(row)!})"
+											>{{ t("oper.alertBuilder.form.wide") }}</span
+										>
+										<span v-if="wide(row)" class="oper-touch-hint">{{
+											t("oper.alertBuilder.form.wideTitle", {
+												reason: wide(row)!,
+											})
+										}}</span>
+									</label>
+									<input
+										v-if="row.key !== 'log'"
+										v-model="row.value"
+										class="input oper-mono oper-alert-value"
+										type="text"
+										spellcheck="false"
+										autocomplete="off"
+										:placeholder="placeholderOf(row.key)"
+										:aria-label="
+											t('oper.alertBuilder.form.valueFor', {
+												criterion: labelOf(row.key),
+											})
+										"
+									/>
+									<button
+										type="button"
+										class="oper-alert-remove"
+										:aria-label="
+											t('oper.alertBuilder.form.removeCriterion', {
+												criterion: labelOf(row.key),
+											})
+										"
+										:title="t('oper.alertBuilder.form.remove')"
+										@click="remove(row)"
+									>
+										✕
+									</button>
+								</li>
+							</ul>
+							<p v-if="rows.length === 0" class="oper-muted oper-alert-note">
+								{{ t("oper.alertBuilder.form.noCriteria") }}
+							</p>
+							<div class="oper-alert-add">
+								<label class="oper-muted" for="oper-alert-add">{{
+									t("oper.alertBuilder.form.add")
+								}}</label>
+								<select
+									id="oper-alert-add"
+									v-model="addKey"
+									class="input"
+									@change="add"
 								>
-									✕
-								</button>
-							</li>
-						</ul>
-						<p v-if="rows.length === 0" class="oper-muted oper-alert-note">
-							{{ t("oper.alertBuilder.form.noCriteria") }}
-						</p>
-						<div class="oper-alert-add">
-							<label class="oper-muted" for="oper-alert-add">{{
-								t("oper.alertBuilder.form.add")
-							}}</label>
-							<select
-								id="oper-alert-add"
-								v-model="addKey"
-								class="input"
-								@change="add"
-							>
-								<option value="">
-									{{ t("oper.alertBuilder.form.addPrompt") }}
-								</option>
-								<option v-for="c in remaining" :key="c.key" :value="c.key">
-									{{
-										t("oper.alertBuilder.form.criterionOption", {
-											label: criterionLabel(c.key),
-											keyword: c.key,
-										})
-									}}
-								</option>
-							</select>
+									<option value="">
+										{{ t("oper.alertBuilder.form.addPrompt") }}
+									</option>
+									<option v-for="c in remaining" :key="c.key" :value="c.key">
+										{{
+											t("oper.alertBuilder.form.criterionOption", {
+												label: criterionLabel(c.key),
+												keyword: c.key,
+											})
+										}}
+									</option>
+								</select>
+							</div>
 						</div>
 					</div>
 
-					<div class="oper-alert-field">
-						<label class="oper-alert-label" for="oper-alert-reason">{{
-							t("oper.alertBuilder.form.reason")
-						}}</label>
-						<input
-							id="oper-alert-reason"
-							v-model="reason"
-							class="input"
-							type="text"
-							maxlength="250"
-							:placeholder="t('oper.alertBuilder.form.reasonPlaceholder')"
-						/>
-					</div>
-
-					<div class="oper-alert-field">
-						<span class="oper-alert-label">{{
+					<div class="oper-alert-section">
+						<span class="oper-alert-section-title">{{
 							t("oper.alertBuilder.form.command")
 						}}</span>
 						<pre class="oper-alert-command"><code>{{ command }}</code></pre>
@@ -238,10 +233,24 @@
 			</div>
 
 			<div class="settings-modal-footer oper-alert-footer">
+				<span v-if="result" class="oper-alert-result" role="status">{{ result }}</span>
+				<span v-if="problem" class="oper-alert-error" role="alert">{{ problem }}</span>
+				<span v-if="toast" class="oper-toast" role="status">{{ toast }}</span>
 				<div class="oper-alert-actions">
 					<button
+						type="button"
+						class="btn btn-cancel oper-cancel"
+						:disabled="busy"
+						@click="dismiss"
+					>
+						{{ t("oper.alertBuilder.form.cancel") }}
+					</button>
+					<button type="button" class="btn btn-cancel" @click="copy">
+						{{ t("oper.alertBuilder.form.copy") }}
+					</button>
+					<button
 						type="submit"
-						class="oper-btn oper-btn-primary oper-alert-submit"
+						class="btn btn-confirm oper-alert-submit"
 						:disabled="!canSubmit"
 					>
 						{{
@@ -252,21 +261,7 @@
 								: t("oper.alertBuilder.form.submit")
 						}}
 					</button>
-					<button type="button" class="oper-btn oper-btn-secondary" @click="copy">
-						{{ t("oper.alertBuilder.form.copy") }}
-					</button>
-					<button
-						type="button"
-						class="oper-btn oper-btn-ghost oper-cancel"
-						:disabled="busy"
-						@click="dismiss"
-					>
-						{{ t("oper.alertBuilder.form.cancel") }}
-					</button>
 				</div>
-				<span v-if="result" class="oper-alert-result" role="status">{{ result }}</span>
-				<span v-if="problem" class="oper-alert-error" role="alert">{{ problem }}</span>
-				<span v-if="toast" class="oper-toast" role="status">{{ toast }}</span>
 			</div>
 		</form>
 	</div>

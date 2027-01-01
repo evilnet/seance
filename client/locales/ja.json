@@ -1064,7 +1064,6 @@
   "oper.alertBuilder.form.add": "+ 追加",
   "oper.alertBuilder.form.addPrompt": "条件…",
   "oper.alertBuilder.form.cancel": "キャンセル",
-  "oper.alertBuilder.form.close": "アラートビルダーを閉じる",
   "oper.alertBuilder.form.command": "コマンド",
   "oper.alertBuilder.form.copied": "コピーしました。",
   "oper.alertBuilder.form.copy": "コマンドをコピー",

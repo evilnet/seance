@@ -1064,7 +1064,6 @@
   "oper.alertBuilder.form.add": "+ 추가",
   "oper.alertBuilder.form.addPrompt": "조건…",
   "oper.alertBuilder.form.cancel": "취소",
-  "oper.alertBuilder.form.close": "알림 빌더 닫기",
   "oper.alertBuilder.form.command": "명령어",
   "oper.alertBuilder.form.copied": "복사했습니다.",
   "oper.alertBuilder.form.copy": "명령어 복사",

@@ -1201,7 +1201,6 @@
   "oper.alertBuilder.form.add": "+ добавить",
   "oper.alertBuilder.form.addPrompt": "критерий…",
   "oper.alertBuilder.form.cancel": "Отмена",
-  "oper.alertBuilder.form.close": "Закрыть конструктор оповещений",
   "oper.alertBuilder.form.command": "Команда",
   "oper.alertBuilder.form.copied": "Скопировано.",
   "oper.alertBuilder.form.copy": "Копировать команду",

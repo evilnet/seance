@@ -1014,7 +1014,6 @@ export const STATIC_CALL_SITES = new Set<string>([
 	"oper.alertBuilder.form.add",
 	"oper.alertBuilder.form.addPrompt",
 	"oper.alertBuilder.form.cancel",
-	"oper.alertBuilder.form.close",
 	"oper.alertBuilder.form.command",
 	"oper.alertBuilder.form.copied",
 	"oper.alertBuilder.form.copy",

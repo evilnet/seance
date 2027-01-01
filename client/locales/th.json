@@ -1064,7 +1064,6 @@
   "oper.alertBuilder.form.add": "+ เพิ่ม",
   "oper.alertBuilder.form.addPrompt": "เงื่อนไข…",
   "oper.alertBuilder.form.cancel": "ยกเลิก",
-  "oper.alertBuilder.form.close": "ปิดตัวสร้างการแจ้งเตือน",
   "oper.alertBuilder.form.command": "คำสั่ง",
   "oper.alertBuilder.form.copied": "คัดลอกแล้ว",
   "oper.alertBuilder.form.copy": "คัดลอกคำสั่ง",

@@ -1064,7 +1064,6 @@
   "oper.alertBuilder.form.add": "+ 添加",
   "oper.alertBuilder.form.addPrompt": "条件…",
   "oper.alertBuilder.form.cancel": "取消",
-  "oper.alertBuilder.form.close": "关闭警报生成器",
   "oper.alertBuilder.form.command": "命令",
   "oper.alertBuilder.form.copied": "已复制。",
   "oper.alertBuilder.form.copy": "复制命令",
