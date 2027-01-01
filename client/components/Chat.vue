@@ -28,29 +28,34 @@
 			>
 				<div class="header" :data-tauri-drag-region="dragRegion">
 					<SidebarToggle />
-					<span class="title" :aria-label="openTitle" @click="tapTopic"
-						><bdi>{{ channel.name }}</bdi></span
-					>
-					<span
-						:title="topicTitle"
-						:class="{topic: true, empty: !channel.topic}"
-						data-tauri-drag-region="false"
-						@click="tapTopic"
-						@dblclick="editTopic"
-						><button
-							v-if="topicTranslation"
-							type="button"
-							class="topic-flip"
-							:class="{original: topicTranslation.hidden}"
-							:aria-label="topicFlipLabel"
-							:title="topicFlipLabel"
-							:aria-pressed="!topicTranslation.hidden"
-							@click.stop="flipTopic"
-							@dblclick.stop
+					<div class="header-names">
+						<span class="title" :aria-label="openTitle" @click="tapTopic"
+							><bdi>{{ channel.name }}</bdi></span
 						>
-							<i class="fas fa-language" aria-hidden="true" /></button
-						><ParsedMessage v-if="channel.topic" :network="network" :text="topicShown"
-					/></span>
+						<span
+							:title="topicTitle"
+							:class="{topic: true, empty: !channel.topic}"
+							data-tauri-drag-region="false"
+							@click="tapTopic"
+							@dblclick="editTopic"
+							><button
+								v-if="topicTranslation"
+								type="button"
+								class="topic-flip"
+								:class="{original: topicTranslation.hidden}"
+								:aria-label="topicFlipLabel"
+								:title="topicFlipLabel"
+								:aria-pressed="!topicTranslation.hidden"
+								@click.stop="flipTopic"
+								@dblclick.stop
+							>
+								<i class="fas fa-language" aria-hidden="true" /></button
+							><ParsedMessage
+								v-if="channel.topic"
+								:network="network"
+								:text="topicShown"
+						/></span>
+					</div>
 					<MessageSearchForm
 						v-if="['channel', 'query'].includes(channel.type)"
 						:channel="channel"
@@ -84,6 +89,12 @@
 						/>
 					</span>
 				</div>
+				<TopicPanel
+					v-if="channel.type === 'channel'"
+					ref="topicPanel"
+					:network="network"
+					:channel="channel"
+				/>
 				<div v-if="channel.type === 'special'" class="chat-content">
 					<div class="chat">
 						<div class="messages">
@@ -146,7 +157,7 @@
 
 <script lang="ts">
 import {isTouchInput} from "../js/helpers/inputModality";
-import {canSetTopic, openTopicDialog} from "../js/helpers/topicMenu";
+import {canSetTopic, openTopicDialog, showTopic} from "../js/helpers/topicMenu";
 import socket from "../js/socket";
 import eventbus from "../js/eventbus";
 import ParsedMessage from "./ParsedMessage.vue";
@@ -155,6 +166,7 @@ import {closePast} from "../js/pastView";
 import ChatInput from "./ChatInput.vue";
 import ChatUserList from "./ChatUserList.vue";
 import SidebarToggle from "./SidebarToggle.vue";
+import TopicPanel from "./TopicPanel.vue";
 import MessageSearchForm from "./MessageSearchForm.vue";
 import ListInvites from "./Special/ListInvites.vue";
 import ListExcepts from "./Special/ListExcepts.vue";
@@ -191,6 +203,7 @@ export default defineComponent({
 		ChatInput,
 		ChatUserList,
 		SidebarToggle,
+		TopicPanel,
 		MessageSearchForm,
 	},
 	props: {
@@ -208,6 +221,7 @@ export default defineComponent({
 		const {t, tCount} = useI18n();
 
 		const messageList = ref<typeof MessageList>();
+		const topicPanel = ref<InstanceType<typeof TopicPanel>>();
 
 		const pastStatus = computed(() => {
 			if (props.channel.pastOpening) {
@@ -353,16 +367,16 @@ export default defineComponent({
 
 		const editTopic = () => {
 			if (props.channel.type === ChanType.CHANNEL) {
-				openTopicDialog(
-					props.network,
-					props.channel,
-					canSetTopic(props.network, props.channel)
-				);
+				if (canSetTopic(props.network, props.channel)) {
+					openTopicDialog(props.network, props.channel);
+				} else {
+					showTopic(props.channel);
+				}
 			}
 		};
 
-		// A finger has no tooltip to read a cut-off topic by, so a tap opens
-		// all of it. A mouse has one, and selects text with its clicks.
+		// A finger has no tooltip to read a cut-off topic by, so a tap slides
+		// all of it down, and another puts it back. A mouse has one, and selects text with its clicks.
 		const tapTopic = (event: MouseEvent) => {
 			if (
 				isTouchInput() &&
@@ -370,7 +384,7 @@ export default defineComponent({
 				props.channel.topic &&
 				!(event.target as HTMLElement).closest("a, [role='button'], .inline-channel, .user")
 			) {
-				openTopicDialog(props.network, props.channel, false);
+				topicPanel.value?.toggle();
 			}
 		};
 
@@ -459,6 +473,7 @@ export default defineComponent({
 			hideUserVisibleError,
 			editTopic,
 			tapTopic,
+			topicPanel,
 			openContextMenu,
 			openMentions,
 			mentionCount,

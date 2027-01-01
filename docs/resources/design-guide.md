@@ -105,6 +105,7 @@ Focus is a ring, never a fill: a filled Cancel reads as the answer to give.
 ## Size, colour, space
 
 - Every page's header is the chat's: 3rem tall, the menu button and title where the channel's are, Done ending where the last button does. Nothing in it moves when one page replaces another.
+- Something short to read that belongs to the header, such as the topic, slides down under it over the messages (`TopicPanel.vue`) instead of opening a dialog. The next tap anywhere puts it away.
 - A page has one left edge: title, headings, cards and the notes under them all start on it (`--page-inset`, 1rem on a phone).
 - `rem` always, so the text size setting carries everything. Check at the biggest size: a button whose words do not fit takes a line of its own.
 - A touch target is at least 2.75rem (44px); a dialog's button on a phone is 3rem.

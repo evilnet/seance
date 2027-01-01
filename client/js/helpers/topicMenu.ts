@@ -1,5 +1,6 @@
 /**
- * What opens a channel's topic (TopicDialog.vue), and who may change it. Apart
+ * What shows a channel's topic (TopicPanel.vue) and edits it (TopicDialog.vue),
+ * and who may change it. Apart
  * from topicEdit.ts, which runs without the store.
  */
 
@@ -17,8 +18,6 @@ export interface TopicDialogRequest {
 	channel: number;
 	name: string;
 	topic: string;
-	/** Opens in the field; otherwise it shows the topic to read. */
-	edit: boolean;
 }
 
 /**
@@ -34,18 +33,21 @@ export function canSetTopic(
 	return channel.state === ChanState.JOINED && (!locked || canSetBans(network, channel.name));
 }
 
-/** Opens it to read, or with `edit` straight in the field. */
+/** Slides the topic of a channel on screen, or about to be, down under the header. */
+export function showTopic(channel: {id: number}): void {
+	eventbus.emit("topic:show", channel.id);
+}
+
+/** Opens the editor. */
 export function openTopicDialog(
 	network: {uuid: string},
-	channel: {id: number; name: string; topic: string},
-	edit: boolean
+	channel: {id: number; name: string; topic: string}
 ): void {
 	const request: TopicDialogRequest = {
 		network: network.uuid,
 		channel: channel.id,
 		name: channel.name,
 		topic: channel.topic,
-		edit,
 	};
 	eventbus.emit("topic:dialog", request);
 }

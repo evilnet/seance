@@ -10,8 +10,9 @@
 //   2. a topic that begins with a channel's name is this channel's topic, and
 //      not a command about the other one;
 //   3. emptying the field takes the topic off;
-//   5. a tap shows the whole topic, and Edit is offered only to who can: not
-//      to us under +t, and again once we are opped;
+//   5. a tap slides the whole topic down and another puts it away, and Edit is
+//      offered only to who can: not to us under +t, and again once we are
+//      opped; a tap elsewhere puts it away too;
 //   4. a channel we are in, named in a line in another case, is one to go to.
 
 import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
@@ -68,32 +69,38 @@ export default async function run(page) {
 		);
 
 		// 5
-		const read = async () => {
-			await page.evaluate(
-				`document.querySelector("#chat .topic").dispatchEvent(new PointerEvent("pointerdown", {bubbles: true, pointerType: "touch"})); document.querySelector("#chat .topic").click()`
+		const tap = (selector) =>
+			page.evaluate(
+				`document.querySelector("${selector}").dispatchEvent(new PointerEvent("pointerdown", {bubbles: true, pointerType: "touch"})); document.querySelector("${selector}").click()`
 			);
-			await page.waitFor(`document.querySelector("#topic-dialog .topic-read")`, {
+		const read = async (away) => {
+			await tap("#chat .topic");
+			await page.waitFor(`document.querySelector(".topic-panel .topic-read")`, {
 				label: "the topic to read",
 			});
 			const seen = await page.evaluate(
-				`document.querySelector(".topic-read").textContent.trim() + " / " + document.querySelectorAll("#topic-dialog .btn").length`
+				`document.querySelector(".topic-read").textContent.trim() + " / " + document.querySelectorAll(".topic-panel button").length`
 			);
-			await page.click("#topic-dialog .btn-confirm");
-			await page.sleep(300);
+			await tap(away);
+			await page.sleep(400);
+			page.check(
+				`5. a tap on ${away} puts it away`,
+				(await page.count(".topic-panel")) === 0
+			);
 			return seen;
 		};
 		say(`:tiny MODE #one +t`);
 		say(`:tiny MODE #one -o ${NICK}`);
 		await page.sleep(300);
-		const locked = await read();
+		const locked = await read("#chat .topic");
 		page.check(
 			`5. under +t the topic is there to read only (${locked})`,
-			locked === "the old topic / 1"
+			locked === "the old topic / 0"
 		);
 		say(`:tiny MODE #one +o ${NICK}`);
 		await page.sleep(300);
-		const opped = await read();
-		page.check(`5. an op is offered the editor (${opped})`, opped === "the old topic / 2");
+		const opped = await read("#chat .messages");
+		page.check(`5. an op is offered the editor (${opped})`, opped === "the old topic / 1");
 
 		// 1
 		await edit();

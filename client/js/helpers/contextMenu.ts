@@ -39,7 +39,7 @@ import {
 } from "../favorites";
 import {channelByName} from "./channelByName";
 import {favoriteRows} from "./sidebarOrder";
-import {canSetTopic, openTopicDialog} from "./topicMenu";
+import {canSetTopic, openTopicDialog, showTopic} from "./topicMenu";
 
 type BaseContextMenuItem = {
 	label: string;
@@ -202,7 +202,14 @@ export function generateChannelContextMenu(
 				label: canEdit ? t("menu.editTopic") : t("menu.showTopic"),
 				type: "item",
 				class: canEdit ? "edit" : "list",
-				action: () => openTopicDialog(network, channel, canEdit),
+				action() {
+					if (canEdit) {
+						openTopicDialog(network, channel);
+					} else {
+						switchToChannel(channel);
+						showTopic(channel);
+					}
+				},
 			});
 		}
 
