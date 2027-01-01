@@ -16,8 +16,15 @@
 			@submit.prevent="save"
 		>
 			<div class="dialog-body">
-				<label id="topic-title" class="dialog-title" for="topic-text">{{ title }}</label>
+				<div v-if="!editing" id="topic-title" class="dialog-title">{{ title }}</div>
+				<label v-else id="topic-title" class="dialog-title" for="topic-text">{{
+					title
+				}}</label>
+				<p v-if="!editing" class="topic-read" dir="auto" @click="onRead">
+					<ParsedMessage :network="network" :text="request.topic" />
+				</p>
 				<textarea
+					v-else
 					id="topic-text"
 					ref="field"
 					v-model="draft"
@@ -30,9 +37,17 @@
 					aria-describedby="topic-problem"
 					@keydown.enter="onEnter"
 				/>
-				<p id="topic-problem" role="status">{{ problem }}</p>
+				<p v-if="editing" id="topic-problem" role="status">{{ problem }}</p>
 			</div>
-			<div class="dialog-actions">
+			<div v-if="!editing" class="dialog-actions">
+				<button v-if="canEdit" type="button" class="btn btn-cancel" @click="edit">
+					{{ t("menu.editTopic") }}
+				</button>
+				<button ref="done" type="button" class="btn btn-confirm" @click="dismiss">
+					{{ t("windows.settings.done") }}
+				</button>
+			</div>
+			<div v-else class="dialog-actions">
 				<button type="button" class="btn btn-cancel" @click="dismiss">
 					{{ t("confirm.cancel") }}
 				</button>
@@ -60,6 +75,14 @@
 	field-sizing: content;
 }
 
+#topic-dialog .topic-read {
+	margin: 0.75rem 0 0;
+	font-size: 1rem;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+
 #topic-problem {
 	margin: 0.5rem 0 0;
 	color: var(--danger-color);
@@ -75,32 +98,43 @@
 import {computed, defineComponent, nextTick, onMounted, onUnmounted, ref} from "vue";
 import eventbus from "../js/eventbus";
 import {isImeComposing} from "../js/helpers/ime";
-import {
-	oneLine,
-	topicCommand,
-	type TopicDialogRequest,
-	topicOverflow,
-} from "../js/helpers/topicEdit";
+import {oneLine, topicCommand, topicOverflow} from "../js/helpers/topicEdit";
+import {canSetTopic, type TopicDialogRequest} from "../js/helpers/topicMenu";
 import {useI18n} from "../js/i18n";
 import {clientForNetwork} from "../js/irc/manager";
 import socket from "../js/socket";
+import {useStore} from "../js/store";
+import ParsedMessage from "./ParsedMessage.vue";
 
 /**
- * Edit a channel's topic: from Edit topic in the channel's menu, or a double
- * click on the topic in the header (helpers/topicEdit.ts). The topic is held
+ * A channel's topic, all of it, to read: from a tap on the topic in the
+ * header, or Show topic in the channel's menu. And its editor: from Edit topic
+ * there or here, or a double click in the header (helpers/topicMenu.ts). The topic is held
  * here as it was when the dialog opened, so someone else changing it, or
  * anything else the header shows, leaves what is being typed alone.
  */
 export default defineComponent({
 	name: "TopicDialog",
+	components: {ParsedMessage},
 	setup() {
+		const store = useStore();
 		const {t, tCount} = useI18n();
 		const request = ref<TopicDialogRequest | null>(null);
 		const draft = ref("");
 		const field = ref<HTMLTextAreaElement | null>(null);
+		const done = ref<HTMLButtonElement | null>(null);
+		const editing = ref(false);
 		/** What a dismissed dialog had typed, for the same channel's same topic. */
 		let kept: {channel: number; topic: string; text: string} | null = null;
 
+		const network = computed(() =>
+			request.value ? store.getters.findNetwork(request.value.network) : undefined
+		);
+		const canEdit = computed(() => {
+			const r = request.value;
+			const channel = network.value?.channels.find((chan) => chan.id === r?.channel);
+			return !!network.value && !!channel && canSetTopic(network.value, channel);
+		});
 		const title = computed(() =>
 			request.value ? t("topic.title", {channel: request.value.name}) : ""
 		);
@@ -123,12 +157,16 @@ export default defineComponent({
 				(text.value.trim() !== "" || clears.value)
 		);
 
-		const open = (incoming: TopicDialogRequest) => {
-			request.value = incoming;
+		const edit = () => {
+			const r = request.value;
+
+			if (!r) {
+				return;
+			}
+
+			editing.value = true;
 			draft.value =
-				kept && kept.channel === incoming.channel && kept.topic === incoming.topic
-					? kept.text
-					: incoming.topic;
+				kept && kept.channel === r.channel && kept.topic === r.topic ? kept.text : r.topic;
 			// On a phone as well: the field is all there is here, and the
 			// sheet sits above the keyboard (#viewport shrinks for it).
 			void nextTick(() => {
@@ -137,14 +175,32 @@ export default defineComponent({
 			});
 		};
 
+		const open = (incoming: TopicDialogRequest) => {
+			request.value = incoming;
+			editing.value = false;
+
+			if (incoming.edit) {
+				edit();
+			} else {
+				void nextTick(() => done.value?.focus());
+			}
+		};
+
 		const dismiss = () => {
 			const r = request.value;
 
-			if (r) {
+			if (r && editing.value) {
 				kept = {channel: r.channel, topic: r.topic, text: draft.value};
 			}
 
 			request.value = null;
+		};
+
+		// A channel or a nick named in it opens its menu, which takes over.
+		const onRead = (event: MouseEvent) => {
+			if ((event.target as HTMLElement).closest(".inline-channel, .user")) {
+				dismiss();
+			}
 		};
 
 		const save = () => {
@@ -185,7 +241,25 @@ export default defineComponent({
 			eventbus.off("escapekey", onEscape);
 		});
 
-		return {t, request, draft, field, title, clears, problem, canSave, dismiss, save, onEnter};
+		return {
+			t,
+			request,
+			network,
+			canEdit,
+			editing,
+			edit,
+			done,
+			onRead,
+			draft,
+			field,
+			title,
+			clears,
+			problem,
+			canSave,
+			dismiss,
+			save,
+			onEnter,
+		};
 	},
 });
 </script>

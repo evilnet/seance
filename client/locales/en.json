@@ -945,6 +945,7 @@
   "menu.profile": "Profile",
   "menu.revokeMode": "Revoke {name} (-{mode})",
   "menu.revokeModeUnknown": "Mode -{mode}",
+  "menu.showTopic": "Show topic",
   "menu.unignore": "Unignore user",
   "menu.unmuteType": "Unmute {type}",
   "menu.whois": "User information",

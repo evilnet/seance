@@ -39,7 +39,7 @@ import {
 } from "../favorites";
 import {channelByName} from "./channelByName";
 import {favoriteRows} from "./sidebarOrder";
-import {openTopicDialog} from "./topicEdit";
+import {canSetTopic, openTopicDialog} from "./topicMenu";
 
 type BaseContextMenuItem = {
 	label: string;
@@ -194,12 +194,18 @@ export function generateChannelContextMenu(
 		// A picture not loaded goes first: the row just showed its tile.
 		items.push(...avatarChannelItems(network, channel.name));
 		items.push(...operChannelItems(network, channel.name));
-		items.push({
-			label: t("menu.editTopic"),
-			type: "item",
-			class: "edit",
-			action: () => openTopicDialog(network, channel),
-		});
+
+		const canEdit = canSetTopic(network, channel);
+
+		if (canEdit || channel.topic) {
+			items.push({
+				label: canEdit ? t("menu.editTopic") : t("menu.showTopic"),
+				type: "item",
+				class: canEdit ? "edit" : "list",
+				action: () => openTopicDialog(network, channel, canEdit),
+			});
+		}
+
 		items.push({
 			label: t("menu.listBanned"),
 			type: "item",

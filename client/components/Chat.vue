@@ -35,6 +35,7 @@
 						:title="topicTitle"
 						:class="{topic: true, empty: !channel.topic}"
 						data-tauri-drag-region="false"
+						@click="tapTopic"
 						@dblclick="editTopic"
 						><button
 							v-if="topicTranslation"
@@ -144,7 +145,8 @@
 </template>
 
 <script lang="ts">
-import {openTopicDialog} from "../js/helpers/topicEdit";
+import {isTouchInput} from "../js/helpers/inputModality";
+import {canSetTopic, openTopicDialog} from "../js/helpers/topicMenu";
 import socket from "../js/socket";
 import eventbus from "../js/eventbus";
 import ParsedMessage from "./ParsedMessage.vue";
@@ -351,7 +353,24 @@ export default defineComponent({
 
 		const editTopic = () => {
 			if (props.channel.type === ChanType.CHANNEL) {
-				openTopicDialog(props.network, props.channel);
+				openTopicDialog(
+					props.network,
+					props.channel,
+					canSetTopic(props.network, props.channel)
+				);
+			}
+		};
+
+		// A finger has no tooltip to read a cut-off topic by, so a tap opens
+		// all of it. A mouse has one, and selects text with its clicks.
+		const tapTopic = (event: MouseEvent) => {
+			if (
+				isTouchInput() &&
+				props.channel.type === ChanType.CHANNEL &&
+				props.channel.topic &&
+				!(event.target as HTMLElement).closest("a, [role='button'], .inline-channel, .user")
+			) {
+				openTopicDialog(props.network, props.channel, false);
 			}
 		};
 
@@ -439,6 +458,7 @@ export default defineComponent({
 			specialComponent,
 			hideUserVisibleError,
 			editTopic,
+			tapTopic,
 			openContextMenu,
 			openMentions,
 			mentionCount,

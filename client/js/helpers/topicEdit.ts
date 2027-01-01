@@ -1,35 +1,8 @@
-/**
- * Editing a channel's topic: what opens the dialog (TopicDialog.vue) and what
- * it sends. Vue-free for test/helpers/topicEdit.ts.
- */
+/** What the topic dialog (TopicDialog.vue) sends. Vue-free for test/helpers/topicEdit.ts. */
 
-import eventbus from "../eventbus";
 import {utf8ByteLength} from "../irc/message";
 import {trailingLine} from "../irc/wire";
 import {lineBudget} from "./operLine";
-
-/** The `topic:dialog` eventbus event: a channel and its topic as it stands. */
-export interface TopicDialogRequest {
-	/** The network's uuid. */
-	network: string;
-	/** The channel's id and name. */
-	channel: number;
-	name: string;
-	topic: string;
-}
-
-export function openTopicDialog(
-	network: {uuid: string},
-	channel: {id: number; name: string; topic: string}
-): void {
-	const request: TopicDialogRequest = {
-		network: network.uuid,
-		channel: channel.id,
-		name: channel.name,
-		topic: channel.topic,
-	};
-	eventbus.emit("topic:dialog", request);
-}
 
 /** A topic is one line: a pasted line break becomes a space. */
 export function oneLine(text: string): string {

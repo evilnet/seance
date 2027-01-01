@@ -852,6 +852,7 @@ export const STATIC_CALL_SITES = new Set<string>([
 	"menu.profile",
 	"menu.revokeMode",
 	"menu.revokeModeUnknown",
+	"menu.showTopic",
 	"menu.unignore",
 	"menu.unmuteType",
 	"menu.whois",

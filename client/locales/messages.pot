@@ -5190,6 +5190,12 @@ msgctxt "menu.revokeModeUnknown"
 msgid "Mode -{mode}"
 msgstr ""
 
+#. Entry of a channel's menu for someone who may not change its topic: opens the whole topic to read, where the header cuts it off.
+#: client/js/helpers/contextMenu.ts:1
+msgctxt "menu.showTopic"
+msgid "Show topic"
+msgstr ""
+
 #. Context-menu item on a user who is on the ignore list; shows their messages again (runs /unignore <nick>).
 #: client/js/helpers/contextMenu.ts
 msgctxt "menu.unignore"

@@ -10,6 +10,8 @@
 //   2. a topic that begins with a channel's name is this channel's topic, and
 //      not a command about the other one;
 //   3. emptying the field takes the topic off;
+//   5. a tap shows the whole topic, and Edit is offered only to who can: not
+//      to us under +t, and again once we are opped;
 //   4. a channel we are in, named in a line in another case, is one to go to.
 
 import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
@@ -64,6 +66,34 @@ export default async function run(page) {
 			`document.querySelector("#chat .topic")?.textContent.includes("the old topic")`,
 			{label: "the topic"}
 		);
+
+		// 5
+		const read = async () => {
+			await page.evaluate(
+				`document.querySelector("#chat .topic").dispatchEvent(new PointerEvent("pointerdown", {bubbles: true, pointerType: "touch"})); document.querySelector("#chat .topic").click()`
+			);
+			await page.waitFor(`document.querySelector("#topic-dialog .topic-read")`, {
+				label: "the topic to read",
+			});
+			const seen = await page.evaluate(
+				`document.querySelector(".topic-read").textContent.trim() + " / " + document.querySelectorAll("#topic-dialog .btn").length`
+			);
+			await page.click("#topic-dialog .btn-confirm");
+			await page.sleep(300);
+			return seen;
+		};
+		say(`:tiny MODE #one +t`);
+		say(`:tiny MODE #one -o ${NICK}`);
+		await page.sleep(300);
+		const locked = await read();
+		page.check(
+			`5. under +t the topic is there to read only (${locked})`,
+			locked === "the old topic / 1"
+		);
+		say(`:tiny MODE #one +o ${NICK}`);
+		await page.sleep(300);
+		const opped = await read();
+		page.check(`5. an op is offered the editor (${opped})`, opped === "the old topic / 2");
 
 		// 1
 		await edit();

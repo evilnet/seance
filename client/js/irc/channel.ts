@@ -124,6 +124,8 @@ export class Channel {
 	namesBuffer: Map<string, SharedUser> | null = null;
 	/** JOIN this channel after (re)registration. */
 	autoJoin = false;
+	/** Whether only ops may change the topic (`+t`); undefined until the modes are in. */
+	topicLocked?: boolean;
 	/** `MODE <chan>` has been asked for since the last JOIN (asked lazily, on first open). */
 	modesKnown = false;
 	/** History/marker were requested in the same flush as the JOIN (catchup.ts); the echo must not repeat them. */

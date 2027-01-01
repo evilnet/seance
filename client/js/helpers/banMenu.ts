@@ -52,7 +52,7 @@ function findChannel(network: ClientNetwork, name: string): ClientChan | undefin
 	);
 }
 
-/** Whether we can change the bans of `channel` on `network`. */
+/** Whether we can change the bans of `channel` on `network`: half-op and up. */
 export function canSetBans(network: ClientNetwork, channel: string): boolean {
 	// Our own nick as the server folds it: the list's case can lag a change
 	const me = findChannel(network, channel)?.users.find((u) =>
