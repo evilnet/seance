@@ -816,6 +816,17 @@ describe("oper tools: server notice and WALLOPS routing (irc/snotice.ts)", funct
 		expect(messages(client.lobby.id)[1].snotice!.origin).to.equal("leaf.test");
 	});
 
+	it("a plain notice in the network window names its server only when it is not ours", function () {
+		const {client, transport} = setup();
+		transport.line(":irc.test NOTICE me :Highest connection count: 24 (21 clients)");
+		transport.line(":leaf.test NOTICE me :A line from another server");
+
+		const [ours, theirs] = messages(client.lobby.id);
+		expect(ours.type).to.equal(MessageType.NOTICE);
+		expect(ours.origin).to.equal(undefined);
+		expect(theirs.origin).to.equal("leaf.test");
+	});
+
 	it("a routine notice stays in the network window without unread", function () {
 		const {client, transport} = setup();
 		const unread = client.lobby.shared.unread;

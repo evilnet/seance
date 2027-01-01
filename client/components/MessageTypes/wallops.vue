@@ -8,7 +8,7 @@
 				class="wallops-from"
 			/><span v-else class="oper-server wallops-from">{{ message.from.nick }}</span
 			>{{ " " }}</template
-		><ParsedMessage :network="network" :message="message" />
+		><ParsedMessage :network="network" :message="message" /><slot />
 	</span>
 </template>
 
@@ -22,7 +22,8 @@ import Username from "../Username.vue";
 /**
  * WALLOPS, WALLUSERS and DESYNCH (irc/snotice.ts tells them apart): who
  * sent it — a person or a server — and the text. The badge is the row's
- * `.from` (Message.vue). The space after the sender is an interpolation: the compiler
+ * `.from`, or the slot after the words in a look without a sender column
+ * (Message.vue). The space after the sender is an interpolation: the compiler
  * drops a whitespace-only text node that ends a `<template>`, entity or not.
  */
 export default defineComponent({

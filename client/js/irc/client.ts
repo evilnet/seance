@@ -2580,7 +2580,13 @@ export class IrcClient {
 		if (this.caps.enabled.size > 0) {
 			this.pushMessage(
 				this.lobby,
-				{text: t("connect.enabledCaps", {caps: Array.from(this.caps.enabled).join(", ")})},
+				{
+					text: t("connect.enabledCaps", {
+						caps: Array.from(this.caps.enabled).join(", "),
+					}),
+					// Names like `soju.im/search` are not addresses.
+					plain: true,
+				},
 				true
 			);
 		}

@@ -268,6 +268,18 @@ function handleMessage(
 		onHistoryLineFrom(client, chan, nick);
 	}
 
+	// The network's window is our server's; a line in it from another names it.
+	if (
+		fromServer &&
+		type === MessageType.NOTICE &&
+		chan === client.lobby &&
+		client.isWelcomed &&
+		client.serverName &&
+		!client.namesEqual(nick, client.serverName)
+	) {
+		message.origin = nick;
+	}
+
 	if (showInActive) {
 		message.showInActive = true;
 	}

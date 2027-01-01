@@ -152,6 +152,10 @@ export type SharedMsg = {
 	/** Sender's services account, from the `account-tag` on PRIVMSG/NOTICE. */
 	fromAccount?: string;
 	text?: string;
+	/** The text is shown as it is: no links, nicks or Markdown looked for in it. */
+	plain?: boolean;
+	/** NOTICE from a server in the network's window: that server, when it is not ours. */
+	origin?: string;
 	type?: MessageType;
 	self?: boolean;
 	/**

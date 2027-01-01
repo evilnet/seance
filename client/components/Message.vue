@@ -14,7 +14,7 @@
 				'select-armed': actionsOpen && selectArmed,
 			},
 		]"
-		:data-type="message.type"
+		:data-type="serverNotice ? undefined : message.type"
 		:data-command="message.command"
 		:data-from="message.from && message.from.nick"
 		:data-live="live"
@@ -39,13 +39,21 @@
 			<span class="content">{{ message.params.join(" ") }}</span>
 		</template>
 		<template v-else-if="noticeInfo">
-			<!-- A server notice or WALLOPS: its badge stands where a sender
-			     does, before the separator, so the row says what it is before
-			     who sent it (Oper/NoticeBadge.vue). -->
-			<span class="from"
+			<!-- A server notice or WALLOPS and its badge (Oper/NoticeBadge.vue).
+			     Where the look keeps a sender column, the badge stands there,
+			     before the separator; Messenger and Workspace have none, so it
+			     follows the words, which then start where every other server
+			     line's do. -->
+			<span v-if="!badgeFollows" class="from"
 				><NoticeBadge :info="noticeInfo" :type="noticeType" :network="network"
 			/></span>
-			<component :is="messageComponent" :network="network" :message="message" />
+			<component :is="messageComponent" :network="network" :message="message"
+				><NoticeBadge
+					v-if="badgeFollows"
+					:info="noticeInfo"
+					:type="noticeType"
+					:network="network"
+			/></component>
 		</template>
 		<template v-else-if="isAction()">
 			<span class="from"><span class="only-copy" aria-hidden="true">***&nbsp;</span></span>
@@ -180,7 +188,7 @@
 				</template>
 			</span>
 			<span v-else class="from">
-				<template v-if="message.from && message.from.nick">
+				<template v-if="message.from && message.from.nick && !serverNotice">
 					<span class="only-copy" aria-hidden="true">-</span>
 					<!-- A notice's sender is labelled (style.css draws data-label before it). -->
 					<Username
@@ -251,6 +259,7 @@
 						:message="message"
 						:text="replaced ? replaced.text : undefined" /></span
 				><ParsedMessage v-else :network="network" :message="message" />
+				<ServerOrigin v-if="serverOrigin" :server="serverOrigin" />
 				<span
 					v-if="message.editOf || message.editedAt"
 					class="msg-edited"
@@ -311,6 +320,7 @@ import TranslationLine from "./TranslationLine.vue";
 import QuotePreview from "./QuotePreview.vue";
 import ReplyElbow from "./ReplyElbow.vue";
 import NoticeBadge from "./Oper/NoticeBadge.vue";
+import ServerOrigin from "./Oper/ServerOrigin.vue";
 import type {SnoticeInfo} from "../../shared/types/oper";
 import {replyQuote} from "../js/helpers/messageUpdates";
 import {readingLanguage, showOriginal} from "../js/translate/reader";
@@ -319,9 +329,11 @@ import socket from "../js/socket";
 import eventbus from "../js/eventbus";
 import {quoteLayout, toPlainText} from "../js/helpers/ircmessageparser/layout";
 import {MessageType} from "../../shared/types/msg";
+import {ChanType} from "../../shared/types/chan";
 
 import type {ClientChan, ClientMessage, ClientNetwork} from "../js/types";
 import {useStore} from "../js/store";
+import {messageLayoutShown} from "../js/settings";
 import {isTouchInput} from "../js/helpers/inputModality";
 import {formatDateTime, formatTime} from "../js/i18n/dates";
 import {useI18n} from "../js/i18n";
@@ -399,6 +411,7 @@ export default defineComponent({
 		QuotePreview,
 		ReplyElbow,
 		NoticeBadge,
+		ServerOrigin,
 	},
 	props: {
 		message: {type: Object as PropType<ClientMessage>, required: true},
@@ -767,6 +780,31 @@ export default defineComponent({
 			}
 		});
 
+		const badgeFollows = computed(
+			() => messageLayoutShown.value === "bubbles" || messageLayoutShown.value === "workspace"
+		);
+
+		// A NOTICE a server sent is the server talking, not a person: the row
+		// is drawn as its other lines are (the user counts, the mask), which
+		// have no type, and not as a message with a sender. A nick has no dot.
+		const serverNotice = computed(
+			() =>
+				props.message.type === MessageType.NOTICE &&
+				!!props.message.from?.nick?.includes(".")
+		);
+
+		// Which server, where the window does not say it: in the network's own
+		// window only another server than ours (`origin`, handlers/privmsg.ts).
+		const serverOrigin = computed(() => {
+			if (!serverNotice.value) {
+				return undefined;
+			}
+
+			return props.channel?.type === ChanType.LOBBY
+				? props.message.origin
+				: props.message.from?.nick;
+		});
+
 		const isAction = () => {
 			if (!props.message.type) {
 				return false;
@@ -892,6 +930,9 @@ export default defineComponent({
 		};
 
 		return {
+			badgeFollows,
+			serverNotice,
+			serverOrigin,
 			showAvatar,
 			openAvatarCard,
 			live,

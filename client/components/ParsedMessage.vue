@@ -18,8 +18,12 @@ export default defineComponent({
 	setup(props) {
 		const store = useStore();
 
-		return () =>
-			parse(
+		return () => {
+			if (typeof props.text === "undefined" && (props.message as ClientMessage).plain) {
+				return (props.message as ClientMessage).text;
+			}
+
+			return parse(
 				typeof props.text !== "undefined"
 					? props.text
 					: (props.message as ClientMessage).text,
@@ -28,6 +32,7 @@ export default defineComponent({
 				// Optional: mounted without a store, no store means no Markdown.
 				{markdown: props.markdown && store?.state.settings.markdown}
 			);
+		};
 	},
 });
 </script>
