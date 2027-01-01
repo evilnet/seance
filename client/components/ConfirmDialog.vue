@@ -1,7 +1,7 @@
 <template>
 	<div
 		id="confirm-dialog-overlay"
-		class="screen-overlay"
+		class="screen-overlay dialog-overlay"
 		:class="{opened: !!data}"
 		:data-escape-close="data ? 'confirm' : null"
 		@transitionend="onOverlayShown"
@@ -9,6 +9,7 @@
 		<div
 			v-if="data"
 			id="confirm-dialog"
+			class="dialog"
 			ref="dialogElement"
 			role="dialog"
 			aria-modal="true"
@@ -17,8 +18,8 @@
 			:data-armed="armed ? '' : null"
 			@keydown.capture="onKeydown"
 		>
-			<div class="confirm-text">
-				<div id="confirm-dialog-title" class="confirm-text-title">{{ data.title }}</div>
+			<div class="dialog-body">
+				<div id="confirm-dialog-title" class="dialog-title">{{ data.title }}</div>
 				<p>{{ data.text }}</p>
 				<p v-if="data.note" class="confirm-note">{{ data.note }}</p>
 				<p v-if="data.code" class="confirm-code">
@@ -33,7 +34,7 @@
 					>
 				</p>
 			</div>
-			<div v-if="data.alt" class="confirm-buttons confirm-buttons-stacked">
+			<div v-if="data.alt" class="dialog-actions dialog-actions-stacked">
 				<button
 					ref="confirmButton"
 					:class="['btn', data.primary ? 'btn-confirm' : 'btn-danger']"
@@ -41,14 +42,14 @@
 				>
 					{{ data.button }}
 				</button>
-				<button class="btn btn-alt" @click="choose(true, true)">
+				<button class="btn btn-cancel btn-alt" @click="choose(true, true)">
 					{{ data.alt }}
 				</button>
-				<button ref="cancelButton" class="btn btn-cancel" @click="choose(false)">
+				<button ref="cancelButton" class="btn btn-quiet" @click="choose(false)">
 					{{ data.cancel || t("confirm.cancel") }}
 				</button>
 			</div>
-			<div v-else class="confirm-buttons">
+			<div v-else class="dialog-actions">
 				<button ref="cancelButton" class="btn btn-cancel" @click="choose(false)">
 					{{ data.cancel || t("confirm.cancel") }}
 				</button>
@@ -65,72 +66,13 @@
 </template>
 
 <style>
-#confirm-dialog {
-	background: var(--body-bg-color);
-	color: #fff;
-	margin: 10px;
-	border-radius: 5px;
-	max-width: min(28rem, calc(100% - 20px));
-	box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 50%);
-}
-
-#confirm-dialog:focus {
-	outline: 0;
-}
-
-#confirm-dialog .confirm-text {
-	padding: 15px;
-	user-select: text;
-}
-
-#confirm-dialog .confirm-text-title {
-	font-size: 1.25rem;
-	font-weight: 700;
-	margin-bottom: 10px;
-}
-
-#confirm-dialog .confirm-buttons {
-	display: flex;
-	justify-content: flex-end;
-	padding: 15px;
-	background: rgba(0, 0, 0, 0.3);
-}
-
-#confirm-dialog .confirm-buttons .btn {
-	margin-bottom: 0;
-	margin-inline-start: 10px;
-}
-
-#confirm-dialog .confirm-buttons .btn-cancel {
-	border-color: transparent;
-}
-
-/* Three answers (the GPU fallback): one under the other, the main one first. */
-#confirm-dialog .confirm-buttons-stacked {
-	flex-direction: column;
-	align-items: stretch;
-	gap: 0.625rem;
-}
-
-#confirm-dialog .confirm-buttons-stacked .btn {
-	margin-inline-start: 0;
-}
-
-/* The main answer is filled, the other two outlined (the button tokens'
-   hover fill). */
-#confirm-dialog .confirm-buttons-stacked .btn-confirm {
-	background: var(--button-color);
-	color: var(--button-text-color-hover);
-}
-
 #confirm-dialog .confirm-note {
 	margin-top: 0.5rem;
-	font-weight: 700;
+	font-weight: 600;
 }
 
 #confirm-dialog .confirm-code {
 	margin-top: 0.5rem;
-	margin-bottom: 0;
 	font-size: 0.875rem;
 }
 
@@ -145,9 +87,8 @@
 
 #confirm-dialog .confirm-quote {
 	margin-top: 0.5rem;
-	margin-bottom: 0;
 	font-size: 0.875rem;
-	opacity: 0.8;
+	color: var(--body-color-muted);
 	overflow-wrap: anywhere;
 }
 </style>

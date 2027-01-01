@@ -1333,7 +1333,7 @@ export default async function run(page) {
 			let open = false;
 			new MutationObserver(() => {
 				const now = overlay.classList.contains("opened");
-				if (now && !open) { window.__questions.push(overlay.querySelector(".confirm-text-title").textContent.trim()); }
+				if (now && !open) { window.__questions.push(overlay.querySelector(".dialog-title").textContent.trim()); }
 				open = now;
 			}).observe(overlay, {attributes: true, attributeFilter: ["class"], childList: true, subtree: true});
 		})()`);

@@ -2,13 +2,14 @@
 	<div
 		id="user-card-overlay"
 		v-backdrop="close"
-		class="screen-overlay"
+		class="screen-overlay dialog-overlay"
 		:class="{opened: !!data}"
 		:data-escape-close="data ? 'user-card' : null"
 	>
 		<div
 			v-if="data"
 			id="user-card"
+			class="dialog"
 			ref="card"
 			role="dialog"
 			aria-modal="true"
@@ -89,13 +90,17 @@
 						>
 							{{ t("profile.message") }}
 						</button>
-						<button type="button" class="btn user-card-mention" @click="mention">
+						<button
+							type="button"
+							class="btn btn-cancel user-card-mention"
+							@click="mention"
+						>
 							{{ t("profile.mention") }}
 						</button>
 					</template>
 					<button
 						type="button"
-						class="btn user-card-more"
+						class="btn btn-cancel user-card-more"
 						:aria-label="t('profile.more')"
 						:title="t('profile.more')"
 						@click="more"
@@ -233,28 +238,9 @@
 </template>
 
 <style>
-/* Visible at once as it opens (it fades out as the others do), so the
-   dialog can take focus in the same tick. */
-#user-card-overlay.opened {
-	transition: opacity 0.2s;
-}
-
+/* Mostly facts: the whole card scrolls. */
 #user-card {
-	background: var(--window-bg-color);
-	color: var(--body-color);
-	border-radius: 1rem;
-	margin: 0.625rem;
-	width: min(28rem, calc(100% - 1.25rem));
-	max-height: calc(100% - 1.25rem);
 	overflow-y: auto;
-	box-shadow: 0 1rem 3rem rgb(0 0 0 / 55%);
-	display: flex;
-	flex-direction: column;
-	user-select: text;
-}
-
-#user-card:focus {
-	outline: 0;
 }
 
 /* The nick's own colour (as `.user` draws it), faded: no picture is fetched for it. */
@@ -370,12 +356,14 @@ button.user-card-avatar {
 
 .user-card-actions {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 0.5rem;
 	margin-block-start: 0.25rem;
 }
 
 .user-card-actions .btn {
 	flex: 1 1 0;
+	min-width: min-content;
 	margin: 0;
 }
 
@@ -538,18 +526,11 @@ button.user-card-avatar {
 }
 
 /* A phone: a sheet from the bottom edge. */
-@media (max-width: 479px) {
-	#user-card-overlay {
-		justify-content: flex-end;
-	}
-
+@media (max-width: 480px),
+	(max-width: 768px) and (pointer: coarse),
+	(max-height: 500px) and (hover: none) and (pointer: coarse) {
 	#user-card {
-		width: 100%;
-		margin: 0;
-		max-height: calc(100% - 3rem);
-		border-end-start-radius: 0;
-		border-end-end-radius: 0;
-		padding-block-end: env(safe-area-inset-bottom);
+		padding-block-end: var(--inset-inner-bottom, 0px);
 	}
 
 	.user-card-actions .btn {

@@ -474,11 +474,6 @@
 	flex: 1;
 }
 
-#connect .link-approval-buttons .btn-cancel {
-	background: transparent;
-	color: var(--body-color);
-}
-
 /* The sign-in panel: the same rows, with the guest half set apart by a rule
  * so the two ways in read as two choices rather than one long form. */
 #connect .sign-in-intro {

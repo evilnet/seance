@@ -2,20 +2,21 @@
 	<div
 		id="oper-action-overlay"
 		v-backdrop="dismiss"
-		class="screen-overlay"
+		class="screen-overlay dialog-overlay"
 		:class="{opened: !!request}"
 		:data-escape-close="request ? 'oper-action' : null"
 	>
 		<form
 			v-if="request && network"
 			id="oper-action-dialog"
+			class="dialog"
 			role="dialog"
 			aria-modal="true"
 			:aria-label="title"
 			@submit.prevent="submit"
 		>
-			<div class="oper-action-body">
-				<div class="oper-action-title">{{ title }}</div>
+			<div class="dialog-body oper-action-body">
+				<div class="dialog-title">{{ title }}</div>
 
 				<template v-if="request.action === 'kill'">
 					<p v-if="who" class="oper-action-hint">
@@ -38,7 +39,7 @@
 						id="oper-action-reason"
 						ref="firstField"
 						v-model="reason"
-						class="input"
+						class="input mousetrap"
 						type="text"
 						maxlength="250"
 						:placeholder="t('oper.action.killReasonPlaceholder')"
@@ -54,7 +55,7 @@
 						id="oper-action-mask"
 						ref="firstField"
 						v-model="mask"
-						class="input oper-action-mask"
+						class="input mousetrap oper-action-mask"
 						type="text"
 						spellcheck="false"
 						autocomplete="off"
@@ -122,7 +123,7 @@
 							<input
 								v-if="durationChoice === 'custom'"
 								v-model="customDuration"
-								class="input"
+								class="input mousetrap"
 								type="text"
 								:placeholder="t('oper.action.durationPlaceholder')"
 							/>
@@ -145,7 +146,7 @@
 					<input
 						id="oper-action-reason"
 						v-model="reason"
-						class="input"
+						class="input mousetrap"
 						type="text"
 						maxlength="250"
 						:placeholder="t('oper.action.banReasonPlaceholder')"
@@ -156,20 +157,16 @@
 				<p v-if="problem" class="oper-action-error">{{ problem }}</p>
 				<p v-if="result" class="oper-action-result">{{ result }}</p>
 			</div>
-			<div class="oper-action-buttons">
+			<div class="dialog-actions">
 				<button
 					type="button"
-					class="oper-btn oper-btn-ghost oper-cancel"
+					class="btn btn-cancel oper-cancel"
 					:disabled="busy"
 					@click="dismiss"
 				>
 					{{ t("oper.action.cancel") }}
 				</button>
-				<button
-					type="submit"
-					class="oper-btn oper-btn-danger solid"
-					:disabled="!canSubmit || busy"
-				>
+				<button type="submit" class="btn btn-danger" :disabled="!canSubmit || busy">
 					{{ busy ? t("oper.action.sending") : actionLabel }}
 				</button>
 			</div>
@@ -179,49 +176,23 @@
 
 <style>
 :is(#oper-action-dialog, #ban-dialog) {
-	/* The window's colour pair, like the cards': --body-bg-color is the
-	 * sidebar's, dark under day's dark-on-light text. */
-	background: var(--window-bg-color);
-	color: var(--body-color);
-	margin: 0.75rem;
-	border: 1px solid var(--oper-line-2);
-	border-radius: 0.75rem;
-	box-shadow: 0 1.5rem 3rem -1rem rgb(0 0 0 / 50%);
-	width: min(32rem, calc(100vw - 1.5rem));
-	max-height: calc(100% - 1.5rem);
-
-	/* The body scrolls, the buttons stay: with the keyboard up the dialog
-	 * is a short band and Cancel / the submit must not scroll away. */
-	display: flex;
-	flex-direction: column;
-	overflow: hidden;
-	user-select: text;
+	width: min(32rem, 100%);
 }
 
 :is(#oper-action-dialog, #ban-dialog) .oper-action-body {
-	flex: 1 1 auto;
-	min-height: 0;
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	padding: 1.25rem 1.5rem 1.5rem;
 	display: flex;
 	flex-direction: column;
 	gap: 0.45rem;
 }
 
-:is(#oper-action-dialog, #ban-dialog) .oper-action-title {
-	font-size: 1.125rem;
-	font-weight: 600;
-	margin-bottom: 0.5rem;
-}
-
 :is(#oper-action-dialog, #ban-dialog) .oper-action-label {
 	color: var(--body-color-muted);
-	font-size: 0.75rem;
-	font-weight: 600;
-	letter-spacing: 0.05em;
-	text-transform: uppercase;
-	margin-top: 0.75rem;
+	font-size: 0.875rem;
+	margin-top: 0.5rem;
+}
+
+:is(#oper-action-dialog, #ban-dialog) .dialog-title + .oper-action-label {
+	margin-top: 0;
 }
 
 :is(#oper-action-dialog, #ban-dialog) .input {
@@ -283,14 +254,12 @@
 	margin: 0.25rem 0 0;
 }
 
-:is(#oper-action-dialog, #ban-dialog) .oper-action-buttons {
-	flex-shrink: 0;
-	display: flex;
-	justify-content: flex-end;
-	gap: 0.5rem;
-	padding: 0.9rem 1.5rem;
-	background: var(--oper-sunk);
-	box-shadow: inset 0 1px 0 var(--oper-line);
+@media (max-width: 480px),
+	(max-width: 768px) and (pointer: coarse),
+	(max-height: 500px) and (hover: none) and (pointer: coarse) {
+	:is(#oper-action-dialog, #ban-dialog) {
+		width: min(40rem, 100%);
+	}
 }
 </style>
 

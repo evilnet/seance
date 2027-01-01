@@ -60,6 +60,10 @@
 	/* Color for sidebar overlay and other things that dim the viewport when something else is on top */
 	--overlay-bg-color: rgb(0 0 0 / 50%);
 
+	/* What cannot be taken back: a red the theme's own text colour tempers, so
+	 * it reads on the theme's window; its label is --window-bg-color. */
+	--danger-color: var(--oper-red-theme, color-mix(in oklab, #e74c3c 75%, var(--body-color)));
+
 	/* Links and link-looking buttons */
 	--link-color: #50a656;
 
@@ -217,9 +221,7 @@
 .language-sheet,
 .oper-investigate,
 .oper-alert-builder,
-#oper-action-overlay,
-#ban-overlay,
-#oper-note-overlay {
+.dialog-overlay {
 	--oper-amber: var(--oper-amber-theme, color-mix(in oklab, #c7841a 65%, var(--body-color)));
 	--oper-red: var(--oper-red-theme, color-mix(in oklab, #e74c3c 75%, var(--body-color)));
 
@@ -781,19 +783,25 @@ p {
 	margin: 0 0 10px;
 }
 
+/* Buttons (docs/resources/design-guide.md § Buttons). One family, `.btn`,
+ * and a role: `.btn-confirm` the main answer (filled in the accent),
+ * `.btn-danger` what cannot be taken back (filled in red), `.btn-cancel` the
+ * way out (raised, neutral), `.btn-quiet` a rare extra (text alone). Without
+ * a role it is the accent, outlined. Words as written, never in capitals.
+ * Focus is a ring and never a fill: a question's Cancel takes the focus, and
+ * filled it read as the answer to give. The fills outrank a theme's `.btn`,
+ * whose own fill would leave a dangerous button looking like any other. */
 .btn {
-	border: 2px solid var(--button-color);
-	border-radius: 3px;
+	border: 1px solid var(--button-color);
+	border-radius: 0.75rem;
 	color: var(--button-color);
 	display: inline-block;
-	font-size: 0.875rem;
-	font-weight: bold;
-	letter-spacing: 0.06em;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	line-height: 1.25;
 	margin-bottom: 10px;
-	padding: 0.75em 1.5em;
-	text-transform: uppercase;
+	padding: 0.75em 1.25em;
 	transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
-	word-spacing: 0.2em;
 	cursor: pointer; /* This is useful for `<button>` elements */
 }
 
@@ -802,8 +810,7 @@ p {
 }
 
 .btn:disabled,
-.btn:hover,
-.btn:focus {
+.btn:hover {
 	background: var(--button-color);
 	color: var(--button-text-color-hover);
 	opacity: 1;
@@ -824,12 +831,50 @@ p {
 	opacity: 0.6;
 }
 
+.btn.btn-confirm,
+.btn.btn-confirm:is(:hover, :focus-visible, :disabled) {
+	background: var(--button-color);
+	border-color: var(--button-color);
+	color: var(--button-text-color-hover);
+}
+
+.btn.btn-danger,
+.btn.btn-danger:is(:hover, :focus-visible, :disabled) {
+	background: var(--danger-color);
+	border-color: var(--danger-color);
+	color: var(--window-bg-color);
+}
+
+.btn:is(.btn-confirm, .btn-danger):not(:disabled):hover {
+	filter: brightness(1.08);
+}
+
+.btn-cancel {
+	background: color-mix(in oklab, var(--body-color) 9%, var(--window-bg-color));
+	border-color: color-mix(in oklab, var(--body-color) 20%, transparent);
+	color: var(--body-color);
+}
+
+.btn-cancel:is(:hover, :disabled) {
+	background: color-mix(in oklab, var(--body-color) 15%, var(--window-bg-color));
+	color: var(--body-color);
+}
+
+.btn-quiet {
+	background: transparent;
+	border-color: transparent;
+	color: var(--body-color-muted);
+}
+
+.btn-quiet:is(:hover, :disabled) {
+	background: color-mix(in oklab, var(--body-color) 9%, transparent);
+	color: var(--body-color);
+}
+
 .btn-sm {
-	padding: 0.3em 0.6em;
-	border-width: 1px;
-	letter-spacing: 0;
-	word-spacing: 0;
-	text-transform: none;
+	padding: 0.3em 0.75em;
+	border-radius: 0.5rem;
+	font-size: 0.875rem;
 }
 
 .container {
@@ -7318,76 +7363,10 @@ html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
  * like the kill/ban dialog's (ActionDialog.vue). Absolute in #viewport, the
  * visible band, and its body scrolls while Cancel and Save stay: with the
  * keyboard up on a landscape phone the band is a few lines tall. */
-#oper-note-overlay {
-	position: absolute;
-	top: 0;
-	bottom: 0;
-	left: 0;
-	right: 0;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	background: var(--overlay-bg-color);
-	visibility: hidden;
-	opacity: 0;
-	transition: opacity 0.2s, visibility 0.2s;
-	z-index: 999;
-}
-
-/* Visible at once on the way in (the fade out keeps its 0.2 s): a
- * visibility transition starts at hidden, and the field's focus() on the
- * same tick found nothing to focus. */
-#oper-note-overlay.opened {
-	visibility: visible;
-	opacity: 1;
-	transition: opacity 0.2s;
-}
-
-#oper-note-dialog {
-	display: flex;
-	flex-direction: column;
-	width: min(32rem, calc(100vw - 1.5rem));
-	max-height: calc(100% - 1.5rem);
-	margin: 0.75rem;
-	overflow: hidden;
-	border: 1px solid var(--oper-line-2);
-	border-radius: 0.75rem;
-	background: var(--window-bg-color);
-	color: var(--body-color);
-	box-shadow: 0 1.5rem 3rem -1rem rgb(0 0 0 / 50%);
-}
-
-.oper-note-dialog-body {
-	flex: 1 1 auto;
-	min-height: 0;
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	display: flex;
-	flex-direction: column;
-	gap: 0.75rem;
-	padding: 1.25rem 1.5rem;
-}
-
-.oper-note-dialog-title {
-	font-size: 1.125rem;
-	font-weight: 600;
-	overflow-wrap: anywhere;
-}
-
-.oper-note-dialog-body .input {
+#oper-note-dialog .input {
 	width: 100%;
 	margin: 0;
 	resize: vertical;
-}
-
-.oper-note-dialog-buttons {
-	flex-shrink: 0;
-	display: flex;
-	justify-content: flex-end;
-	gap: 0.5rem;
-	padding: 0.9rem 1.5rem;
-	background: var(--oper-sunk);
-	box-shadow: inset 0 1px 0 var(--oper-line);
 }
 
 /* What most users have in common: a verdict with the facts as tags, and
@@ -7753,9 +7732,6 @@ html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
 	padding: 0.3em 0.75em;
 	font-size: 0.875em;
 	line-height: 1.4;
-	border-width: 1px;
-	letter-spacing: 0;
-	text-transform: none;
 }
 
 #oper-investigate-overlay .btn-small.active {
@@ -8933,8 +8909,6 @@ html[data-shell="native"] :is(.screen-overlay, .network-form-embedded, .window:h
 	line-height: 1.5;
 	font-weight: 600;
 	padding: 10px;
-	word-spacing: 3px;
-	text-transform: uppercase;
 	background: #e74c3c;
 	color: #fff;
 	text-align: center;
@@ -10193,17 +10167,173 @@ html[data-shell="native"] :is(.screen-overlay, .network-form-embedded, .window:h
 	background: rgb(0 0 0 / 60%);
 }
 
-/* Image viewer and drag-and-drop overlay */
+/* Dialogs (docs/resources/design-guide.md § Dialogs): every question, short
+ * form and card over the app is `.dialog-overlay > .dialog`, with a
+ * `.dialog-title`, a `.dialog-body` that scrolls and a `.dialog-actions` row
+ * that stays. In the middle on a wide window; on a phone a sheet on the
+ * bottom edge, where a thumb reaches it. test/tests/dialogs.ts fails a dialog
+ * with a shell of its own.
+ *
+ * Absolute in #viewport, the visible band, so iOS's keyboard never covers
+ * the buttons (fixed measures against the layout viewport, which iOS never
+ * shrinks). */
+.dialog-overlay {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	right: 0;
+	z-index: 999;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 0.75rem;
+	background: var(--overlay-bg-color);
+	visibility: hidden;
+	opacity: 0;
+	transition: opacity 0.2s, visibility 0.2s;
+	user-select: none;
+}
 
-#confirm-dialog-overlay,
-#push-prompt-overlay,
+/* Visible at once on the way in (the fade out keeps its 0.2 s): a hidden
+ * element cannot take the focus, and a dialog focuses as it opens. */
+.dialog-overlay.opened {
+	visibility: visible;
+	opacity: 1;
+	transition: opacity 0.2s;
+}
+
+/* Fading out, it takes no touch or click: the first one on what it closed
+ * over is the user's next action, and a page whose frames are throttled or
+ * frozen (a home screen app on iOS) can hold a transition for good. */
+.dialog-overlay:not(.opened) {
+	pointer-events: none;
+}
+
+.dialog {
+	display: flex;
+	flex-direction: column;
+	width: min(28rem, 100%);
+	max-height: 100%;
+	overflow: hidden;
+	border: 1px solid color-mix(in oklab, var(--body-color) 20%, transparent);
+	border-radius: 0.75rem;
+	background: var(--window-bg-color);
+	color: var(--body-color);
+	box-shadow: 0 1rem 3rem rgb(0 0 0 / 50%);
+	user-select: text;
+}
+
+.dialog:focus {
+	outline: 0;
+}
+
+.dialog-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 1.25rem 1.25rem 0;
+}
+
+.dialog-body > :last-child {
+	margin-bottom: 0;
+}
+
+.dialog-title {
+	margin: 0 0 0.625rem;
+	font-size: 1.25rem;
+	font-weight: 600;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+/* Cancel first, the main answer last. */
+.dialog-actions {
+	flex: none;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 0.75rem;
+	padding: 1.25rem;
+}
+
+.dialog-actions .btn {
+	margin: 0;
+}
+
+/* Three answers or more: one under the other, the main one first. */
+.dialog-actions-stacked {
+	flex-flow: column nowrap;
+	align-items: stretch;
+	gap: 0.5rem;
+}
+
+/* The phone layout's list (PHONE_LAYOUT_QUERY, helpers/device.ts), so a
+ * landscape phone counts. */
+@media (max-width: 480px), (max-width: 768px) and (pointer: coarse), (max-height: 500px) and (hover: none) and (pointer: coarse) {
+	.dialog-overlay {
+		justify-content: flex-end;
+		padding: min(2rem, 4%) 0 0;
+	}
+
+	.dialog {
+		width: min(40rem, 100%);
+		border-width: 1px 0 0;
+		border-radius: 1.25rem 1.25rem 0 0;
+	}
+
+	.dialog-actions {
+		padding-bottom: max(1.25rem, var(--inset-inner-bottom, 0px));
+	}
+
+	/* Equal shares while the labels fit; one that does not goes to a line of
+	 * its own (a long translation, the biggest text sizes). */
+	.dialog-actions .btn {
+		flex: 1 1 0;
+		min-width: min-content;
+		min-height: 3rem;
+	}
+
+	.dialog-actions-stacked .btn {
+		flex: none;
+	}
+}
+
+/* A short band (a landscape phone, a keyboard up, the biggest text sizes:
+ * #viewport is the size container, and rem is the text's): the whole dialog
+ * scrolls, or its title and buttons would leave the middle no room. */
+@container viewport (max-height: 27rem) {
+	.dialog {
+		overflow-y: auto;
+	}
+
+	.dialog-body {
+		flex: none;
+		overflow: visible;
+	}
+}
+
+/* A question outranks every surface it can be asked over: the translation
+   panel is where reading is switched on, and the download question that
+   follows (translate/consent.ts) must not open behind it. */
+#confirm-dialog-overlay {
+	z-index: 1010;
+}
+
+/* The push prompt closes without a fade. A fade needs the animation clock,
+   and a home screen app on iOS can hold that clock across a close: the
+   card was gone and its backdrop stayed over the app, with no question
+   on it, until a tap. PushPrompt.vue swallows the second click of a
+   double-click that closed it, by its own clock. */
+#push-prompt-overlay:not(.opened) {
+	transition: none;
+}
+
+/* Image viewer, install guide and drag-and-drop overlay */
+
 #install-guide-overlay,
-#upload-preview-overlay,
-#oper-action-overlay,
-#ban-overlay,
-#user-card-overlay,
-#channel-avatar-overlay,
-#avatar-crop-overlay,
 #upload-overlay,
 #image-viewer,
 #image-viewer .open-btn,
@@ -10215,15 +10345,7 @@ html[data-shell="native"] :is(.screen-overlay, .network-form-embedded, .window:h
 	justify-content: center;
 }
 
-#confirm-dialog-overlay,
-#push-prompt-overlay,
 #install-guide-overlay,
-#upload-preview-overlay,
-#oper-action-overlay,
-#ban-overlay,
-#user-card-overlay,
-#channel-avatar-overlay,
-#avatar-crop-overlay,
 #upload-overlay,
 #image-viewer {
 	position: fixed;
@@ -10239,80 +10361,11 @@ html[data-shell="native"] :is(.screen-overlay, .network-form-embedded, .window:h
 	user-select: none;
 }
 
-/* A question outranks every surface it can be asked over: the translation
-   panel is where reading is switched on, and the download question that
-   follows (translate/consent.ts) must not open behind it. */
-#confirm-dialog-overlay {
-	z-index: 1010;
-
-	/* A question, not a takeover: the app stays in sight under it. */
-	background: rgb(0 0 0 / 25%);
-}
-
-/* The confirm dialog opens by itself too, and takes no touch or click once
-   closed, while it fades out. Its visibility holds until the 0.2s
-   transition ends, and a page whose frames are throttled or frozen (a home
-   screen app on iOS) can hold it there: it would swallow every touch on the
-   app it closed over. */
-#confirm-dialog-overlay:not(.opened) {
-	pointer-events: none;
-}
-
-/* The push prompt closes without a fade. A fade needs the animation clock,
-   and a home screen app on iOS can hold that clock across a close: the
-   card was gone and its 90% backdrop stayed over the app, with no question
-   on it, until a tap. PushPrompt.vue swallows the second click of a
-   double-click that closed it, by its own clock. */
-#push-prompt-overlay:not(.opened) {
-	transition: none;
-}
-
-/* The avatar crop is only mounted while it is up (Settings/AvatarCrop.vue). */
-#avatar-crop-overlay.opened {
-	visibility: visible;
-	opacity: 1;
-	user-select: auto;
-}
-
-/* The oper dialog holds text fields: absolute in #viewport, the visible
- * band, so iOS's keyboard does not cover its buttons (fixed measures
- * against the layout viewport, which iOS never shrinks). */
-#oper-action-overlay,
-#ban-overlay {
-	position: absolute;
-}
-
-/* The push prompt opens by itself a few seconds after a connect, over
- * whatever is on screen. Absolute in #viewport, the visible band, like the
- * oper dialog: a fixed backdrop is sized by the layout viewport, and where
- * that is not the screen the card would be centred out of sight. A card
- * taller than the band scrolls, from its top. A tap on the backdrop is "not
- * now" (PushPrompt.vue): with no card in sight the backdrop took every touch,
- * and the app behind it could not be scrolled. */
-#push-prompt-overlay {
-	position: absolute;
-	overflow-y: auto;
-	justify-content: safe center;
-}
-
-#confirm-dialog-overlay.opened,
-#push-prompt-overlay.opened,
 #install-guide-overlay.opened,
-#upload-preview-overlay.opened,
-#oper-action-overlay.opened,
-#ban-overlay.opened,
-#user-card-overlay.opened,
-#channel-avatar-overlay.opened,
 #upload-overlay.is-dragover,
 #image-viewer.opened {
 	visibility: visible;
 	opacity: 1;
-}
-
-/* Not the confirm dialog's: it keeps the lighter backdrop set above. */
-#push-prompt-overlay,
-#upload-preview-overlay {
-	background: rgb(0 0 0 / 90%);
 }
 
 /* Every touch on the viewer is its pan, pinch or swipe (ImageViewer.vue).

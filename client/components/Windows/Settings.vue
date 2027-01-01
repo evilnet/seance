@@ -108,7 +108,7 @@
 
 /* Buttons inside a page are actions beside a setting, not the page's
  * verdict: sentence case and a size smaller than the header's Done. */
-#settings .settings-modal-body .btn {
+#settings .settings-modal-body .btn:not(.dialog .btn) {
 	margin-bottom: 0;
 	padding: 0.6rem 1rem;
 	border-width: 1px;
@@ -124,7 +124,7 @@
 
 /* The tint above outranks style.css's solid hover, whose text colour is for
  * that solid: on the tint it was dark on dark. */
-#settings .settings-modal-body .btn:is(:hover, :focus, :disabled) {
+#settings .settings-modal-body .btn:not(.dialog .btn):is(:hover, :focus, :disabled) {
 	border-color: var(--button-color);
 	color: var(--button-color);
 }

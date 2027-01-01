@@ -2,41 +2,49 @@
 	<div
 		id="avatar-crop-overlay"
 		v-backdrop="cancel"
-		class="screen-overlay opened"
+		class="screen-overlay dialog-overlay opened"
 		data-escape-close="avatar-crop"
 	>
-		<div id="avatar-crop" role="dialog" aria-modal="true" aria-labelledby="avatar-crop-title">
-			<div id="avatar-crop-title" class="avatar-crop-title">
-				{{ title || t("avatar.cropTitle") }}
+		<div
+			id="avatar-crop"
+			class="dialog"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="avatar-crop-title"
+		>
+			<div class="dialog-body avatar-crop-body">
+				<div id="avatar-crop-title" class="dialog-title">
+					{{ title || t("avatar.cropTitle") }}
+				</div>
+				<div class="avatar-crop-stage">
+					<canvas
+						ref="stage"
+						class="avatar-crop-canvas"
+						tabindex="0"
+						:aria-label="t('avatar.cropAria')"
+						@pointerdown="onPointerDown"
+						@pointermove="onPointerMove"
+						@pointerup="onPointerUp"
+						@pointercancel="onPointerUp"
+						@keydown="onKey"
+						@wheel.prevent="onWheel"
+					/>
+				</div>
+				<label class="avatar-crop-zoom">
+					<span>{{ t("avatar.zoom") }}</span>
+					<input
+						v-model.number="zoom"
+						type="range"
+						min="1"
+						:max="ZOOM_MAX"
+						step="0.05"
+						:disabled="!ready"
+					/>
+				</label>
+				<p v-if="problem" class="avatar-crop-problem" role="alert">{{ problem }}</p>
+				<p v-else class="avatar-crop-hint">{{ t("avatar.cropHint") }}</p>
 			</div>
-			<div class="avatar-crop-stage">
-				<canvas
-					ref="stage"
-					class="avatar-crop-canvas"
-					tabindex="0"
-					:aria-label="t('avatar.cropAria')"
-					@pointerdown="onPointerDown"
-					@pointermove="onPointerMove"
-					@pointerup="onPointerUp"
-					@pointercancel="onPointerUp"
-					@keydown="onKey"
-					@wheel.prevent="onWheel"
-				/>
-			</div>
-			<label class="avatar-crop-zoom">
-				<span>{{ t("avatar.zoom") }}</span>
-				<input
-					v-model.number="zoom"
-					type="range"
-					min="1"
-					:max="ZOOM_MAX"
-					step="0.05"
-					:disabled="!ready"
-				/>
-			</label>
-			<p v-if="problem" class="avatar-crop-problem" role="alert">{{ problem }}</p>
-			<p v-else class="avatar-crop-hint">{{ t("avatar.cropHint") }}</p>
-			<div class="avatar-crop-buttons">
+			<div class="dialog-actions">
 				<button type="button" class="btn btn-cancel" @click="cancel">
 					{{ t("confirm.cancel") }}
 				</button>
@@ -54,23 +62,20 @@
 </template>
 
 <style>
+/* Mounted inside Settings, whose pane is not #viewport: pinned to the
+   screen. It has no text field, so no keyboard comes up over it. */
+#avatar-crop-overlay {
+	position: fixed;
+}
+
 #avatar-crop {
-	background: var(--window-bg-color);
-	color: var(--body-color);
-	border-radius: 0.75rem;
-	padding: 1.25rem;
-	margin: 0.625rem;
-	width: min(24rem, calc(100% - 1.25rem));
-	box-sizing: border-box;
+	user-select: none;
+}
+
+.avatar-crop-body {
 	display: flex;
 	flex-direction: column;
 	gap: 0.875rem;
-	box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 50%);
-}
-
-.avatar-crop-title {
-	font-size: 1.0625rem;
-	font-weight: 600;
 }
 
 .avatar-crop-stage {
@@ -100,6 +105,7 @@
 
 .avatar-crop-zoom input {
 	flex: 1;
+	accent-color: var(--button-color);
 }
 
 .avatar-crop-hint,
@@ -110,13 +116,7 @@
 }
 
 .avatar-crop-problem {
-	color: var(--oper-red, #c0392b);
-}
-
-.avatar-crop-buttons {
-	display: flex;
-	justify-content: flex-end;
-	gap: 0.5rem;
+	color: var(--danger-color);
 }
 </style>
 

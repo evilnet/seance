@@ -2,20 +2,21 @@
 	<div
 		id="ban-overlay"
 		v-backdrop="dismiss"
-		class="screen-overlay"
+		class="screen-overlay dialog-overlay"
 		:class="{opened: !!request}"
 		:data-escape-close="request ? 'ban-dialog' : null"
 	>
 		<form
 			v-if="request && network"
 			id="ban-dialog"
+			class="dialog"
 			role="dialog"
 			aria-modal="true"
 			:aria-label="title"
 			@submit.prevent="submit"
 		>
-			<div class="oper-action-body">
-				<div class="oper-action-title">{{ title }}</div>
+			<div class="dialog-body oper-action-body">
+				<div class="dialog-title">{{ title }}</div>
 				<p v-if="request.edit" class="oper-action-hint">{{ setBy }}</p>
 
 				<label class="oper-action-label" for="ban-mask">{{ t("ban.mask") }}</label>
@@ -23,7 +24,7 @@
 					id="ban-mask"
 					ref="firstField"
 					v-model="mask"
-					class="input oper-action-mask"
+					class="input mousetrap oper-action-mask"
 					type="text"
 					dir="ltr"
 					spellcheck="false"
@@ -85,7 +86,7 @@
 							<input
 								id="ban-reason"
 								v-model="reason"
-								class="input"
+								class="input mousetrap"
 								type="text"
 								maxlength="250"
 								:placeholder="t('ban.reasonPlaceholder')"
@@ -100,11 +101,11 @@
 				<p v-if="problem" class="oper-action-error" role="alert">{{ problem }}</p>
 				<p v-if="result" class="oper-action-result" role="status">{{ result }}</p>
 			</div>
-			<div class="oper-action-buttons">
+			<div class="dialog-actions">
 				<button
 					v-if="request.edit"
 					type="button"
-					class="oper-btn oper-btn-danger ban-dialog-remove"
+					class="btn btn-quiet ban-dialog-remove"
 					:disabled="busy || !!result"
 					@click="remove"
 				>
@@ -112,7 +113,7 @@
 				</button>
 				<button
 					type="button"
-					class="oper-btn oper-btn-ghost oper-cancel"
+					class="btn btn-cancel oper-cancel"
 					:disabled="busy"
 					@click="dismiss"
 				>
@@ -121,8 +122,8 @@
 				<button
 					type="submit"
 					:class="[
-						'oper-btn',
-						request.edit ? 'oper-btn-primary' : 'oper-btn-danger solid',
+						'btn',
+						request.edit ? 'btn-confirm' : 'btn-danger',
 						'ban-dialog-submit',
 					]"
 					:disabled="!canSubmit || busy"
@@ -147,6 +148,14 @@
 
 #ban-dialog .ban-dialog-remove {
 	margin-inline-end: auto;
+	color: var(--danger-color);
+}
+
+/* On a phone three in a row leave none of them room for its words. */
+@media (max-width: 480px) {
+	#ban-dialog .ban-dialog-remove {
+		flex-basis: 100%;
+	}
 }
 </style>
 

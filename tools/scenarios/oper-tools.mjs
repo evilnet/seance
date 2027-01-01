@@ -1265,7 +1265,7 @@ export default async function run(page) {
 		{label: "mask suggestions (via O3)", timeout: 25000}
 	);
 	const viaTitle = await page.evaluate(
-		`document.querySelector("#oper-action-dialog .oper-action-title").textContent.trim()`
+		`document.querySelector("#oper-action-dialog .dialog-title").textContent.trim()`
 	);
 	page.check(`the dialog says "${viaTitle}"`, viaTitle === "G-line opvictim via O3");
 	const viaChips = await page.evaluate(
@@ -1324,7 +1324,7 @@ export default async function run(page) {
 		"the dialog is the server's again",
 		!/via O3/.test(
 			await page.evaluate(
-				`document.querySelector("#oper-action-dialog .oper-action-title").textContent`
+				`document.querySelector("#oper-action-dialog .dialog-title").textContent`
 			)
 		)
 	);

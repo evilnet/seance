@@ -108,7 +108,7 @@ export default async function run(page) {
 	}
 
 	// Back works.
-	await page.click(`${GUIDE} .install-guide-nav .btn-secondary`);
+	await page.click(`${GUIDE} .install-guide-nav .btn-cancel`);
 	await page.sleep(100);
 	p = await page.evaluate(PROBE);
 	await page.check(

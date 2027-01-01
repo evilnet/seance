@@ -2,13 +2,14 @@
 	<div
 		id="channel-avatar-overlay"
 		v-backdrop="dismiss"
-		class="screen-overlay"
+		class="screen-overlay dialog-overlay"
 		:class="{opened: !!request}"
 		:data-escape-close="request ? 'channel-avatar' : null"
 	>
 		<div
 			v-if="request"
 			id="channel-avatar-dialog"
+			class="dialog"
 			ref="card"
 			role="dialog"
 			aria-modal="true"
@@ -33,34 +34,11 @@
 </template>
 
 <style>
-/* Visible at once as it opens (it fades out as the others do), so the
-   dialog can take focus in the same tick. */
-#channel-avatar-overlay.opened {
-	transition: opacity 0.2s;
-}
-
-/* Fading out, it takes no click: the first one on whatever it closed over
-   is the user's next action (as #confirm-dialog-overlay in style.css). */
-#channel-avatar-overlay:not(.opened) {
-	pointer-events: none;
-}
-
 #channel-avatar-dialog {
 	position: relative;
-	background: var(--window-bg-color);
-	color: var(--body-color);
-	border-radius: 1rem;
-	margin: 0.625rem;
-	padding: 0.5rem 1.25rem 1rem;
-	width: min(30rem, calc(100% - 1.25rem));
-	max-height: calc(100% - 1.25rem);
+	display: block;
+	padding: 0.5rem 1.25rem max(1rem, var(--inset-inner-bottom, 0px));
 	overflow-y: auto;
-	box-shadow: 0 1rem 3rem rgb(0 0 0 / 55%);
-	user-select: text;
-}
-
-#channel-avatar-dialog:focus {
-	outline: 0;
 }
 
 /* The heading's line keeps clear of the close button. */

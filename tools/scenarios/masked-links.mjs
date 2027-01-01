@@ -228,7 +228,7 @@ export default async function run(page) {
 		if (label === ways[0][0]) {
 			await page.screenshot("2-dialog", {selector: "#confirm-dialog", pad: 20});
 			const said = await page.evaluate(
-				`document.querySelector("#confirm-dialog .confirm-text p")?.textContent ?? ""`
+				`document.querySelector("#confirm-dialog .dialog-body p")?.textContent ?? ""`
 			);
 			await page.check(
 				`the dialog names the real host (${said})`,

@@ -3455,9 +3455,7 @@ html[data-contrast="more"]:root[data-ps-light="night"]:is(:not([data-ps-words]),
 .textcomplete-menu,
 .reaction-picker,
 .reaction-picker-heading,
-#upload-preview,
-#confirm-dialog,
-#push-prompt,
+.dialog,
 .scroll-down-arrow {
 	background-color: var(--ps-g-solid);
 }
@@ -3471,9 +3469,7 @@ html[data-contrast="more"]:root[data-ps-light="night"]:is(:not([data-ps-words]),
 .textcomplete-menu,
 .reaction-picker,
 .reaction-picker-heading,
-#upload-preview,
-#confirm-dialog,
-#push-prompt {
+.dialog {
 	transition: background-color var(--ps-flip), color var(--ps-flip), border-color var(--ps-flip);
 }
 
@@ -3481,36 +3477,6 @@ html[data-contrast="more"]:root[data-ps-light="night"]:is(:not([data-ps-words]),
 /* stylelint-disable-next-line no-duplicate-selectors -- the solid rule above, with the ink */
 .scroll-down-arrow {
 	color: var(--ps-g-ink);
-}
-
-/* The dialogs' .vue files (ConfirmDialog.vue, UploadPreview.vue,
- * PushPrompt.vue) set their text white, which reads on coffee's dark body and
- * not on the day's paper: the glass ink instead. Their button strip was 30 %
- * black, a grey band on the paper that the buttons' labels did not read on:
- * the soft tint instead. */
-/* stylelint-disable no-duplicate-selectors -- the solid rule above, with the ink */
-#confirm-dialog,
-#upload-preview,
-#push-prompt {
-	color: var(--ps-g-ink);
-}
-/* stylelint-enable no-duplicate-selectors */
-
-#confirm-dialog .confirm-buttons,
-#upload-preview .confirm-buttons,
-#push-prompt .confirm-buttons {
-	background: var(--tint-soft);
-}
-
-/* The upload preview's file rows and the backing behind a thumbnail
- * (UploadPreview.vue: 20 % and 30 % black) are grey bands on the paper too:
- * the tints. */
-#upload-preview .upload-preview-item {
-	background: var(--tint-soft);
-}
-
-#upload-preview .upload-preview-media {
-	background: var(--tint-strong);
 }
 
 /* A conversation on a network that is down fades (style.css #chat.disconnected

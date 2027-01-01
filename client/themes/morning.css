@@ -1,6 +1,9 @@
 @import "day.css";
 
 :root {
+	/* White on the default green reads at 1.9:1. */
+	--button-text-color-hover: #14281a;
+	--danger-color: color-mix(in oklab, #e74c3c 60%, var(--body-color));
 	--body-color: #f3f3f3;
 	--body-color-muted: #b7c5d1;
 	--link-color: #77abd9;

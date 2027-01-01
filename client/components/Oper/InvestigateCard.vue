@@ -657,7 +657,7 @@
 							<input
 								ref="compareField"
 								v-model="compareWith"
-								class="input"
+								class="input mousetrap"
 								type="text"
 								:placeholder="t('oper.investigate.card.comparePlaceholder')"
 								spellcheck="false"
@@ -782,36 +782,37 @@
 	<div
 		id="oper-note-overlay"
 		v-backdrop="closeNote"
-		class="screen-overlay"
+		class="screen-overlay dialog-overlay"
 		:class="{opened: editingNote}"
 	>
 		<form
 			v-if="editingNote"
 			id="oper-note-dialog"
+			class="dialog"
 			role="dialog"
 			aria-modal="true"
 			:aria-label="t('oper.investigate.card.noteOn', {key: noteKey})"
 			@submit.prevent="saveNote"
 		>
-			<div class="oper-note-dialog-body">
-				<label class="oper-note-dialog-title" for="oper-note-field">{{
+			<div class="dialog-body">
+				<label class="dialog-title" for="oper-note-field">{{
 					t("oper.investigate.card.noteOn", {key: noteKey})
 				}}</label>
 				<textarea
 					id="oper-note-field"
 					ref="noteField"
 					v-model="noteDraft"
-					class="input"
+					class="input mousetrap"
 					rows="3"
 					:placeholder="t('oper.investigate.card.noteKeptHere')"
 					@keydown.esc.stop="closeNote"
 				></textarea>
 			</div>
-			<div class="oper-note-dialog-buttons">
-				<button type="button" class="oper-btn oper-btn-ghost" @click="cancelNote">
+			<div class="dialog-actions">
+				<button type="button" class="btn btn-cancel" @click="cancelNote">
 					{{ t("oper.investigate.card.cancel") }}
 				</button>
-				<button type="submit" class="oper-btn oper-btn-primary">
+				<button type="submit" class="btn btn-confirm">
 					{{ t("oper.investigate.card.noteSave") }}
 				</button>
 			</div>

@@ -59,7 +59,7 @@ const START = `(() => {
 })()`;
 
 const BUTTON = (label) =>
-	`[...document.querySelectorAll("#confirm-dialog .confirm-buttons button")].find((b) => b.textContent.trim() === ${JSON.stringify(
+	`[...document.querySelectorAll("#confirm-dialog .dialog-actions button")].find((b) => b.textContent.trim() === ${JSON.stringify(
 		label
 	)})`;
 
@@ -92,11 +92,11 @@ export default async function run(page) {
 	const dialog = await page.evaluate(`(() => {
 		const d = document.getElementById("confirm-dialog");
 		return {
-			title: d.querySelector(".confirm-text-title").textContent.trim(),
-			text: d.querySelector(".confirm-text p").textContent.trim(),
+			title: d.querySelector(".dialog-title").textContent.trim(),
+			text: d.querySelector(".dialog-body p").textContent.trim(),
 			quote: d.querySelector(".confirm-quote")?.textContent.trim() ?? null,
 			bdi: d.querySelector(".confirm-quote bdi")?.textContent ?? null,
-			buttons: [...d.querySelectorAll(".confirm-buttons button")].map((b) => b.textContent.trim()),
+			buttons: [...d.querySelectorAll(".dialog-actions button")].map((b) => b.textContent.trim()),
 			role: d.getAttribute("role"),
 			modal: d.getAttribute("aria-modal"),
 			labelled: document.getElementById(d.getAttribute("aria-labelledby"))?.textContent.trim() ?? null,
@@ -143,7 +143,7 @@ export default async function run(page) {
 
 	const fills = await page.evaluate(`(() => {
 		const bg = (b) => getComputedStyle(b).backgroundColor;
-		const [main, always] = document.querySelectorAll("#confirm-dialog .confirm-buttons button");
+		const [main, always] = document.querySelectorAll("#confirm-dialog .dialog-actions button");
 		return {main: bg(main), always: bg(always)};
 	})()`);
 
