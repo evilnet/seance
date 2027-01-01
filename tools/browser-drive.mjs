@@ -429,9 +429,28 @@ async function pointAt(selector, index) {
 	// A real pointer can only reach what is on screen: scroll a target that
 	// is off the viewport into it first (a scaled-up UI puts a form's buttons
 	// below the fold), then measure again.
-	const {w, h} = await evaluate(`({w: innerWidth, h: innerHeight})`);
+	// A target can also be inside the viewport and still out of sight, past
+	// the edge of a scrolling box (a dialog's page): the click would land on
+	// whatever is there instead, such as the backdrop, which closes the dialog.
+	const {w, h, clipped} = await evaluate(`(() => {
+		const el = document.querySelectorAll(${jsString(selector)})[${Number(index)}];
+		const r = el.getBoundingClientRect();
+		const x = r.x + r.width / 2;
+		const y = r.y + r.height / 2;
+		let clipped = false;
+		for (
+			let at = el;
+			at && at !== document.body && getComputedStyle(at).position !== "fixed";
+			at = at.parentElement
+		) {
+			if (at === el || !/auto|scroll/.test(getComputedStyle(at).overflow)) continue;
+			const box = at.getBoundingClientRect();
+			clipped ||= x < box.left || x > box.right || y < box.top || y > box.bottom;
+		}
+		return {w: innerWidth, h: innerHeight, clipped};
+	})()`);
 
-	if (r.y < 0 || r.y + r.height > h || r.x < 0 || r.x + r.width > w) {
+	if (clipped || r.y < 0 || r.y + r.height > h || r.x < 0 || r.x + r.width > w) {
 		await evaluate(
 			`document.querySelectorAll(${jsString(
 				selector
