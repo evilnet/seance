@@ -175,7 +175,6 @@
   "browse.aria": "Csatornaböngésző: {network}",
   "browse.ask": "Csatornák betöltése",
   "browse.clear": "Keresés törlése",
-  "browse.close": "Bezárás",
   "browse.count": {
     "one": "{count} csatorna",
     "other": "{count} csatorna"

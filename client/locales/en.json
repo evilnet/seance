@@ -200,7 +200,6 @@
   "browse.aria": "Channel browser for {network}",
   "browse.ask": "Load channels",
   "browse.clear": "Clear search",
-  "browse.close": "Close",
   "browse.count": {
     "one": "{count} channel",
     "other": "{count} channels"

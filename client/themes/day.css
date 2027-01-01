@@ -1,6 +1,7 @@
 :root {
 	/* White on the default green reads at 1.9:1. */
 	--button-text-color-hover: #14281a;
+	--button-ink: color-mix(in oklab, var(--button-color) 50%, var(--body-color));
 }
 
 #viewport {

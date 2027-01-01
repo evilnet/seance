@@ -1007,12 +1007,6 @@ msgctxt "browse.clear"
 msgid "Clear search"
 msgstr "Effacer la recherche"
 
-#. Channel browser (a window listing the channels a network has, from the server's LIST, searched on the device): the close button's label.
-#: client/components/Windows/ChannelBrowser.vue
-msgctxt "browse.close"
-msgid "Close"
-msgstr "Fermer"
-
 #. Channel browser (a window listing the channels a network has, from the server's LIST, searched on the device): how many channels the list shows after filtering.
 #: client/components/Windows/ChannelBrowser.vue
 msgctxt "browse.count"

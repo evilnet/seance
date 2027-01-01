@@ -185,7 +185,6 @@
   "browse.aria": "Exploratorul de canale pentru {network}",
   "browse.ask": "Încarcă canalele",
   "browse.clear": "Curăță căutarea",
-  "browse.close": "Închide",
   "browse.count": {
     "one": "{count} canal",
     "few": "{count} canale",

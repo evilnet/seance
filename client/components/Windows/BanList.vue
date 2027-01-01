@@ -13,13 +13,9 @@
 					><bdi>{{ channel }}</bdi></span
 				>
 			</div>
-			<button
-				class="oper-icon-btn browse-icon browse-icon-close"
-				type="button"
-				:aria-label="t('browse.close')"
-				:title="t('browse.close')"
-				@click="close"
-			/>
+			<button class="settings-modal-close settings-modal-done" type="button" @click="close">
+				{{ t("windows.settings.done") }}
+			</button>
 		</div>
 
 		<div class="browse-tools">
@@ -60,12 +56,7 @@
 				/>
 				<span class="browse-refresh-label">{{ t("browse.refresh") }}</span>
 			</button>
-			<button
-				v-if="canEdit"
-				class="oper-btn oper-btn-primary ban-add"
-				type="button"
-				@click="add"
-			>
+			<button v-if="canEdit" class="btn btn-confirm ban-add" type="button" @click="add">
 				{{ t("bans.add") }}
 			</button>
 		</div>
@@ -83,16 +74,6 @@
 				{{ filterLabel(f) }}
 				<span class="browse-chip-count">{{ counts[f] }}</span>
 			</button>
-			<span class="browse-spacer" />
-			<label class="browse-sort">
-				<span class="sr-only">{{ t("browse.sort") }}</span>
-				<select v-model="sort">
-					<option value="newest">{{ t("bans.sort.newest") }}</option>
-					<option value="oldest">{{ t("bans.sort.oldest") }}</option>
-					<option value="mask">{{ t("bans.sort.mask") }}</option>
-					<option value="setter">{{ t("bans.sort.setter") }}</option>
-				</select>
-			</label>
 		</div>
 
 		<div class="browse-body">
@@ -106,35 +87,37 @@
 			<div v-else-if="list.status === 'error'" class="browse-center" role="alert">
 				<b>{{ t("bans.refused") }}</b>
 				<pre class="browse-note">{{ list.note }}</pre>
-				<button class="oper-btn oper-btn-secondary" type="button" @click="ask">
+				<button class="btn btn-cancel" type="button" @click="ask">
 					{{ t("browse.retry") }}
 				</button>
 			</div>
 
 			<section v-else class="browse-all" :aria-label="t('bans.title')">
 				<div class="browse-section-head">
-					<h2>{{ tCount("bans.count", shownRows.length) }}</h2>
-					<span v-if="list.status === 'loading'" class="browse-dim" role="status">
-						{{ t("bans.loading") }}
-					</span>
-					<span v-else-if="list.at" class="browse-dim">
-						<template v-if="list.limit">
-							<span :class="{'ban-limit-near': nearLimit}">{{
-								t("bans.limit", {used: list.rows.length, limit: list.limit})
-							}}</span>
-							<span class="browse-dot" aria-hidden="true">·</span>
-						</template>
-						<span>{{ t("browse.updated", {when: updatedLabel}) }}</span>
-					</span>
-					<span class="browse-spacer" />
-					<button
-						v-if="canEdit && shownRows.length > 1"
-						type="button"
-						class="ban-unban-all"
-						@click="unbanShown"
-					>
-						{{ tCount("bans.unbanAll", shownRows.length) }}
-					</button>
+					<div class="browse-section-title">
+						<h2>{{ tCount("bans.count", shownRows.length) }}</h2>
+						<span v-if="list.status === 'loading'" class="browse-dim" role="status">
+							{{ t("bans.loading") }}
+						</span>
+						<span v-else-if="list.at" class="browse-dim">
+							<template v-if="list.limit">
+								<span :class="{'ban-limit-near': nearLimit}">{{
+									t("bans.limit", {used: list.rows.length, limit: list.limit})
+								}}</span>
+								<span class="browse-dot" aria-hidden="true">·</span>
+							</template>
+							<span>{{ t("browse.updated", {when: updatedLabel}) }}</span>
+						</span>
+					</div>
+					<label class="browse-sort">
+						<span class="sr-only">{{ t("browse.sort") }}</span>
+						<select v-model="sort">
+							<option value="newest">{{ t("bans.sort.newest") }}</option>
+							<option value="oldest">{{ t("bans.sort.oldest") }}</option>
+							<option value="mask">{{ t("bans.sort.mask") }}</option>
+							<option value="setter">{{ t("bans.sort.setter") }}</option>
+						</select>
+					</label>
 				</div>
 
 				<p v-if="!canEdit && network && list.rows.length" class="ban-read-only">
@@ -157,12 +140,7 @@
 					<b v-else-if="list.rows.length">{{ t("bans.noneHere") }}</b>
 					<template v-else>
 						<b>{{ t("bans.empty", {channel}) }}</b>
-						<button
-							v-if="canEdit"
-							class="oper-btn oper-btn-secondary"
-							type="button"
-							@click="add"
-						>
+						<button v-if="canEdit" class="btn btn-cancel" type="button" @click="add">
 							{{ t("bans.add") }}
 						</button>
 					</template>
@@ -194,7 +172,7 @@
 						<button
 							v-if="canEdit"
 							type="button"
-							class="oper-btn oper-btn-secondary ban-row-unban"
+							class="btn btn-cancel btn-sm ban-row-unban"
 							:disabled="pending.has(row.mask)"
 							:aria-label="t('bans.unbanMask', {mask: row.mask})"
 							@click="unban([row])"
@@ -203,6 +181,15 @@
 						</button>
 					</li>
 				</ul>
+
+				<button
+					v-if="canEdit && shownRows.length > 1"
+					type="button"
+					class="btn btn-quiet ban-unban-all"
+					@click="unbanShown"
+				>
+					{{ tCount("bans.unbanAll", shownRows.length) }}
+				</button>
 			</section>
 		</div>
 
@@ -227,33 +214,23 @@
 	overflow: hidden;
 }
 
-#ban-browser .browse-section-head {
-	align-items: center;
-}
-
-.browse-section-head .browse-spacer {
-	min-width: 0.5rem;
-}
-
 .ban-add {
 	flex: none;
-	height: 2.5rem;
+	margin: 0;
+	padding-block: 0;
+	height: 2.75rem;
 }
 
 .ban-unban-all {
-	padding: 0.25rem 0;
-	border: 0;
-	background: none;
-	color: var(--oper-red);
-	font: inherit;
-	font-size: 0.8125rem;
-	font-weight: 500;
-	cursor: pointer;
+	display: block;
+	min-height: 2.75rem;
+	margin-block: 0 1rem;
+	margin-inline: auto 1rem;
+	color: var(--danger-color);
 }
 
-.ban-unban-all:hover,
-.ban-unban-all:focus-visible {
-	text-decoration: underline;
+.ban-unban-all:hover {
+	color: var(--danger-color);
 }
 
 .ban-limit-near {
@@ -261,7 +238,7 @@
 }
 
 .ban-read-only {
-	margin: 0 0.75rem 0.5rem;
+	margin: 0 1rem 0.5rem;
 	color: var(--body-color-muted);
 	font-size: 0.8125rem;
 }
@@ -270,13 +247,12 @@
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
-	padding-inline-end: 0.5rem;
-	border-radius: 0.5rem;
+	padding-inline-end: 0.75rem;
 }
 
 .ban-row:hover,
 .ban-row:focus-within {
-	background: var(--oper-panel);
+	background: var(--oper-raised);
 }
 
 .ban-row.pending {
@@ -288,9 +264,8 @@
 	display: grid;
 	gap: 0.125rem;
 	min-width: 0;
-	padding: 0.625rem 0.5rem;
+	padding: 0.75rem 1rem;
 	border: 0;
-	border-radius: 0.5rem;
 	background: transparent;
 	color: var(--body-color);
 	font: inherit;
@@ -302,7 +277,7 @@ button.ban-row-main {
 }
 
 button.ban-row-main:focus-visible {
-	outline: 0.125rem solid var(--oper-amber);
+	outline: 0.125rem solid var(--button-color);
 	outline-offset: -0.125rem;
 }
 
@@ -329,7 +304,8 @@ button.ban-row-main:focus-visible {
 
 .ban-row-unban {
 	flex: none;
-	height: 2rem;
+	min-height: 2.25rem;
+	margin: 0;
 }
 
 .ban-notice {
@@ -337,7 +313,7 @@ button.ban-row-main:focus-visible {
 	align-items: center;
 	gap: 0.75rem;
 	flex: none;
-	padding: 0.625rem 0.75rem calc(0.625rem + var(--inset-inner-bottom, 0px));
+	padding: 0.625rem 1rem calc(0.625rem + var(--inset-inner-bottom, 0px));
 	border-top: 1px solid var(--oper-line);
 	background: var(--oper-sunk);
 	font-size: 0.875rem;
@@ -360,9 +336,29 @@ button.ban-row-main:focus-visible {
 	cursor: pointer;
 }
 
-@container (max-width: 30rem) {
+@media (pointer: coarse) {
 	.ban-row-unban {
-		padding: 0 0.6rem;
+		min-height: 2.75rem;
+	}
+}
+/* As in ChannelBrowser.vue: the mask gets the row's whole width. */
+@container viewport (max-width: 18rem) {
+	.ban-add {
+		flex: 1;
+	}
+
+	.ban-row {
+		flex-wrap: wrap;
+		padding-block-end: 0.75rem;
+	}
+
+	.ban-row-main {
+		flex-basis: 100%;
+		padding-block-end: 0;
+	}
+
+	.ban-row-unban {
+		margin-inline: 1rem;
 	}
 }
 </style>

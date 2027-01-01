@@ -55,6 +55,10 @@
 
 	/* Main button color. Applies to border, text, and background on hover */
 	--button-color: #84ce88;
+
+	/* The accent as text (Done, an outlined button), on the window or on its
+	 * own tint. A theme whose accent is pale on a light window mixes in more. */
+	--button-ink: color-mix(in oklab, var(--button-color) 80%, var(--body-color));
 	--button-text-color-hover: #fff;
 
 	/* Color for sidebar overlay and other things that dim the viewport when something else is on top */
@@ -467,16 +471,16 @@ html[data-platform="macos"][dir="rtl"] #viewport:not(:has(> #search-panel:not(.c
 	padding-left: var(--mac-traffic-lights-end);
 }
 
-/* The channel browser's head is its own, not a .header: the same strip, kept
+/* The channel browser's and the ban list's head is their own, not a .header: the same strip, kept
  * clear of the lights in the same places (ChannelBrowser.vue). */
-html[data-platform="macos"] #channel-browser .browse-head {
+html[data-platform="macos"] .browse-window .browse-head {
 	box-sizing: border-box;
 	min-height: var(--mac-titlebar-height);
 	padding-block: 0;
 }
 
-html[data-platform="macos"]:not([dir="rtl"]) #viewport:not(.menu-open) #channel-browser .browse-head,
-html[data-platform="macos"][dir="rtl"] #viewport #channel-browser .browse-head {
+html[data-platform="macos"]:not([dir="rtl"]) #viewport:not(.menu-open) .browse-window .browse-head,
+html[data-platform="macos"][dir="rtl"] #viewport .browse-window .browse-head {
 	padding-left: var(--mac-traffic-lights-end);
 }
 
@@ -794,7 +798,7 @@ p {
 .btn {
 	border: 1px solid var(--button-color);
 	border-radius: 0.75rem;
-	color: var(--button-color);
+	color: var(--button-ink);
 	display: inline-block;
 	font-size: 0.9375rem;
 	font-weight: 600;
@@ -3618,7 +3622,7 @@ html[data-reduce-motion] #chat .connecting-indicator {
 	line-height: calc(var(--scroll-down-size) - 2px);
 	border-radius: 50%;
 	background: var(--window-bg-color);
-	color: var(--button-color);
+	color: var(--button-ink);
 	border: 2px solid var(--button-color);
 	text-align: center;
 	transition: background 0.2s, color 0.2s;
@@ -5797,7 +5801,7 @@ part/quit messages where we don't load previews (adds a blank line otherwise) */
 #chat .media-veil-trust:focus-visible {
 	opacity: 1;
 	border-color: var(--button-color);
-	color: var(--button-color);
+	color: var(--button-ink);
 }
 
 #chat .media-veil-caret {
@@ -5880,7 +5884,7 @@ html[data-reduce-transparency] #chat .toggle-content:not(.toggle-type-audio) .me
 }
 
 #chat .media-tool-trust.active {
-	color: var(--button-color);
+	color: var(--button-ink);
 }
 
 #chat .media-tool-open::before {
@@ -6461,7 +6465,7 @@ html[data-reduce-motion] #loading-dots i {
 	content: "\f0aa"; /* https://fontawesome.com/icons/arrow-circle-up?style=solid */
 	display: inline-block;
 	font: normal normal normal 1em/1 FontAwesome;
-	color: var(--button-color);
+	color: var(--button-ink);
 }
 
 #help .update-banner-text {
@@ -8285,7 +8289,7 @@ html[data-contrast="more"] .oper-tag {
 
 .oper-empty-ok::before {
 	content: "\f3ed"; /* https://fontawesome.com/icons/shield-alt?style=solid */
-	color: var(--button-color);
+	color: var(--button-ink);
 }
 
 .oper-rows li {
@@ -9128,7 +9132,7 @@ html[data-shell="native"] :is(.screen-overlay, .network-form-embedded, .window:h
 	white-space: nowrap;
 	margin: 0;
 	font-size: 1.125rem;
-	font-weight: 700;
+	font-weight: 600;
 	color: var(--window-heading-color, inherit);
 }
 
@@ -11645,7 +11649,7 @@ html[data-reduce-motion] #chat .msg.actions-open .msg-actions {
 	border: 1px solid var(--button-color);
 	border-radius: 4px;
 	background: transparent;
-	color: var(--button-color);
+	color: var(--button-ink);
 	font: inherit;
 	font-size: 0.8125rem;
 	font-weight: bold;

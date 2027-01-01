@@ -195,7 +195,6 @@
   "browse.aria": "Przeglądarka kanałów sieci {network}",
   "browse.ask": "Wczytaj kanały",
   "browse.clear": "Wyczyść wyszukiwanie",
-  "browse.close": "Zamknij",
   "browse.count": {
     "one": "{count} kanał",
     "few": "{count} kanały",

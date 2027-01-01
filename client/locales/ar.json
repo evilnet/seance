@@ -215,7 +215,6 @@
   "browse.aria": "متصفح القنوات لـ {network}",
   "browse.ask": "تحميل القنوات",
   "browse.clear": "مسح البحث",
-  "browse.close": "إغلاق",
   "browse.count": {
     "zero": "القنوات: {count}",
     "one": "القنوات: {count}",

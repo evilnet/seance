@@ -165,7 +165,6 @@
   "browse.aria": "{network} のチャンネルブラウザー",
   "browse.ask": "チャンネルを読み込む",
   "browse.clear": "検索をクリア",
-  "browse.close": "閉じる",
   "browse.count": {
     "other": "{count} チャンネル"
   },

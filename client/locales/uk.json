@@ -195,7 +195,6 @@
   "browse.aria": "Огляд каналів мережі {network}",
   "browse.ask": "Завантажити канали",
   "browse.clear": "Очистити пошук",
-  "browse.close": "Закрити",
   "browse.count": {
     "one": "{count} канал",
     "few": "{count} канали",

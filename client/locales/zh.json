@@ -165,7 +165,6 @@
   "browse.aria": "{network} 的频道浏览器",
   "browse.ask": "加载频道",
   "browse.clear": "清除搜索",
-  "browse.close": "关闭",
   "browse.count": {
     "other": "{count} 个频道"
   },

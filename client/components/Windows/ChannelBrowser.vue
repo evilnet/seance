@@ -13,13 +13,9 @@
 					><bdi>{{ networkName }}</bdi></span
 				>
 			</div>
-			<button
-				class="oper-icon-btn browse-icon browse-icon-close"
-				type="button"
-				:aria-label="t('browse.close')"
-				:title="t('browse.close')"
-				@click="close"
-			/>
+			<button class="settings-modal-close settings-modal-done" type="button" @click="close">
+				{{ t("windows.settings.done") }}
+			</button>
 		</div>
 
 		<div class="browse-tools">
@@ -76,14 +72,6 @@
 					list.featured.length
 				}}</span>
 			</button>
-			<span class="browse-spacer" />
-			<label class="browse-sort">
-				<span class="sr-only">{{ t("browse.sort") }}</span>
-				<select v-model="sort">
-					<option value="people">{{ t("browse.sort.people") }}</option>
-					<option value="name">{{ t("browse.sort.name") }}</option>
-				</select>
-			</label>
 		</div>
 
 		<div class="browse-body">
@@ -93,7 +81,7 @@
 			<form
 				v-if="connected && joinName"
 				class="browse-direct"
-				:class="{refused: !!refusal?.text}"
+				:class="{refused: !!refusal?.text, keyed: keyShown}"
 				autocomplete="off"
 				@submit.prevent="joinByName"
 			>
@@ -131,7 +119,7 @@
 					:title="t('browse.addKey')"
 					@click="showKey"
 				/>
-				<button type="submit" class="browse-direct-go">
+				<button type="submit" class="btn btn-confirm browse-direct-go">
 					{{ joinedNames.has(fold(joinName)) ? t("browse.open") : t("browse.join") }}
 				</button>
 			</form>
@@ -147,7 +135,7 @@
 			<div v-else-if="list.status === 'error'" class="browse-center" role="alert">
 				<b>{{ t("browse.refused") }}</b>
 				<pre class="browse-note">{{ list.note }}</pre>
-				<button class="oper-btn oper-btn-secondary" type="button" @click="ask">
+				<button class="btn btn-cancel" type="button" @click="ask">
 					{{ t("browse.retry") }}
 				</button>
 			</div>
@@ -177,7 +165,7 @@
 					class="browse-featured"
 					:aria-label="t('browse.featured')"
 				>
-					<div class="browse-section-head">
+					<div class="browse-section-head browse-section-title">
 						<h2>{{ t("browse.featured") }}</h2>
 						<span class="browse-dim">{{
 							waiting ? t("browse.featuredMeanwhile") : t("browse.featuredNote")
@@ -215,7 +203,7 @@
 									/>
 									{{ tCount("browse.people", row.users) }}
 								</span>
-								<span class="browse-card-action">{{
+								<span class="btn btn-sm browse-action">{{
 									row.joined ? t("browse.open") : t("browse.join")
 								}}</span>
 							</span>
@@ -223,23 +211,36 @@
 					</div>
 				</section>
 
-				<section v-if="!waiting" class="browse-all" :aria-label="t('browse.all')">
+				<section
+					v-if="!waiting && !onlyByName"
+					class="browse-all"
+					:aria-label="t('browse.all')"
+				>
 					<div class="browse-section-head">
-						<h2>
-							{{ filter === "featured" ? t("browse.featured") : t("browse.all") }}
-						</h2>
-						<span v-if="list.status === 'loading'" class="browse-dim" role="status">
-							{{
-								list.loaded
-									? tCount("browse.loadingCount", list.loaded)
-									: t("browse.loading")
-							}}
-						</span>
-						<span v-else-if="list.at" class="browse-dim">
-							<span>{{ tCount("browse.count", shownRows.length) }}</span>
-							<span class="browse-dot" aria-hidden="true">·</span>
-							<span>{{ t("browse.updated", {when: updatedLabel}) }}</span>
-						</span>
+						<div class="browse-section-title">
+							<h2>
+								{{ filter === "featured" ? t("browse.featured") : t("browse.all") }}
+							</h2>
+							<span v-if="list.status === 'loading'" class="browse-dim" role="status">
+								{{
+									list.loaded
+										? tCount("browse.loadingCount", list.loaded)
+										: t("browse.loading")
+								}}
+							</span>
+							<span v-else-if="list.at" class="browse-dim">
+								<span>{{ tCount("browse.count", shownRows.length) }}</span>
+								<span class="browse-dot" aria-hidden="true">·</span>
+								<span>{{ t("browse.updated", {when: updatedLabel}) }}</span>
+							</span>
+						</div>
+						<label class="browse-sort">
+							<span class="sr-only">{{ t("browse.sort") }}</span>
+							<select v-model="sort">
+								<option value="people">{{ t("browse.sort.people") }}</option>
+								<option value="name">{{ t("browse.sort.name") }}</option>
+							</select>
+						</label>
 					</div>
 
 					<div
@@ -262,7 +263,7 @@
 						</template>
 						<template v-else>
 							<b>{{ t("browse.idle") }}</b>
-							<button class="oper-btn oper-btn-primary" type="button" @click="ask">
+							<button class="btn btn-confirm" type="button" @click="ask">
 								{{ t("browse.ask") }}
 							</button>
 						</template>
@@ -308,9 +309,11 @@
 									/>
 									{{ tCount("browse.people", row.users) }}
 								</span>
-								<span class="browse-row-action" aria-hidden="true">{{
-									row.joined ? t("browse.open") : t("browse.join")
-								}}</span>
+								<span
+									class="btn btn-sm browse-action browse-row-action"
+									aria-hidden="true"
+									>{{ row.joined ? t("browse.open") : t("browse.join") }}</span
+								>
 							</button>
 						</li>
 					</ul>
@@ -322,7 +325,7 @@
 								total: shownRows.length,
 							})
 						}}</span>
-						<button class="oper-btn oper-btn-secondary" type="button" @click="showMore">
+						<button class="btn btn-cancel" type="button" @click="showMore">
 							{{ t("browse.showMore") }}
 						</button>
 					</div>
@@ -347,9 +350,6 @@
 	content: "\f002";
 }
 .browse-icon-remove::before {
-	content: "\f00d";
-}
-.browse-icon-close::before {
 	content: "\f00d";
 }
 .browse-icon-refresh::before {
@@ -383,7 +383,7 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
 	gap: 0.5rem;
 	flex: none;
 	min-height: 3.125rem;
-	padding: 0.5rem 0.75rem 0;
+	padding: 0.5rem 1rem 0;
 }
 
 #viewport .browse-window .lt {
@@ -405,12 +405,16 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
 
 .browse-title h1 {
 	margin: 0;
-	font-size: 1.25rem;
-	font-weight: 600;
+	min-width: 0;
+	font-size: min(1.375rem, 7cqi);
+	overflow: hidden;
+	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
 .browse-network {
+	flex-shrink: 99; /* gives way before the title does */
+	min-width: 0;
 	color: var(--body-color-muted);
 	font-size: 0.9375rem;
 	overflow: hidden;
@@ -418,18 +422,12 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
 	white-space: nowrap;
 }
 
-.browse-head .oper-icon-btn {
-	width: 2.5rem;
-	height: 2.5rem;
-	flex: none;
-}
-
 .browse-tools {
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
 	flex: none;
-	padding: 0.5rem 0.75rem 0.25rem;
+	padding: 0.5rem 1rem 0.25rem;
 }
 
 .browse-query {
@@ -438,10 +436,10 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
 	align-items: center;
 	gap: 0.5rem;
 	min-width: 0;
-	height: 2.5rem;
+	height: 2.75rem;
 	padding: 0 0.75rem;
 	border: 1px solid var(--oper-line-2);
-	border-radius: 0.5rem;
+	border-radius: 0.75rem;
 	background: var(--oper-sunk);
 	color: var(--body-color-muted);
 }
@@ -471,20 +469,21 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
 }
 
 .browse-query:focus-within {
-	border-color: var(--oper-amber);
-	box-shadow: 0 0 0 1px var(--oper-amber);
+	border-color: var(--button-color);
+	box-shadow: 0 0 0 1px var(--button-color);
 }
 
 .browse-clear {
-	width: 1.75rem;
-	height: 1.75rem;
-	margin-inline-end: -0.375rem;
+	width: 2.5rem;
+	height: 2.5rem;
+	margin-inline-end: -0.75rem;
 	color: var(--body-color-muted);
 }
 
 .browse-refresh {
 	flex: none;
-	height: 2.5rem;
+	height: 2.75rem;
+	border-radius: 0.75rem;
 }
 
 .browse-chips {
@@ -492,7 +491,7 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
 	align-items: center;
 	gap: 0.375rem;
 	flex: none;
-	padding: 0.375rem 0.75rem 0.625rem;
+	padding: 0.375rem 1rem 0.625rem;
 	border-bottom: 1px solid var(--oper-line);
 	overflow-x: auto;
 	scrollbar-width: none;
@@ -503,19 +502,27 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
 	align-items: center;
 	gap: 0.3rem;
 	flex: none;
-	height: 2rem;
-	padding: 0 0.75rem;
+	position: relative;
+	height: 2.25rem;
+	padding: 0 0.875rem;
 	border: 1px solid var(--oper-line-2);
 	border-radius: 999px;
 	color: var(--body-color-muted);
-	font-size: 0.8125rem;
+	font-size: 0.875rem;
 	font-weight: 500;
 	white-space: nowrap;
 	cursor: pointer;
 }
 
+/* A thumb gets 2.75rem; the chip stays slim. */
+.browse-chip::after {
+	content: "";
+	position: absolute;
+	inset: -0.25rem 0;
+}
+
 .browse-chip.on {
-	border-color: color-mix(in oklab, var(--oper-amber) 45%, transparent);
+	border-color: color-mix(in oklab, var(--button-color) 45%, transparent);
 	background: var(--oper-raised);
 	color: var(--body-color);
 }
@@ -523,24 +530,21 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
 .browse-chip-count {
 	padding: 0 0.4em;
 	border-radius: 999px;
-	background: color-mix(in oklab, var(--oper-amber) 25%, transparent);
+	background: color-mix(in oklab, var(--button-color) 25%, transparent);
 	font-size: 0.75rem;
 	font-variant-numeric: tabular-nums;
 }
 
-.browse-spacer {
-	flex: 1;
-}
-
 .browse-sort select {
-	height: 2rem;
+	height: 2.25rem;
+	max-width: 100%;
 	padding: 0 0.5rem;
 	border: 1px solid var(--oper-line-2);
-	border-radius: 0.4rem;
-	background: var(--oper-sunk);
+	border-radius: 0.5rem;
+	background: var(--oper-raised);
 	color: var(--body-color);
 	font: inherit;
-	font-size: 0.8125rem;
+	font-size: 0.875rem;
 }
 
 .browse-body {
@@ -553,20 +557,28 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
 
 .browse-section-head {
 	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 1.25rem 1rem 0.5rem;
+}
+
+.browse-section-title {
+	flex: 1;
+	display: flex;
 	flex-wrap: wrap;
 	align-items: baseline;
-	gap: 0 0.625rem;
-	padding: 1rem 0.75rem 0.5rem;
+	gap: 0.125rem 0.625rem;
+	min-width: 0;
 }
 
 .browse-window .browse-section-head h2 {
 	margin: 0;
 	padding: 0;
 	border: 0;
-	color: var(--body-color);
+	color: var(--body-color-muted);
 	font-size: 0.8125rem;
-	font-weight: 700;
-	letter-spacing: 0.06em;
+	font-weight: 600;
+	letter-spacing: 0.05em;
 	text-transform: uppercase;
 }
 
@@ -579,10 +591,11 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
 .browse-cards {
 	display: grid;
 	grid-auto-flow: column;
-	grid-auto-columns: minmax(14rem, 1fr);
+	grid-auto-columns: minmax(min(14rem, 85cqi), 1fr);
 	gap: 0.625rem;
-	padding: 0 0.75rem 0.5rem;
+	padding: 0 1rem 0.5rem;
 	overflow-x: auto;
+	scroll-padding-inline: 1rem;
 	scroll-snap-type: x proximity;
 	scrollbar-width: thin;
 }
@@ -609,7 +622,7 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
 	border-radius: 0.75rem;
 	background: linear-gradient(
 		160deg,
-		color-mix(in oklab, var(--oper-amber) 14%, var(--oper-panel)),
+		color-mix(in oklab, var(--button-color) 14%, var(--oper-panel)),
 		var(--oper-panel) 70%
 	);
 	color: var(--body-color);
@@ -622,7 +635,7 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
 
 .browse-card:hover,
 .browse-card:focus-visible {
-	border-color: color-mix(in oklab, var(--oper-amber) 55%, transparent);
+	border-color: color-mix(in oklab, var(--button-color) 55%, transparent);
 	transform: translateY(-0.0625rem);
 }
 
@@ -661,26 +674,27 @@ html[data-reduce-motion] .browse-card:hover {
 
 .browse-card-foot {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.5rem;
 	margin-top: 0.25rem;
 }
 
-.browse-card-action,
-.browse-row-action,
-.browse-direct-go {
-	padding: 0.25rem 0.625rem;
-	border-radius: 999px;
-	background: var(--oper-amber);
-	color: var(--window-bg-color);
-	font-size: 0.75rem;
-	font-weight: 700;
+/* What a tap on the row or card does, drawn as the page's small button. The
+ * whole row is the button, so this is only its label: tinted, not filled,
+ * because a list of filled buttons has no main one. */
+.browse-action {
+	margin: 0;
+	border-color: color-mix(in oklab, var(--button-color) 45%, transparent);
+	background: color-mix(in oklab, var(--button-color) 12%, transparent);
+	color: var(--button-ink);
 	white-space: nowrap;
+	pointer-events: none;
 }
 
-.browse-card.joined .browse-card-action,
-.browse-row.joined .browse-row-action {
+.joined .browse-action {
+	border-color: var(--oper-line-2);
 	background: var(--oper-raised);
 	color: var(--body-color);
 }
@@ -701,12 +715,13 @@ html[data-reduce-motion] .browse-card:hover {
 .browse-direct {
 	display: flex;
 	align-items: center;
+	flex-wrap: wrap;
 	gap: 0.5rem;
-	margin: 0.75rem 0.75rem 0;
-	padding-block: 0.375rem;
-	padding-inline: 0.75rem 0.375rem;
+	margin: 1rem 1rem 0;
+	padding-block: 0.5rem;
+	padding-inline: 1rem 0.5rem;
 	border: 1px dashed var(--oper-line-2);
-	border-radius: 0.625rem;
+	border-radius: 0.75rem;
 }
 
 .browse-direct.refused {
@@ -735,16 +750,16 @@ html[data-reduce-motion] .browse-card:hover {
 }
 
 .browse-direct-key {
-	flex: 0 1 11rem;
+	flex: 0 1 14rem;
 	min-width: 6rem;
-	height: 2rem;
-	padding: 0 0.625rem;
+	height: 2.75rem;
+	padding: 0 0.75rem;
 	border: 1px solid var(--oper-line-2);
-	border-radius: 0.4rem;
+	border-radius: 0.5rem;
 	background: var(--oper-sunk);
 	color: var(--body-color);
 	font: inherit;
-	font-size: 0.875rem;
+	font-size: 1rem;
 }
 
 .browse-direct-key::placeholder {
@@ -753,30 +768,38 @@ html[data-reduce-motion] .browse-card:hover {
 }
 
 .browse-direct-key:focus {
-	border-color: var(--oper-amber);
+	border-color: var(--button-color);
 	outline: 0;
-	box-shadow: 0 0 0 1px var(--oper-amber);
+	box-shadow: 0 0 0 1px var(--button-color);
 }
 
 .browse-direct .browse-direct-keybtn {
 	flex: none;
-	width: 2rem;
-	height: 2rem;
+	width: 2.75rem;
+	height: 2.75rem;
 	color: var(--body-color-muted);
 }
 
 .browse-direct-go {
 	flex: none;
-	border: 0;
-	font-family: inherit;
-	cursor: pointer;
+	min-height: 2.75rem;
+	margin: 0;
+	padding-block: 0.5rem;
 }
 
-/* Every channel: one row each, the whole row a button. */
+/* Every channel: a card of rows, the whole row a button. */
 .browse-rows {
 	list-style: none;
-	margin: 0;
-	padding: 0 0.375rem;
+	margin: 0 1rem 1rem;
+	padding: 0;
+	border: 1px solid var(--oper-line);
+	border-radius: 0.75rem;
+	background: var(--oper-panel);
+	overflow: hidden;
+}
+
+.browse-rows > li + li {
+	border-top: 1px solid var(--oper-line);
 }
 
 .browse-row {
@@ -785,9 +808,8 @@ html[data-reduce-motion] .browse-card:hover {
 	align-items: center;
 	gap: 0.75rem;
 	width: 100%;
-	padding: 0.625rem 0.5rem;
+	padding: 0.75rem 1rem;
 	border: 0;
-	border-radius: 0.5rem;
 	background: transparent;
 	color: var(--body-color);
 	font: inherit;
@@ -803,13 +825,13 @@ html[data-reduce-motion] .browse-card:hover {
 
 .browse-row:hover,
 .browse-row:focus-visible {
-	background: var(--oper-panel);
+	background: var(--oper-raised);
 }
 
 .browse-row:focus-visible,
 .browse-card:focus-visible,
 .browse-chip:focus-visible {
-	outline: 0.125rem solid var(--oper-amber);
+	outline: 0.125rem solid var(--button-color);
 	outline-offset: -0.125rem;
 }
 
@@ -834,7 +856,7 @@ html[data-reduce-motion] .browse-card:hover {
 }
 
 .browse-tag {
-	color: var(--oper-amber);
+	color: var(--button-ink);
 	font-size: 0.75rem;
 }
 
@@ -918,11 +940,11 @@ html[data-reduce-motion] .browse-card:hover {
 	align-items: center;
 	justify-items: start;
 	gap: 0.875rem;
-	margin: 0.75rem 0.75rem 0;
+	margin: 1rem 1rem 0;
 	padding: 0.75rem 0.875rem;
-	border: 1px solid color-mix(in oklab, var(--oper-amber) 35%, transparent);
-	border-radius: 0.625rem;
-	background: color-mix(in oklab, var(--oper-amber) 8%, transparent);
+	border: 1px solid color-mix(in oklab, var(--button-color) 35%, transparent);
+	border-radius: 0.75rem;
+	background: color-mix(in oklab, var(--button-color) 8%, transparent);
 	text-align: start;
 }
 
@@ -941,8 +963,8 @@ html[data-reduce-motion] .browse-card:hover {
 	place-items: center;
 	width: 3.5rem;
 	height: 3.5rem;
-	border: 0.1875rem solid color-mix(in oklab, var(--oper-amber) 45%, transparent);
-	border-top-color: var(--oper-amber);
+	border: 0.1875rem solid color-mix(in oklab, var(--button-color) 45%, transparent);
+	border-top-color: var(--button-color);
 	border-radius: 50%;
 	color: var(--body-color);
 	font-size: 1.125rem;
@@ -954,7 +976,7 @@ html[data-reduce-motion] .browse-card:hover {
 .browse-skeleton {
 	display: grid;
 	gap: 0.25rem;
-	padding: 0.25rem 0.875rem;
+	padding: 0.25rem 2rem;
 }
 
 .browse-skeleton-row {
@@ -992,13 +1014,31 @@ html[data-reduce-motion] .browse-skeleton-topic {
 	}
 }
 
+/* A narrow pane: what the server said, or the password field, needs the
+ * row's whole width; the field and Join go under it. */
+@container (max-width: 34rem) {
+	.browse-direct.keyed .browse-direct-main {
+		flex-basis: 100%;
+	}
+
+	.browse-direct-key {
+		flex: 1;
+	}
+}
+
+@media (pointer: coarse) {
+	.browse-sort select {
+		height: 2.75rem;
+	}
+}
+
 @media (max-width: 768px) {
 	.browse-refresh-label {
 		display: none;
 	}
 
 	.browse-refresh {
-		width: 2.5rem;
+		width: 2.75rem;
 		padding: 0;
 	}
 
@@ -1033,6 +1073,58 @@ html[data-reduce-motion] .browse-skeleton-topic {
 	.browse-row-action {
 		grid-area: action;
 		justify-self: end;
+	}
+}
+/* The bigger text sizes on a phone: what sat side by side goes on lines of
+ * its own, here and in the ban list. */
+@container viewport (max-width: 18rem) {
+	.browse-tools,
+	.browse-section-head {
+		flex-wrap: wrap;
+	}
+
+	.browse-tools:has(.ban-add) .browse-query,
+	.browse-section-title {
+		flex-basis: 100%;
+	}
+
+	.browse-sort {
+		min-width: 0;
+	}
+
+	.browse-row {
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas:
+			"main main"
+			"people action";
+	}
+
+	.browse-row.with-avatar {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-areas:
+			"avatar main main"
+			"avatar people action";
+	}
+
+	.browse-row .browse-people {
+		justify-self: start;
+	}
+}
+
+@container viewport (max-width: 20rem) {
+	.browse-head {
+		flex-wrap: wrap;
+		justify-content: space-between;
+	}
+
+	.browse-title {
+		order: 1;
+		flex: 1 0 100%;
+		flex-wrap: wrap;
+	}
+
+	.browse-title h1 {
+		white-space: normal;
 	}
 }
 </style>
@@ -1393,6 +1485,17 @@ export default defineComponent({
 			}
 		};
 
+		/** The search names a channel the list lacks and nothing else matches:
+		 * its join row is the whole answer, not "0 channels" under it. */
+		const onlyByName = computed(
+			() =>
+				connected.value &&
+				!!query.value &&
+				!!joinName.value &&
+				list.value.status === "done" &&
+				!shownRows.value.length
+		);
+
 		const filterLabel = (f: Filter) => {
 			switch (f) {
 				case "featured":
@@ -1535,6 +1638,7 @@ export default defineComponent({
 			open,
 			showKey,
 			joinByName,
+			onlyByName,
 			filterLabel,
 			submitQuery,
 			clearQuery,

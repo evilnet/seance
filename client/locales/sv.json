@@ -173,7 +173,6 @@
   "browse.aria": "Kanalbläddrare för {network}",
   "browse.ask": "Hämta kanaler",
   "browse.clear": "Rensa sökning",
-  "browse.close": "Stäng",
   "browse.count": {
     "one": "{count} kanal",
     "other": "{count} kanaler"

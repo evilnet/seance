@@ -709,7 +709,7 @@
 }
 
 #viewport #connect.form-cards .form-group > .connect-row:focus-within > label {
-	color: var(--button-color);
+	color: var(--button-ink);
 }
 
 /* Host and port on one line, the port as wide as five digits. */

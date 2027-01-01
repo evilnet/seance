@@ -175,7 +175,6 @@
   "browse.aria": "{network} için kanal tarayıcısı",
   "browse.ask": "Kanalları yükle",
   "browse.clear": "Aramayı temizle",
-  "browse.close": "Kapat",
   "browse.count": {
     "one": "{count} kanal",
     "other": "{count} kanal"

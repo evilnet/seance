@@ -185,7 +185,6 @@
   "browse.aria": "Prohlížeč kanálů v síti {network}",
   "browse.ask": "Načíst kanály",
   "browse.clear": "Vyčistit vyhledávání",
-  "browse.close": "Zavřít",
   "browse.count": {
     "one": "{count} kanál",
     "few": "{count} kanály",

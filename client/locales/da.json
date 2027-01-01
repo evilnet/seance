@@ -171,7 +171,6 @@
   "browse.aria": "Kanalbrowser for {network}",
   "browse.ask": "Indlæs kanaler",
   "browse.clear": "Ryd søgning",
-  "browse.close": "Luk",
   "browse.count": {
     "one": "{count} kanal",
     "other": "{count} kanaler"

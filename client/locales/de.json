@@ -174,7 +174,6 @@
   "browse.aria": "Kanalbrowser für {network}",
   "browse.ask": "Kanäle laden",
   "browse.clear": "Suche löschen",
-  "browse.close": "Schließen",
   "browse.count": {
     "one": "{count} Kanal",
     "other": "{count} Kanäle"

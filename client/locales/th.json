@@ -165,7 +165,6 @@
   "browse.aria": "ตัวเรียกดูช่องของ {network}",
   "browse.ask": "โหลดช่อง",
   "browse.clear": "ล้างการค้นหา",
-  "browse.close": "ปิด",
   "browse.count": {
     "other": "{count} ช่อง"
   },

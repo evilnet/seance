@@ -130,7 +130,7 @@
  * that solid: on the tint it was dark on dark. */
 #settings .settings-modal-body .btn:not(.dialog .btn):is(:hover, :focus, :disabled) {
 	border-color: var(--button-color);
-	color: var(--button-color);
+	color: var(--button-ink);
 }
 
 #settings .settings-modal-body input[type="time"],
@@ -674,7 +674,7 @@
 	padding: 0.75rem 1rem;
 	border: 0;
 	background: none;
-	color: var(--button-color);
+	color: var(--button-ink);
 	font: inherit;
 	font-weight: 500;
 	text-align: start;
@@ -787,7 +787,7 @@
 	border: 1px solid var(--button-color);
 	border-radius: 50%;
 	background: none;
-	color: var(--button-color);
+	color: var(--button-ink);
 	font-size: 0.875rem;
 }
 
@@ -1196,18 +1196,18 @@
 
 /* Every full page closes with Done at the header's end, where iOS and Android put
  * it; changes save as they are made, so there is nothing to confirm. */
-.settings-modal-header .settings-modal-done {
+:is(.settings-modal-header, .browse-head) .settings-modal-done {
 	flex-shrink: 0;
 	padding: 0.5rem 0.75rem;
 	border-radius: 0.5rem;
-	color: var(--button-color);
+	color: var(--button-ink);
 	/* As the title, the pane's width caps it at the biggest text sizes. */
 	font-size: min(1rem, 5cqi);
 	font-weight: 600;
 }
 
-.settings-modal-header .settings-modal-done:hover,
-.settings-modal-header .settings-modal-done:focus-visible {
+:is(.settings-modal-header, .browse-head) .settings-modal-done:hover,
+:is(.settings-modal-header, .browse-head) .settings-modal-done:focus-visible {
 	background: color-mix(in srgb, var(--button-color) 12%, transparent);
 }
 

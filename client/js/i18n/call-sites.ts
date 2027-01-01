@@ -173,7 +173,6 @@ export const STATIC_CALL_SITES = new Set<string>([
 	"browse.aria",
 	"browse.ask",
 	"browse.clear",
-	"browse.close",
 	"browse.count",
 	"browse.delayed",
 	"browse.delayedNote",

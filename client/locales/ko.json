@@ -165,7 +165,6 @@
   "browse.aria": "{network} 채널 브라우저",
   "browse.ask": "채널 불러오기",
   "browse.clear": "검색 초기화",
-  "browse.close": "닫기",
   "browse.count": {
     "other": "채널 {count}개"
   },

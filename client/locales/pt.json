@@ -174,7 +174,6 @@
   "browse.aria": "Explorador de canais de {network}",
   "browse.ask": "Carregar canais",
   "browse.clear": "Limpar busca",
-  "browse.close": "Fechar",
   "browse.count": {
     "one": "{count} canal",
     "other": "{count} canais"

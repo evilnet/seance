@@ -76,6 +76,19 @@ Focus is a ring, never a fill: a filled Cancel reads as the answer to give.
 - A checkbox is a switch (`v-switch`). A choice of a few is a select or a segmented control.
 - What a phone user needs comes first. Keyboard shortcuts come after gestures and commands, or in a section that opens.
 
+## Lists from the server
+
+![Browse channels, a refused join and a channel's bans on a phone](design/lists-phone.webp)
+
+`Windows/ChannelBrowser.vue` and `Windows/BanList.vue` share the `.browse-*` parts, styled in the first of them.
+
+- Done in the head, then the search, then the filter chips. The chips scroll sideways; nothing that must be found goes at their end.
+- The sort is in the head of the list it sorts, beside the count.
+- The list is one card, a row for each thing, with a hairline between them.
+- When the whole row is the button, its action is only a tinted label (`.browse-action`). A list of filled buttons has no main one.
+- An action on everything shown ("Unban these 4") comes after the list, in red words.
+- One answer at a time: when a search names a channel the list lacks, its join row is the answer, with no "nothing matches" under it.
+
 ## Forms
 
 - A form is cards of rows: `.form-cards` on the form's root, `.form-group` for a card, `.connect-row` for a name and its field, `label.opt` for a switch. `Windows/Connect.vue` and `NetworkForm.vue` share them.
@@ -87,7 +100,7 @@ Focus is a ring, never a fill: a filled Cancel reads as the answer to give.
 - `rem` always, so the text size setting carries everything. Check at the biggest size: a button whose words do not fit takes a line of its own.
 - A touch target is at least 2.75rem (44px); a dialog's button on a phone is 3rem.
 - Padding inside a dialog or a card is 1.25rem, gaps 0.5rem or 0.75rem. Corners: 1.25rem on a phone sheet's top, 0.75rem on a dialog, button or card, 0.5rem on something small.
-- Colours come from variables, never a literal: `--window-bg-color`, `--body-color`, `--body-color-muted`, `--button-color` with `--button-text-color-hover` on it, `--danger-color` with `--window-bg-color` on it, `--overlay-bg-color`. A raised surface is `color-mix(in oklab, var(--body-color) 9%, var(--window-bg-color))`, so it works in all 20 themes.
+- Colours come from variables, never a literal: `--window-bg-color`, `--body-color`, `--body-color-muted`, `--button-color` with `--button-text-color-hover` on it, `--button-ink` for the accent as text, `--danger-color` with `--window-bg-color` on it, `--overlay-bg-color`. A raised surface is `color-mix(in oklab, var(--body-color) 9%, var(--window-bg-color))`, so it works in all 20 themes.
 - Text on a fill reads at 4.5:1 or better in every theme.
 - Logical properties (`margin-inline-start`), for right to left.
 - State is never colour alone: a red button also names what it does.

@@ -165,7 +165,6 @@
   "browse.aria": "Trình duyệt kênh của {network}",
   "browse.ask": "Tải danh sách kênh",
   "browse.clear": "Xóa tìm kiếm",
-  "browse.close": "Đóng",
   "browse.count": {
     "other": "{count} kênh"
   },

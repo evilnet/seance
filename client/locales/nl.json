@@ -171,7 +171,6 @@
   "browse.aria": "Kanaalbrowser voor {network}",
   "browse.ask": "Kanalen laden",
   "browse.clear": "Zoeken wissen",
-  "browse.close": "Sluiten",
   "browse.count": {
     "one": "{count} kanaal",
     "other": "{count} kanalen"

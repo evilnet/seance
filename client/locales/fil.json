@@ -173,7 +173,6 @@
   "browse.aria": "Browser ng channel para sa {network}",
   "browse.ask": "I-load ang mga channel",
   "browse.clear": "I-clear ang paghahanap",
-  "browse.close": "Isara",
   "browse.count": {
     "one": "{count} na channel",
     "other": "{count} na channel"

@@ -174,7 +174,6 @@
   "browse.aria": "Browser dei canali per {network}",
   "browse.ask": "Carica i canali",
   "browse.clear": "Cancella la ricerca",
-  "browse.close": "Chiudi",
   "browse.count": {
     "one": "{count} canale",
     "other": "{count} canali"
