@@ -16,12 +16,11 @@
 					>
 				</h1>
 				<button
-					class="settings-modal-close"
+					class="settings-modal-close settings-modal-done"
 					type="button"
-					:aria-label="t('oper.panel.close')"
 					@click="close"
 				>
-					✕
+					{{ t("oper.panel.done") }}
 				</button>
 			</div>
 			<aside class="settings-menu">
@@ -54,13 +53,6 @@
 			</div>
 			<div class="settings-modal-footer">
 				<span class="settings-modal-note">{{ t("oper.panel.note") }}</span>
-				<button
-					class="oper-btn oper-btn-primary settings-modal-done"
-					type="button"
-					@click="close"
-				>
-					{{ t("oper.panel.done") }}
-				</button>
 			</div>
 		</div>
 	</div>

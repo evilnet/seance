@@ -3403,12 +3403,6 @@ msgctxt "help.builtFromCommit"
 msgid "{app} is built from {commit}, after v{version}."
 msgstr "{app} je zostavený z {commit}, po v{version}."
 
-#. aria-label of the ✕ button at the top right of the Help window (a modal over the app); clicking closes Help and returns to the chat.
-#: client/components/Windows/Help.vue
-msgctxt "help.close"
-msgid "Close help"
-msgstr "Zavrieť pomocníka"
-
 #. Lead-in of the alias line under a command description in the help window; the alternative command follows it as a code fragment. Keep the trailing colon.
 #: client/components/Windows/Help.vue
 msgctxt "help.commands.alias"
@@ -3743,7 +3737,7 @@ msgstr "Prehľad farieb nájdete {link}."
 #. Heading of the formatting-shortcuts section of the help window; each row shows a key combination and the message formatting it inserts.
 #: client/components/Windows/Help.vue
 msgctxt "help.formatting.heading"
-msgid "Formatting Shortcuts"
+msgid "Formatting shortcuts"
 msgstr "Klávesové skratky formátovania"
 
 #. The example word shown in italics in the help window's Ctrl+I formatting description; it demonstrates the formatting. Lowercase mid-sentence.
@@ -3791,25 +3785,25 @@ msgstr "Gestá"
 #. Description of the single-finger swipe-left gesture in the help window.
 #: client/components/Windows/Help.vue
 msgctxt "help.gestures.hideSidebar"
-msgid "Hide sidebar."
-msgstr "Skryť bočný panel."
+msgid "Hide sidebar"
+msgstr "Skryť bočný panel"
 
 #. Description of the single-finger swipe-right gesture in the help window.
 #: client/components/Windows/Help.vue
 msgctxt "help.gestures.showSidebar"
-msgid "Show sidebar."
-msgstr "Zobraziť bočný panel."
+msgid "Show sidebar"
+msgstr "Zobraziť bočný panel"
 
 #. Name of the touch gesture in the help window's gestures section: swiping the sidebar left with one finger. Its description follows.
 #: client/components/Windows/Help.vue
 msgctxt "help.gestures.swipeLeft"
-msgid "Single-Finger Swipe Left"
+msgid "Swipe left"
 msgstr "Potiahnutie jedným prstom doľava"
 
 #. Name of the touch gesture in the help window's gestures section: swiping the sidebar right with one finger. Its description follows.
 #: client/components/Windows/Help.vue
 msgctxt "help.gestures.swipeRight"
-msgid "Single-Finger Swipe Right"
+msgid "Swipe right"
 msgstr "Potiahnutie jedným prstom doprava"
 
 #. Label of the privacy policy link in the Help window.
@@ -3824,12 +3818,6 @@ msgstr "Zásady ochrany osobných údajov"
 msgctxt "help.range"
 msgid "between {from} and {to}"
 msgstr "medzi {from} a {to}"
-
-#. Link beside the version number in the help window's title line; opens the changelog window. Mid-sentence between parentheses.
-#: client/components/Windows/Help.vue
-msgctxt "help.releaseNotesLink"
-msgid "release notes"
-msgstr "poznámky k vydaniu"
 
 #. Button of the update banner in the help window; clicking reloads the app to pick up the new build.
 #: client/components/Windows/Help.vue
@@ -3870,7 +3858,7 @@ msgstr "Prepne na prvé okno s neprečítanými správami."
 #. Heading of the keyboard shortcuts section of the help window; each row shows the key combination and what it does.
 #: client/components/Windows/Help.vue
 msgctxt "help.shortcuts.heading"
-msgid "Keyboard Shortcuts"
+msgid "Keyboard shortcuts"
 msgstr "Skratky klávesnice"
 
 #. Description of the Alt+/ keyboard shortcut in the help window; it opens this help page.
@@ -11237,12 +11225,6 @@ msgctxt "oper.panel.aria"
 msgid "Oper tools for {network}"
 msgstr "Nástroje operátora pre {network}"
 
-#. Oper panel (a modal of IRC-operator tools over the app, like Settings). aria-label of the ✕ button in the header. Keep IRC/oper jargon as is (G-line, shun, Z-line, K-line, oper, X3, O3, AuthServ, ChanServ) and every {placeholder} verbatim.
-#: client/components/Windows/OperPanel.vue
-msgctxt "oper.panel.close"
-msgid "Close the oper panel"
-msgstr "Zavrieť panel operátora"
-
 #. Oper panel (a modal of IRC-operator tools over the app, like Settings). Footer button that closes the panel. Keep IRC/oper jargon as is (G-line, shun, Z-line, K-line, oper, X3, O3, AuthServ, ChanServ) and every {placeholder} verbatim.
 #: client/components/Windows/OperPanel.vue
 msgctxt "oper.panel.done"
@@ -14078,12 +14060,6 @@ msgctxt "settings.aliases.bodyPlaceholder"
 msgid "/me waves at $1"
 msgstr "/me máva na $1"
 
-#. aria-label of the ✕ button in the corner of the command-aliases page (a layer over Settings > Scripts); closes it back to the Scripts list.
-#: client/components/Settings/AliasesOverlay.vue
-msgctxt "settings.aliases.close"
-msgid "Close aliases"
-msgstr "Zavrieť aliasy"
-
 #. Shown in place of the alias table when no aliases are defined, and as the second line of the Aliases row in Settings > Scripts.
 #: client/components/Settings/Aliases.vue
 #: client/components/Settings/Scripts.vue
@@ -14302,7 +14278,7 @@ msgstr "Vlastné úložisko obrázkov siete, stránky, ktoré uvádza vaša sie�
 #. Heading of the section in Settings > Appearance holding the user's own CSS. Keep the capitalization style of the source if possible.
 #: client/components/Settings/Tools.vue
 msgctxt "settings.appearance.customStylesheet"
-msgid "Custom Stylesheet"
+msgid "Custom stylesheet"
 msgstr "Vlastná šablóna štýlov"
 
 #. Visually hidden label of the custom stylesheet text area in Settings > Appearance, where CSS rules overriding the app's own styles can be entered.
@@ -15254,12 +15230,6 @@ msgstr "Skontrolovať syntax"
 msgctxt "settings.scriptEdit.checking"
 msgid "Checking…"
 msgstr "Kontroluje sa…"
-
-#. aria-label of the ✕ button at the top right of the Lua script editor; closes it back to the script list.
-#: client/components/Settings/ScriptEdit.vue
-msgctxt "settings.scriptEdit.close"
-msgid "Close the editor"
-msgstr "Zavrieť editor"
 
 #. Accessible name of the code field in the Lua script editor.
 #: client/components/Settings/ScriptEdit.vue
@@ -18172,12 +18142,6 @@ msgctxt "windows.bouncer.cancel"
 msgid "Cancel"
 msgstr "Zrušiť"
 
-#. aria-label of the ✕ button at the top right of the bouncer panel; clicking closes it and returns to the chat.
-#: client/components/Windows/BouncerPanel.vue
-msgctxt "windows.bouncer.close"
-msgid "Close the bouncer panel"
-msgstr "Zavrieť panel bouncera"
-
 #. Confirmation button in the bouncer panel: removes the network from the bouncer for good.
 #: client/components/Windows/BouncerPanel.vue
 msgctxt "windows.bouncer.delete"
@@ -18358,12 +18322,6 @@ msgctxt "windows.changelog.back"
 msgid "« Help"
 msgstr "« Pomoc"
 
-#. aria-label of the ✕ button at the top right of the release notes window (a modal over the app); clicking closes it and returns to the chat.
-#: client/components/Windows/Changelog.vue
-msgctxt "windows.changelog.close"
-msgid "Close the release notes"
-msgstr "Zavrieť poznámky k vydaniu"
-
 #. Changelog window paragraph. {readNotes} is a link whose text is windows.changelog.readNotesLink ('Read the notes for v5.2.0') and {allReleases} a link whose text is windows.changelog.allReleasesLink ('see all releases').
 #: client/components/Windows/Changelog.vue
 msgctxt "windows.changelog.notBundledLine"
@@ -18409,13 +18367,6 @@ msgstr "← Siete"
 msgctxt "windows.settings.done"
 msgid "Done"
 msgstr "Hotovo"
-
-#. Line in the footer of the settings window (and of the command-aliases page over it), beside the Done button; explains that settings apply instantly and nothing needs saving.
-#: client/components/Windows/Settings.vue
-#: client/components/Settings/AliasesOverlay.vue
-msgctxt "windows.settings.note"
-msgid "Changes are saved as you make them."
-msgstr "Zmeny sa ukladajú priebežne."
 
 #. Title of the settings window: the heading of the modal, its dialog aria-label, and the accessible name of the whole settings pane.
 #: client/components/Windows/Settings.vue

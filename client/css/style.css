@@ -6441,11 +6441,6 @@ html[data-reduce-motion] #loading-dots i {
 	color: #ff4136;
 }
 
-#help .help-version-title {
-	display: flex;
-	justify-content: space-between;
-}
-
 /* A newer build's service worker is waiting (Help.vue): one quiet strip,
  * accent-edged like the composer's status bars, with a small solid Reload. */
 #help .update-banner {
@@ -6510,16 +6505,12 @@ html[data-reduce-motion] #loading-dots i {
 #help .help-item .subject,
 #help .help-item .description {
 	display: table-cell;
-	padding-bottom: 15px;
+	padding-bottom: 1rem;
 }
 
 #help .help-item .subject {
 	white-space: nowrap;
-	padding-inline-end: 15px;
-}
-
-#help .help-item .subject.gesture {
-	font-weight: bold;
+	padding-inline-end: 1rem;
 }
 
 #help .help-item .description p {
@@ -10135,13 +10126,14 @@ html[data-shell="native"] :is(.screen-overlay, .network-form-embedded, .window:h
 		flex-grow: 1;
 	}
 
-	#help .help-version-title {
-		flex-direction: column;
+	#help .help-item {
+		display: block;
 	}
 
 	#help .help-item .subject {
-		display: inline-block;
-		padding-bottom: 4px;
+		display: block;
+		padding-bottom: 0.25rem;
+		white-space: normal;
 	}
 
 	#help .help-item .description {

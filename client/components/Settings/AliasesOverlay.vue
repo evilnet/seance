@@ -18,24 +18,17 @@
 				<div class="settings-modal-header">
 					<h1>{{ t("settings.aliases.titleHeading") }}</h1>
 					<button
-						class="settings-modal-close"
+						class="settings-modal-close settings-modal-done"
 						type="button"
-						:aria-label="t('settings.aliases.close')"
 						@click="close"
 					>
-						✕
+						{{ t("windows.settings.done") }}
 					</button>
 				</div>
 				<div class="settings-modal-body">
 					<div class="container">
 						<AliasSettings />
 					</div>
-				</div>
-				<div class="settings-modal-footer">
-					<span class="settings-modal-note">{{ t("windows.settings.note") }}</span>
-					<button class="btn settings-modal-done" type="button" @click="close">
-						{{ t("windows.settings.done") }}
-					</button>
 				</div>
 			</div>
 		</div>

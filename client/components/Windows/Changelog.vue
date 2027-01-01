@@ -11,12 +11,11 @@
 			<div class="settings-modal-header">
 				<h1>{{ t("windows.changelog.title", {version: build.release}) }}</h1>
 				<button
-					class="settings-modal-close"
+					class="settings-modal-close settings-modal-done"
 					type="button"
-					:aria-label="t('windows.changelog.close')"
 					@click="close"
 				>
-					✕
+					{{ t("windows.settings.done") }}
 				</button>
 			</div>
 			<div class="settings-modal-body">
@@ -70,9 +69,6 @@
 				<router-link id="back-to-help" to="/help">{{
 					t("windows.changelog.back")
 				}}</router-link>
-				<button class="btn settings-modal-done" type="button" @click="close">
-					{{ t("windows.settings.done") }}
-				</button>
 			</div>
 		</div>
 	</div>
