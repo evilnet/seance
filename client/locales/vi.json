@@ -784,7 +784,6 @@
   "list.kindExcepts": "Danh sách ngoại lệ",
   "list.kindInvites": "Danh sách mời",
   "list.windowTitle": "{kind} cho {channel}",
-  "loading.connecting": "Đang kết nối…",
   "loading.error": "Đã xảy ra lỗi khiến ứng dụng không tải được đúng cách.",
   "loading.errorDetails": "Chi tiết hơn",
   "loading.errorDevtools": "Mở công cụ phát triển của trình duyệt để biết thêm thông tin.",

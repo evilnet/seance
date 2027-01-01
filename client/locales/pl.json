@@ -860,7 +860,6 @@
   "list.kindExcepts": "Lista wyjątków",
   "list.kindInvites": "Lista zaproszeń",
   "list.windowTitle": "{kind} dla {channel}",
-  "loading.connecting": "Łączenie…",
   "loading.error": "Wystąpił błąd, który uniemożliwił poprawne załadowanie klienta.",
   "loading.errorDetails": "Więcej szczegółów",
   "loading.errorDevtools": "Otwórz narzędzia deweloperskie przeglądarki, aby uzyskać więcej informacji.",

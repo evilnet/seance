@@ -800,7 +800,6 @@
   "list.kindExcepts": "Undantagslista",
   "list.kindInvites": "Inbjudningslista",
   "list.windowTitle": "{kind} för {channel}",
-  "loading.connecting": "Ansluter…",
   "loading.error": "Ett fel har inträffat som hindrade klienten från att ladda korrekt.",
   "loading.errorDetails": "Fler detaljer",
   "loading.errorDevtools": "Öppna webbläsarens utvecklarverktyg för mer information.",

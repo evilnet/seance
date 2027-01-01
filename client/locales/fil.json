@@ -792,7 +792,6 @@
   "list.kindExcepts": "Listahan ng exception",
   "list.kindInvites": "Listahan ng imbitasyon",
   "list.windowTitle": "{kind} para sa {channel}",
-  "loading.connecting": "Kumokonekta…",
   "loading.error": "Nagkaroon ng error na pumigil sa tamang pag-load ng client.",
   "loading.errorDetails": "Higit pang detalye",
   "loading.errorDevtools": "Buksan ang developer tools ng browser mo para sa higit pang impormasyon.",

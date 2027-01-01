@@ -809,7 +809,6 @@
   "list.kindExcepts": "Kivétellista",
   "list.kindInvites": "Meghívólista",
   "list.windowTitle": "{kind} – {channel}",
-  "loading.connecting": "Kapcsolódás…",
   "loading.error": "Hiba történt, amely megakadályozta a kliens megfelelő betöltését.",
   "loading.errorDetails": "További részletek",
   "loading.errorDevtools": "Nyisd meg a böngésző fejlesztőeszközeit további információkért.",

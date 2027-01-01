@@ -43,7 +43,8 @@ export default async function run(page) {
 			if (!window.g_TheLoungeRemoveLoading) return;
 			observer.disconnect();
 			window.g_TheLoungeRemoveLoading = undefined;
-			window.dispatchEvent(new ErrorEvent("error", {message: "splash scenario"}));
+			window.dispatchEvent(new ErrorEvent("error", {message: "first failure"}));
+			window.dispatchEvent(new ErrorEvent("error", {message: "second failure"}));
 		}).observe(document, {childList: true, subtree: true, attributes: true});
 	`);
 	await page.goto(page.url, {waitForSelector: "#loading[data-state=failed]"});
@@ -53,6 +54,15 @@ export default async function run(page) {
 		await page.evaluate(`(() => {
 			const message = document.getElementById("loading-page-message");
 			return message.offsetWidth > 1 && message.textContent.startsWith("An error has occurred");
+		})()`)
+	);
+	page.check(
+		"several errors share one details box",
+		await page.evaluate(`(() => {
+			const boxes = document.querySelectorAll("#loading details");
+			boxes[0].open = true;
+			return boxes.length === 1 &&
+				boxes[0].querySelector("pre").textContent === "first failure\\nsecond failure";
 		})()`)
 	);
 	await page.screenshot("splash-error");

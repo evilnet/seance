@@ -783,7 +783,6 @@
   "list.kindExcepts": "例外リスト",
   "list.kindInvites": "招待リスト",
   "list.windowTitle": "{channel}の{kind}",
-  "loading.connecting": "接続中…",
   "loading.error": "クライアントを正しく読み込めないエラーが発生しました。",
   "loading.errorDetails": "詳細情報",
   "loading.errorDevtools": "詳しくはブラウザの開発者ツールを開いてください。",

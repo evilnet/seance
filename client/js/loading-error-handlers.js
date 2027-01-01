@@ -83,11 +83,20 @@
 
 	const loadingSlowTimeout = setTimeout(() => show("slow"), 5000);
 
+	// The box the first error puts up; later ones add a line to it.
+	/** @type {HTMLPreElement | null} */
+	let errorList = null;
+
 	/**
 	 * @param {ErrorEvent} e
 	 **/
 	const errorHandler = (e) => {
 		if (!msg) {
+			return;
+		}
+
+		if (errorList) {
+			errorList.textContent += `\n${e.message}`;
 			return;
 		}
 
@@ -98,6 +107,7 @@
 
 		const data = document.createElement("pre");
 		data.textContent = e.message; // e is an ErrorEvent
+		errorList = data;
 
 		const info = document.createElement("p");
 		info.textContent = tr("loading.errorDevtools");

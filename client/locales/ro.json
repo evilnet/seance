@@ -827,7 +827,6 @@
   "list.kindExcepts": "Lista excepțiilor",
   "list.kindInvites": "Lista invitațiilor",
   "list.windowTitle": "{kind} pentru {channel}",
-  "loading.connecting": "Se conectează…",
   "loading.error": "A apărut o eroare care a împiedicat clientul să încarce corect.",
   "loading.errorDetails": "Mai multe detalii",
   "loading.errorDevtools": "Deschide instrumentele de dezvoltare ale browser-ului tău pentru mai multe informații.",

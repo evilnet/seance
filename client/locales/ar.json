@@ -913,7 +913,6 @@
   "list.kindExcepts": "قائمة الاستثناءات",
   "list.kindInvites": "قائمة الدعوات",
   "list.windowTitle": "{kind} لـ {channel}",
-  "loading.connecting": "جارٍ الاتصال…",
   "loading.error": "حدث خطأ منع العميل من التحميل بشكل صحيح.",
   "loading.errorDetails": "تفاصيل إضافية",
   "loading.errorDevtools": "افتح أدوات المطوّر في متصفحك للحصول على مزيد من المعلومات.",

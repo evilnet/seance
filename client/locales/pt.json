@@ -806,7 +806,6 @@
   "list.kindExcepts": "Lista de exceções",
   "list.kindInvites": "Lista de convites",
   "list.windowTitle": "{kind} para {channel}",
-  "loading.connecting": "Conectando…",
   "loading.error": "Ocorreu um erro que impediu que o cliente carregasse corretamente.",
   "loading.errorDetails": "Mais detalhes",
   "loading.errorDevtools": "Abra as ferramentas de desenvolvedor do seu navegador para mais informações.",

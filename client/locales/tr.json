@@ -809,7 +809,6 @@
   "list.kindExcepts": "İstisna listesi",
   "list.kindInvites": "Davet listesi",
   "list.windowTitle": "{channel} için {kind}",
-  "loading.connecting": "Bağlanılıyor…",
   "loading.error": "İstemcinin doğru yüklenmesini engelleyen bir hata oluştu.",
   "loading.errorDetails": "Daha fazla ayrıntı",
   "loading.errorDevtools": "Daha fazla bilgi için tarayıcının geliştirici araçlarını aç.",

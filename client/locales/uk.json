@@ -861,7 +861,6 @@
   "list.kindExcepts": "Список винятків",
   "list.kindInvites": "Список запрошень",
   "list.windowTitle": "{kind} для {channel}",
-  "loading.connecting": "Підключення…",
   "loading.error": "Сталася помилка, через яку клієнт не зміг правильно завантажитися.",
   "loading.errorDetails": "Докладніше",
   "loading.errorDevtools": "Відкрийте інструменти розробника в браузері, щоб дізнатися більше.",

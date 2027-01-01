@@ -778,7 +778,6 @@ export const STATIC_CALL_SITES = new Set<string>([
 	"list.kindExcepts",
 	"list.kindInvites",
 	"list.windowTitle",
-	"loading.connecting",
 	"lobby.account",
 	"lobby.bouncerPanel",
 	"lobby.collapse",

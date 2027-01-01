@@ -784,7 +784,6 @@
   "list.kindExcepts": "รายการยกเว้น",
   "list.kindInvites": "รายการเชิญ",
   "list.windowTitle": "{kind} สำหรับ {channel}",
-  "loading.connecting": "กำลังเชื่อมต่อ…",
   "loading.error": "เกิดข้อผิดพลาดที่ทำให้ไคลเอนต์โหลดไม่สำเร็จ",
   "loading.errorDetails": "รายละเอียดเพิ่มเติม",
   "loading.errorDevtools": "เปิดเครื่องมือพัฒนาระบบของเบราว์เซอร์ของคุณเพื่อข้อมูลเพิ่มเติม",

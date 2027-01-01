@@ -795,7 +795,6 @@
   "list.kindExcepts": "Uitzonderingslijst",
   "list.kindInvites": "Uitnodigingslijst",
   "list.windowTitle": "{kind} voor {channel}",
-  "loading.connecting": "Verbinden…",
   "loading.error": "Er is een fout opgetreden waardoor de client niet correct kon laden.",
   "loading.errorDetails": "Meer details",
   "loading.errorDevtools": "Open de ontwikkelaarstools van uw browser voor meer informatie.",

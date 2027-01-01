@@ -834,7 +834,6 @@
   "list.kindExcepts": "Seznam výjimek",
   "list.kindInvites": "Seznam pozvání",
   "list.windowTitle": "{kind} pro {channel}",
-  "loading.connecting": "Připojování…",
   "loading.error": "Došlo k chybě, která zabránila správnému načtení klienta.",
   "loading.errorDetails": "Více detailů",
   "loading.errorDevtools": "Další informace najdete ve vývojářských nástrojích prohlížeče.",

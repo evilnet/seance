@@ -784,7 +784,6 @@
   "list.kindExcepts": "예외 목록",
   "list.kindInvites": "초대 목록",
   "list.windowTitle": "{channel}의 {kind}",
-  "loading.connecting": "연결 중…",
   "loading.error": "오류가 발생하여 클라이언트를 제대로 불러오지 못했습니다.",
   "loading.errorDetails": "자세한 정보",
   "loading.errorDevtools": "브라우저 개발자 도구를 열어 더 많은 정보를 확인하세요.",

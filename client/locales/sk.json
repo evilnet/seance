@@ -834,7 +834,6 @@
   "list.kindExcepts": "Zoznam výnimiek",
   "list.kindInvites": "Zoznam pozvánok",
   "list.windowTitle": "{kind} pre {channel}",
-  "loading.connecting": "Pripájanie…",
   "loading.error": "Vyskytla sa chyba, ktorá zabránila správnemu načítaniu klienta.",
   "loading.errorDetails": "Viac detailov",
   "loading.errorDevtools": "Ďalšie informácie nájdete vo vývojárskych nástrojoch prehliadača.",

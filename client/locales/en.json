@@ -853,7 +853,6 @@
   "list.kindExcepts": "Exception list",
   "list.kindInvites": "Invite list",
   "list.windowTitle": "{kind} for {channel}",
-  "loading.connecting": "Connecting…",
   "loading.error": "An error has occurred that prevented the client from loading correctly.",
   "loading.errorDetails": "More details",
   "loading.errorDevtools": "Open the developer tools of your browser for more information.",

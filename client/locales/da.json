@@ -800,7 +800,6 @@
   "list.kindExcepts": "Undtagelsesliste",
   "list.kindInvites": "Invitationsliste",
   "list.windowTitle": "{kind} i {channel}",
-  "loading.connecting": "Forbinder…",
   "loading.error": "Der er opstået en fejl, der forhindrede klienten i at indlæses korrekt.",
   "loading.errorDetails": "Flere detaljer",
   "loading.errorDevtools": "Åbn udviklerværktøjerne i browseren for mere information.",

@@ -783,7 +783,6 @@
   "list.kindExcepts": "例外列表",
   "list.kindInvites": "邀请列表",
   "list.windowTitle": "{channel} 的{kind}",
-  "loading.connecting": "正在连接…",
   "loading.error": "发生了阻止客户端正确加载的错误。",
   "loading.errorDetails": "更多详情",
   "loading.errorDevtools": "打开浏览器的开发者工具以获取更多信息。",

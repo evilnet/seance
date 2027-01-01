@@ -861,7 +861,6 @@
   "list.kindExcepts": "Список исключений",
   "list.kindInvites": "Список приглашений",
   "list.windowTitle": "{kind} для {channel}",
-  "loading.connecting": "Подключение…",
   "loading.error": "Произошла ошибка, из-за которой клиент не смог правильно загрузиться.",
   "loading.errorDetails": "Подробнее",
   "loading.errorDevtools": "Откройте инструменты разработчика в браузере, чтобы узнать больше.",

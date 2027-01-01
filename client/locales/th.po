@@ -4656,12 +4656,6 @@ msgctxt "list.windowTitle"
 msgid "{kind} for {channel}"
 msgstr "{kind} สำหรับ {channel}"
 
-#. Splash-screen status shown while the app loads its page (the chat header's spinner takes over once a chat window exists).
-#: client/js/socket-events/connection.ts
-msgctxt "loading.connecting"
-msgid "Connecting…"
-msgstr "กำลังเชื่อมต่อ…"
-
 #. Message shown in the loading splash when a script failed hard enough that the application cannot start.
 #: client/js/loading-error-handlers.js:38
 msgctxt "loading.error"

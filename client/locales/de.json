@@ -801,7 +801,6 @@
   "list.kindExcepts": "Ausnahmeliste",
   "list.kindInvites": "Einladungsliste",
   "list.windowTitle": "{kind} für {channel}",
-  "loading.connecting": "Verbindung wird hergestellt…",
   "loading.error": "Ein Fehler ist aufgetreten, der das Laden des Clients verhindert hat.",
   "loading.errorDetails": "Weitere Einzelheiten",
   "loading.errorDevtools": "Öffnen Sie die Entwickler-Tools Ihres Browsers für weitere Informationen.",
