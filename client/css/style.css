@@ -1425,6 +1425,26 @@ p {
 	}
 }
 
+/* Narrower still in the text's own size, the channel's name came down to
+ * "#…": there the name has the room, the topic is a tap on it away
+ * (Chat.vue), and the buttons are no wider than a finger needs. The menu
+ * button stays as wide as on every other page. */
+/* stylelint-disable-next-line at-rule-no-unknown */
+@container chat (max-width: 18rem) {
+	#chat .header .title {
+		flex: 1;
+		font-size: min(1.0625rem, 7cqi);
+	}
+
+	#chat .header .topic {
+		display: none;
+	}
+
+	#chat .header :is(.rt, .mentions, .search, .menu, .close) {
+		--header-button-size: 44px;
+	}
+}
+
 /* The unread mentions on every network (Mentions.vue's list), over the @'s
  * top right corner. */
 #chat button.mentions {

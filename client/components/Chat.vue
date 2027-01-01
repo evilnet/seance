@@ -28,7 +28,7 @@
 			>
 				<div class="header" :data-tauri-drag-region="dragRegion">
 					<SidebarToggle />
-					<span class="title" :aria-label="openTitle"
+					<span class="title" :aria-label="openTitle" @click="tapTopic"
 						><bdi>{{ channel.name }}</bdi></span
 					>
 					<span
