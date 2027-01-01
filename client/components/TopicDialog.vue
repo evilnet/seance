@@ -51,7 +51,7 @@
 	height: auto;
 	min-height: 6.5rem;
 	max-height: 40vh;
-	margin: 0.75rem 0 0;
+	margin: 0.75rem 0 0.25rem; /* the focus ring, which the body would cut */
 	padding: 0.75rem;
 	border-radius: 0.75rem;
 	line-height: 1.45;
