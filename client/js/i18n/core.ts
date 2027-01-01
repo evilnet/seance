@@ -254,7 +254,7 @@ export function warnFragmentJoin(count: number): void {
  * splash copy (client/js/i18n/index.ts's id/key table, fed by index.html's
  * static copy). Legitimately indirect; exempt from the dynamic-key
  * warning. The toolchain test pins these to their resolver. */
-const INDIRECT_KEYS = new Set(["loading.requiresJs", "loading.slow", "loading.reload"]);
+const INDIRECT_KEYS = new Set(["loading.slow", "loading.reload"]);
 
 /**
  * The generated call-site table, loaded for development builds only: it is

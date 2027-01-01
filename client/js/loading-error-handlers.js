@@ -31,7 +31,26 @@
 		return typeof localized === "string" && localized.length > 0 ? localized : I18N_COPY[key];
 	};
 
+	const splash = document.getElementById("loading");
 	const msg = document.getElementById("loading-page-message");
+
+	// What the splash shows (style.css, #loading): "loading" is the logo and
+	// the dots, with the message for screen readers only; "slow" adds the
+	// connectivity hint and the reload button; "failed" shows the message.
+	/** @param {"loading" | "slow" | "failed"} state */
+	const show = (state) => {
+		if (splash) {
+			splash.dataset.state = state;
+		}
+	};
+
+	show("loading");
+
+	// helpers/systemAccessibility.ts owns this from boot on.
+	document.documentElement.toggleAttribute(
+		"data-reduce-motion",
+		window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
+	);
 
 	const say = (key) => {
 		lastKey = key;
@@ -62,29 +81,22 @@
 
 	document.getElementById("loading-reload")?.addEventListener("click", () => location.reload());
 
-	const displayReload = () => {
-		const loadingReload = document.getElementById("loading-reload");
+	const loadingSlowTimeout = setTimeout(() => show("slow"), 5000);
 
-		if (loadingReload) {
-			loadingReload.style.visibility = "visible";
-		}
-	};
-
-	const loadingSlowTimeout = setTimeout(() => {
-		const loadingSlow = document.getElementById("loading-slow");
-
-		if (loadingSlow) {
-			loadingSlow.style.visibility = "visible";
-		}
-
-		displayReload();
-	}, 5000);
+	// The box the first error puts up; later ones add a line to it.
+	/** @type {HTMLPreElement | null} */
+	let errorList = null;
 
 	/**
 	 * @param {ErrorEvent} e
 	 **/
 	const errorHandler = (e) => {
 		if (!msg) {
+			return;
+		}
+
+		if (errorList) {
+			errorList.textContent += `\n${e.message}`;
 			return;
 		}
 
@@ -95,6 +107,7 @@
 
 		const data = document.createElement("pre");
 		data.textContent = e.message; // e is an ErrorEvent
+		errorList = data;
 
 		const info = document.createElement("p");
 		info.textContent = tr("loading.errorDevtools");
@@ -106,7 +119,7 @@
 		msg.parentNode?.insertBefore(details, msg.nextSibling);
 
 		window.clearTimeout(loadingSlowTimeout);
-		displayReload();
+		show("failed");
 	};
 
 	window.addEventListener("error", errorHandler);

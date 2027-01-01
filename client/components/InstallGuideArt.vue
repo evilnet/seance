@@ -454,7 +454,8 @@ export default defineComponent({
 		const {t} = useI18n();
 		// Relative, like every asset the page loads: a deploy under a path
 		// keeps working.
-		const icon = "img/icon-192.png";
+		// The rounded tile, not the square icon the platform masks itself.
+		const icon = "img/logo-tile.png";
 
 		const host = computed(() => {
 			if (typeof location === "undefined" || !location.hostname) {

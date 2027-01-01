@@ -1943,7 +1943,7 @@ describe("i18n toolchain", () => {
 			const groups: ReadonlyArray<{file: string; keys: readonly string[]}> = [
 				{
 					file: "client/js/i18n/index.ts",
-					keys: ["loading.reload", "loading.requiresJs", "loading.slow"],
+					keys: ["loading.reload", "loading.slow"],
 				},
 				{file: "client/js/i18n/dates.ts", keys: ["dates.today", "dates.yesterday"]},
 				{

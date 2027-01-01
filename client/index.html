@@ -84,15 +84,17 @@
 		     it the same colour (docs/projects/ps-theme.md §6). -->
 		<div id="theme-scene" aria-hidden="true"></div>
 		<div id="app"></div>
+		<!-- The splash. Nothing but the logo until a script runs; the rest is
+		     shown by the data-state loading-error-handlers.js sets. -->
 		<div id="loading">
 			<div class="window">
-				<div id="loading-status-container">
-					<img src="img/logo-tile.png" alt="" width="160" height="160" />
-					<p id="loading-page-message">
-						This application requires a modern browser with JavaScript enabled.
-					</p>
-				</div>
-				<div id="loading-reload-container">
+				<img id="loading-logo" src="img/logo-tile.png" alt="" width="128" height="128" />
+				<div id="loading-status">
+					<noscript>
+						<p>This application requires a modern browser with JavaScript enabled.</p>
+					</noscript>
+					<div id="loading-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+					<p id="loading-page-message" role="status"></p>
 					<p id="loading-slow">
 						This is taking longer than it should, there might be connectivity issues.
 					</p>

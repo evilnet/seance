@@ -667,7 +667,6 @@ describe("the ps theme's chrome: glass over the plains (docs/projects/ps-theme.m
 		expect(valueOf("#viewport.menu-open", "padding")).to.equal("0");
 		expect(valueOf(".window", "border-radius")).to.equal("0");
 		expect(valueOf(".window", "box-shadow")).to.equal("none");
-		expect(valueOf("#loading .window", "margin")).to.equal("0");
 	});
 
 	it("keeps the native shell's viewport clear, so the scene is not covered by the canvas colour", function () {

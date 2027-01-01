@@ -5977,49 +5977,139 @@ html[data-reduce-motion] #chat .media-veil-main:hover .media-veil-icon {
 	z-index: 1;
 }
 
+/* The splash (index.html). What shows follows the data-state
+ * loading-error-handlers.js sets; without JavaScript there is none. */
 #loading {
 	display: flex;
 	font-size: 1rem;
 	height: 100%;
 }
 
+/* The logo keeps the exact middle whatever appears under it. */
 #loading .window {
-	height: initial;
+	display: grid;
+	grid-template-rows: 1fr auto 1fr;
+	justify-items: center;
+	margin: 0;
+	border-radius: 0;
+	box-shadow: none;
+}
+
+#loading-logo {
+	grid-row: 2;
+	width: 8rem;
+	height: 8rem;
+}
+
+#loading-status {
+	grid-row: 3;
 	display: flex;
 	flex-direction: column;
+	align-items: center;
+	gap: 1rem;
+	box-sizing: border-box;
+	width: min(26rem, 100%);
+	padding: 1.75rem 1.5rem;
+	text-align: center;
+	text-wrap: balance;
 }
 
-#loading p {
-	margin-top: 10px;
+#loading-status p {
+	margin: 0;
 }
 
+#loading-slow {
+	color: var(--body-color-muted);
+}
+
+#loading-dots,
 #loading-slow,
 #loading-reload {
-	visibility: hidden;
+	display: none;
+}
+
+#loading:is([data-state="loading"], [data-state="slow"]) #loading-dots {
+	display: flex;
+	gap: 0.5rem;
+}
+
+#loading[data-state="slow"] #loading-slow,
+#loading:is([data-state="slow"], [data-state="failed"]) #loading-reload {
+	display: block;
+}
+
+/* Said to a screen reader, and shown only once there is an error to read. */
+#loading:not([data-state="failed"]) #loading-page-message {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+/* A fast start never gets as far as the dots: they come in after a moment. */
+#loading-dots i {
+	width: 0.375rem;
+	height: 0.375rem;
+	border-radius: 50%;
+	background: var(--body-color-muted);
+	opacity: 0;
+	animation: loading-dot 1.4s ease-in-out 0.5s infinite;
+}
+
+#loading-dots i:nth-child(2) {
+	animation-delay: 0.7s;
+}
+
+#loading-dots i:nth-child(3) {
+	animation-delay: 0.9s;
+}
+
+@keyframes loading-dot {
+	0%,
+	100% {
+		opacity: 0.2;
+	}
+
+	40% {
+		opacity: 1;
+	}
+}
+
+html[data-reduce-motion] #loading-dots i {
+	animation: none;
+	opacity: 0.6;
+}
+
+#loading details {
+	width: 100%;
 }
 
 #loading summary {
 	outline: none;
 	cursor: pointer;
+	color: var(--body-color-muted);
+}
+
+#loading summary:focus-visible {
+	text-decoration: underline;
 }
 
 #loading pre {
+	margin: 0.75rem 0;
 	text-align: start;
-	white-space: normal;
+	text-wrap: wrap;
+	white-space: pre-wrap;
+	word-break: normal;
+	overflow-wrap: anywhere;
 }
 
-#sign-in .container,
-#loading-reload-container,
-#loading-status-container {
+#sign-in .container {
 	flex: 1 0 auto;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	flex-direction: column;
-}
-
-#loading-reload-container {
-	flex-grow: 0;
 }
 
 #sign-in label {

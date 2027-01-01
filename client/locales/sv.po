@@ -4688,12 +4688,6 @@ msgctxt "list.windowTitle"
 msgid "{kind} for {channel}"
 msgstr "{kind} för {channel}"
 
-#. Splash-screen status shown while the app loads its page (the chat header's spinner takes over once a chat window exists).
-#: client/js/socket-events/connection.ts
-msgctxt "loading.connecting"
-msgid "Connecting…"
-msgstr "Ansluter…"
-
 #. Message shown in the loading splash when a script failed hard enough that the application cannot start.
 #: client/js/loading-error-handlers.js:38
 msgctxt "loading.error"
@@ -4718,13 +4712,6 @@ msgstr "Öppna webbläsarens utvecklarverktyg för mer information."
 msgctxt "loading.reload"
 msgid "Reload page"
 msgstr "Ladda om sidan"
-
-#. Loading splash: the message for a browser without JavaScript; the static HTML copy in index.html matches it, so the en boot-time swap is invisible.
-#: client/index.html
-#: client/js/i18n/index.ts
-msgctxt "loading.requiresJs"
-msgid "This application requires a modern browser with JavaScript enabled."
-msgstr "Denna applikation kräver en modern webbläsare med JavaScript aktiverat."
 
 #. Loading splash: the bundle is taking unusually long to arrive.
 #: client/index.html
