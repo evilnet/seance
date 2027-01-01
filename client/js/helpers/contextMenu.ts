@@ -39,6 +39,7 @@ import {
 } from "../favorites";
 import {channelByName} from "./channelByName";
 import {favoriteRows} from "./sidebarOrder";
+import {openTopicDialog} from "./topicEdit";
 
 type BaseContextMenuItem = {
 	label: string;
@@ -197,10 +198,7 @@ export function generateChannelContextMenu(
 			label: t("menu.editTopic"),
 			type: "item",
 			class: "edit",
-			action() {
-				channel.editTopic = true;
-				switchToChannel(channel);
-			},
+			action: () => openTopicDialog(network, channel),
 		});
 		items.push({
 			label: t("menu.listBanned"),

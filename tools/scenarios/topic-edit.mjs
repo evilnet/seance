@@ -1,11 +1,11 @@
-// Editing a channel's topic in the chat header (Chat.vue), and the menu of a
+// Editing a channel's topic in its dialog (TopicDialog.vue), and the menu of a
 // channel named in a line. Needs no server: a tiny ircd keeps what it is sent.
 //
 //   pnpm build && python3 -m http.server -d public 8000 &
 //   node tools/browser-drive.mjs tools/scenarios/topic-edit.mjs
 //
 // Claims:
-//   1. what has been typed survives whatever else the header shows: a mention
+//   1. what has been typed survives whatever else arrives: a mention
 //      in another channel, and someone else changing the topic;
 //   2. a topic that begins with a channel's name is this channel's topic, and
 //      not a command about the other one;
@@ -21,7 +21,7 @@ const NICK = "topical";
 export const url = `${BASE}?host=127.0.0.1&port=${IRCD_PORT}&tls=false&nick=${NICK}&join=%23one,%23two`;
 
 const item = (name) => `.channel-list-item[data-name="${name}"]`;
-const FIELD = "#chat .topic-input";
+const FIELD = "#topic-text";
 
 export default async function run(page) {
 	const sent = [];
@@ -48,7 +48,7 @@ export default async function run(page) {
 	};
 	const save = async () => {
 		sent.length = 0;
-		await page.click("#chat .save-topic");
+		await page.click("#topic-dialog .btn-confirm");
 		await page.sleep(300);
 		return sent.join(" / ");
 	};

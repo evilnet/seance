@@ -45,7 +45,7 @@ How Seance's interface looks and talks, for whoever adds to it. Read it before y
 - The title says what is asked. The body is one or two sentences. Only the body scrolls; the buttons stay (on a short screen, all of it scrolls).
 - **Two answers** sit side by side, Cancel first and the action last. **Three or more** go under each other with `.dialog-actions-stacked`, the main one first.
 - It closes with Cancel, the backdrop and Escape, and all three mean the same. A text field in it needs the class `mousetrap`, or Escape does nothing while it has the focus.
-- The focus starts on Cancel when the answer cannot be taken back, otherwise on the main button or the first field. Not on a field on a touch phone: the keyboard would cover the sheet.
+- The focus starts on Cancel when the answer cannot be taken back, otherwise on the main button or the first field. Not on a field on a touch phone: the keyboard would cover the sheet. The one exception is a dialog that is only a field, such as the topic's (`TopicDialog.vue`).
 - The overlay is inside `#viewport`, which shrinks for the keyboard. Do not make it `position: fixed`.
 
 ## Buttons

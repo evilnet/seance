@@ -973,7 +973,6 @@ p {
 #settings .trusted-host-remove::before,
 #chat .scroll-down-arrow::after,
 #chat .msg-action::before,
-#chat .topic-container .save-topic span::before,
 #version-checker::before,
 .context-menu-item::before,
 #help .website-link::before,
@@ -3331,12 +3330,6 @@ html[data-reduce-motion] #chat .connecting-indicator {
 	text-overflow: ellipsis;
 }
 
-.topic-container {
-	position: relative;
-	flex-grow: 1;
-	padding-inline-start: 10px;
-}
-
 .header .topic {
 	color: var(--body-color-muted);
 	margin-inline-start: 8px;
@@ -3382,43 +3375,6 @@ html[data-reduce-motion] #chat .connecting-indicator {
 .header .topic-flip:focus-visible {
 	background: var(--accent-tint-20, rgb(128 128 128 / 15%));
 	outline: 0;
-}
-
-.header .topic-input {
-	color: inherit;
-	background: transparent;
-	border: 1px solid #cdd3da;
-	border-radius: 2px;
-	padding-inline-end: 2.5rem;
-	padding-inline-start: 0.625rem;
-	width: 100%;
-	height: 2.5rem;
-	overflow: hidden;
-	font-size: 1rem;
-	line-height: normal;
-	outline: none;
-}
-
-.topic-container .save-topic {
-	position: absolute;
-	top: 0.25rem;
-	inset-inline-end: 0;
-}
-
-.topic-container .save-topic span {
-	font-size: 1.0625rem;
-	color: #607992;
-	width: 2.5rem;
-	height: 2.5rem;
-	display: flex;
-	justify-content: center;
-	align-items: center;
-	cursor: pointer;
-	appearance: none;
-}
-
-.topic-container .save-topic span:hover {
-	opacity: 0.6;
 }
 
 #chat {
@@ -6432,10 +6388,6 @@ html[data-reduce-motion] #loading-dots i {
 
 .password-container .reveal-password span::before {
 	content: "\f06e"; /* https://fontawesome.com/icons/eye?style=solid */
-}
-
-.topic-container .save-topic span::before {
-	content: "\f00c"; /* https://fontawesome.com/icons/check?style=solid */
 }
 
 .password-container .reveal-password-visible span::before {

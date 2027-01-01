@@ -253,8 +253,7 @@ subscribed bell is green. */
 #chat button.mentions,
 #chat button.search,
 #chat button.menu,
-#chat button.close,
-.topic-container .save-topic span {
+#chat button.close {
 	color: var(--chat-fg-muted);
 }
 
@@ -267,10 +266,6 @@ subscribed bell is green. */
 #chat .user-mode::before,
 #chat .userlist {
 	border-color: var(--chat-rule);
-}
-
-.header .topic-input {
-	border-color: var(--composer-border);
 }
 
 #chat .userlist .count {

@@ -2938,6 +2938,12 @@
   "token.disconnected": "Disconnected",
   "token.failed": "Token request failed ({code})",
   "token.timeout": "The server did not answer the token request",
+  "topic.clear": "Clear topic",
+  "topic.title": "Topic for {channel}",
+  "topic.tooLong": {
+    "one": "Too long: shorten it by {count} character.",
+    "other": "Too long: shorten it by {count} characters."
+  },
   "translate.action.options": "Translation options",
   "translate.action.showTranslation": "Show translation",
   "translate.action.translate": "Translate",

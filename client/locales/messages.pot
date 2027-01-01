@@ -1478,8 +1478,9 @@ msgctxt "chat.past.viewing"
 msgid "You're viewing older messages"
 msgstr ""
 
-#. aria-label of the save control at the right end of the topic editor, shown while the channel topic is being edited; clicking saves the new topic.
+#. Button of the topic dialog: sets the channel's topic to what was typed.
 #: client/components/Chat.vue:35
+#: client/components/TopicDialog.vue:1
 msgctxt "chat.saveTopic"
 msgid "Save topic"
 msgstr ""
@@ -1496,8 +1497,9 @@ msgctxt "chat.toggleUserlist"
 msgid "Toggle user list"
 msgstr ""
 
-#. Placeholder of the input field shown while the channel topic is being edited (double-click the topic line to open it); Enter saves.
+#. Placeholder of the topic dialog's field while it is empty.
 #: client/components/Chat.vue:30
+#: client/components/TopicDialog.vue:1
 msgctxt "chat.topicPlaceholder"
 msgid "Set channel topic"
 msgstr ""
@@ -16499,6 +16501,26 @@ msgstr ""
 msgctxt "token.timeout"
 msgid "The server did not answer the token request"
 msgstr ""
+
+#. Button of the topic dialog in place of Save topic when its field was emptied: takes the channel's topic off.
+#: client/components/TopicDialog.vue:1
+msgctxt "topic.clear"
+msgid "Clear topic"
+msgstr ""
+
+#. Title of the dialog that edits a channel's topic. {channel} is its name, such as #help.
+#: client/components/TopicDialog.vue:1
+msgctxt "topic.title"
+msgid "Topic for {channel}"
+msgstr ""
+
+#. Under the topic field, when the server would cut the topic short. Counted as the server counts, so an emoji or an accented letter is more than one.
+#: client/components/TopicDialog.vue:1
+msgctxt "topic.tooLong"
+msgid "Too long: shorten it by {count} character."
+msgid_plural "Too long: shorten it by {count} characters."
+msgstr[0] ""
+msgstr[1] ""
 
 #. Tooltip and aria-label of a translated message's Translate action in its hover toolbar; it opens a menu: show the original, copy, retranslate.
 #: client/components/MessageActions.vue

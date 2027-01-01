@@ -31,27 +31,7 @@
 					<span class="title" :aria-label="openTitle"
 						><bdi>{{ channel.name }}</bdi></span
 					>
-					<div
-						v-if="channel.editTopic === true"
-						class="topic-container"
-						data-tauri-drag-region="false"
-					>
-						<input
-							ref="topicInput"
-							v-model="topicDraft"
-							dir="auto"
-							class="topic-input"
-							:placeholder="topicPlaceholder"
-							enterkeyhint="done"
-							@keydown.enter="onTopicEnter"
-							@keyup.esc="channel.editTopic = false"
-						/>
-						<span :aria-label="saveTopicLabel" class="save-topic" @click="saveTopic">
-							<span :aria-label="saveTopicLabel"></span>
-						</span>
-					</div>
 					<span
-						v-else
 						:title="topicTitle"
 						:class="{topic: true, empty: !channel.topic}"
 						data-tauri-drag-region="false"
@@ -164,6 +144,7 @@
 </template>
 
 <script lang="ts">
+import {openTopicDialog} from "../js/helpers/topicEdit";
 import socket from "../js/socket";
 import eventbus from "../js/eventbus";
 import ParsedMessage from "./ParsedMessage.vue";
@@ -182,7 +163,6 @@ import {
 	ref,
 	computed,
 	watch,
-	nextTick,
 	onMounted,
 	onBeforeUnmount,
 	Component,
@@ -191,7 +171,6 @@ import {watchUserlistOverlay} from "../js/userlistOverlay";
 import {macDragRegion} from "../js/helpers/shell";
 import {channelOpened} from "../js/helpers/lastChannel";
 import {prefetchEmojiCatalog} from "../js/helpers/emoji";
-import {isImeComposing} from "../js/helpers/ime";
 import type {ClientNetwork, ClientChan} from "../js/types";
 import {useStore} from "../js/store";
 import {SpecialChanType, ChanType} from "../../shared/types/chan";
@@ -227,9 +206,6 @@ export default defineComponent({
 		const {t, tCount} = useI18n();
 
 		const messageList = ref<typeof MessageList>();
-		const topicInput = ref<HTMLInputElement | null>(null);
-		/** The topic as typed: bound to the channel's own, any re-render would put that back. */
-		const topicDraft = ref("");
 
 		const pastStatus = computed(() => {
 			if (props.channel.pastOpening) {
@@ -262,9 +238,6 @@ export default defineComponent({
 		// {type} is the app's internal kind ("channel", "query", "lobby",
 		// "special") and is inserted as-is.
 		const openTitle = computed(() => t("chat.currentlyOpen", {type: props.channel.type}));
-
-		const topicPlaceholder = computed(() => t("chat.topicPlaceholder"));
-		const saveTopicLabel = computed(() => t("chat.saveTopic"));
 
 		// The topic, read like the channel's lines (reader.ts `readTopic`,
 		// topic.ts): a finished translation takes the topic's place in the
@@ -378,30 +351,7 @@ export default defineComponent({
 
 		const editTopic = () => {
 			if (props.channel.type === ChanType.CHANNEL) {
-				props.channel.editTopic = true;
-			}
-		};
-
-		const saveTopic = () => {
-			props.channel.editTopic = false;
-
-			const {id: target, name, topic} = props.channel;
-			const newTopic = topicDraft.value;
-
-			if (topic !== newTopic) {
-				// The channel is named, or a topic beginning with a channel's
-				// name would be set there; an empty /topic only asks.
-				const text = newTopic.trim() ? `/topic ${name} ${newTopic}` : "/cleartopic";
-				socket.emit("input", {target, text});
-			}
-		};
-
-		// At keydown, not keyup: the keyup of the Return that commits an IME
-		// candidate comes after the composition ended and looks like any
-		// other Return (helpers/ime.ts).
-		const onTopicEnter = (event: KeyboardEvent) => {
-			if (!isImeComposing(event)) {
-				saveTopic();
+				openTopicDialog(props.network, props.channel);
 			}
 		};
 
@@ -449,19 +399,6 @@ export default defineComponent({
 			}
 		);
 
-		watch(
-			[() => props.channel, () => props.channel.editTopic],
-			([channel, editing]) => {
-				if (editing) {
-					topicDraft.value = channel.topic;
-					void nextTick(() => {
-						topicInput.value?.focus();
-					});
-				}
-			},
-			{immediate: true}
-		);
-
 		const chatPane = ref<HTMLElement | null>(null);
 		let stopUserlistOverlay: (() => void) | null = null;
 
@@ -486,12 +423,8 @@ export default defineComponent({
 			store,
 			t,
 			messageList,
-			topicInput,
-			topicDraft,
 			plainTopic,
 			openTitle,
-			topicPlaceholder,
-			saveTopicLabel,
 			topicTranslation,
 			topicShown,
 			topicTitle,
@@ -506,8 +439,6 @@ export default defineComponent({
 			specialComponent,
 			hideUserVisibleError,
 			editTopic,
-			saveTopic,
-			onTopicEnter,
 			openContextMenu,
 			openMentions,
 			mentionCount,
