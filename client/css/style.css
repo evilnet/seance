@@ -978,6 +978,7 @@ p {
 #help .website-link::before,
 #help .documentation-link::before,
 #help .report-issue-link::before,
+#image-viewer .close-btn::before,
 #image-viewer .previous-image-btn::before,
 #image-viewer .next-image-btn::before,
 #image-viewer .open-btn::before,
@@ -5835,6 +5836,11 @@ part/quit messages where we don't load previews (adds a blank line otherwise) */
 	vertical-align: top;
 }
 
+/* As wide as its buttons: on a tall, thin picture the first was cut off. */
+#chat .toggle-content:not(.toggle-type-audio) .media-frame {
+	min-width: 6.75rem;
+}
+
 #chat .toggle-content.media-revealed .media-frame {
 	animation: media-reveal 0.2s ease-out;
 }
@@ -10613,12 +10619,20 @@ html[data-reduce-motion] #image-viewer.settling > img {
 #image-viewer .open-btn,
 #image-viewer .previous-image-btn,
 #image-viewer .next-image-btn {
+	--viewer-button: min(2.75rem, 56px);
+
 	position: fixed;
 	top: 0;
-	width: 2em;
-	font-size: 2.25rem;
+	display: grid;
+	place-items: center;
+	width: var(--viewer-button);
+	height: var(--viewer-button);
+	margin: 0.5rem;
+	border-radius: 50%;
+	background: rgb(0 0 0 / 55%);
+	font-size: min(1.125rem, 24px);
 	color: white;
-	opacity: 0.6;
+	text-decoration: none;
 	transition:
 		0.2s opacity,
 		0.2s visibility;
@@ -10626,19 +10640,17 @@ html[data-reduce-motion] #image-viewer.settling > img {
 
 #image-viewer .close-btn {
 	inset-inline-end: 0;
-	height: 2em;
 	z-index: 1002;
 }
 
 #image-viewer .close-btn::before {
-	content: "×";
+	content: "\f00d"; /* https://fontawesome.com/icons/times?style=solid */
 }
 
 #image-viewer .open-btn {
 	inset-inline-end: 0;
 	bottom: 0;
 	top: auto;
-	height: 2em;
 	z-index: 1002;
 }
 
@@ -10649,7 +10661,6 @@ html[data-reduce-motion] #image-viewer.settling > img {
 #image-viewer .previous-image-btn,
 #image-viewer .next-image-btn {
 	bottom: 0;
-	height: 2em;
 	margin-block: auto;
 	z-index: 1001;
 }
@@ -10667,11 +10678,11 @@ html[data-reduce-motion] #image-viewer.settling > img {
  * outer one — a button under iOS's home indicator loses its taps to it. */
 html[data-shell="native"] #image-viewer .close-btn {
 	top: var(--inset-top);
-	right: var(--inset-right);
+	inset-inline-end: var(--inset-right);
 }
 
 html[data-shell="native"] #image-viewer .open-btn {
-	right: var(--inset-right);
+	inset-inline-end: var(--inset-right);
 	bottom: var(--inset-bottom);
 }
 
@@ -10682,17 +10693,15 @@ html[data-shell="native"] #image-viewer .next-image-btn {
 }
 
 html[data-shell="native"] #image-viewer .previous-image-btn {
-	left: var(--inset-left);
+	inset-inline-start: var(--inset-left);
 }
 
 html[data-shell="native"] #image-viewer .next-image-btn {
-	right: var(--inset-right);
+	inset-inline-end: var(--inset-right);
 }
 
-#image-viewer .close-btn:hover,
-#image-viewer .previous-image-btn:hover,
-#image-viewer .next-image-btn:hover {
-	opacity: 1;
+#image-viewer :is(.close-btn, .open-btn, .previous-image-btn, .next-image-btn):hover {
+	background: rgb(64 64 64 / 90%);
 }
 
 #image-viewer > img {
@@ -11477,6 +11486,9 @@ html[data-reduce-motion] #chat .msg-copied {
    #chat prefix: `top`/`left`/`max-height` come from ReactionPicker.vue, which
    flips it above the message when there is no room below. */
 .reaction-picker {
+	/* One emoji's height and least width (countColumns in ReactionPicker.vue). */
+	--picker-cell: 2.125rem;
+
 	position: fixed;
 	z-index: 1000;
 	display: flex;
@@ -11506,15 +11518,21 @@ html[data-reduce-motion] #chat .msg-copied {
    `--viewport-height` (helpers/viewport.ts) is the visible band; the
    difference is the keyboard, and the sheet takes 70% of what is left. */
 .reaction-picker.sheet {
+	/* What a finger needs, and no bigger at the largest text sizes than
+	 * leaves a few to a row. */
+	--picker-cell: max(44px, 2.125rem);
+
 	top: auto;
 	right: 0;
 	bottom: calc(100% - var(--viewport-height, 100%));
 	left: 0;
 	width: 100%;
 	max-width: none;
-	max-height: calc(var(--viewport-height, 100%) * 0.7);
+
+	/* A height, not a limit: a search that finds little does not move the field. */
+	height: calc(var(--viewport-height, 100%) * 0.7);
 	border-width: 1px 0 0;
-	border-radius: 12px 12px 0 0;
+	border-radius: 1.25rem 1.25rem 0 0;
 	transform-origin: bottom center;
 }
 
@@ -11534,7 +11552,7 @@ html[data-shell="native"] .reaction-picker.sheet {
    rows. The band is the visible height, so this cannot be a container query. */
 @media (max-height: 500px) and (hover: none) and (pointer: coarse) {
 	html[data-keyboard="up"] .reaction-picker.sheet {
-		max-height: var(--viewport-height, 100%);
+		height: var(--viewport-height, 100%);
 		border-radius: 0;
 	}
 
@@ -11610,6 +11628,36 @@ html[data-reduce-motion] #chat .msg.actions-open .msg-actions {
 	opacity: 1;
 }
 
+.reaction-picker.sheet .reaction-picker-search {
+	padding: 0.75rem 0.5rem 0.5rem 1rem;
+}
+
+.reaction-picker.sheet .reaction-picker-input {
+	min-height: 2.75rem;
+	padding-inline: 0.75rem;
+	border-radius: 0.75rem;
+	font-size: 1rem;
+}
+
+.reaction-picker.sheet :is(.reaction-picker-clear, .reaction-picker-close) {
+	min-width: 44px;
+	height: 44px;
+}
+
+.reaction-picker.sheet .reaction-picker-tab {
+	height: 44px;
+	font-size: min(1.25rem, 5.5vw);
+	line-height: 44px;
+}
+
+.reaction-picker.sheet .reaction-picker-list {
+	padding-inline: 0.5rem;
+}
+
+.reaction-picker.sheet .reaction-picker-heading {
+	padding-inline: 0.5rem;
+}
+
 .reaction-picker-clear {
 	flex: 0 0 auto;
 	width: 1.75rem;
@@ -11631,9 +11679,9 @@ html[data-reduce-motion] #chat .msg.actions-open .msg-actions {
 	border: 0;
 	border-radius: 0.375rem;
 	background: transparent;
-	color: var(--link-color);
+	color: var(--button-ink);
 	font: inherit;
-	font-size: 0.875rem;
+	font-size: min(1rem, 5vw);
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -11661,6 +11709,7 @@ html[data-reduce-motion] #chat .msg.actions-open .msg-actions {
 
 .reaction-picker-tab {
 	flex: 1 1 0;
+	min-width: 0;
 	height: 2rem;
 	padding: 0;
 	border: 0;
@@ -11715,13 +11764,19 @@ html[data-reduce-motion] #chat .msg.actions-open .msg-actions {
 	gap: 2px;
 }
 
+/* Emoji alone fill the row from edge to edge; words keep their own widths. */
+.reaction-picker-grid:not(.reaction-picker-placeholder, :has(.word:not(.free))) {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(max(2.25rem, var(--picker-cell)), 1fr));
+}
+
 .reaction-picker-option {
 	position: relative;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	min-width: 2.25rem;
-	height: 2.125rem;
+	height: var(--picker-cell);
 	padding: 0 2px;
 	border: 0;
 	border-radius: 6px;
@@ -11737,7 +11792,7 @@ html[data-reduce-motion] #chat .msg.actions-open .msg-actions {
    height of the grid it will become, `--rows` of the cell above plus the
    grid's gap between them. The cell size lives here and nowhere else. */
 .reaction-picker-placeholder {
-	height: calc(var(--rows) * (2.125rem + 2px) - 2px);
+	height: calc(var(--rows) * (var(--picker-cell) + 2px) - 2px);
 }
 
 /* A reaction can be a word, and remembered ones often are: those are set as
@@ -11753,6 +11808,7 @@ html[data-reduce-motion] #chat .msg.actions-open .msg-actions {
 }
 
 .reaction-picker-option.free {
+	grid-column: 1 / -1;
 	justify-content: flex-start;
 	width: 100%;
 	margin: 2px 0;

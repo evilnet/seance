@@ -44,7 +44,7 @@
 				@blur="hideTip"
 				@mouseenter="preloadEmoji"
 				@mousedown.stop
-				@click="pickerOpen = !pickerOpen"
+				@click="togglePicker"
 			>
 				<span aria-hidden="true">+</span>
 			</button>
@@ -241,6 +241,12 @@ export default defineComponent({
 			}
 		};
 
+		// The press that opens the picker also showed the tip, over its emoji.
+		const togglePicker = () => {
+			hideTip();
+			pickerOpen.value = !pickerOpen.value;
+		};
+
 		const showTip = (event: Event, key: string) => {
 			const el = event.currentTarget as HTMLElement | null;
 
@@ -296,6 +302,7 @@ export default defineComponent({
 			canToggle,
 			mine,
 			pickerOpen,
+			togglePicker,
 			addButton,
 			toggle,
 			pick,

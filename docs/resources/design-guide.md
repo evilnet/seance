@@ -109,6 +109,9 @@ Focus is a ring, never a fill: a filled Cancel reads as the answer to give.
 - A page has one left edge: title, headings, cards and the notes under them all start on it (`--page-inset`, 1rem on a phone).
 - `rem` always, so the text size setting carries everything. Check at the biggest size: a button whose words do not fit takes a line of its own.
 - A touch target is at least 2.75rem (44px); a dialog's button on a phone is 3rem.
+- A small pop-up that is a sheet on a phone (the emoji picker) has the dialog sheet's 1.25rem top corners and a fixed height, so it does not jump as a search narrows, and it shows no keyboard hints.
+- A control on top of a picture is a round 2.75rem dark button with a white icon, the same size and inset for all of them (`#image-viewer`).
+- A container query in `rem` goes on an element made when its pop-up opens, not on an overlay that waits hidden: Chromium keeps a hidden container's `rem` at the text size it first had (`#user-card`).
 - Padding inside a dialog or a card is 1.25rem, gaps 0.5rem or 0.75rem. Corners: 1.25rem on a phone sheet's top, 0.75rem on a dialog, button or card, 0.5rem on something small.
 - Colours come from variables, never a literal: `--window-bg-color`, `--body-color`, `--body-color-muted`, `--button-color` with `--button-text-color-hover` on it, `--button-ink` for the accent as text, `--danger-color` with `--window-bg-color` on it, `--overlay-bg-color`. A raised surface is `color-mix(in oklab, var(--body-color) 9%, var(--window-bg-color))`, so it works in all 20 themes.
 - Text on a fill reads at 4.5:1 or better in every theme.
