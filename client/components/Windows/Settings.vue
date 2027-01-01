@@ -69,20 +69,20 @@
  * capitals; an on/off setting a row with its switch at the end; a choice of
  * a few a stack of cards, or, marked .settings-segmented, one row of them;
  * the page's one named group a card that unfolds. */
-#settings .settings-modal-body > .container {
+:is(#settings, #help, #changelog, #bouncer, .settings-layer) .settings-modal-body > .container {
 	width: min(42rem, 100%);
 	padding: 1.25rem 1.5rem 2rem;
 	margin: 0;
 }
 
 @container settings (min-width: 44rem) {
-	#settings .settings-modal-body > .container {
+	:is(#settings, #help, #changelog, #bouncer, .settings-layer) .settings-modal-body > .container {
 		align-self: flex-start;
 		padding-inline: 2rem;
 	}
 }
 
-#settings .settings-modal-body h2 {
+:is(#settings, #help, #changelog, #bouncer, .settings-layer) .settings-modal-body h2 {
 	margin: 2rem 0 0.5rem;
 	padding: 0;
 	border: 0;
@@ -93,7 +93,11 @@
 	text-transform: uppercase;
 }
 
-#settings .settings-modal-body > .container > :first-child > h2:first-child,
+:is(#settings, #help, #changelog, #bouncer, .settings-layer)
+	.settings-modal-body
+	> .container
+	> :first-child
+	> h2:first-child,
 #settings .settings-modal-body > .container > :first-child > :first-child > h2:first-child,
 #settings .settings-modal-body .network-settings-heading h2 {
 	margin-top: 0;
@@ -243,7 +247,7 @@
 
 /* Every control on a page sits on the same card as the pictures: a soft
  * fill a step off the page, a hairline border, round corners. */
-#settings {
+:is(#settings, #help, #changelog, #bouncer, #connect, .settings-layer) {
 	--settings-card-bg: color-mix(in srgb, var(--body-color) 5%, var(--window-bg-color));
 	--settings-card-line: rgb(128 128 128 / 26%);
 }
@@ -253,15 +257,15 @@
  * on a button near the end of a phone's card it ran off the screen's start
  * edge. Primer's arrow is left out, since it no longer points at the
  * button. */
-#settings :is(.opt, .settings-row, .connect-row, h2):has(.tooltipped > .extra-help) {
+:is(#settings, #connect) :is(.opt, .settings-row, .connect-row, h2):has(.tooltipped > .extra-help) {
 	position: relative;
 }
 
-#settings .tooltipped:has(> .extra-help) {
+:is(#settings, #connect) .tooltipped:has(> .extra-help) {
 	position: static;
 }
 
-#settings .tooltipped:has(> .extra-help)::after {
+:is(#settings, #connect) .tooltipped:has(> .extra-help)::after {
 	inset-inline: 0;
 	bottom: calc(100% + 0.375rem);
 	width: auto;
@@ -276,7 +280,7 @@
 	box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 35%);
 }
 
-#settings .tooltipped:has(> .extra-help)::before {
+:is(#settings, #connect) .tooltipped:has(> .extra-help)::before {
 	display: none;
 }
 
@@ -434,11 +438,11 @@
 /* A page's one named group (docs/resources/client-features.md § Settings
  * pages): the settings few change, in a card that unfolds, its summary
  * saying what it holds. One level down, never two. */
-#settings .settings-group {
+:is(#settings, #help) .settings-group {
 	margin-block: 2rem 0.5rem;
 }
 
-#settings .settings-group > summary {
+:is(#settings, #help) .settings-group > summary {
 	position: relative;
 	padding: 0.875rem 3rem 0.875rem 1rem;
 	border: 1px solid var(--settings-card-line);
@@ -448,11 +452,11 @@
 	cursor: pointer;
 }
 
-#settings .settings-group > summary::-webkit-details-marker {
+:is(#settings, #help) .settings-group > summary::-webkit-details-marker {
 	display: none;
 }
 
-#settings .settings-group > summary::after {
+:is(#settings, #help) .settings-group > summary::after {
 	content: "";
 	position: absolute;
 	inset-inline-end: 1.25rem;
@@ -465,17 +469,17 @@
 	transition: transform 0.15s;
 }
 
-#settings .settings-group[open] > summary::after {
+:is(#settings, #help) .settings-group[open] > summary::after {
 	transform: translateY(-30%) rotate(-135deg);
 }
 
-#settings .settings-group-title {
+:is(#settings, #help) .settings-group-title {
 	display: block;
 	font-size: 1rem;
 	font-weight: 600;
 }
 
-#settings .settings-group-hint {
+:is(#settings, #help) .settings-group-hint {
 	display: block;
 	margin-block-start: 0.125rem;
 	color: var(--body-color-muted);
@@ -484,12 +488,12 @@
 
 /* Open, its settings follow under it as cards of their own, set in a
  * little so they read as its contents. */
-#settings .settings-group > :not(summary) {
+:is(#settings, #help) .settings-group > :not(summary) {
 	box-sizing: border-box;
 	margin-inline-start: 0.75rem;
 }
 
-#settings .settings-group[open] > summary {
+:is(#settings, #help) .settings-group[open] > summary {
 	margin-block-end: 0.75rem;
 	border-color: color-mix(in srgb, var(--button-color) 45%, transparent);
 }
@@ -1000,7 +1004,7 @@
 	text-transform: uppercase;
 }
 
-#settings .settings-group h3 {
+:is(#settings, #help) .settings-group h3 {
 	margin-block: 1.25rem 0;
 }
 
@@ -1190,9 +1194,9 @@
 	}
 }
 
-/* Settings closes with Done at the header's end, where iOS and Android put
+/* Every full page closes with Done at the header's end, where iOS and Android put
  * it; changes save as they are made, so there is nothing to confirm. */
-#settings .settings-modal-header .settings-modal-done {
+.settings-modal-header .settings-modal-done {
 	flex-shrink: 0;
 	padding: 0.5rem 0.75rem;
 	border-radius: 0.5rem;
@@ -1202,8 +1206,8 @@
 	font-weight: 600;
 }
 
-#settings .settings-modal-header .settings-modal-done:hover,
-#settings .settings-modal-header .settings-modal-done:focus-visible {
+.settings-modal-header .settings-modal-done:hover,
+.settings-modal-header .settings-modal-done:focus-visible {
 	background: color-mix(in srgb, var(--button-color) 12%, transparent);
 }
 

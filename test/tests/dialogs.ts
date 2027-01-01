@@ -53,24 +53,25 @@ describe("dialogs share one shell", function () {
 			fs.readFileSync(path.join(process.cwd(), "client/css/style.css"), "utf8"),
 			...files.map(({source}) => source.split("<style").slice(1).join("")),
 		].join("\n");
-		const roles = new Set<string>();
+		const styled = (role: string) => new RegExp(`\\.${role}\\b`).test(css);
+		const unstyled: string[] = [];
 
-		for (const {source} of files) {
+		// A button may carry a second name a script finds it by (btn-alt,
+		// btn-passkey); one of its names has to draw it.
+		for (const {name, source} of files) {
 			for (const [, list] of source.matchAll(/class="([^"]*)"/g)) {
 				const names = list.split(/\s+/);
+				const roles = names.filter((n) => n.startsWith("btn-"));
 
-				if (names.includes("btn")) {
-					names.filter((n) => n.startsWith("btn-")).forEach((n) => roles.add(n));
+				if (names.includes("btn") && roles.length > 0 && !roles.some(styled)) {
+					unstyled.push(`${name}: ${list}`);
 				}
 			}
 		}
 
-		// Names a script finds a button by; the look is another class's.
-		roles.delete("btn-alt");
-		roles.delete("btn-passkey");
-
-		expect([...roles]).to.include.members(["btn-confirm", "btn-danger", "btn-cancel"]);
-		const unstyled = [...roles].filter((n) => !new RegExp(`\\.${n}\\b`).test(css));
-		expect(unstyled, "button roles without a rule").to.deep.equal([]);
+		expect(["btn-confirm", "btn-danger", "btn-cancel", "btn-quiet"].every(styled)).to.equal(
+			true
+		);
+		expect(unstyled, "buttons whose role has no rule").to.deep.equal([]);
 	});
 });

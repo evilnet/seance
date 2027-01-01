@@ -25,12 +25,11 @@
 						<span v-if="script" class="script-editor-name">{{ script.name }}</span>
 					</h1>
 					<button
-						class="settings-modal-close"
+						class="settings-modal-close settings-modal-done"
 						type="button"
-						:aria-label="t('settings.scriptEdit.close')"
 						@click="close"
 					>
-						✕
+						{{ t("windows.settings.done") }}
 					</button>
 				</div>
 
@@ -219,9 +218,6 @@
 					<span class="settings-modal-note script-status" role="status">{{
 						statusMsg || t("settings.scriptEdit.autosave")
 					}}</span>
-					<button class="btn settings-modal-done" type="button" @click="close">
-						{{ t("windows.settings.done") }}
-					</button>
 				</div>
 			</div>
 		</div>

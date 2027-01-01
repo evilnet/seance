@@ -1,7 +1,7 @@
 <template>
 	<div
 		id="connect"
-		:class="['window', {'link-approval': fromLink}]"
+		:class="['window', 'form-cards', {'link-approval': fromLink}]"
 		:role="fromLink ? 'dialog' : 'tabpanel'"
 		:aria-modal="fromLink ? 'true' : undefined"
 		:aria-label="ariaLabel"
@@ -24,256 +24,7 @@
 
 			<p v-if="signInIntro" class="sign-in-intro">{{ signInIntro }}</p>
 
-			<div class="connect-row">
-				<label for="connect:saslAccount">{{ t("connect.account") }}</label>
-				<input
-					id="connect:saslAccount"
-					v-model.trim="form.saslAccount"
-					dir="auto"
-					class="input"
-					name="saslAccount"
-					maxlength="100"
-					autocomplete="username"
-					required
-				/>
-			</div>
-			<div class="connect-row">
-				<label for="connect:saslPassword">{{ t("connect.password") }}</label>
-				<RevealPassword v-slot:default="slotProps" class="input-wrap password-container">
-					<input
-						id="connect:saslPassword"
-						ref="passwordInput"
-						v-model="form.saslPassword"
-						dir="auto"
-						class="input"
-						:type="slotProps.isVisible ? 'text' : 'password'"
-						name="saslPassword"
-						maxlength="300"
-						autocomplete="current-password"
-						required
-					/>
-				</RevealPassword>
-			</div>
-			<div v-if="showSavedNetworks" class="connect-row">
-				<label></label>
-				<div class="input-wrap">
-					<label class="tls">
-						<input v-model="rememberMe" v-switch type="checkbox" name="rememberMe" />
-						{{ t("connect.rememberMe") }}
-					</label>
-				</div>
-			</div>
-
-			<div v-if="notice" class="connect-notice">{{ notice }}</div>
-			<div v-if="submitted" class="connect-notice">
-				{{
-					t("connect.connectingAs", {
-						nick: submitted.nick,
-						network: networkLabel,
-					})
-				}}
-			</div>
-
-			<div :class="{'link-approval-buttons': fromLink}">
-				<button v-if="fromLink" type="button" class="btn btn-cancel" @click="cancelLink">
-					{{ t("connect.notNow") }}
-				</button>
-				<button type="submit" class="btn btn-signin">
-					{{ t("connect.signInSubmit") }}
-				</button>
-			</div>
-
-			<template v-if="passkeyOffered">
-				<p class="sign-in-or">{{ t("connect.signInOr") }}</p>
-				<button
-					type="button"
-					class="btn btn-passkey"
-					:disabled="passkeyBusy"
-					@click="onPasskey"
-				>
-					{{ t("connect.passkeySubmit") }}
-				</button>
-			</template>
-
-			<p v-if="registerLink" class="sign-in-register">
-				<a :href="registerLink" target="_blank" rel="noopener">{{
-					t("connect.register")
-				}}</a>
-			</p>
-
-			<template v-if="guestAccess">
-				<h2 class="sign-in-guest">{{ t("connect.guestTitle") }}</h2>
-				<div class="connect-row">
-					<label for="connect:guestNick">{{ t("connect.nick") }}</label>
-					<input
-						id="connect:guestNick"
-						v-model.trim="guestNick"
-						dir="auto"
-						class="input nick"
-						name="guestNick"
-						pattern="[^\s:!@]+"
-						maxlength="100"
-						@keydown.enter.prevent="onGuestEnter"
-					/>
-				</div>
-				<button type="button" class="btn btn-guest" @click="onGuest">
-					{{ t("connect.guestSubmit") }}
-				</button>
-			</template>
-		</form>
-		<form v-else class="container" method="post" action="" @submit.prevent="onSubmit">
-			<h1 class="title">
-				{{ fromLink ? t("connect.newServerTitle") : t("connect.title") }}
-			</h1>
-
-			<div v-if="linkNotice" class="connect-notice connect-link-notice">
-				{{ linkNotice }}
-			</div>
-
-			<div v-if="linkCleartext" class="connect-notice connect-link-notice">
-				{{ t("connect.linkCleartext") }}
-			</div>
-
-			<h2 v-if="!hostLocked">{{ t("connect.server") }}</h2>
-			<div v-if="hostLocked" class="connect-row connect-network">
-				<label>{{ t("connect.network") }}</label>
-				<div class="input-wrap">
-					<strong>{{ networkLabel }}</strong>
-				</div>
-			</div>
-			<!--
-				Networks Seance knows (irc/known-networks.ts): picking one fills
-				the server fields, and typing another server is still "Another
-				server". Not on a link's form, which already names its server.
-			-->
-			<div v-if="showKnownNetworks" class="connect-row">
-				<label for="connect:knownNetwork">{{ t("connect.network") }}</label>
-				<div class="input-wrap">
-					<select
-						id="connect:knownNetwork"
-						v-model="knownNetwork"
-						class="input"
-						name="knownNetwork"
-					>
-						<option value="">{{ t("connect.knownNetwork.other") }}</option>
-						<option v-for="known in KNOWN_NETWORKS" :key="known.id" :value="known.id">
-							{{ known.name }}
-						</option>
-					</select>
-				</div>
-			</div>
-			<div v-if="!hostLocked" class="connect-row">
-				<label for="connect:host">{{ t("connect.server") }}</label>
-				<div class="input-wrap">
-					<input
-						id="connect:host"
-						v-model.trim="form.host"
-						dir="auto"
-						class="input"
-						name="host"
-						:aria-label="serverAddressLabel"
-						placeholder="irc.example.org"
-						autocapitalize="off"
-						:autocorrect.attr="'off'"
-						spellcheck="false"
-						maxlength="255"
-						required
-					/>
-					<span id="connect:portseparator">:</span>
-					<input
-						id="connect:port"
-						v-model.number="form.port"
-						dir="auto"
-						class="input"
-						type="number"
-						min="1"
-						max="65535"
-						name="port"
-						:aria-label="serverPortLabel"
-						required
-					/>
-				</div>
-			</div>
-			<div v-if="!hostLocked && canUseTcp" class="connect-row">
-				<label for="connect:transport">{{ t("connect.connection") }}</label>
-				<div class="input-wrap">
-					<select
-						id="connect:transport"
-						v-model="connection"
-						class="input"
-						name="transport"
-					>
-						<option value="websocket">{{ t("connect.connection.websocket") }}</option>
-						<option value="tcp">{{ t("connect.connection.tcp") }}</option>
-					</select>
-				</div>
-			</div>
-			<div v-if="!hostLocked" class="connect-row">
-				<label></label>
-				<div class="input-wrap">
-					<label class="tls">
-						<input v-model="form.tls" v-switch type="checkbox" name="tls" />
-						{{ t("connect.useTls") }}
-					</label>
-				</div>
-			</div>
-
-			<h2>{{ t("connect.user") }}</h2>
-			<div class="connect-row">
-				<label for="connect:nick">{{ t("connect.nick") }}</label>
-				<input
-					id="connect:nick"
-					v-model.trim="form.nick"
-					dir="auto"
-					class="input nick"
-					name="nick"
-					pattern="[^\s:!@]+"
-					maxlength="100"
-					autocapitalize="off"
-					:autocorrect.attr="'off'"
-					spellcheck="false"
-					required
-				/>
-			</div>
-			<div class="connect-row">
-				<label for="connect:channels">{{ t("connect.channels") }}</label>
-				<input
-					id="connect:channels"
-					v-model.trim="form.join"
-					dir="auto"
-					class="input"
-					name="join"
-					:placeholder="channelsPlaceholder"
-					autocapitalize="off"
-					:autocorrect.attr="'off'"
-					spellcheck="false"
-				/>
-			</div>
-
-			<h2 id="label-auth">{{ t("connect.authentication") }}</h2>
-			<div class="connect-row">
-				<label></label>
-				<div class="input-wrap">
-					<label class="tls">
-						<input v-model="showSasl" v-switch type="checkbox" name="sasl" />
-						{{ t("connect.saslToggle") }}
-					</label>
-				</div>
-			</div>
-			<div v-if="passkeyOffered && !showSasl && onDeployServer" class="connect-row">
-				<label></label>
-				<div class="input-wrap">
-					<button
-						type="button"
-						class="btn btn-passkey"
-						:disabled="passkeyBusy"
-						@click="onPasskey"
-					>
-						{{ t("connect.passkeySubmit") }}
-					</button>
-				</div>
-			</div>
-			<template v-if="showSasl">
+			<div class="form-group">
 				<div class="connect-row">
 					<label for="connect:saslAccount">{{ t("connect.account") }}</label>
 					<input
@@ -284,9 +35,6 @@
 						name="saslAccount"
 						maxlength="100"
 						autocomplete="username"
-						autocapitalize="off"
-						:autocorrect.attr="'off'"
-						spellcheck="false"
 						required
 					/>
 				</div>
@@ -310,105 +58,332 @@
 						/>
 					</RevealPassword>
 				</div>
-				<div class="connect-row">
-					<label></label>
-					<div class="input-wrap">
-						<label class="tls">
-							<input
-								v-model="pushEnabled"
-								v-switch
-								type="checkbox"
-								name="pushEnabled"
-							/>
-							{{ t("connect.pushNotifications") }}
-						</label>
-					</div>
-				</div>
+				<label v-if="showSavedNetworks" class="opt">
+					<input v-model="rememberMe" v-switch type="checkbox" name="rememberMe" />
+					{{ t("connect.rememberMe") }}
+				</label>
+			</div>
+
+			<div v-if="notice" class="connect-notice">{{ notice }}</div>
+			<div v-if="submitted" class="connect-notice">
+				{{
+					t("connect.connectingAs", {
+						nick: submitted.nick,
+						network: networkLabel,
+					})
+				}}
+			</div>
+
+			<div :class="['form-submit', {'link-approval-buttons': fromLink}]">
+				<button v-if="fromLink" type="button" class="btn btn-cancel" @click="cancelLink">
+					{{ t("connect.notNow") }}
+				</button>
+				<button type="submit" class="btn btn-confirm btn-signin">
+					{{ t("connect.signInSubmit") }}
+				</button>
+			</div>
+
+			<template v-if="passkeyOffered">
+				<p class="sign-in-or">{{ t("connect.signInOr") }}</p>
+				<button
+					type="button"
+					class="btn btn-cancel btn-passkey"
+					:disabled="passkeyBusy"
+					@click="onPasskey"
+				>
+					{{ t("connect.passkeySubmit") }}
+				</button>
 			</template>
 
-			<!-- PASS before registration: bouncers without client SASL (ZNC).
-			     A locked host still shows it for a saved entry that has one. -->
-			<template v-if="!hostLocked || showServerPassword">
-				<div class="connect-row">
-					<label></label>
-					<div class="input-wrap">
-						<label class="tls">
-							<input
-								v-model="showServerPassword"
-								v-switch
-								type="checkbox"
-								name="hasServerPassword"
-							/>
-							{{ t("form.serverPasswordToggle") }}
-							<span
-								class="tooltipped tooltipped-n tooltipped-no-delay"
-								:aria-label="serverPasswordHelp"
-							>
-								<button class="extra-help" type="button" />
-							</span>
-						</label>
+			<p v-if="registerLink" class="sign-in-register">
+				<a :href="registerLink" target="_blank" rel="noopener">{{
+					t("connect.register")
+				}}</a>
+			</p>
+
+			<template v-if="guestAccess">
+				<h2 class="sign-in-guest">{{ t("connect.guestTitle") }}</h2>
+				<div class="form-group">
+					<div class="connect-row">
+						<label for="connect:guestNick">{{ t("connect.nick") }}</label>
+						<input
+							id="connect:guestNick"
+							v-model.trim="guestNick"
+							dir="auto"
+							class="input nick"
+							name="guestNick"
+							pattern="[^\s:!@]+"
+							maxlength="100"
+							@keydown.enter.prevent="onGuestEnter"
+						/>
 					</div>
 				</div>
-				<div v-if="showServerPassword" class="connect-row">
-					<label for="connect:serverPassword">{{ t("form.serverPassword") }}</label>
-					<RevealPassword
-						v-slot:default="slotProps"
-						class="input-wrap password-container"
-					>
+
+				<button type="button" class="btn btn-cancel btn-guest" @click="onGuest">
+					{{ t("connect.guestSubmit") }}
+				</button>
+			</template>
+		</form>
+		<form v-else class="container" method="post" action="" @submit.prevent="onSubmit">
+			<h1 class="title">
+				{{ fromLink ? t("connect.newServerTitle") : t("connect.title") }}
+			</h1>
+
+			<div v-if="linkNotice" class="connect-notice connect-link-notice">
+				{{ linkNotice }}
+			</div>
+
+			<div v-if="linkCleartext" class="connect-notice connect-link-notice">
+				{{ t("connect.linkCleartext") }}
+			</div>
+
+			<h2 v-if="!hostLocked">{{ t("connect.server") }}</h2>
+			<div class="form-group">
+				<div v-if="hostLocked" class="connect-row connect-network">
+					<label>{{ t("connect.network") }}</label>
+					<div class="input-wrap">
+						<strong>{{ networkLabel }}</strong>
+					</div>
+				</div>
+				<!--
+				Networks Seance knows (irc/known-networks.ts): picking one fills
+				the server fields, and typing another server is still "Another
+				server". Not on a link's form, which already names its server.
+			-->
+				<div v-if="showKnownNetworks" class="connect-row">
+					<label for="connect:knownNetwork">{{ t("connect.network") }}</label>
+					<div class="input-wrap">
+						<select
+							id="connect:knownNetwork"
+							v-model="knownNetwork"
+							class="input"
+							name="knownNetwork"
+						>
+							<option value="">{{ t("connect.knownNetwork.other") }}</option>
+							<option
+								v-for="known in KNOWN_NETWORKS"
+								:key="known.id"
+								:value="known.id"
+							>
+								{{ known.name }}
+							</option>
+						</select>
+					</div>
+				</div>
+				<div v-if="!hostLocked" class="connect-row">
+					<label for="connect:host">{{ t("connect.server") }}</label>
+					<div class="input-wrap">
 						<input
-							id="connect:serverPassword"
-							ref="serverPasswordInput"
-							v-model="form.serverPassword"
+							id="connect:host"
+							v-model.trim="form.host"
 							dir="auto"
 							class="input"
-							:type="slotProps.isVisible ? 'text' : 'password'"
-							name="serverPassword"
-							maxlength="300"
-							autocomplete="off"
+							name="host"
+							:aria-label="serverAddressLabel"
+							placeholder="irc.example.org"
+							autocapitalize="off"
+							:autocorrect.attr="'off'"
+							spellcheck="false"
+							maxlength="255"
 							required
 						/>
-					</RevealPassword>
-				</div>
-			</template>
-			<div v-if="showSavedNetworks && (showSasl || showServerPassword)" class="connect-row">
-				<label></label>
-				<div class="input-wrap">
-					<label class="tls">
+						<span id="connect:portseparator">:</span>
 						<input
-							v-model="rememberPassword"
-							v-switch
-							type="checkbox"
-							name="rememberPassword"
+							id="connect:port"
+							v-model.number="form.port"
+							dir="auto"
+							class="input"
+							type="number"
+							min="1"
+							max="65535"
+							name="port"
+							:aria-label="serverPortLabel"
+							required
 						/>
-						{{ t("connect.rememberPassword") }}
-					</label>
+					</div>
+				</div>
+				<div v-if="!hostLocked && canUseTcp" class="connect-row">
+					<label for="connect:transport">{{ t("connect.connection") }}</label>
+					<div class="input-wrap">
+						<select
+							id="connect:transport"
+							v-model="connection"
+							class="input"
+							name="transport"
+						>
+							<option value="websocket">
+								{{ t("connect.connection.websocket") }}
+							</option>
+							<option value="tcp">{{ t("connect.connection.tcp") }}</option>
+						</select>
+					</div>
+				</div>
+				<label v-if="!hostLocked" class="opt">
+					<input v-model="form.tls" v-switch type="checkbox" name="tls" />
+					{{ t("connect.useTls") }}
+				</label>
+			</div>
+
+			<h2>{{ t("connect.user") }}</h2>
+			<div class="form-group">
+				<div class="connect-row">
+					<label for="connect:nick">{{ t("connect.nick") }}</label>
+					<input
+						id="connect:nick"
+						v-model.trim="form.nick"
+						dir="auto"
+						class="input nick"
+						name="nick"
+						pattern="[^\s:!@]+"
+						maxlength="100"
+						autocapitalize="off"
+						:autocorrect.attr="'off'"
+						spellcheck="false"
+						required
+					/>
+				</div>
+				<div class="connect-row">
+					<label for="connect:channels">{{ t("connect.channels") }}</label>
+					<input
+						id="connect:channels"
+						v-model.trim="form.join"
+						dir="auto"
+						class="input"
+						name="join"
+						:placeholder="channelsPlaceholder"
+						autocapitalize="off"
+						:autocorrect.attr="'off'"
+						spellcheck="false"
+					/>
 				</div>
 			</div>
 
-			<div class="connect-row">
-				<label></label>
-				<div class="input-wrap">
-					<label class="tls">
+			<h2 id="label-auth">{{ t("connect.authentication") }}</h2>
+			<div class="form-group" role="group" aria-labelledby="label-auth">
+				<label class="opt">
+					<input v-model="showSasl" v-switch type="checkbox" name="sasl" />
+					{{ t("connect.saslToggle") }}
+				</label>
+				<div v-if="passkeyOffered && !showSasl && onDeployServer" class="connect-row">
+					<label></label>
+					<div class="input-wrap">
+						<button
+							type="button"
+							class="btn btn-cancel btn-passkey"
+							:disabled="passkeyBusy"
+							@click="onPasskey"
+						>
+							{{ t("connect.passkeySubmit") }}
+						</button>
+					</div>
+				</div>
+				<template v-if="showSasl">
+					<div class="connect-row">
+						<label for="connect:saslAccount">{{ t("connect.account") }}</label>
 						<input
-							v-model="notifyEnabled"
+							id="connect:saslAccount"
+							v-model.trim="form.saslAccount"
+							dir="auto"
+							class="input"
+							name="saslAccount"
+							maxlength="100"
+							autocomplete="username"
+							autocapitalize="off"
+							:autocorrect.attr="'off'"
+							spellcheck="false"
+							required
+						/>
+					</div>
+					<div class="connect-row">
+						<label for="connect:saslPassword">{{ t("connect.password") }}</label>
+						<RevealPassword
+							v-slot:default="slotProps"
+							class="input-wrap password-container"
+						>
+							<input
+								id="connect:saslPassword"
+								ref="passwordInput"
+								v-model="form.saslPassword"
+								dir="auto"
+								class="input"
+								:type="slotProps.isVisible ? 'text' : 'password'"
+								name="saslPassword"
+								maxlength="300"
+								autocomplete="current-password"
+								required
+							/>
+						</RevealPassword>
+					</div>
+					<label class="opt">
+						<input v-model="pushEnabled" v-switch type="checkbox" name="pushEnabled" />
+						{{ t("connect.pushNotifications") }}
+					</label>
+				</template>
+
+				<!-- PASS before registration: bouncers without client SASL (ZNC).
+			     A locked host still shows it for a saved entry that has one. -->
+				<template v-if="!hostLocked || showServerPassword">
+					<label class="opt">
+						<input
+							v-model="showServerPassword"
 							v-switch
 							type="checkbox"
-							name="notifyEnabled"
-							@change="onNotifyToggle"
+							name="hasServerPassword"
 						/>
-						{{ t("connect.browserNotifications") }}
+						{{ t("form.serverPasswordToggle") }}
+						<span
+							class="tooltipped tooltipped-n tooltipped-no-delay"
+							:aria-label="serverPasswordHelp"
+						>
+							<button class="extra-help" type="button" />
+						</span>
 					</label>
-				</div>
-			</div>
+					<div v-if="showServerPassword" class="connect-row">
+						<label for="connect:serverPassword">{{ t("form.serverPassword") }}</label>
+						<RevealPassword
+							v-slot:default="slotProps"
+							class="input-wrap password-container"
+						>
+							<input
+								id="connect:serverPassword"
+								ref="serverPasswordInput"
+								v-model="form.serverPassword"
+								dir="auto"
+								class="input"
+								:type="slotProps.isVisible ? 'text' : 'password'"
+								name="serverPassword"
+								maxlength="300"
+								autocomplete="off"
+								required
+							/>
+						</RevealPassword>
+					</div>
+				</template>
+				<label v-if="showSavedNetworks && (showSasl || showServerPassword)" class="opt">
+					<input
+						v-model="rememberPassword"
+						v-switch
+						type="checkbox"
+						name="rememberPassword"
+					/>
+					{{ t("connect.rememberPassword") }}
+				</label>
 
-			<div v-if="showSavedNetworks" class="connect-row">
-				<label></label>
-				<div class="input-wrap">
-					<label class="tls">
-						<input v-model="autoconnect" v-switch type="checkbox" name="autoconnect" />
-						{{ t("connect.autoconnect") }}
-					</label>
-				</div>
+				<label class="opt">
+					<input
+						v-model="notifyEnabled"
+						v-switch
+						type="checkbox"
+						name="notifyEnabled"
+						@change="onNotifyToggle"
+					/>
+					{{ t("connect.browserNotifications") }}
+				</label>
+
+				<label v-if="showSavedNetworks" class="opt">
+					<input v-model="autoconnect" v-switch type="checkbox" name="autoconnect" />
+					{{ t("connect.autoconnect") }}
+				</label>
 			</div>
 
 			<div v-if="notice" class="connect-notice">{{ notice }}</div>
@@ -421,11 +396,11 @@
 				}}
 			</div>
 
-			<div :class="{'link-approval-buttons': fromLink}">
+			<div :class="['form-submit', {'link-approval-buttons': fromLink}]">
 				<button v-if="fromLink" type="button" class="btn btn-cancel" @click="cancelLink">
 					{{ t("connect.notNow") }}
 				</button>
-				<button type="submit" class="btn">{{ t("connect.submit") }}</button>
+				<button type="submit" class="btn btn-confirm">{{ t("connect.submit") }}</button>
 			</div>
 		</form>
 	</div>
@@ -440,10 +415,6 @@
 	color: #31708f;
 }
 
-#connect .connect-network .input-wrap {
-	padding: 6px 0;
-}
-
 #connect .connect-link-notice {
 	background-color: #fcf8e3;
 	color: #8a6d3b;
@@ -453,21 +424,22 @@
 	position: fixed;
 	inset: 0;
 	z-index: 999;
-	background: rgb(0 0 0 / 90%);
-	padding: 20px;
+	background: var(--overlay-bg-color);
+	padding: 1.25rem;
 }
 
 #connect.link-approval .container {
-	width: min(560px, 100%);
+	width: min(35rem, 100%);
 	margin: auto;
-	padding: 24px;
-	border-radius: 5px;
+	padding: 1.5rem;
+	border: 1px solid color-mix(in oklab, var(--body-color) 20%, transparent);
+	border-radius: 0.75rem;
 	background: var(--window-bg-color);
 }
 
 #connect .link-approval-buttons {
 	display: flex;
-	gap: 10px;
+	gap: 0.75rem;
 }
 
 #connect .link-approval-buttons .btn {
@@ -513,12 +485,80 @@
 	color: var(--body-color-muted, inherit);
 }
 
-/* The stock `.btn` is already an outline, so the two ways in would look
- * alike; the account form is the primary one, and fills. `.btn-guest` keeps
- * the outline (and its class, which the browser scenario clicks). */
-#connect .btn-signin {
-	background: var(--button-color);
-	color: var(--button-text-color-hover);
+/* The page around the cards (NetworkForm.vue draws the cards, for this form
+ * and for a saved network's): a heading as the settings have it, and the one
+ * main button on a bar of its own at the bottom, in view however long the
+ * form is. */
+#viewport #connect.form-cards .container {
+	width: min(35rem, 100%);
+	box-sizing: border-box;
+}
+
+#viewport #connect.form-cards h1.title {
+	margin-block: 0 1rem;
+	font-size: 1.5rem;
+}
+
+#viewport #connect.form-cards h2 {
+	margin: 1.5rem 0 0.5rem;
+	padding: 0;
+	border: 0;
+	color: var(--body-color-muted);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+}
+
+#viewport #connect.form-cards .connect-notice {
+	padding: 0.75rem 1rem;
+	border-radius: 0.75rem;
+}
+
+#viewport #connect.form-cards .btn {
+	margin: 0;
+	min-height: 3rem;
+}
+
+#viewport #connect.form-cards .form-submit {
+	position: sticky;
+	bottom: 0;
+	z-index: 1;
+	margin-top: 1rem;
+	padding-block: 0.75rem max(0.75rem, var(--inset-inner-bottom, 0px));
+	background: var(--window-bg-color);
+}
+
+/* A field the browser brings into view (the first one left empty) keeps
+ * clear of the bar. */
+#connect.form-cards {
+	scroll-padding-block: 1rem 6rem;
+}
+
+/* With the keyboard up the bar would cover the field being typed in. */
+@media (pointer: coarse) {
+	#viewport
+		#connect.form-cards
+		form:has(:is(input:not([type="checkbox"]), select):focus)
+		.form-submit {
+		position: static;
+	}
+}
+
+/* On a phone a link's question is the whole screen: the form is too long
+ * for a card with a margin round it. */
+@media (max-width: 480px) {
+	#connect.link-approval {
+		padding: 0;
+		background: var(--window-bg-color);
+	}
+
+	#connect.link-approval .container {
+		margin: 0;
+		padding: 1.25rem 1rem 0;
+		border: 0;
+		border-radius: 0;
+	}
 }
 </style>
 

@@ -1,7 +1,7 @@
 // Help and the release notes as modals in the settings frame
 // (Windows/Help.vue, Windows/Changelog.vue): a pane over a dimmed backdrop
-// with a header (title + ✕), a body that scrolls by itself and a footer
-// with Done; the release notes are reached from Help and lead back to it.
+// with a header (title and Done) and a body that scrolls by itself, its long
+// sections folded; the release notes are reached from Help and lead back to it.
 //
 //   pnpm build && python3 -m http.server -d public 8000 &
 //   node tools/browser-drive.mjs tools/scenarios/help-modal.mjs
@@ -25,7 +25,6 @@ const PROBE = `(() => {
 	const modal = document.querySelector("${MODAL}");
 	const header = document.querySelector("${MODAL} .settings-modal-header");
 	const body = document.querySelector("${MODAL} .settings-modal-body");
-	const footer = document.querySelector("${MODAL} .settings-modal-footer");
 	const done = document.querySelector("${MODAL} .settings-modal-done");
 	return {
 		modal: modal.getBoundingClientRect().toJSON(),
@@ -33,9 +32,9 @@ const PROBE = `(() => {
 		rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
 		title: header.querySelector("h1").textContent.trim(),
 		headerTop: header.getBoundingClientRect().top,
-		footerBottom: footer.getBoundingClientRect().bottom,
+		headerRight: header.getBoundingClientRect().right,
 		doneRight: done.getBoundingClientRect().right,
-		footerRight: footer.getBoundingClientRect().right,
+		ways: document.querySelectorAll("${MODAL} .settings-modal-close, ${MODAL} .settings-modal-done").length,
 		bodyScrollable: body.scrollHeight > body.clientHeight + 1,
 		sidebarToggle: !!document.querySelector("#help .lt, #changelog .lt"),
 	};
@@ -75,23 +74,28 @@ export default async function run(page) {
 			? p.modal.width >= p.window.w - 1 && p.modal.height >= p.window.h - 1
 			: p.modal.width < p.window.w && p.modal.height < p.window.h
 	);
-	await page.check(
-		`the footer is on screen (bottom ${Math.round(p.footerBottom)} of ${p.window.h})`,
-		p.footerBottom <= p.window.h + 1
-	);
-	await page.check("Done sits at the footer's right", p.footerRight - p.doneRight < 32);
+	await page.check("Done sits at the header's end", p.headerRight - p.doneRight < 32);
+	await page.check(`one way out is drawn (${p.ways})`, p.ways === 1);
 	await page.check("no sidebar toggle in the pane", !p.sidebarToggle);
 	await page.screenshot("1-help");
 
-	// Help scrolls inside its own section; the header and footer hold still.
-	await page.check("Help overflows into its own scroller", p.bodyScrollable);
+	// Help scrolls inside its own section; the header holds still.
+	await page.evaluate(
+		`document.querySelectorAll("#help .settings-group:not([open]) > summary").forEach((s) => s.click())`
+	);
+	await page.sleep(150);
+	await page.check(
+		"Help overflows into its own scroller",
+		(
+			await page.evaluate(PROBE)
+		).bodyScrollable
+	);
 	await page.evaluate(`document.querySelector("${MODAL} .settings-modal-body").scrollTo(0, 800)`);
 	await page.sleep(150);
 	const after = await page.evaluate(PROBE);
 	await page.check(
-		"scrolling the body moves neither header nor footer",
-		Math.abs(after.footerBottom - p.footerBottom) < 2 &&
-			Math.abs(after.headerTop - p.headerTop) < 2
+		"scrolling the body leaves the header",
+		Math.abs(after.headerTop - p.headerTop) < 2
 	);
 	await page.screenshot("2-scrolled");
 
@@ -129,7 +133,6 @@ export default async function run(page) {
 	};
 
 	await leaves("Done", () => page.click(`${MODAL} .settings-modal-done`));
-	await leaves("✕", () => page.click(`${MODAL} .settings-modal-close`));
 	await leaves("Escape", () => pressEscape(page));
 
 	if (!narrow) {

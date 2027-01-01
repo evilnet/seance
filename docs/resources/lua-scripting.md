@@ -307,8 +307,8 @@ seance.storage.set("last_seen", seance.current_channel)
      z-index 30 (the settings are 20, the confirm dialog and menus 999 and
      up, so Delete's question shows over it): the window less a margin,
      the whole screen on a phone, in the settings' frame — a header with
-     ✕, a body that scrolls, a footer with Done — with the list still
-     under it. Done, ✕, Escape and the backdrop close it back to the list,
+     Done, a body that scrolls, a footer that says when it saved — with the
+     list still under it. Done, Escape and the backdrop close it back to the list,
      which reads the library again. Like the aliases' layer it takes the
      focus as it opens, keeps Tab inside it while it is up and gives the
      focus back to what opened it as it closes (`hooks/use-layer-focus.ts`).
