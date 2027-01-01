@@ -8,16 +8,7 @@
 		:aria-label="title"
 	>
 		<div class="settings-modal help-modal">
-			<div class="settings-modal-header">
-				<h1>{{ title }}</h1>
-				<button
-					class="settings-modal-close settings-modal-done"
-					type="button"
-					@click="close"
-				>
-					{{ t("windows.settings.done") }}
-				</button>
-			</div>
+			<PageHeader :title="title" @close="close" />
 			<div class="settings-modal-body">
 				<div class="container">
 					<h2>{{ t("help.about") }} {{ appName }}</h2>
@@ -39,7 +30,7 @@
 							</button>
 						</div>
 
-						<div class="help-card">
+						<div class="card card-rows">
 							<router-link
 								id="view-changelog"
 								class="help-row help-row-link"
@@ -193,7 +184,7 @@
 
 					<template v-if="isTouch">
 						<h2>{{ t("help.gestures.heading") }}</h2>
-						<div class="help-card">
+						<div class="card card-rows">
 							<div class="help-row">
 								<span>{{ t("help.gestures.swipeRight") }}</span>
 								<span class="help-row-value">{{
@@ -1197,15 +1188,8 @@
 </template>
 
 <style>
-/* Rows on one card, as the settings have them: the name at the start, what
+/* A row of a card, as the settings have them: the name at the start, what
  * it says or where it goes at the end. */
-.help-card {
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg);
-	overflow: hidden;
-}
-
 .help-row {
 	display: flex;
 	flex-wrap: wrap;
@@ -1214,10 +1198,6 @@
 	gap: 0.25rem 1rem;
 	min-height: 2.75rem;
 	padding: 0.75rem 1rem;
-}
-
-.help-row + .help-row {
-	border-top: 1px solid var(--settings-card-line);
 }
 
 .help-row-value {
@@ -1282,14 +1262,13 @@ import {
 } from "../../js/helpers/sourceLinks";
 import {leavePage} from "../../js/router";
 import I18nFrame from "../I18nFrame.vue";
+import PageHeader from "../PageHeader.vue";
 
 type Section = "commands" | "formatting" | "autocomplete" | "shortcuts";
 
 export default defineComponent({
 	name: "Help",
-	components: {
-		I18nFrame,
-	},
+	components: {PageHeader, I18nFrame},
 	setup() {
 		const store = useStore();
 		const {t} = useI18n();

@@ -74,4 +74,41 @@ describe("dialogs share one shell", function () {
 		);
 		expect(unstyled, "buttons whose role has no rule").to.deep.equal([]);
 	});
+
+	it("gives every page the one header (PageHeader.vue)", function () {
+		// A card about one person or channel leads with who it is about.
+		const own = ["PageHeader.vue", "Oper/InvestigateCard.vue"];
+		const drawn = files
+			.filter(({source}) =>
+				/settings-modal-done"|class="[^"]*(settings-modal-header|browse-head)\b/.test(
+					source
+				)
+			)
+			.map(({name}) => name)
+			.filter((name) => !own.includes(name));
+
+		expect(drawn, "pages that draw a header of their own").to.deep.equal([]);
+	});
+
+	it("draws the card in one place (.card)", function () {
+		// Settings.vue repeats it once, for the controls that are a card each.
+		const sheets = [
+			{
+				name: "style.css",
+				source: fs.readFileSync(path.join(process.cwd(), "client/css/style.css"), "utf8"),
+			},
+			...files,
+		];
+		const drawn = sheets.flatMap(({name, source}) =>
+			[...source.matchAll(/\{[^{}]*\}/g)]
+				.filter(
+					([rule]) =>
+						/border: 1px solid var\(--card-line\)/.test(rule) &&
+						/background: var\(--card-bg\)/.test(rule)
+				)
+				.map(() => name)
+		);
+
+		expect(drawn).to.deep.equal(["style.css", "Windows/Settings.vue"]);
+	});
 });

@@ -5,18 +5,7 @@
 		role="region"
 		:aria-label="t('browse.aria', {network: networkName})"
 	>
-		<div class="browse-head">
-			<SidebarToggle />
-			<div class="browse-title">
-				<h1>{{ t("browse.title") }}</h1>
-				<span class="browse-network"
-					><bdi>{{ networkName }}</bdi></span
-				>
-			</div>
-			<button class="settings-modal-close settings-modal-done" type="button" @click="close">
-				{{ t("windows.settings.done") }}
-			</button>
-		</div>
+		<PageHeader in-window :title="t('browse.title')" :subtitle="networkName" @close="close" />
 
 		<div class="browse-tools">
 			<form class="browse-query" role="search" @submit.prevent="submitQuery">
@@ -269,7 +258,7 @@
 						</template>
 					</div>
 
-					<ul v-else class="browse-rows">
+					<ul v-else class="card card-rows browse-rows">
 						<li v-for="row in visibleRows" :key="row.name">
 							<button
 								type="button"
@@ -381,8 +370,6 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
  * title, so nothing jumps between a channel and its list. */
 .browse-head {
 	box-sizing: border-box;
-	display: flex;
-	align-items: center;
 	flex: none;
 	height: 3rem;
 	padding: 0 6px;
@@ -396,34 +383,6 @@ html[data-reduce-motion] .browse-icon-refresh.spinning::before {
 
 .browse-dot {
 	margin: 0 0.25em;
-}
-
-.browse-title {
-	flex: 1;
-	display: flex;
-	align-items: baseline;
-	gap: 0.5rem;
-	min-width: 0;
-	padding-inline-start: 6px;
-}
-
-.browse-title h1 {
-	margin: 0;
-	min-width: 0;
-	font-size: min(1.0625rem, 7cqi);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.browse-network {
-	flex-shrink: 99; /* gives way before the title does */
-	min-width: 0;
-	color: var(--body-color-muted);
-	font-size: 0.9375rem;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .browse-tools {
@@ -796,14 +755,7 @@ html[data-reduce-motion] .browse-card:hover {
 	list-style: none;
 	margin: 0 1rem 1rem;
 	padding: 0;
-	border: 1px solid var(--oper-line);
-	border-radius: 0.75rem;
-	background: var(--oper-panel);
 	overflow: hidden;
-}
-
-.browse-rows > li + li {
-	border-top: 1px solid var(--oper-line);
 }
 
 .browse-row {
@@ -1112,6 +1064,7 @@ html[data-reduce-motion] .browse-skeleton-topic {
 
 	.browse-row .browse-people {
 		justify-self: start;
+		white-space: normal;
 	}
 }
 
@@ -1128,6 +1081,7 @@ html[data-reduce-motion] .browse-skeleton-topic {
 <script lang="ts">
 import {computed, defineComponent, nextTick, onMounted, onUnmounted, ref, watch} from "vue";
 import {useRoute} from "vue-router";
+import PageHeader from "../PageHeader.vue";
 
 import socket from "../../js/socket";
 import {leavePage, switchToChannel} from "../../js/router";
@@ -1142,7 +1096,6 @@ import {MessageType, type SharedMsg} from "../../../shared/types/msg";
 import type {SharedChannelList} from "../../../shared/types/channel-list";
 import {avatarsEnabled} from "../../js/avatars/prefs";
 import Avatar from "../Avatar.vue";
-import SidebarToggle from "../SidebarToggle.vue";
 
 type Filter = "all" | "featured" | "busy" | "topic";
 type Sort = "people" | "name";
@@ -1182,7 +1135,7 @@ interface Refusal {
 
 export default defineComponent({
 	name: "ChannelBrowser",
-	components: {Avatar, SidebarToggle},
+	components: {PageHeader, Avatar},
 	setup() {
 		const store = useStore();
 		const route = useRoute();

@@ -5,18 +5,7 @@
 		role="region"
 		:aria-label="t('bans.aria', {channel})"
 	>
-		<div class="browse-head">
-			<SidebarToggle />
-			<div class="browse-title">
-				<h1>{{ t("bans.title") }}</h1>
-				<span class="browse-network"
-					><bdi>{{ channel }}</bdi></span
-				>
-			</div>
-			<button class="settings-modal-close settings-modal-done" type="button" @click="close">
-				{{ t("windows.settings.done") }}
-			</button>
-		</div>
+		<PageHeader in-window :title="t('bans.title')" :subtitle="channel" @close="close" />
 
 		<div class="browse-tools">
 			<form class="browse-query" role="search" @submit.prevent>
@@ -146,7 +135,7 @@
 					</template>
 				</div>
 
-				<ul v-else class="browse-rows ban-rows">
+				<ul v-else class="card card-rows browse-rows ban-rows">
 					<li
 						v-for="row in shownRows"
 						:key="row.mask"
@@ -366,6 +355,7 @@ button.ban-row-main:focus-visible {
 <script lang="ts">
 import {computed, defineComponent, onMounted, onUnmounted, ref, watch} from "vue";
 import {useRoute} from "vue-router";
+import PageHeader from "../PageHeader.vue";
 
 import eventbus from "../../js/eventbus";
 import {banSetText, canSetBans, changeChannelBans, openBanDialog} from "../../js/helpers/banMenu";
@@ -386,7 +376,6 @@ import socket from "../../js/socket";
 import {banListKey, useStore} from "../../js/store";
 import {ChanType} from "../../../shared/types/chan";
 import type {BanEntry, SharedBanList} from "../../../shared/types/ban-list";
-import SidebarToggle from "../SidebarToggle.vue";
 
 type Filter = "all" | "mine" | "address" | "account" | "other";
 
@@ -407,7 +396,7 @@ interface Notice {
  */
 export default defineComponent({
 	name: "BanList",
-	components: {SidebarToggle},
+	components: {PageHeader},
 	setup() {
 		const store = useStore();
 		const route = useRoute();

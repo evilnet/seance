@@ -15,32 +15,21 @@
 					</div>
 					<Navigation />
 				</div>
-				<div class="settings-modal-header">
-					<h1>
-						<span v-if="!activeTab" class="settings-title-plain">{{
-							t("windows.settings.title")
-						}}</span>
-						<span v-if="activeTab" class="settings-title-in">
-							<I18nFrame :text="t('windows.settings.titleIn', {section: KEEP})"
-								><template v-slot:section
-									><span class="settings-title-section">{{
-										activeTab.label
-									}}</span></template
-								></I18nFrame
-							>
-						</span>
-						<span v-if="activeTab" class="settings-title-only">{{
-							activeTab.label
-						}}</span>
-					</h1>
-					<button
-						class="settings-modal-close settings-modal-done"
-						type="button"
-						@click="close"
-					>
-						{{ t("windows.settings.done") }}
-					</button>
-				</div>
+				<PageHeader @close="close">
+					<span v-if="!activeTab" class="settings-title-plain">{{
+						t("windows.settings.title")
+					}}</span>
+					<span v-if="activeTab" class="settings-title-in">
+						<I18nFrame :text="t('windows.settings.titleIn', {section: KEEP})"
+							><template v-slot:section
+								><span class="settings-title-section">{{
+									activeTab.label
+								}}</span></template
+							></I18nFrame
+						>
+					</span>
+					<span v-if="activeTab" class="settings-title-only">{{ activeTab.label }}</span>
+				</PageHeader>
 				<div
 					class="settings-modal-body"
 					@touchstart.passive="onSwipeStart"
@@ -264,11 +253,18 @@
 	line-height: 1.45;
 }
 
-/* Every control on a page sits on the same card as the pictures: a soft
- * fill a step off the page, a hairline border, round corners. */
-:is(#settings, #help, #changelog, #bouncer, #connect, #oper, .oper-investigate, .settings-layer) {
-	--settings-card-bg: color-mix(in srgb, var(--body-color) 5%, var(--window-bg-color));
-	--settings-card-line: rgb(128 128 128 / 26%);
+/* Every control on a page sits on the same card as the lists (.card,
+ * style.css): an on/off setting, a field with its name above it, a row that
+ * holds a switch beside a button, a short choice, the named group's summary. */
+#settings .opt:has(> input[type="checkbox"]),
+#settings .settings-field,
+#settings .settings-row,
+#settings .notification-sound,
+#settings .settings-segmented,
+:is(#settings, #help) .settings-group > summary {
+	border: 1px solid var(--card-line);
+	border-radius: 0.75rem;
+	background: var(--card-bg);
 }
 
 /* A ? button's help is laid over its own card (or row, or heading), from
@@ -310,9 +306,6 @@
 	display: flow-root;
 	margin-block: 0.5rem;
 	padding: 0.875rem 1rem;
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg);
 	cursor: pointer;
 }
 
@@ -324,9 +317,6 @@
 	gap: 0.5rem;
 	margin-block: 0.5rem;
 	padding: 0.875rem 1rem;
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg);
 }
 
 #settings .settings-field > .input {
@@ -347,9 +337,6 @@
 #settings .notification-sound {
 	margin-block: 0.5rem;
 	padding-inline: 1rem;
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg);
 }
 
 #settings .opt > input[type="checkbox"] {
@@ -390,9 +377,6 @@
 	gap: 0.25rem;
 	margin-block: 0.5rem 0;
 	padding: 0.25rem;
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg);
 }
 
 #settings .settings-segmented .opt:has(> input[type="radio"]) {
@@ -421,20 +405,23 @@
 	outline-offset: 2px;
 }
 
-#settings .settings-modal-body .input {
-	border: 1px solid var(--settings-card-line);
+#settings .settings-modal-body .input,
+.settings-layer .input {
+	border: 1px solid var(--card-line);
 	border-radius: 0.75rem;
-	background-color: var(--settings-card-bg);
+	background-color: var(--card-bg);
 	color: var(--body-color);
 }
 
-#settings .settings-modal-body .input:focus {
+#settings .settings-modal-body .input:focus,
+.settings-layer .input:focus {
 	border-color: var(--button-color);
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--button-color) 30%, transparent);
 }
 
 #settings .settings-modal-body select.input,
-#settings .settings-modal-body input.input {
+#settings .settings-modal-body input.input,
+.settings-layer input.input {
 	height: 3rem;
 	padding-inline: 1rem;
 }
@@ -464,10 +451,7 @@
 :is(#settings, #help) .settings-group > summary {
 	position: relative;
 	padding: 0.875rem 3rem 0.875rem 1rem;
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
 	list-style: none;
-	background: var(--settings-card-bg);
 	cursor: pointer;
 }
 
@@ -554,9 +538,6 @@
  * their own corners instead. */
 #settings .settings-list {
 	margin-block: 0.5rem;
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg);
 }
 
 /* Its rows lose their own card (the :is() only lifts the rule above the
@@ -570,7 +551,7 @@
 }
 
 #settings .settings-list.settings-list > * + :is(*, .opt:has(> input[type="radio"]:checked)) {
-	border-block-start: 1px solid var(--settings-card-line);
+	border-block-start: 1px solid var(--card-line);
 }
 
 #settings
@@ -1090,29 +1071,13 @@
 	container-name: settings;
 }
 
-.settings-modal-header {
-	display: flex;
-	align-items: center;
-	padding: 0.75rem 1rem 0;
-}
-
-/* A full page's is as tall as the chat's header, so its title and Done sit on
- * the line the chat's title and buttons do. */
-.settings-modal-header:has(> .settings-modal-done) {
+/* A pane's head (PageHeader.vue) is as tall as the chat's header, so its title
+ * and Done sit on the line the chat's title and buttons do. */
+.settings-modal-header:not(.oper-card-head) {
 	box-sizing: border-box;
 	min-height: 3rem;
 	padding-block: 0;
 	padding-inline-start: var(--page-inset);
-}
-
-.settings-modal-header h1 {
-	flex: 1 1 auto;
-	min-width: 0;
-	margin: 0;
-	font-size: 1.375em;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
 }
 
 /* Settings' own layout (the other dialogs borrow only the pane): the page
@@ -1216,33 +1181,14 @@
 	}
 
 	/* Done ends where the chat's last button does. */
-	.settings-modal-header:has(> .settings-modal-done) {
+	.settings-modal-header:not(.oper-card-head) {
 		padding-inline-end: 6px;
 	}
 
-	/* At the biggest text sizes the name shrinks to the pane's width
-	 * rather than lose its end to the ellipsis. */
-	.settings-modal-header h1 {
-		font-size: min(1.375em, 7cqi);
+	/* A phone's page titles are all the chat's size. */
+	.page-header.settings-modal-header:not(.oper-card-head) h1 {
+		font-size: min(1.0625rem, 7cqi);
 	}
-}
-
-/* Every full page closes with Done at the header's end, where iOS and Android put
- * it; changes save as they are made, so there is nothing to confirm. */
-:is(.settings-modal-header, .browse-head) .settings-modal-done {
-	flex-shrink: 0;
-	min-height: 2.75rem;
-	padding: 0.5rem 0.75rem;
-	border-radius: 0.5rem;
-	color: var(--button-ink);
-	/* As the title, the pane's width caps it at the biggest text sizes. */
-	font-size: min(1rem, 5cqi);
-	font-weight: 600;
-}
-
-:is(.settings-modal-header, .browse-head) .settings-modal-done:hover,
-:is(.settings-modal-header, .browse-head) .settings-modal-done:focus-visible {
-	background: color-mix(in srgb, var(--button-color) 12%, transparent);
 }
 
 .settings-modal-close {
@@ -1326,6 +1272,7 @@ import {useSettingsTabs} from "../../js/hooks/use-settings-tabs";
 import {useStore} from "../../js/store";
 import {leavePage} from "../../js/router";
 import {scrollerTakesSwipe} from "../../js/helpers/sidewaysSwipe";
+import PageHeader from "../PageHeader.vue";
 
 /** A swipe that changes the page: this far sideways, mostly sideways, and
  * quick, so a slow drag while reading or a diagonal scroll is not one. */
@@ -1338,10 +1285,7 @@ const NO_SWIPE = "input, textarea, select, [contenteditable], .settings-layer";
 
 export default defineComponent({
 	name: "Settings",
-	components: {
-		Navigation,
-		I18nFrame,
-	},
+	components: {PageHeader, Navigation, I18nFrame},
 	setup() {
 		const store = useStore();
 		const route = useRoute();

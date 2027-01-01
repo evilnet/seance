@@ -174,7 +174,7 @@
 			</p>
 		</div>
 
-		<div v-if="!channel" class="settings-list">
+		<div v-if="!channel" class="card settings-list">
 			<label class="opt avatar-settings-switch">
 				<input v-switch type="checkbox" :checked="enabled" @change="toggle" />
 				{{ t("avatar.showOnNetwork", {network: networkName}) }}

@@ -14,11 +14,7 @@
 			:aria-label="title"
 			@submit.prevent="submit"
 		>
-			<div class="settings-modal-header">
-				<h1>
-					{{ title }}<span class="oper-modal-network"> · {{ network.name }}</span>
-				</h1>
-			</div>
+			<PageHeader :title="title" :subtitle="network.name" :closable="false" />
 
 			<div class="settings-modal-body">
 				<div class="container oper-alert-form">
@@ -26,7 +22,7 @@
 						{{ t("oper.alertBuilder.form.noService") }}
 					</p>
 
-					<div class="oper-alert-card">
+					<div class="card card-rows oper-alert-card">
 						<div class="oper-alert-field">
 							<label class="oper-alert-label" for="oper-alert-name">{{
 								t("oper.alertBuilder.form.name")
@@ -103,7 +99,7 @@
 						<div class="oper-alert-section-title">
 							{{ t("oper.alertBuilder.form.matchUsers") }}
 						</div>
-						<div class="oper-alert-card">
+						<div class="card card-rows oper-alert-card">
 							<ul class="oper-alert-rows">
 								<li
 									v-for="row in rows"
@@ -320,6 +316,7 @@ import {
 	rowsFromFacts,
 	wideReason,
 } from "../../js/helpers/alertBuilder";
+import PageHeader from "../PageHeader.vue";
 
 /** How long after the last edit the criteria are counted. */
 const TRACE_DEBOUNCE_MS = 600;
@@ -351,6 +348,7 @@ interface Matches {
  */
 export default defineComponent({
 	name: "AlertBuilder",
+	components: {PageHeader},
 	setup() {
 		const store = useStore();
 		const {t, tCount} = useI18n();

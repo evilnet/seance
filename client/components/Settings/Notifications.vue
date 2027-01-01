@@ -67,7 +67,7 @@
 			</div>
 		</div>
 		<h2 id="label-notify-about">{{ t("settings.notifications.aboutHeading") }}</h2>
-		<div class="settings-list" role="group" aria-labelledby="label-notify-about">
+		<div class="card settings-list" role="group" aria-labelledby="label-notify-about">
 			<label class="opt">
 				<input
 					:checked="!store.state.settings.notifyAllMessages"
@@ -90,7 +90,7 @@
 		<p class="settings-list-foot push-networks-hint">
 			{{ t("settings.notifications.aboutNote", {appName}) }}
 		</p>
-		<div class="settings-list notify-sound-list">
+		<div class="card settings-list notify-sound-list">
 			<!-- The switch's label is laid out as contents, so the play
 			     button can sit between its words and its switch. -->
 			<div class="notification-sound">
@@ -178,7 +178,7 @@
 				data-settings-choice="network-alerts"
 			>
 				<div class="network-alerts-name">{{ row.name }}</div>
-				<div class="settings-list">
+				<div class="card settings-list">
 					<label class="opt">
 						<input
 							v-switch
@@ -227,7 +227,7 @@
 
 		<template v-if="!store.state.serverConfiguration?.public">
 			<h2 id="label-highlights">{{ t("settings.notifications.highlightsHeading") }}</h2>
-			<div class="settings-list">
+			<div class="card settings-list">
 				<div class="settings-field word-chips-field">
 					<label for="highlights">{{ t("settings.notifications.highlights") }}</label>
 					<WordChips name="highlights" input-id="highlights" :label="highlightsLabel" />

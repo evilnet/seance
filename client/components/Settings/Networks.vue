@@ -17,7 +17,7 @@
 		<p v-if="networks.length === 0" class="network-settings-empty">
 			{{ t("settings.networks.empty") }}
 		</p>
-		<div class="settings-list network-settings-list">
+		<div class="card settings-list network-settings-list">
 			<!-- A row is one link to the network's editor, stretched over the
 			     row; Connect, where it is offered, sits above that link. -->
 			<div v-for="network in networks" :key="network.uuid" class="network-settings-item">

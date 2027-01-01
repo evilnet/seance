@@ -666,7 +666,7 @@
 	box-sizing: border-box;
 	height: 12.5rem;
 	padding: 0.6em 0.75em;
-	border: 1px solid var(--settings-card-line, rgb(127 127 127 / 30%));
+	border: 1px solid var(--card-line);
 	border-radius: 0.75rem;
 	background: var(--chat-bg, var(--window-bg-color));
 	color: var(--body-color);

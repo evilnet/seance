@@ -8,7 +8,7 @@
 		     people; the machinery under Advanced. Each a card, like the
 		     other pages. -->
 		<h2>{{ t("translate.settings.headingLanguage") }}</h2>
-		<div class="settings-list">
+		<div class="card settings-list">
 			<label class="settings-field translate-target">
 				<span>{{ t("translate.settings.interfaceLanguageLabel") }}</span>
 				<!-- The one language control the whole app uses (the sidebar
@@ -28,7 +28,7 @@
 			<h2>{{ t("translate.settings.heading") }}</h2>
 			<!-- Off by default (settings.ts `translationEnabled`); the settings
 			     container stores it by its name, as it does every switch. -->
-			<div class="settings-list">
+			<div class="card settings-list">
 				<label class="opt translate-switch">
 					<input
 						v-switch

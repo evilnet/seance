@@ -136,7 +136,7 @@ async function browse(page, net) {
 	}
 
 	await page.waitFor(
-		`document.querySelector("#channel-browser .browse-network")?.textContent === ${JSON.stringify(
+		`document.querySelector("#channel-browser .page-header-subtitle")?.textContent === ${JSON.stringify(
 			net.name
 		)} && document.querySelectorAll("#channel-browser .browse-row").length === ${
 			CHANNELS.length

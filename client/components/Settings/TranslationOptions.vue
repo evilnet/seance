@@ -363,7 +363,7 @@
 				<button
 					v-if="family.id === 'opus'"
 					type="button"
-					class="translate-opus-pairs"
+					class="card translate-opus-pairs"
 					:aria-expanded="opusListOpen"
 					aria-controls="translate-opus-models"
 					@click="opusListOpen = !opusListOpen"
@@ -503,9 +503,6 @@
 	width: 100%;
 	margin-block: 0.25rem 0.5rem;
 	padding: 0.625rem 0.875rem;
-	border: 1px solid var(--settings-card-line, rgb(128 128 128 / 26%));
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg, transparent);
 	color: var(--body-color);
 	text-align: start;
 	font: inherit;

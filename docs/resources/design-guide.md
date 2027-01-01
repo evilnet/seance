@@ -69,12 +69,14 @@ Focus is a ring, never a fill: a filled Cancel reads as the answer to give.
 
 ![Help, one of its sections open, the connect form and a link's question on a phone](design/pages-phone.webp)
 
+- The header is `PageHeader.vue`, for every one of them: `title`, a muted `subtitle` for the network or channel it is about, and Done. `in-window` is for a page beside the sidebar (Browse channels), which starts with the menu button. On a phone every title is the chat's size. A test fails a page that draws its own.
+- The card is the class `.card` (style.css), with `.card-rows` for a hairline between its rows. Its colours are `--card-bg` and `--card-line`; a page adds only margins and what is in a row. A control that is a card by itself in Settings gets the look from `Windows/Settings.vue`. A test fails a second drawing of it.
 - Settings is the model: one header with the title and **one** way out at its end. Not a ✕ above and a Done below as well.
 - A footer is only for a note or a link back, never for Done.
 - A long reference folds: `.settings-group` (Help's commands and shortcuts).
 - Group what belongs together in a card with a small heading, one row per thing, the label at the start and the control at the end.
 - A checkbox is a switch (`v-switch`). A choice of a few is a select or a segmented control.
-- The oper pages follow the same rules: a list is an `.oper-card` of rows, an on/off row is `label.oper-switch-row`, and a choice of a few is an `.oper-seg`, which takes the row's width when it stands alone on a phone.
+- The oper pages follow the same rules: a list is a `.card.card-rows`, an on/off row is `label.oper-switch-row`, and a choice of a few is an `.oper-seg`, which takes the row's width when it stands alone on a phone.
 - A strip of tabs names each one under its icon when there are few enough to fit (the oper panel's three). Every tab opens at its top.
 - What you cannot act on is not an error yet: a field nobody has typed in says nothing in red.
 - What a phone user needs comes first. Keyboard shortcuts come after gestures and commands, or in a section that opens.
@@ -87,7 +89,7 @@ Focus is a ring, never a fill: a filled Cancel reads as the answer to give.
 
 - Done in the head, then the search, then the filter chips. The chips scroll sideways; nothing that must be found goes at their end.
 - The sort is in the head of the list it sorts, beside the count.
-- The list is one card, a row for each thing, with a hairline between them.
+- The list is one `.card.card-rows`, a row for each thing, with a hairline between them.
 - When the whole row is the button, its action is only a tinted label (`.browse-action`). A list of filled buttons has no main one.
 - An action on everything shown ("Unban these 4") comes after the list, in red words.
 - Results under dates, recent searches and mentions are the same card under a small heading: `.search-hits` (`Windows/SearchResults.vue`), `.mentions-card` (`Mentions.vue`).

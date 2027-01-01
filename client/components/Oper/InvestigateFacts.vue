@@ -3,6 +3,7 @@
 		:class="[
 			'oper-report-entries',
 			'oper-facts',
+			'card',
 			'oper-props',
 			{'oper-facts-pair': pair, 'oper-facts-differences': differences},
 		]"

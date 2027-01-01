@@ -19,19 +19,10 @@
 				tabindex="-1"
 				@keydown.tab="onTab"
 			>
-				<div class="settings-modal-header">
-					<h1>
-						<span class="script-editor-kind">{{ t("settings.scriptEdit.title") }}</span>
-						<span v-if="script" class="script-editor-name">{{ script.name }}</span>
-					</h1>
-					<button
-						class="settings-modal-close settings-modal-done"
-						type="button"
-						@click="close"
-					>
-						{{ t("windows.settings.done") }}
-					</button>
-				</div>
+				<PageHeader @close="close">
+					<span class="script-editor-kind">{{ t("settings.scriptEdit.title") }}</span>
+					<span v-if="script" class="script-editor-name">{{ script.name }}</span>
+				</PageHeader>
 
 				<div class="settings-modal-body">
 					<div class="script-editor-content">
@@ -238,13 +229,6 @@
 	outline: 0;
 }
 
-.script-editor .settings-modal-header h1 {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
 .script-editor-kind {
 	color: var(--body-color-muted);
 	font-weight: normal;
@@ -261,7 +245,7 @@
 	display: flex;
 	flex: 1 0 auto;
 	flex-direction: column;
-	padding: 0 1rem 1rem;
+	padding: 0 var(--page-inset) 1rem;
 }
 
 .script-editor .script-missing {
@@ -307,8 +291,11 @@
 }
 
 .script-editor .script-run {
-	padding-bottom: 1.1rem;
-	white-space: nowrap;
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	min-height: 3rem;
+	margin-bottom: 0.75rem;
 }
 
 .script-editor .script-error-line {
@@ -451,6 +438,7 @@ import type {Script} from "../../js/irc/scripting/types";
 import {scriptManager} from "../../js/irc/scripting/manager";
 import type {LuaEditor} from "../../js/helpers/luaEditor";
 import {useLayerFocus} from "../../js/hooks/use-layer-focus";
+import PageHeader from "../PageHeader.vue";
 
 const loadLuaEditor = () => import("../../js/helpers/luaEditor");
 
@@ -465,9 +453,7 @@ const loadLuaEditor = () => import("../../js/helpers/luaEditor");
  */
 export default defineComponent({
 	name: "ScriptEdit",
-	components: {
-		I18nFrame,
-	},
+	components: {PageHeader, I18nFrame},
 	setup() {
 		const {t, tCount} = useI18n();
 		const route = useRoute();

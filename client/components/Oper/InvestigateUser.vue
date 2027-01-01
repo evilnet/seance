@@ -57,7 +57,7 @@
 						bans.length || model.serviceBans.length
 					}}</span>
 				</div>
-				<ul v-if="bans.length" class="oper-bans oper-rows oper-card">
+				<ul v-if="bans.length" class="card card-rows oper-bans oper-rows">
 					<li
 						v-for="ban in bans"
 						:key="ban.mask + ban.live"
@@ -82,7 +82,7 @@
 						}}</span>
 					</li>
 				</ul>
-				<ul v-else-if="model.serviceBans.length" class="oper-bans oper-rows oper-card">
+				<ul v-else-if="model.serviceBans.length" class="card card-rows oper-bans oper-rows">
 					<li v-for="ban in model.serviceBans" :key="ban.mask">
 						<button
 							type="button"
@@ -155,7 +155,7 @@
 				<p v-if="model.snoopMissing" class="oper-muted oper-activity-missing">
 					{{ t("oper.investigate.user.snoopMissing", {channel: model.snoopMissing}) }}
 				</p>
-				<ul v-if="model.seen.length" class="oper-seen oper-rows oper-card">
+				<ul v-if="model.seen.length" class="card card-rows oper-seen oper-rows">
 					<li v-for="s in model.seen" :key="s.nick">
 						<span class="oper-row-time">{{ when(s.time) }}</span>
 						<span class="oper-row-main">

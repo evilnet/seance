@@ -11158,12 +11158,6 @@ msgctxt "oper.panel.aria"
 msgid "Oper tools for {network}"
 msgstr ""
 
-#. Oper panel (a modal of IRC-operator tools over the app, like Settings). Footer button that closes the panel. Keep IRC/oper jargon as is (G-line, shun, Z-line, K-line, oper, X3, O3, AuthServ, ChanServ) and every {placeholder} verbatim.
-#: client/components/Windows/OperPanel.vue
-msgctxt "oper.panel.done"
-msgid "Done"
-msgstr ""
-
 #. Oper panel (a modal of IRC-operator tools over the app, like Settings). Shown when the panel's network was removed. Keep IRC/oper jargon as is (G-line, shun, Z-line, K-line, oper, X3, O3, AuthServ, ChanServ) and every {placeholder} verbatim.
 #: client/components/Windows/OperPanel.vue
 msgctxt "oper.panel.gone"
@@ -18509,12 +18503,6 @@ msgstr ""
 #: client/components/Windows/BouncerPanel.vue
 msgctxt "windows.bouncer.dialog"
 msgid "Bouncer networks on {network}"
-msgstr ""
-
-#. Button at the bottom of the bouncer panel: closes it.
-#: client/components/Windows/BouncerPanel.vue
-msgctxt "windows.bouncer.done"
-msgid "Done"
 msgstr ""
 
 #. Button on a network's row in the bouncer panel: opens the form to change that network's settings on the bouncer.

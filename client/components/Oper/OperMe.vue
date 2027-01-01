@@ -38,7 +38,7 @@
 		</details>
 
 		<h2>{{ t("oper.me.userModes") }}</h2>
-		<ul class="oper-umodes oper-card">
+		<ul class="card card-rows oper-umodes">
 			<li v-for="m in modes" :key="m.letter" :class="{unavailable: !allowed(m)}">
 				<label class="oper-switch-row" :title="m.description">
 					<input

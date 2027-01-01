@@ -50,7 +50,7 @@
 		</p>
 
 		<!-- By oper: actor → coarse kind → the notices. -->
-		<ul v-else-if="view === 'oper'" class="oper-rollup oper-card">
+		<ul v-else-if="view === 'oper'" class="card card-rows oper-rollup">
 			<li
 				v-for="row in byOper"
 				:key="row.key"
@@ -119,7 +119,7 @@
 		</ul>
 
 		<!-- By kind: coarse kind → the timeline, with who did each one. -->
-		<ul v-else class="oper-rollup oper-card">
+		<ul v-else class="card card-rows oper-rollup">
 			<li
 				v-for="g in byKind"
 				:key="g.coarse"
@@ -207,7 +207,7 @@
 }
 
 .oper-tier2 > li {
-	border-top: 1px solid var(--settings-card-line);
+	border-top: 1px solid var(--card-line);
 }
 
 .oper-tier2 > li > .oper-row {

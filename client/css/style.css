@@ -225,7 +225,12 @@
 .language-sheet,
 .oper-investigate,
 .oper-alert-builder,
+.settings-layer,
 .dialog-overlay {
+	/* A card's two colours (.card): a soft fill a step off the page, and the
+	 * hairline round it and between its rows. */
+	--card-bg: color-mix(in srgb, var(--body-color) 5%, var(--window-bg-color));
+	--card-line: rgb(128 128 128 / 26%);
 	--oper-amber: var(--oper-amber-theme, color-mix(in oklab, #c7841a 65%, var(--body-color)));
 	--oper-red: var(--oper-red-theme, color-mix(in oklab, #e74c3c 75%, var(--body-color)));
 
@@ -238,6 +243,19 @@
 	--oper-line: color-mix(in oklab, var(--body-color) 11%, transparent);
 	--oper-line-2: color-mix(in oklab, var(--body-color) 20%, transparent);
 	--oper-faint: color-mix(in oklab, var(--body-color-muted) 80%, var(--window-bg-color));
+}
+
+/* The one card: what belongs together, off the page. `.card-rows` puts a
+ * hairline between its children. It does not clip, so a row's help can lie over
+ * its edge; a card whose rows fill in colour clips itself. */
+.card {
+	border: 1px solid var(--card-line);
+	border-radius: 0.75rem;
+	background: var(--card-bg);
+}
+
+.card-rows > * + * {
+	border-block-start: 1px solid var(--card-line);
 }
 
 /* The font-size setting's scale (client/js/helpers/fontSize.ts); "medium" is
@@ -2491,7 +2509,7 @@ input[type="checkbox"][switch] {
  * <input type="checkbox"> — checked state, change events and labels as
  * before. Sized off the font, like the checkbox it replaces. */
 html[data-platform="android"] input[type="checkbox"],
-:is(#settings .opt, #connect .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch]) {
+:is(#settings .opt, #connect .opt, .settings-layer .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch]) {
 	appearance: none;
 	position: relative;
 	width: 2.1em;
@@ -2505,7 +2523,7 @@ html[data-platform="android"] input[type="checkbox"],
 }
 
 html[data-platform="android"] input[type="checkbox"]::before,
-:is(#settings .opt, #connect .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch])::before {
+:is(#settings .opt, #connect .opt, .settings-layer .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch])::before {
 	content: "";
 	position: absolute;
 	top: 50%;
@@ -2519,13 +2537,13 @@ html[data-platform="android"] input[type="checkbox"]::before,
 }
 
 html[data-platform="android"] input[type="checkbox"]:checked,
-:is(#settings .opt, #connect .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch]):checked {
+:is(#settings .opt, #connect .opt, .settings-layer .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch]):checked {
 	border-color: var(--button-color);
 	background: var(--button-color);
 }
 
 html[data-platform="android"] input[type="checkbox"]:checked::before,
-:is(#settings .opt, #connect .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch]):checked::before {
+:is(#settings .opt, #connect .opt, .settings-layer .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch]):checked::before {
 	left: calc(100% - 0.95em);
 	width: 0.85em;
 	height: 0.85em;
@@ -2533,13 +2551,13 @@ html[data-platform="android"] input[type="checkbox"]:checked::before,
 }
 
 html[data-platform="android"] input[type="checkbox"]:focus-visible,
-:is(#settings .opt, #connect .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch]):focus-visible {
+:is(#settings .opt, #connect .opt, .settings-layer .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch]):focus-visible {
 	outline: 2px solid var(--button-color);
 	outline-offset: 2px;
 }
 
 html[data-platform="android"] input[type="checkbox"]:disabled,
-:is(#settings .opt, #connect .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch]):disabled {
+:is(#settings .opt, #connect .opt, .settings-layer .opt, .oper-alert-row, .oper-switch-row) > input[type="checkbox"]:not([switch]):disabled {
 	opacity: 0.5;
 	cursor: default;
 }
@@ -6981,18 +6999,6 @@ html[data-contrast="more"] .oper-seg button[aria-pressed="true"] {
 	flex-wrap: nowrap;
 }
 
-/* What a tab lists is a card of rows, as in Settings: a hairline between
- * them, the name at the start, the control or the count at the end. */
-.oper-card {
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg);
-}
-
-.oper-card > li + li {
-	border-top: 1px solid var(--settings-card-line);
-}
-
 /* An on/off row: the whole row is the switch's label. */
 .oper-switch-row {
 	display: flex;
@@ -8200,9 +8206,6 @@ html[data-contrast="more"] .oper-tag {
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 0;
 	margin: 0;
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg);
 	overflow: hidden;
 }
 
@@ -8545,13 +8548,6 @@ html[data-contrast="more"] .oper-tag {
 	user-select: text;
 }
 
-.oper-alert-builder .settings-modal-header h1 {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
 .oper-alert-form.container {
 	display: flex;
 	flex-direction: column;
@@ -8573,15 +8569,8 @@ html[data-contrast="more"] .oper-tag {
 
 /* The fields are rows of one card and the criteria of another, as in the
  * connect form: the name at the start, the field, unboxed, after it. */
-.oper-alert-card {
-	border: 1px solid var(--oper-line);
-	border-radius: 0.75rem;
-	background: var(--oper-panel);
-}
-
-.oper-alert-card > * + *,
 .oper-alert-row + .oper-alert-row {
-	border-top: 1px solid var(--oper-line);
+	border-top: 1px solid var(--card-line);
 }
 
 .oper-alert-rows:empty,

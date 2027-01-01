@@ -16,7 +16,7 @@
 			aria-modal="true"
 			:aria-label="title"
 		>
-			<div class="settings-modal-header oper-card-head">
+			<div class="page-header settings-modal-header oper-card-head">
 				<!-- Compare: the head names the two value columns, and stays put
 				     while the facts scroll under it. -->
 				<template v-if="compareModel">
@@ -119,7 +119,7 @@
 
 					<!-- ------------------------------------------------ channel -->
 					<template v-if="model.kind === 'channel'">
-						<dl class="oper-report-entries oper-facts oper-props">
+						<dl class="oper-report-entries oper-facts card oper-props">
 							<div>
 								<dt>{{ t("oper.investigate.card.created") }}</dt>
 								<dd>
@@ -325,7 +325,7 @@
 										  t("oper.investigate.card.nobody")
 								}}
 							</p>
-							<ul v-else class="oper-user-list oper-card">
+							<ul v-else class="card card-rows oper-user-list">
 								<li
 									v-for="u in sortedUsers"
 									:key="u.nick"
@@ -527,7 +527,7 @@
 							</p>
 							<ul
 								v-else-if="model.recent.length"
-								class="oper-recent-list oper-rows oper-card"
+								class="card card-rows oper-recent-list oper-rows"
 							>
 								<li v-for="(e, i) in model.recent" :key="i">
 									<span class="oper-row-time">{{ clock(e.time) }}</span>
@@ -613,7 +613,10 @@
 										>{{ compareModel.target }}
 									</span>
 								</div>
-								<ul v-if="compareSeen.length" class="oper-seen oper-rows oper-card">
+								<ul
+									v-if="compareSeen.length"
+									class="card card-rows oper-seen oper-rows"
+								>
 									<li
 										v-for="s in compareSeen"
 										:key="s.entry.nick"

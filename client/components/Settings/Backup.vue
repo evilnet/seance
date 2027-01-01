@@ -1,7 +1,7 @@
 <template>
 	<div class="settings-backup">
 		<h2>{{ t("settings.general.backupHeading") }}</h2>
-		<div class="settings-list">
+		<div class="card settings-list">
 			<button
 				type="button"
 				class="settings-action"

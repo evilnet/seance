@@ -16,7 +16,7 @@
 		</p>
 		<section v-for="section in sections" :key="section.id" class="oper-alerts-section">
 			<h2>{{ section.label }}</h2>
-			<ul class="oper-lines oper-card">
+			<ul class="card card-rows oper-lines">
 				<li
 					v-for="line in linesIn(section.id)"
 					:key="line.id"
@@ -56,7 +56,7 @@
 			<summary>
 				{{ tCount("oper.alerts.everythingElse", rest.length) }}
 			</summary>
-			<ul class="oper-lines oper-card oper-lines-rest">
+			<ul class="card card-rows oper-lines oper-lines-rest">
 				<li v-for="line in rest" :key="line.id" class="oper-line" :data-line="line.id">
 					<div class="oper-line-text">
 						<span class="oper-line-label">{{ line.label }}</span>
@@ -116,7 +116,10 @@
 				>
 					{{ t("oper.alerts.o3.none") }}
 				</p>
-				<ul v-else-if="alerts.state === 'done'" class="oper-lines oper-card oper-o3-list">
+				<ul
+					v-else-if="alerts.state === 'done'"
+					class="card card-rows oper-lines oper-o3-list"
+				>
 					<li
 						v-for="a in alerts.list"
 						:key="a.name"
@@ -209,7 +212,7 @@
 					{{ t("oper.alerts.raw.off") }}
 				</button>
 			</div>
-			<ul class="oper-bits oper-card">
+			<ul class="card card-rows oper-bits">
 				<li
 					v-for="bit in shownBits"
 					:key="bit.bit"

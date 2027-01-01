@@ -8,7 +8,7 @@
 		"
 	>
 		<h2>{{ t("settings.general.nativeApp") }}</h2>
-		<div class="settings-list">
+		<div class="card settings-list">
 			<button
 				v-if="store.state.installPromptAvailable"
 				type="button"

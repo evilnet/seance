@@ -127,7 +127,7 @@
 										{{ t("search.window.clearRecent") }}
 									</button>
 								</div>
-								<div class="search-hits">
+								<div class="card card-rows search-hits">
 									<button
 										v-for="q in recent"
 										:key="q"
@@ -215,7 +215,7 @@
 						<template v-else>
 							<template v-for="group in groups" :key="group.label">
 								<div class="search-day">{{ group.label }}</div>
-								<div class="search-hits">
+								<div class="card card-rows search-hits">
 									<div
 										v-for="hit in group.hits"
 										:key="hit.msg.id"
@@ -657,18 +657,11 @@ button.search-chip::after,
 /* A day's hits, and the recent searches: a card of rows. */
 .search-hits {
 	margin-inline: 1rem;
-	border: 1px solid var(--oper-line);
-	border-radius: 0.75rem;
-	background: var(--oper-panel);
 	overflow: hidden;
 }
 
 .search-recent .search-hits {
 	margin-inline: 0;
-}
-
-.search-hits > * + * {
-	border-top: 1px solid var(--oper-line);
 }
 
 .search-hit {

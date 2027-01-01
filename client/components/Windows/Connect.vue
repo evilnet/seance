@@ -24,7 +24,7 @@
 
 			<p v-if="signInIntro" class="sign-in-intro">{{ signInIntro }}</p>
 
-			<div class="form-group">
+			<div class="card form-group">
 				<div class="connect-row">
 					<label for="connect:saslAccount">{{ t("connect.account") }}</label>
 					<input
@@ -103,7 +103,7 @@
 
 			<template v-if="guestAccess">
 				<h2 class="sign-in-guest">{{ t("connect.guestTitle") }}</h2>
-				<div class="form-group">
+				<div class="card form-group">
 					<div class="connect-row">
 						<label for="connect:guestNick">{{ t("connect.nick") }}</label>
 						<input
@@ -138,7 +138,7 @@
 			</div>
 
 			<h2 v-if="!hostLocked">{{ t("connect.server") }}</h2>
-			<div class="form-group">
+			<div class="card form-group">
 				<div v-if="hostLocked" class="connect-row connect-network">
 					<label>{{ t("connect.network") }}</label>
 					<div class="input-wrap">
@@ -225,7 +225,7 @@
 			</div>
 
 			<h2>{{ t("connect.user") }}</h2>
-			<div class="form-group">
+			<div class="card form-group">
 				<div class="connect-row">
 					<label for="connect:nick">{{ t("connect.nick") }}</label>
 					<input
@@ -259,7 +259,7 @@
 			</div>
 
 			<h2 id="label-auth">{{ t("connect.authentication") }}</h2>
-			<div class="form-group" role="group" aria-labelledby="label-auth">
+			<div class="card form-group" role="group" aria-labelledby="label-auth">
 				<label class="opt">
 					<input v-model="showSasl" v-switch type="checkbox" name="sasl" />
 					{{ t("connect.saslToggle") }}

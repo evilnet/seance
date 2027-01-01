@@ -94,7 +94,7 @@
 						</button>
 					</div>
 					<p v-if="group.missing" class="mentions-group-missing">{{ group.missing }}</p>
-					<div class="mentions-card">
+					<div class="card card-rows mentions-card">
 						<!-- A click opens the conversation; Enter on a focused row does too.
 						     Vue's .delete is Delete and Backspace both. -->
 						<div
@@ -225,14 +225,7 @@
 /* A conversation's mentions: a card of rows under its name. */
 .mentions-card {
 	margin: 0 0.75rem 0.75rem;
-	border: 1px solid var(--oper-line);
-	border-radius: 0.75rem;
-	background: var(--oper-panel);
 	overflow: hidden;
-}
-
-.mentions-card > * + * {
-	border-top: 1px solid var(--oper-line);
 }
 
 /* One conversation: a header that opens it, then its mentions as it reads. */

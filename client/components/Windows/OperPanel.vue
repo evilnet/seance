@@ -34,21 +34,7 @@
 						</ul>
 					</aside>
 				</div>
-				<div class="settings-modal-header">
-					<h1>
-						{{ t("oper.panel.title")
-						}}<span class="oper-modal-network">
-							· <bdi>{{ networkName }}</bdi></span
-						>
-					</h1>
-					<button
-						class="settings-modal-close settings-modal-done"
-						type="button"
-						@click="close"
-					>
-						{{ t("oper.panel.done") }}
-					</button>
-				</div>
+				<PageHeader :title="t('oper.panel.title')" :subtitle="networkName" @close="close" />
 				<div ref="body" class="settings-modal-body">
 					<div class="container">
 						<p v-if="!network" class="oper-panel-empty">{{ t("oper.panel.gone") }}</p>
@@ -71,11 +57,6 @@
 </template>
 
 <style>
-.oper-modal-network {
-	color: var(--body-color-muted);
-	font-weight: normal;
-}
-
 .oper-panel-empty {
 	color: var(--body-color-muted);
 }
@@ -143,6 +124,7 @@ import {frameSegments, KEEP} from "../../js/i18n/core";
 import OperActivity from "../Oper/OperActivity.vue";
 import OperAlerts from "../Oper/OperAlerts.vue";
 import OperMe from "../Oper/OperMe.vue";
+import PageHeader from "../PageHeader.vue";
 
 const TAB_IDS = ["opers", "alerts", "me"];
 
@@ -159,7 +141,7 @@ const OLD_TABS: Record<string, string> = {notices: "alerts", modes: "me"};
  */
 export default defineComponent({
 	name: "OperPanel",
-	components: {OperActivity, OperAlerts, OperMe},
+	components: {PageHeader, OperActivity, OperAlerts, OperMe},
 	setup() {
 		const store = useStore();
 		const {t} = useI18n();
