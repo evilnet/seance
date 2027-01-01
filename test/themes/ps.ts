@@ -457,14 +457,9 @@ const SOLID_SURFACES = [
 	".textcomplete-menu",
 	".reaction-picker",
 	".reaction-picker-heading",
-	"#upload-preview",
-	"#confirm-dialog",
-	"#push-prompt",
+	".dialog",
 	".scroll-down-arrow",
 ];
-
-/** The dialogs whose .vue files hardcode white text, fine on coffee's dark body and not on paper. */
-const WHITE_TEXT_DIALOGS = ["#confirm-dialog", "#upload-preview", "#push-prompt"];
 
 /** By day each surface reads its own tint (--ps-g-tint: the scene's for that surface, or the generated one); at night the generated one. */
 const TINT_DAY = "rgb(255 251 244 / var(--ps-g-tint))";
@@ -648,15 +643,6 @@ describe("the ps theme's chrome: glass over the plains (docs/projects/ps-theme.m
 		expect(valueOf("#chat.disconnected .scroll-down", "opacity")).to.equal(undefined);
 		expect(valueOf("#chat .scroll-down-arrow", "transition")).to.equal(
 			"background 0.2s, color 0.2s, opacity 0.3s ease"
-		);
-	});
-
-	it("tints the upload preview's rows and thumbnail backing instead of greying them", function () {
-		expect(valueOf("#upload-preview .upload-preview-item", "background")).to.equal(
-			"var(--tint-soft)"
-		);
-		expect(valueOf("#upload-preview .upload-preview-media", "background")).to.equal(
-			"var(--tint-strong)"
 		);
 	});
 
@@ -1036,12 +1022,6 @@ describe("the ps theme's chrome: glass over the plains (docs/projects/ps-theme.m
 		).to.equal("#121827");
 		expect(valueOf(SURFACE_ROOT, "--window-bg-color")).to.equal("var(--ps-g-solid)");
 		expect(valueOf(SURFACE_NIGHT_ROOT, "--window-bg-color")).to.equal("var(--ps-g-solid)");
-	});
-
-	it("gives the dialogs with white text in their .vue files the glass ink, and the drop target", function () {
-		for (const selector of WHITE_TEXT_DIALOGS) {
-			expect(valueOf(selector, "color"), selector).to.equal("var(--ps-g-ink)");
-		}
 	});
 
 	it("draws the jump-to-recent disc in the glass ink on the solid", function () {

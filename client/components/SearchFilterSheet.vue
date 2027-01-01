@@ -2,11 +2,12 @@
 	<div
 		id="search-filters-overlay"
 		v-backdrop="close"
-		class="screen-overlay"
+		class="screen-overlay dialog-overlay opened"
 		data-escape-close="search-filters"
 	>
 		<form
 			id="search-filters"
+			class="dialog"
 			ref="sheet"
 			tabindex="-1"
 			role="dialog"
@@ -16,7 +17,9 @@
 			@keydown.tab="onTab"
 		>
 			<div class="search-filters-head">
-				<h3 id="search-filters-title">{{ t("search.window.filters") }}</h3>
+				<h3 id="search-filters-title" class="dialog-title">
+					{{ t("search.window.filters") }}
+				</h3>
 				<span class="search-spacer" />
 				<button type="button" class="oper-btn oper-btn-ghost" @click="clearAll">
 					{{ t("search.filters.clearAll") }}
@@ -26,116 +29,118 @@
 				</button>
 			</div>
 
-			<label class="search-field">
-				<span>{{ t("search.filters.in") }}</span>
-				<select v-model="scope" class="input">
-					<option :value="ALL_CHANNELS">{{ t("search.filters.allChannels") }}</option>
-					<option v-for="name in conversations" :key="name" :value="name">
-						{{ name }}
-					</option>
-				</select>
-			</label>
+			<div class="dialog-body">
+				<label class="search-field">
+					<span>{{ t("search.filters.in") }}</span>
+					<select v-model="scope" class="input">
+						<option :value="ALL_CHANNELS">{{ t("search.filters.allChannels") }}</option>
+						<option v-for="name in conversations" :key="name" :value="name">
+							{{ name }}
+						</option>
+					</select>
+				</label>
 
-			<label class="search-field">
-				<span>{{ t("search.window.chip.from") }}</span>
-				<input
-					v-model.trim="from"
-					class="input"
-					type="text"
-					autocapitalize="off"
-					autocomplete="off"
-					:placeholder="t('search.filters.fromPlaceholder')"
-				/>
-			</label>
-			<div v-if="suggestions.length" class="search-suggest">
-				<button
-					v-for="nick in suggestions"
-					:key="nick"
-					type="button"
-					class="oper-chip"
-					@click="from = nick"
-				>
-					{{ nick }}
-				</button>
-			</div>
-
-			<label class="search-field">
-				<span>{{ t("search.window.chip.account") }}</span>
-				<input
-					v-model.trim="account"
-					class="input"
-					type="text"
-					autocapitalize="off"
-					autocomplete="off"
-					:placeholder="t('search.filters.accountPlaceholder')"
-				/>
-			</label>
-
-			<div class="search-field">
-				<span>{{ t("search.window.chip.date") }}</span>
-				<div
-					class="oper-seg search-seg"
-					role="group"
-					:aria-label="t('search.window.chip.date')"
-				>
+				<label class="search-field">
+					<span>{{ t("search.window.chip.from") }}</span>
+					<input
+						v-model.trim="from"
+						class="input mousetrap"
+						type="text"
+						autocapitalize="off"
+						autocomplete="off"
+						:placeholder="t('search.filters.fromPlaceholder')"
+					/>
+				</label>
+				<div v-if="suggestions.length" class="search-suggest">
 					<button
-						v-for="option in DATE_OPTIONS"
-						:key="option.id"
+						v-for="nick in suggestions"
+						:key="nick"
 						type="button"
-						:aria-pressed="dateChoice === option.id"
-						@click="chooseDate(option.id)"
+						class="oper-chip"
+						@click="from = nick"
 					>
-						{{ dateLabel(option.id) }}
+						{{ nick }}
 					</button>
 				</div>
-			</div>
-			<div v-if="dateChoice === 'range'" class="search-range">
-				<label class="search-field">
-					<span>{{ t("search.filters.fromDay") }}</span>
-					<input v-model="after" class="input" type="date" />
-				</label>
-				<label class="search-field">
-					<span>{{ t("search.filters.toDay") }}</span>
-					<input v-model="before" class="input" type="date" />
-				</label>
-				<p v-if="rangeError" class="search-range-error" role="alert">
-					{{ t("search.filters.rangeError") }}
-				</p>
-			</div>
 
-			<div class="search-field">
-				<span>{{ t("search.window.chip.has") }}</span>
-				<div
-					class="oper-seg search-seg"
-					role="group"
-					:aria-label="t('search.window.chip.has')"
-				>
-					<button
-						v-for="kind in HAS_OPTIONS"
-						:key="kind.id"
-						type="button"
-						:aria-pressed="has.includes(kind.id)"
-						@click="toggleHas(kind.id)"
+				<label class="search-field">
+					<span>{{ t("search.window.chip.account") }}</span>
+					<input
+						v-model.trim="account"
+						class="input mousetrap"
+						type="text"
+						autocapitalize="off"
+						autocomplete="off"
+						:placeholder="t('search.filters.accountPlaceholder')"
+					/>
+				</label>
+
+				<div class="search-field">
+					<span>{{ t("search.window.chip.date") }}</span>
+					<div
+						class="oper-seg search-seg"
+						role="group"
+						:aria-label="t('search.window.chip.date')"
 					>
-						{{ hasLabel(kind.id) }}
-					</button>
+						<button
+							v-for="option in DATE_OPTIONS"
+							:key="option.id"
+							type="button"
+							:aria-pressed="dateChoice === option.id"
+							@click="chooseDate(option.id)"
+						>
+							{{ dateLabel(option.id) }}
+						</button>
+					</div>
 				</div>
+				<div v-if="dateChoice === 'range'" class="search-range">
+					<label class="search-field">
+						<span>{{ t("search.filters.fromDay") }}</span>
+						<input v-model="after" class="input" type="date" />
+					</label>
+					<label class="search-field">
+						<span>{{ t("search.filters.toDay") }}</span>
+						<input v-model="before" class="input" type="date" />
+					</label>
+					<p v-if="rangeError" class="search-range-error" role="alert">
+						{{ t("search.filters.rangeError") }}
+					</p>
+				</div>
+
+				<div class="search-field">
+					<span>{{ t("search.window.chip.has") }}</span>
+					<div
+						class="oper-seg search-seg"
+						role="group"
+						:aria-label="t('search.window.chip.has')"
+					>
+						<button
+							v-for="kind in HAS_OPTIONS"
+							:key="kind.id"
+							type="button"
+							:aria-pressed="has.includes(kind.id)"
+							@click="toggleHas(kind.id)"
+						>
+							{{ hasLabel(kind.id) }}
+						</button>
+					</div>
+				</div>
+
+				<label class="search-field">
+					<span>{{ t("search.filters.without") }}</span>
+					<input
+						v-model="without"
+						class="input mousetrap"
+						type="text"
+						autocapitalize="off"
+						autocomplete="off"
+						placeholder='docker "dev image"'
+					/>
+				</label>
 			</div>
 
-			<label class="search-field">
-				<span>{{ t("search.filters.without") }}</span>
-				<input
-					v-model="without"
-					class="input"
-					type="text"
-					autocapitalize="off"
-					autocomplete="off"
-					placeholder='docker "dev image"'
-				/>
-			</label>
-
-			<div class="search-filters-foot">
-				<button type="submit" class="oper-btn oper-btn-primary">
+			<div class="dialog-actions search-filters-foot">
+				<button type="submit" class="btn btn-confirm">
 					{{ t("search.filters.show") }}
 				</button>
 			</div>
@@ -144,44 +149,33 @@
 </template>
 
 <style>
+/* Mounted inside the search panel, which is not #viewport: pinned to the
+   screen, above the panel and under the menus. */
 #search-filters-overlay {
 	position: fixed;
-	inset: 0;
 	z-index: 110;
-	display: flex;
-	align-items: flex-start;
-	justify-content: center;
-	padding: 4rem 1rem 1rem;
-	overflow-y: auto;
-	background: var(--overlay-bg-color);
 }
 
-#search-filters {
+#search-filters .dialog-body {
 	display: grid;
 	gap: 0.875rem;
-	width: 100%;
-	max-width: 28rem;
-	padding: 1rem;
-	border: 1px solid var(--oper-line-2);
-	border-radius: 0.75rem;
-	background: var(--window-bg-color);
-	color: var(--body-color);
-}
-
-#search-filters:focus {
-	outline: none;
+	padding-top: 0.25rem;
 }
 
 .search-filters-head {
+	flex: none;
 	display: flex;
 	align-items: center;
 	gap: 0.25rem;
+	padding: 0.875rem 0.75rem 0.5rem 1.25rem;
 }
 
-.search-filters-head h3 {
+[dir="rtl"] .search-filters-head {
+	padding: 0.875rem 1.25rem 0.5rem 0.75rem;
+}
+
+.search-filters-head .dialog-title {
 	margin: 0;
-	font-size: 1rem;
-	font-weight: 600;
 }
 
 .search-field {
@@ -193,10 +187,7 @@
 
 .search-field > span {
 	color: var(--body-color-muted);
-	font-size: 0.75rem;
-	font-weight: 500;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
+	font-size: 0.875rem;
 }
 
 .search-field .input {
@@ -234,25 +225,8 @@
 	font-size: 0.8125rem;
 }
 
-.search-filters-foot .oper-btn {
-	width: 100%;
-	height: 2.75rem;
-}
-
-@media (max-width: 480px),
-	(max-width: 768px) and (pointer: coarse),
-	(max-height: 500px) and (hover: none) and (pointer: coarse) {
-	#search-filters-overlay {
-		align-items: flex-end;
-		padding: 2rem 0 0;
-	}
-
-	#search-filters {
-		max-width: none;
-		padding-bottom: calc(1rem + var(--inset-inner-bottom, 0px));
-		border-width: 1px 0 0;
-		border-radius: 1.25rem 1.25rem 0 0;
-	}
+.search-filters-foot .btn {
+	flex: 1;
 }
 </style>
 

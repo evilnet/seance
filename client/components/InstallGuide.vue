@@ -37,7 +37,7 @@
 					<p>{{ step.body }}</p>
 					<button
 						v-if="step.action === 'prompt'"
-						class="btn install-guide-install"
+						class="btn btn-confirm install-guide-install"
 						type="button"
 						@click="install"
 					>
@@ -59,16 +59,16 @@
 							:class="{current: i === index}"
 						></span>
 					</div>
-					<button v-if="index > 0" class="btn btn-secondary" type="button" @click="back">
+					<button v-if="index > 0" class="btn btn-cancel" type="button" @click="back">
 						{{ t("install.back") }}
 					</button>
-					<button v-if="index === 0" class="btn" type="button" @click="next">
+					<button v-if="index === 0" class="btn btn-confirm" type="button" @click="next">
 						{{ t("install.showMeHow") }}
 					</button>
-					<button v-else-if="!last" class="btn" type="button" @click="next">
+					<button v-else-if="!last" class="btn btn-confirm" type="button" @click="next">
 						{{ t("install.next") }}
 					</button>
-					<button v-else class="btn" type="button" @click="close">
+					<button v-else class="btn btn-confirm" type="button" @click="close">
 						{{ t("install.done") }}
 					</button>
 				</div>
@@ -203,10 +203,6 @@
 
 .install-guide-nav .btn {
 	margin: 0;
-}
-
-.install-guide-nav .btn-secondary {
-	border-color: transparent;
 }
 
 .install-guide-dots {

@@ -62,6 +62,7 @@ The dev soju (for `soju.im/bouncer-networks`) is `tools/soju-dev/` (`docker buil
 - **Reduced motion, high contrast and reduced transparency** are read from `html[data-reduce-motion]` / `html[data-contrast="more"]` / `html[data-reduce-transparency]`, never `@media`; Windows' forced colours is the one media query (`docs/resources/themes.md` § Accessibility every theme inherits).
 - **Every `<input type="checkbox">` carries `v-switch`** (a test enforces it).
 - **History is one deep**: every `router.push` is a `replace`; "back" is `leavePage()`.
+- **Read `docs/resources/design-guide.md` before adding or changing a dialog, page, form or button**: dialogs are `.dialog-overlay > .dialog` and buttons `.btn` with one role, both shared (`test/tests/dialogs.ts` enforces it), and a button names its action in sentence case.
 - **Overlays**: whatever covers the screen carries `.screen-overlay`, and a backdrop closes through `v-backdrop`, never `@click.self` (tests enforce both).
 - **No `IntersectionObserver` and no `content-visibility: auto`** in the page: either makes Chromium restyle every running animation on the main thread each frame something slides (measured headless). Whether an element is in view comes from `helpers/inView.ts` (a test enforces it; `docs/resources/client-features.md` § In view without an IntersectionObserver).
 - **No Node built-ins in `client/`**; new code has explicit types (`strict: true`). Modules that run under mocha (`irc/*`, `saved-networks.ts`, `sts.ts`) stay free of store and DOM imports.

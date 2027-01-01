@@ -3,7 +3,7 @@
 		id="push-prompt-overlay"
 		v-backdrop="backdropNo"
 		@pointerdown="onBackdropPress"
-		class="screen-overlay"
+		class="screen-overlay dialog-overlay"
 		:class="{opened: webpush.pushPrompt.visible}"
 		:data-escape-close="webpush.pushPrompt.visible ? 'push-prompt' : null"
 	>
@@ -11,14 +11,16 @@
 			v-if="webpush.pushPrompt.visible"
 			id="push-prompt"
 			ref="dialog"
+			class="dialog"
 			:class="webpush.pushPrompt.kind"
 			:data-network="webpush.pushPrompt.network"
 			:data-armed="webpush.pushPrompt.armed ? '' : null"
 			role="dialog"
 			aria-modal="true"
+			aria-labelledby="push-prompt-title"
 		>
-			<div v-if="webpush.pushPrompt.kind === 'renew'" class="confirm-text">
-				<div class="confirm-text-title">{{ t("push.renewTitle") }}</div>
+			<div v-if="webpush.pushPrompt.kind === 'renew'" class="dialog-body">
+				<div id="push-prompt-title" class="dialog-title">{{ t("push.renewTitle") }}</div>
 				<p class="push-prompt-target">
 					<strong>{{ target.name }}</strong>
 					<span v-if="target.server"> · {{ target.server }}</span>
@@ -32,8 +34,8 @@
 					{{ t("push.renewAuto") }}
 				</label>
 			</div>
-			<div v-else class="confirm-text">
-				<div class="confirm-text-title">{{ t("push.enableTitle") }}</div>
+			<div v-else class="dialog-body">
+				<div id="push-prompt-title" class="dialog-title">{{ t("push.enableTitle") }}</div>
 				<p class="push-prompt-target">
 					<strong>{{ target.name }}</strong>
 					<span v-if="target.server"> · {{ target.server }}</span>
@@ -43,15 +45,27 @@
 					{{ t("push.enableBody") }}
 				</p>
 			</div>
-			<div class="confirm-buttons">
-				<button id="pushPromptNever" type="button" class="btn" @click.prevent="never">
-					{{ t("push.never") }}
+			<div class="dialog-actions dialog-actions-stacked">
+				<button
+					id="pushPromptYes"
+					type="button"
+					class="btn btn-confirm"
+					@click.prevent="yes"
+				>
+					{{
+						webpush.pushPrompt.kind === "renew" ? t("push.renewYes") : t("push.enable")
+					}}
 				</button>
 				<button id="pushPromptNo" type="button" class="btn btn-cancel" @click.prevent="no">
 					{{ t("push.no") }}
 				</button>
-				<button id="pushPromptYes" type="button" class="btn" @click.prevent="yes">
-					{{ t("push.yes") }}
+				<button
+					id="pushPromptNever"
+					type="button"
+					class="btn btn-quiet"
+					@click.prevent="never"
+				>
+					{{ t("push.never") }}
 				</button>
 			</div>
 		</div>
@@ -59,44 +73,13 @@
 </template>
 
 <style>
-#push-prompt {
-	background: var(--body-bg-color);
-	color: #fff;
-	margin: 10px;
-	border-radius: 5px;
-	max-width: 500px;
-}
-
-#push-prompt .confirm-text {
-	padding: 15px;
-	user-select: text;
-}
-
-#push-prompt .confirm-text-title {
-	font-size: 1.25rem;
-	font-weight: 700;
-	margin-bottom: 10px;
-}
-
 #push-prompt .push-prompt-target {
-	opacity: 0.85;
-	margin-bottom: 10px;
+	color: var(--body-color-muted);
+	overflow-wrap: anywhere;
 }
 
-#push-prompt .confirm-buttons {
-	display: flex;
-	justify-content: flex-end;
-	padding: 15px;
-	background: rgba(0, 0, 0, 0.3);
-}
-
-#push-prompt .confirm-buttons .btn {
-	margin-bottom: 0;
-	margin-inline-start: 10px;
-}
-
-#push-prompt .confirm-buttons .btn-cancel {
-	border-color: transparent;
+#push-prompt .push-prompt-target strong {
+	color: var(--body-color);
 }
 </style>
 

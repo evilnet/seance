@@ -199,8 +199,8 @@ export default async function run(page) {
 	);
 
 	const question = await page.evaluate(`({
-		title: document.querySelector("#confirm-dialog-overlay .confirm-text-title")?.textContent.trim(),
-		text: document.querySelector("#confirm-dialog-overlay .confirm-text > p")?.textContent.replace(/\\s+/g, " ").trim(),
+		title: document.querySelector("#confirm-dialog-overlay .dialog-title")?.textContent.trim(),
+		text: document.querySelector("#confirm-dialog-overlay .dialog-body > p")?.textContent.replace(/\\s+/g, " ").trim(),
 	})`);
 
 	console.log("question", JSON.stringify(question));

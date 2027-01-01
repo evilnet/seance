@@ -159,7 +159,7 @@ export default async function run(page) {
 		label: "confirm dialog",
 	});
 	const text = await page.evaluate(
-		`document.querySelector("#confirm-dialog .confirm-text p").textContent`
+		`document.querySelector("#confirm-dialog .dialog-body p").textContent`
 	);
 	console.log(`  dialog: ${text}`);
 	page.check("dialog names the file", text.includes("friend.seance-settings"));

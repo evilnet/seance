@@ -1,3 +1,8 @@
+:root {
+	/* White on the default green reads at 1.9:1. */
+	--button-text-color-hover: #14281a;
+}
+
 #viewport {
 	padding: 5px;
 }

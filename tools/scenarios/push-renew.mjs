@@ -194,9 +194,7 @@ export default async function run(page) {
 	page.check(
 		"2. the title says renew",
 		String(
-			await page.evaluate(
-				`document.querySelector("#push-prompt .confirm-text-title")?.textContent`
-			)
+			await page.evaluate(`document.querySelector("#push-prompt .dialog-title")?.textContent`)
 		).includes("Renew")
 	);
 	page.check("2. nothing was renewed on its own", webpushOut(page, before).length === 0);

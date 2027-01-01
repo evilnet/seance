@@ -13157,6 +13157,12 @@ msgctxt "profile.updated"
 msgid "Updated {time}"
 msgstr "Aktualizováno {time}"
 
+#. Main button of the push opt-in prompt (Enable push notifications?); allows web push (the click doubles as the browser's permission gesture).
+#: client/components/PushPrompt.vue
+msgctxt "push.enable"
+msgid "Enable"
+msgstr "Povolit"
+
 #. Body of the push opt-in prompt; explains what allowing push does and that it is chosen per network.
 #: client/components/PushPrompt.vue
 msgctxt "push.enableBody"
@@ -13175,17 +13181,17 @@ msgctxt "push.fallbackNetwork"
 msgid "this network"
 msgstr "tato síť"
 
-#. Button of the push opt-in prompt; declines and stops the app from ever asking again for that network.
+#. Button of the push opt-in and renewal prompts; declines and stops this device from ever asking again for that chat network.
 #: client/components/PushPrompt.vue
 msgctxt "push.never"
-msgid "Never"
-msgstr "Nikdy"
+msgid "Never ask for this network"
+msgstr "Pro tuto síť se už neptat"
 
-#. Button of the push opt-in prompt; declines for now without disabling future prompts.
+#. Button of the push opt-in and renewal prompts; declines for now without disabling future prompts.
 #: client/components/PushPrompt.vue
 msgctxt "push.no"
-msgid "No"
-msgstr "Ne"
+msgid "Not now"
+msgstr "Teď ne"
 
 #. Body of the push-renewal prompt; explains why the subscription broke and that re-subscribing can be done later from that network's settings.
 #: client/components/PushPrompt.vue
@@ -13199,11 +13205,11 @@ msgctxt "push.renewTitle"
 msgid "Renew push notifications?"
 msgstr "Obnovit oznámení push?"
 
-#. Button of the push opt-in prompt; allows web push (the click doubles as the browser's permission gesture).
+#. Main button of the push-renewal prompt (Renew push notifications?); subscribes this device again with the server's new key.
 #: client/components/PushPrompt.vue
-msgctxt "push.yes"
-msgid "Yes"
-msgstr "Ano"
+msgctxt "push.renewYes"
+msgid "Renew"
+msgstr "Obnovit"
 
 #. Tooltip and aria-label of the ➕ button at the end of a message's reaction row; clicking opens the emoji picker.
 #: client/components/MessageReactions.vue

@@ -676,8 +676,6 @@ html[data-reduce-motion] .browse-card:hover {
 	color: var(--window-bg-color);
 	font-size: 0.75rem;
 	font-weight: 700;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
 	white-space: nowrap;
 }
 

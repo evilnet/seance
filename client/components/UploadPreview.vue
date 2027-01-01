@@ -1,7 +1,7 @@
 <template>
 	<div
 		id="upload-preview-overlay"
-		class="screen-overlay"
+		class="screen-overlay dialog-overlay"
 		:class="{opened: request !== null}"
 		:data-escape-close="request !== null ? 'upload-preview' : null"
 		@transitionend.self="onOverlayShown"
@@ -9,12 +9,13 @@
 		<div
 			v-if="request !== null"
 			id="upload-preview"
+			class="dialog"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="upload-preview-title"
 		>
-			<div class="confirm-text">
-				<div id="upload-preview-title" class="confirm-text-title">{{ title }}</div>
+			<div class="dialog-body">
+				<div id="upload-preview-title" class="dialog-title">{{ title }}</div>
 				<p class="upload-preview-hint">
 					{{ t("upload.confirmHint") }}
 				</p>
@@ -58,7 +59,9 @@
 							<span class="upload-preview-name" :title="item.file.name">
 								{{ item.file.name }}
 							</span>
-							<span class="upload-preview-details">{{ details(item) }}</span>
+							<span class="upload-preview-details"
+								><bdi>{{ details(item) }}</bdi></span
+							>
 							<span
 								v-if="noteFor(item)"
 								:class="['upload-preview-note', 'plan-' + item.plan]"
@@ -78,7 +81,7 @@
 					</li>
 				</ul>
 			</div>
-			<div class="confirm-buttons">
+			<div class="dialog-actions">
 				<button type="button" class="btn btn-cancel" @click="close(false)">
 					{{ t("upload.cancel") }}
 				</button>
@@ -86,7 +89,7 @@
 					id="upload-preview-confirm"
 					ref="confirmButton"
 					type="button"
-					class="btn"
+					class="btn btn-confirm"
 					@click="close(true)"
 				>
 					{{ confirmText }}
@@ -98,158 +101,136 @@
 
 <style>
 #upload-preview {
-	background: var(--body-bg-color);
-	color: #fff;
-	margin: 10px;
-	border-radius: 5px;
-	/* The overlay's box, not the screen's: in the shell it stops at the insets. */
-	width: min(640px, calc(100% - 20px));
-	max-height: calc(100% - 20px);
-	display: flex;
-	flex-direction: column;
-}
-
-#upload-preview .confirm-text {
-	padding: 15px;
-	user-select: text;
-	overflow-y: auto;
-	min-height: 0;
-}
-
-#upload-preview .confirm-text-title {
-	font-size: 1.25rem;
-	font-weight: 700;
-	margin-bottom: 6px;
+	width: min(40rem, 100%);
 }
 
 #upload-preview .upload-preview-hint {
-	margin: 0 0 12px;
-	opacity: 0.75;
-	font-size: 0.875rem;
+	margin: 0 0 0.75rem;
+	color: var(--body-color-muted);
 }
 
+/* One card, a row for each file. */
 #upload-preview .upload-preview-list {
 	list-style: none;
 	margin: 0;
 	padding: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
+	border: 1px solid color-mix(in oklab, var(--body-color) 11%, transparent);
+	border-radius: 0.75rem;
+	overflow: hidden;
 }
 
 #upload-preview .upload-preview-item {
 	display: grid;
-	grid-template-columns: minmax(96px, 200px) minmax(0, 1fr) auto;
-	gap: 12px;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	gap: 0.75rem;
 	align-items: center;
-	padding: 8px;
-	border-radius: 4px;
-	background: rgb(0 0 0 / 20%);
+	padding: 0.5rem 0.25rem 0.5rem 0.75rem;
+	background: color-mix(in oklab, var(--body-color) 4%, transparent);
 }
 
+[dir="rtl"] #upload-preview .upload-preview-item {
+	padding: 0.5rem 0.75rem 0.5rem 0.25rem;
+}
+
+#upload-preview .upload-preview-item + .upload-preview-item {
+	border-top: 1px solid color-mix(in oklab, var(--body-color) 11%, transparent);
+}
+
+/* A file with nothing to show is a small tile; a picture, a video or a sound
+   is what the question is about, so it keeps a real preview. */
 #upload-preview .upload-preview-media {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	min-height: 64px;
-	max-height: 240px;
-	border-radius: 3px;
+	width: 2.75rem;
+	min-height: 2.75rem;
+	border-radius: 0.5rem;
 	overflow: hidden;
-	background: rgb(0 0 0 / 30%);
+	background: color-mix(in oklab, var(--body-color) 9%, transparent);
+}
+
+#upload-preview .upload-preview-item:not(.kind-file) .upload-preview-media {
+	width: 12.5rem;
+	max-height: 15rem;
 }
 
 #upload-preview .upload-preview-media img,
 #upload-preview .upload-preview-media video {
 	display: block;
 	max-width: 100%;
-	max-height: 240px;
+	max-height: 15rem;
 	object-fit: contain;
 }
 
 #upload-preview .upload-preview-media audio {
 	width: 100%;
-	max-width: 200px;
 }
 
 #upload-preview .upload-preview-badge {
-	font-weight: 700;
-	font-size: 1rem;
-	letter-spacing: 1px;
-	padding: 20px 8px;
-	opacity: 0.8;
+	max-width: 100%;
+	overflow: hidden;
+	color: var(--body-color-muted);
+	font-weight: 600;
+	font-size: 0.75rem;
 }
 
 #upload-preview .upload-preview-meta {
 	display: flex;
 	flex-direction: column;
-	gap: 3px;
+	gap: 0.125rem;
 	min-width: 0;
 }
 
+/* Whole, over as many lines as it takes: its end is the extension. */
 #upload-preview .upload-preview-name {
-	font-weight: 700;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	font-weight: 600;
+	overflow-wrap: anywhere;
 }
 
-#upload-preview .upload-preview-details {
-	font-size: 0.875rem;
-	opacity: 0.75;
-}
-
+#upload-preview .upload-preview-details,
 #upload-preview .upload-preview-note {
-	font-size: 0.8125rem;
-	opacity: 0.85;
+	font-size: 0.875rem;
+	color: var(--body-color-muted);
 }
 
 #upload-preview .upload-preview-remove {
-	width: 28px;
-	height: 28px;
+	width: 2.75rem;
+	height: 2.75rem;
 	padding: 0;
 	border: 0;
-	border-radius: 3px;
+	border-radius: 0.5rem;
 	background: transparent;
-	color: inherit;
-	font: inherit;
+	color: var(--body-color-muted);
 	font-size: 1rem;
-	line-height: 28px;
-	opacity: 0.7;
 	cursor: pointer;
 }
 
-#upload-preview .upload-preview-remove:hover,
-#upload-preview .upload-preview-remove:focus-visible {
-	background: rgb(255 255 255 / 12%);
-	opacity: 1;
-	outline: 0;
+#upload-preview .upload-preview-remove:is(:hover, :focus-visible) {
+	background: color-mix(in oklab, var(--body-color) 9%, transparent);
+	color: var(--body-color);
 }
 
-#upload-preview .confirm-buttons {
-	display: flex;
-	justify-content: flex-end;
-	padding: 15px;
-	background: rgb(0 0 0 / 30%);
-	flex: 0 0 auto;
-}
+/* The biggest text sizes on a phone: the name needs the tile's room. */
+@container viewport (max-width: 16rem) {
+	#upload-preview .kind-file .upload-preview-media {
+		display: none;
+	}
 
-#upload-preview .confirm-buttons .btn {
-	margin-bottom: 0;
-	margin-inline-start: 10px;
-}
-
-#upload-preview .confirm-buttons .btn-cancel {
-	border-color: transparent;
+	#upload-preview .upload-preview-item.kind-file {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
 }
 
 @media (max-width: 480px) {
-	#upload-preview .upload-preview-item {
+	#upload-preview .upload-preview-item:not(.kind-file) {
 		grid-template-columns: minmax(0, 1fr) auto;
 	}
 
-	#upload-preview .upload-preview-media {
+	#upload-preview .upload-preview-item:not(.kind-file) .upload-preview-media {
 		grid-column: 1 / -1;
-		max-height: 200px;
+		width: auto;
+		margin-inline-end: 0.5rem;
+		max-height: 12.5rem;
 	}
 }
 </style>
