@@ -1,10 +1,10 @@
 <template>
 	<span class="content">
-		{{ parts[0] }}<bdi><Username :user="message.from" :address="message.hostmask" /></bdi>
+		{{ parts[0] }}<bdi><Username :user="message.from!" :address="message.hostmask" /></bdi>
 		<i class="hostmask">
 			(<HostAddress
 				:network="network"
-				:address="message.hostmask"
+				:address="message.hostmask!"
 				:nick="message.from?.nick"
 			/>)</i
 		>

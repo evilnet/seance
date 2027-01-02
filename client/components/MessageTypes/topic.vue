@@ -1,7 +1,7 @@
 <template>
 	<span class="content">
 		<template v-if="message.from && message.from.nick"
-			><bdi><Username :user="message.from" /></bdi> {{ t("msg.topicChanged") }}</template
+			><bdi><Username :user="message.from!" /></bdi> {{ t("msg.topicChanged") }}</template
 		>
 		<template v-else>{{ t("msg.topicIs") }}</template>
 		<template v-if="message.text"

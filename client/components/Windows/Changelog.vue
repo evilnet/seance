@@ -24,7 +24,7 @@
 								})
 							"
 							><template v-slot:commit
-								><a :href="source.commit" target="_blank" rel="noopener"
+								><a :href="source.commit!" target="_blank" rel="noopener"
 									><I18nFrame :text="t('help.commitHash', {hash: KEEP})"
 										><template v-slot:hash
 											><code>{{ build.gitCommit }}</code></template
@@ -32,7 +32,7 @@
 									></a
 								></template
 							><template v-slot:since
-								><a :href="source.sinceRelease" target="_blank" rel="noopener">{{
+								><a :href="source.sinceRelease!" target="_blank" rel="noopener">{{
 									t("windows.changelog.sinceReleaseLink")
 								}}</a></template
 							></I18nFrame

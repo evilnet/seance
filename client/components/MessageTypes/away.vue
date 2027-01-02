@@ -2,7 +2,7 @@
 	<span class="content">
 		<ParsedMessage v-if="message.self" :network="network" :message="message" />
 		<template v-else>
-			{{ parts[0] }}<bdi><Username :user="message.from" /></bdi>{{ parts[1] }}
+			{{ parts[0] }}<bdi><Username :user="message.from!" /></bdi>{{ parts[1] }}
 			<i v-if="message.text" class="away-message"
 				>(<ParsedMessage :network="network" :message="message" />)</i
 			>

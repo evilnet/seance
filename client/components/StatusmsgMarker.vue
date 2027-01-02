@@ -5,7 +5,7 @@
 </template>
 
 <script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+import {computed, defineComponent} from "vue";
 import {useI18n} from "../js/i18n";
 
 export default defineComponent({

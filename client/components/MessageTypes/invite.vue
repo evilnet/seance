@@ -2,9 +2,9 @@
 	<span class="content">
 		<I18nFrame :text="frame"
 			><template v-slot:nick
-				><bdi><Username :user="message.from" /></bdi></template
+				><bdi><Username :user="message.from!" /></bdi></template
 			><template v-if="!message.invitedYou" v-slot:target
-				><bdi><Username :user="message.target" /></bdi></template
+				><bdi><Username :user="message.target!" /></bdi></template
 			><template v-slot:channel
 				><ParsedMessage :network="network" :text="message.channel"
 			/></template>

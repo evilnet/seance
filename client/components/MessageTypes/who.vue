@@ -2,7 +2,7 @@
 	<span class="content who">
 		<p class="who-title">
 			{{ titleParts[0]
-			}}<bdi><ParsedMessage :network="network" :text="message.who.target" /></bdi
+			}}<bdi><ParsedMessage :network="network" :text="message.who!.target" /></bdi
 			>{{ titleParts[1] }}
 			<span class="who-count">{{ countLabel }}</span>
 		</p>
@@ -18,7 +18,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					<tr v-for="entry in message.who.entries" :key="entry.nick">
+					<tr v-for="entry in message.who!.entries" :key="entry.nick">
 						<td class="who-nick">
 							<Username :user="userOf(entry)" :network="network" />
 						</td>

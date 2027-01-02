@@ -29,7 +29,7 @@
     "test:mocha": "pnpm build && pnpm test:mocha:built",
     "test:mocha:built": "NODE_ENV=test mocha --config=test/.mocharc.yml 'test/**/*.ts'",
     "watch": "pnpm i18n:compile && vite build --watch",
-    "typecheck": "tsc -p . && tsc -p client && tsc -p client/tsconfig.worker.json && tsc -p shared && tsc -p tools && tsc -p tools/tsconfig.ml.json"
+    "typecheck": "tsc -p . && tsc -p client/tsconfig.vue.json --runExternalCode && tsc -p client/tsconfig.worker.json && tsc -p shared && tsc -p tools && tsc -p tools/tsconfig.ml.json"
   },
   "keywords": [
     "irc",
@@ -80,6 +80,7 @@
     "@types/sortablejs": "1.15.9",
     "@types/textarea-caret": "3.0.4",
     "@vitejs/plugin-vue": "6.1.2",
+    "@vue/content-mapper": "4.0.0-alpha.22",
     "c8": "12.0.0",
     "chai": "6.3.0",
     "dayjs": "1.11.23",

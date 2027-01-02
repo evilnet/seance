@@ -2,9 +2,9 @@
 	<span class="content">
 		<I18nFrame :text="frame"
 			><template v-slot:nick
-				><bdi><Username :user="message.from" /></bdi></template
+				><bdi><Username :user="message.from!" /></bdi></template
 			><template v-slot:target
-				><bdi><Username :user="message.target" /></bdi></template
+				><bdi><Username :user="message.target!" /></bdi></template
 		></I18nFrame>
 		<i v-if="message.text" class="part-reason"
 			>&#32;(<ParsedMessage :network="network" :message="message" />)</i

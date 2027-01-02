@@ -78,7 +78,7 @@
 						<span id="connect:portseparator">:</span>
 						<input
 							id="connect:port"
-							v-model.number="defaults.port"
+							v-model.number="(defaults.port as number | '')"
 							dir="auto"
 							class="input"
 							type="number"
@@ -989,7 +989,7 @@ export default defineComponent({
 		/** Connect / cancel / disconnect from the status row. */
 		handleAction: {
 			type: Function as PropType<(action: ConnectionAction, network: SavedNetwork) => void>,
-			default: undefined,
+			required: false,
 		},
 	},
 	setup(props) {
@@ -1077,7 +1077,7 @@ export default defineComponent({
 					: liveNetwork.value?.presence?.mode ?? presenceModeOf(props.defaults),
 			set(mode) {
 				presenceTouched.value = true;
-				props.defaults.presenceMode = mode;
+				props.defaults.presenceMode = mode as SavedNetwork["presenceMode"];
 			},
 		});
 		// What each presence mode means, under the select (the dot menu's

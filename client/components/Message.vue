@@ -36,7 +36,7 @@
 			<!-- One interpolation, single-space joined: the content is
 			     `white-space: pre-wrap` (server-formatted /map, /stats…), so
 			     any decorative space here would render. -->
-			<span class="content">{{ message.params.join(" ") }}</span>
+			<span class="content">{{ message.params!.join(" ") }}</span>
 		</template>
 		<template v-else-if="noticeInfo">
 			<!-- A server notice or WALLOPS and its badge (Oper/NoticeBadge.vue).
@@ -70,7 +70,7 @@
 				><Avatar
 					v-if="showAvatar"
 					:uuid="network.uuid"
-					:nick="message.from.nick"
+					:nick="message.from!.nick!"
 					:account="message.fromAccount"
 					:self="message.self"
 					@click="openAvatarCard"
@@ -99,7 +99,7 @@
 				</button>
 				<StatusmsgMarker :group="message.statusmsgGroup" />
 				<Username
-					:user="message.from"
+					:user="message.from!"
 					:network="network"
 					:channel="channel"
 					dir="auto"
@@ -157,9 +157,9 @@
 					<LinkPreview
 						v-for="preview in message.previews"
 						:key="preview.link"
-						:keep-scroll-position="keepScrollPosition"
+						:keep-scroll-position="keepScrollPosition!"
 						:link="preview"
-						:channel="channel"
+						:channel="channel!"
 					/>
 				</template>
 				<MessageReactions :message="message" :channel="channel" :network="network" />
@@ -170,7 +170,7 @@
 				<template v-if="message.from && message.from.nick">
 					<span class="only-copy" aria-hidden="true">&lt;</span>
 					<Username
-						:user="message.from"
+						:user="message.from!"
 						:network="network"
 						:channel="channel"
 						:avatar-uuid="showAvatar ? network.uuid : undefined"
@@ -192,7 +192,7 @@
 					<span class="only-copy" aria-hidden="true">-</span>
 					<!-- A notice's sender is labelled (style.css draws data-label before it). -->
 					<Username
-						:user="message.from"
+						:user="message.from!"
 						:network="network"
 						:channel="channel"
 						:data-label="message.type === 'notice' ? noticeLabel : undefined"
@@ -285,9 +285,9 @@
 					<LinkPreview
 						v-for="preview in message.previews"
 						:key="preview.link"
-						:keep-scroll-position="keepScrollPosition"
+						:keep-scroll-position="keepScrollPosition!"
 						:link="preview"
-						:channel="channel"
+						:channel="channel!"
 					/>
 				</template>
 				<MessageReactions :message="message" :channel="channel" :network="network" />

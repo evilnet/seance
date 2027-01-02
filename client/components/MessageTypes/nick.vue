@@ -2,11 +2,11 @@
 	<span class="content">
 		<I18nFrame :text="frame"
 			><template v-slot:nick
-				><bdi><Username :user="message.from" /></bdi></template
+				><bdi><Username :user="message.from!" /></bdi></template
 			><template v-slot:newNick
 				><bdi
 					><Username
-						:user="{nick: message.new_nick, mode: message.from.mode}" /></bdi></template
+						:user="{nick: message.new_nick, mode: message.from!.mode}" /></bdi></template
 		></I18nFrame>
 	</span>
 </template>

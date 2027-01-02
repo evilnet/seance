@@ -9,7 +9,7 @@
 		><Avatar
 			v-if="avatarUuid"
 			:uuid="avatarUuid"
-			:nick="user.nick"
+			:nick="user.nick!"
 			:account="avatarAccount"
 			:self="avatarSelf"
 			:size="avatarSize"

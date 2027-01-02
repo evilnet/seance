@@ -25,8 +25,7 @@
 			@mouseleave="activeItem = -1"
 			@keydown.enter.prevent="clickActiveItem"
 		>
-			<!-- TODO: type -->
-			<template v-for="(item, id) of (items as any)" :key="id">
+			<template v-for="(item, id) of (items as any[])" :key="id">
 				<li
 					:id="`context-menu-item-${id}`"
 					:class="[
@@ -43,7 +42,7 @@
 							? 'menuitemcheckbox'
 							: 'menuitemradio'
 					"
-					:aria-checked="item.checked === undefined ? undefined : String(item.checked)"
+					:aria-checked="item.checked"
 					@mouseenter="hoverItem(id)"
 					@click="item.type === 'note' ? undefined : clickItem(item)"
 				>

@@ -284,7 +284,7 @@
 											t("oper.investigate.card.asking")
 										}}</template>
 										<template v-else-if="model.traceCount.state === 'done'">{{
-											traceMatches(model.traceCount.count)
+											traceMatches(model.traceCount.count!)
 										}}</template>
 										<template v-else>{{
 											t("oper.investigate.card.traceFailed", {bot: operBot})
@@ -844,7 +844,6 @@ import socket from "../../js/socket";
 import {useStore} from "../../js/store";
 import {clientForNetwork} from "../../js/irc/manager";
 import {
-	type ChannelModel,
 	type InvestigatedUser,
 	Investigation,
 	type InvestigationModel,

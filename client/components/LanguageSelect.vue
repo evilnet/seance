@@ -54,7 +54,7 @@ export default defineComponent({
 			// included: the build's own fold is what keeps it out of a
 			// production selector.
 			for (const entry of AVAILABLE) {
-				if (!merged.has(entry.tag) && (!entry.devOnly || DEV_I18N)) {
+				if (!merged.has(entry.tag) && (!("devOnly" in entry) || DEV_I18N)) {
 					merged.set(entry.tag, {tag: entry.tag, en: undefined});
 				}
 			}

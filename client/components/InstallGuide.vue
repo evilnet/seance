@@ -54,7 +54,7 @@
 				<div class="install-guide-nav">
 					<div class="install-guide-dots" aria-hidden="true">
 						<span
-							v-for="(s, i) in steps"
+							v-for="(_, i) in steps"
 							:key="i"
 							:class="{current: i === index}"
 						></span>

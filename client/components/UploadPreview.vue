@@ -239,7 +239,7 @@
 import {defineComponent, nextTick, onMounted, onUnmounted, computed, ref} from "vue";
 import eventbus from "../js/eventbus";
 import {useI18n} from "../js/i18n";
-import {useStore} from "../js/store";
+import type {Vars} from "../js/i18n/core";
 import friendlysize from "../js/helpers/friendlysize";
 import {hasVirtualKeyboard} from "../js/helpers/device";
 import {MetadataPlan, UploadConfirmRequest, metadataPlan} from "../js/upload";
@@ -271,10 +271,7 @@ interface PreviewItem {
 	plan: MetadataPlan | null;
 }
 
-const noteForPlan = (
-	t: (key: string, vars?: Record<string, unknown>) => string,
-	plan: MetadataPlan
-): string =>
+const noteForPlan = (t: (key: string, vars?: Vars) => string, plan: MetadataPlan): string =>
 	({
 		// Every photo the canvas can redraw loses its location and camera
 		// details without a word: nobody wants them on the filehost.
@@ -305,7 +302,6 @@ function kindOf(file: File): PreviewKind {
 export default defineComponent({
 	name: "UploadPreview",
 	setup() {
-		const store = useStore();
 		const {t, tCount} = useI18n();
 		const request = ref<UploadConfirmRequest | null>(null);
 		const items = ref<PreviewItem[]>([]);

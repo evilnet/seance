@@ -601,7 +601,7 @@ import {AWAY_STAR} from "../js/irc/presence";
 import {switchToChannel} from "../js/router";
 import socket from "../js/socket";
 import {useStore} from "../js/store";
-import type {ClientChan, ClientNetwork} from "../js/types";
+import type {ClientChan, ClientLinkPreview, ClientNetwork} from "../js/types";
 import {imageViewerKey} from "./App.vue";
 import Avatar from "./Avatar.vue";
 import I18nFrame from "./I18nFrame.vue";

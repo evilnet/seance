@@ -2,7 +2,7 @@
 	<span class="content">
 		<I18nFrame :text="frame"
 			><template v-slot:nick
-				><bdi><Username :user="message.from" /></bdi></template
+				><bdi><Username :user="message.from!" /></bdi></template
 			><template v-slot:ident
 				><b
 					><bdi>{{ message.new_ident }}</bdi></b

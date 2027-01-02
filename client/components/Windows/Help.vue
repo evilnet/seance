@@ -84,7 +84,7 @@
 									<I18nFrame :text="t('help.track.pr', {pr: KEEP})"
 										><template v-slot:pr
 											><a
-												:href="source.pullRequest"
+												:href="source.pullRequest!"
 												target="_blank"
 												rel="noopener"
 												>{{
@@ -112,7 +112,10 @@
 									{{ " "
 									}}<I18nFrame :text="builtFromText"
 										><template v-slot:commit
-											><a :href="source.commit" target="_blank" rel="noopener"
+											><a
+												:href="source.commit!"
+												target="_blank"
+												rel="noopener"
 												><I18nFrame
 													:text="t('help.commitHash', {hash: KEEP})"
 													><template v-slot:hash
@@ -133,7 +136,7 @@
 										<I18nFrame :text="t('help.compareSince', {range: KEEP})"
 											><template v-slot:range
 												><a
-													:href="source.sinceRelease"
+													:href="source.sinceRelease!"
 													target="_blank"
 													rel="noopener"
 													><I18nFrame
@@ -158,7 +161,7 @@
 										<I18nFrame :text="t('help.compareBehind', {range: KEEP})"
 											><template v-slot:range
 												><a
-													:href="source.behindDevelop"
+													:href="source.behindDevelop!"
 													target="_blank"
 													rel="noopener"
 													><I18nFrame

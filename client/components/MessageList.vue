@@ -111,7 +111,7 @@
 <script lang="ts">
 import {condensedTypes} from "../../shared/irc";
 import {ChanState, ChanType} from "../../shared/types/chan";
-import {MessageType, SharedMsg} from "../../shared/types/msg";
+import {SharedMsg} from "../../shared/types/msg";
 import clipboard from "../js/clipboard";
 import {continuesRun} from "../js/helpers/messageRuns";
 import {sessionStarts} from "../js/helpers/messageSessions";

@@ -3,7 +3,7 @@
 		<template v-if="message.from && message.from.nick">
 			<Username
 				v-if="fromUser"
-				:user="message.from"
+				:user="message.from!"
 				:network="network"
 				class="wallops-from"
 			/><span v-else class="oper-server wallops-from">{{ message.from.nick }}</span

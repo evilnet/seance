@@ -190,7 +190,7 @@
 						<span id="connect:portseparator">:</span>
 						<input
 							id="connect:port"
-							v-model.number="form.port"
+							v-model.number="(form.port as number | '')"
 							dir="auto"
 							class="input"
 							type="number"
@@ -617,6 +617,7 @@ import {
 	signInServiceDown,
 	takeSignInRefusal,
 } from "../../js/helpers/signInRefusal";
+import type {ConfigNetDefaults} from "../../../shared/types/config";
 import RevealPassword from "../RevealPassword.vue";
 import SidebarToggle from "../SidebarToggle.vue";
 
@@ -653,7 +654,7 @@ export default defineComponent({
 		const branding = store.state.branding;
 		const features = brandingFeatures(branding);
 		const network = branding.defaultNetwork;
-		const defaults = store.state.serverConfiguration?.defaults;
+		const defaults = store.state.serverConfiguration?.defaults as ConfigNetDefaults | undefined;
 		// Every label here — including the branding-catalog keys — speaks
 		// through useI18n's t: reactive on a locale change, and the deploy's
 		// `strings` overrides still win there (useI18n applies them ahead of

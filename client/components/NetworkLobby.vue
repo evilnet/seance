@@ -116,7 +116,7 @@ import ChannelWrapper from "./ChannelWrapper.vue";
 import {favorites} from "../js/favorites";
 import {favoriteChannelIds, favoriteRows} from "../js/helpers/sidebarOrder";
 
-import type {ClientChan, ClientNetwork} from "../js/types";
+import type {ClientNetwork} from "../js/types";
 import {modeLabel, NETWORK_MODES} from "../js/helpers/dnd";
 import dnd from "../js/dnd";
 import type {ContextMenuItem} from "../js/helpers/contextMenu";

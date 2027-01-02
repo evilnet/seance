@@ -1054,22 +1054,22 @@ export default defineComponent({
 			const between =
 				status === "shown"
 					? [
-							{key: "joined", status: true, text: joined},
-							{key: "left", status: true, text: left},
+							{key: "joined", status: true as const, text: joined},
+							{key: "left", status: true as const, text: left},
 					  ]
 					: status === "condensed"
-					? [{key: "both", status: true, text: `${joined} · ${left}`}]
+					? [{key: "both", status: true as const, text: `${joined} · ${left}`}]
 					: [];
 
 			return [
-				{key: "first", status: false, self: false, ...first},
+				{key: "first", status: false as const, self: false, continued: false, ...first},
 				...between,
-				{key: "second", status: false, self: true, ...second},
+				{key: "second", status: false as const, self: true, continued: false, ...second},
 				// Your second line in a row: with Combine messages on, it
 				// runs on under the first, without your name again.
 				{
 					key: "third",
-					status: false,
+					status: false as const,
 					self: true,
 					continued: groupingApplies.value && store.state.settings.psGroupMessages,
 					...third,

@@ -2,7 +2,7 @@
 	<span class="content">
 		<I18nFrame :text="t('msg.topicSet', {nick: KEEP, time: messageTimeLocale})"
 			><template v-slot:nick
-				><bdi><Username :user="message.from" /></bdi></template
+				><bdi><Username :user="message.from!" /></bdi></template
 		></I18nFrame>
 	</span>
 </template>
