@@ -212,15 +212,11 @@ export const chunkNotices: Record<string, string> = {
 		"/*! CodeMirror 6 (@codemirror/state, view, language, commands, legacy-modes, streamparser; @lezer/common, " +
 		"highlight, lr; style-mod, w3c-keyname, crelt, @marijn/find-cluster-break) | MIT | " +
 		"Copyright (C) 2016-2021 Marijn Haverbeke and others | https://codemirror.net */\n",
-	// The language identifiers' chunk (client/js/translate/lid.real.ts): ELD
-	// and the fastText binding. lid.176.ftz and fastText.common.wasm are
+	// The language identifier's chunk (client/js/translate/lid.real.ts): the
+	// fastText binding. lid.176.ftz and fastText.common.wasm are
 	// files beside it that can carry no comment, so their notices are here.
 	"js/lid.js":
 		"/*!\n" +
-		" * eld | Copyright 2023 Nito T.M. | " +
-		"https://github.com/nitotm/efficient-language-detector-js\n" +
-		" * Licensed under the Apache License, Version 2.0: " +
-		"https://www.apache.org/licenses/LICENSE-2.0\n" +
 		" * fasttext.wasm.js | MIT | Copyright (c) 2023 Yuns | " +
 		"https://github.com/yunsii/fasttext.wasm.js\n" +
 		" * fastText (compiled into fastText.common.wasm) | MIT | " +

@@ -1,15 +1,10 @@
 import {expect} from "chai";
 import {
-	AGREE_MIN,
-	ALONE_MIN,
-	DETECT_CANDIDATES,
 	DETECT_MIN_LENGTH,
-	ELD_MISSING,
+	INHERITED,
+	LINE_MIN,
 	LanguagePrior,
-	type LidResult,
-	READING_RIVAL_MIN,
-	decide,
-	declaredLanguages,
+	PRIOR_WINDOW,
 	detectLanguage,
 	detectionSkip,
 	scriptLanguage,
@@ -18,202 +13,13 @@ import {
 	sourceFor,
 	withSenderLanguage,
 } from "../../client/js/translate/detect";
-import {isSupported} from "../../client/js/translate/languages";
 
-/** What the identifiers say, shorthand: fastText's ranking, then ELD. */
-const lid = (fast: [string, number][], eld: string | null = null, reliable = false): LidResult => ({
-	fast: fast.map(([lang, p]) => ({lang, p})),
-	eld: {lang: eld, reliable},
-});
+/** fastText's ranking of every line asked, shorthand. */
+const says = (...fast: [string, number][]) =>
+	setIdentifier(() => Promise.resolve(fast.map(([lang, p]) => ({lang, p}))));
 
 describe("translate/detect", () => {
 	afterEach(() => setIdentifier(null));
-
-	describe("decide", () => {
-		it("places a line both identifiers agree on", () => {
-			expect(
-				decide(
-					lid(
-						[
-							["de", 0.8],
-							["nl", 0.1],
-						],
-						"de"
-					)
-				)
-			).to.deep.equal({
-				lang: "de",
-				confidence: 0.8,
-				candidates: ["de", "nl"],
-			});
-		});
-
-		it("asks agreement for no more than AGREE_MIN of fastText", () => {
-			expect(decide(lid([["fr", AGREE_MIN]], "fr")).lang).to.equal("fr");
-			expect(decide(lid([["fr", AGREE_MIN - 0.01]], "fr")).lang).to.equal(null);
-		});
-
-		// "uncanny" and "I know what to do tho" were Polish to the old
-		// detector; here neither identifier is sure, so nothing is placed.
-		it("leaves alone a line the identifiers disagree on", () => {
-			const detection = decide(
-				lid(
-					[
-						["pl", 0.4],
-						["en", 0.3],
-					],
-					"it"
-				)
-			);
-
-			expect(detection.lang).to.equal(null);
-			expect(detection.candidates).to.deep.equal(["pl", "en", "it"]);
-		});
-
-		it("takes fastText alone for a language ELD cannot name", () => {
-			expect(ELD_MISSING).to.include("id");
-			expect(
-				decide(
-					lid(
-						[
-							["id", ALONE_MIN],
-							["ms", 0.2],
-						],
-						"ms"
-					)
-				).lang
-			).to.equal("id");
-			expect(decide(lid([["id", ALONE_MIN - 0.01]], null)).lang).to.equal(null);
-		});
-
-		// "ya" is Swahili to fastText at 0.96: a lone verdict with English
-		// in the running is no verdict.
-		it("refuses a lone verdict with the reading language among the rivals", () => {
-			expect(
-				decide(
-					lid([
-						["sw", 0.96],
-						["en", 0.01],
-					])
-				).lang
-			).to.equal(null);
-			expect(
-				decide(
-					lid([
-						["sw", 0.96],
-						["en", 0.01],
-					]),
-					"de"
-				).lang
-			).to.equal("sw");
-		});
-
-		it("takes ELD alone where it calls itself reliable and English is no rival", () => {
-			const detection = decide(
-				lid(
-					[
-						["it", 0.25],
-						["es", 0.2],
-					],
-					"es",
-					true
-				)
-			);
-
-			expect(detection.lang).to.equal("es");
-			expect(detection.confidence).to.equal(0.2);
-			expect(
-				decide(
-					lid(
-						[
-							["it", 0.25],
-							["en", 0.2],
-						],
-						"es",
-						true
-					)
-				).lang
-			).to.equal(null);
-			expect(decide(lid([["it", 0.25]], "es", false)).lang).to.equal(null);
-		});
-
-		// An English line read as Swedish by ELD, with fastText split
-		// three ways over Scandinavian and English fourth at 0.03.
-		it("refuses ELD alone while fastText still gives the reading language a real chance", () => {
-			const scandinavian = (en: number) =>
-				lid(
-					[
-						["nb", 0.52],
-						["sv", 0.27],
-						["da", 0.14],
-						["en", en],
-					],
-					"sv",
-					true
-				);
-
-			expect(decide(scandinavian(0.033)).lang).to.equal(null);
-			expect(decide(scandinavian(READING_RIVAL_MIN - 0.001)).lang).to.equal("sv");
-			expect(decide(scandinavian(0.033), "de").lang).to.equal("sv");
-		});
-
-		it("gives an ELD verdict fastText did not rank AGREE_MIN", () => {
-			expect(decide(lid([["it", 0.25]], "es", true)).confidence).to.equal(AGREE_MIN);
-		});
-
-		it("falls back to a declared language either identifier names", () => {
-			const result = lid(
-				[
-					["pl", 0.2],
-					["en", 0.2],
-				],
-				"cs"
-			);
-
-			expect(decide(result, "en", ["pl"]).lang).to.equal("pl");
-			expect(decide(result, "en", ["cs"]).lang).to.equal("cs");
-			expect(decide(result, "en", ["de"]).lang).to.equal(null);
-			// The reading language is never a fallback: it is what is read.
-			expect(decide(lid([["en", 0.2]]), "en", ["en"]).lang).to.equal(null);
-		});
-
-		it("ignores languages the build cannot route", () => {
-			expect(isSupported("la")).to.equal(false);
-			const detection = decide(
-				lid(
-					[
-						["la", 0.9],
-						["it", 0.05],
-					],
-					"la",
-					true
-				)
-			);
-
-			expect(detection.lang).to.equal(null);
-			expect(detection.candidates).to.deep.equal(["it"]);
-		});
-
-		it("names at most DETECT_CANDIDATES contenders, the verdict first", () => {
-			const detection = decide(
-				lid(
-					[
-						["nl", 0.5],
-						["de", 0.2],
-						["af", 0.1],
-						["da", 0.1],
-					],
-					"de",
-					true
-				),
-				"fr"
-			);
-
-			expect(detection.lang).to.equal("de");
-			expect(detection.candidates).to.deep.equal(["de", "nl", "af"]);
-			expect(detection.candidates.length).to.equal(DETECT_CANDIDATES);
-		});
-	});
 
 	describe("scriptLanguage", () => {
 		it("places the scripts only one supported language writes", () => {
@@ -239,10 +45,6 @@ describe("translate/detect", () => {
 			expect(scriptLanguage("ok ありがとう")).to.equal("ja");
 			expect(scriptLanguage("Seanceのバグを直した")).to.equal("ja");
 		});
-	});
-
-	it("keeps the declared languages the build can route, once each", () => {
-		expect(declaredLanguages(["pl", "xx", "pl", "en"])).to.deep.equal(["pl", "en"]);
 	});
 
 	describe("detectionSkip", () => {
@@ -276,7 +78,7 @@ describe("translate/detect", () => {
 
 			expect(withSenderLanguage(unplaced, "en")).to.deep.equal({
 				lang: "en",
-				confidence: AGREE_MIN,
+				confidence: INHERITED,
 				candidates: ["en", "nl"],
 			});
 		});
@@ -286,7 +88,7 @@ describe("translate/detect", () => {
 
 			expect(withSenderLanguage(weak, "en")).to.deep.equal({
 				lang: "en",
-				confidence: AGREE_MIN,
+				confidence: INHERITED,
 				candidates: ["en", "nl", "de"],
 			});
 		});
@@ -365,29 +167,33 @@ describe("translate/detect", () => {
 	});
 
 	it("learns a channel's dominant language over a window", () => {
-		const prior = new LanguagePrior(3);
+		const prior = new LanguagePrior();
 
 		expect(prior.top()).to.equal(null);
 		prior.note("de");
 		prior.note("fr");
 		prior.note("fr");
 		expect(prior.top()).to.equal("fr");
-		prior.note("de");
-		prior.note("de");
-		expect(prior.top()).to.equal("de");
+
+		for (let i = 0; i < PRIOR_WINDOW; i++) {
+			prior.note("de");
+		}
+
+		expect(prior.of()).to.have.length(PRIOR_WINDOW);
+		expect(prior.of()).to.not.include("fr");
 	});
 
 	describe("detectLanguage", () => {
 		const long = "Guten Morgen zusammen";
 
-		it("places a line by its script without asking the identifiers", async () => {
+		it("places a line by its script without asking the identifier", async () => {
 			let asked = 0;
 			setIdentifier(() => {
 				asked++;
-				return Promise.resolve(lid([]));
+				return Promise.resolve([]);
 			});
 
-			expect(await detectLanguage("谢谢", null)).to.deep.equal({
+			expect(await detectLanguage("谢谢")).to.deep.equal({
 				lang: "zh",
 				confidence: 1,
 				candidates: ["zh"],
@@ -395,47 +201,109 @@ describe("translate/detect", () => {
 			expect(asked).to.equal(0);
 		});
 
-		it("passes the reading language and the declared ones to the rule", async () => {
-			setIdentifier(() =>
-				Promise.resolve(
-					lid(
-						[
-							["sw", 0.96],
-							["de", 0.01],
-						],
-						"de"
-					)
-				)
+		it("places a line fastText is sure of, and no other", async () => {
+			says(["de", LINE_MIN], ["xx", 0.2], ["nl", 0.1]);
+			expect(await detectLanguage(long)).to.deep.equal({
+				lang: "de",
+				confidence: LINE_MIN,
+				candidates: ["de", "nl"],
+			});
+
+			says(["de", LINE_MIN - 0.01], ["nl", 0.1]);
+			expect(await detectLanguage(long)).to.deep.equal({
+				lang: null,
+				confidence: 0,
+				candidates: ["de", "nl"],
+			});
+		});
+
+		it("gives a line it cannot place its speaker's language", async () => {
+			const prior = new LanguagePrior();
+
+			says(["pl", 0.9]);
+			await detectLanguage("nie wiem co z tym zrobić", prior, "ola");
+			says(["en", 0.3], ["pl", 0.2]);
+
+			expect(await detectLanguage("no tak", prior, "ola")).to.deep.equal({
+				lang: "pl",
+				confidence: INHERITED,
+				candidates: ["pl", "en"],
+			});
+		});
+
+		it("goes by the channel for a speaker not yet heard, and by the speaker after", async () => {
+			const prior = new LanguagePrior();
+
+			says(["pl", 0.9]);
+			await detectLanguage("nie wiem co z tym zrobić", prior, "ola");
+			says(["en", 0.3]);
+			expect((await detectLanguage("ok", prior, "bob")).lang).to.equal("pl");
+
+			says(["en", 0.9]);
+			await detectLanguage("I know what to do tho", prior, "bob");
+			says(["en", 0.3]);
+			expect((await detectLanguage("ok", prior, "bob")).lang).to.equal("en");
+			expect((await detectLanguage("ok", prior, "ola")).lang).to.equal("pl");
+		});
+
+		it("names no language where the speaker's lines are split", async () => {
+			const prior = new LanguagePrior();
+
+			prior.note("pl", "ola");
+			prior.note("en", "ola");
+			says(["de", 0.3]);
+
+			expect((await detectLanguage("ok", prior, "ola")).lang).to.equal(null);
+		});
+
+		it("takes a short line in a language new to the speaker as the speaker's", async () => {
+			const prior = new LanguagePrior();
+
+			prior.note("en", "bob");
+			says(["es", 0.95]);
+
+			// "sus" is Spanish to fastText.
+			expect((await detectLanguage("sus", prior, "bob")).lang).to.equal("en");
+			// A long line is what it says, and so is a language heard before.
+			expect((await detectLanguage("no sé qué hacer con esto", prior, "bob")).lang).to.equal(
+				"es"
 			);
-
-			expect((await detectLanguage("ya", null)).lang).to.equal("sw");
-			expect((await detectLanguage("ya", null, [], {exclude: "de"})).lang).to.equal(null);
-
-			setIdentifier(() => Promise.resolve(lid([["pl", 0.2]])));
-			expect((await detectLanguage("tak", null, ["pl"])).lang).to.equal("pl");
+			expect((await detectLanguage("vale", prior, "bob")).lang).to.equal("es");
+			// A script is never outvoted.
+			expect((await detectLanguage("谢谢", prior, "bob")).lang).to.equal("zh");
 		});
 
-		it("teaches the prior placed lines long enough, not the user's own", async () => {
-			setIdentifier(() => Promise.resolve(lid([["de", 0.9]], "de")));
+		it("is taught a speaker's language over what was heard", async () => {
 			const prior = new LanguagePrior();
 
-			await detectLanguage("ja", prior);
-			expect(prior.top()).to.equal(null);
+			prior.note("pt", "ana");
+			prior.note("pt", "ana");
+			prior.teach("ana", "es");
+			says(["pt", 0.4]);
+
+			expect((await detectLanguage("hola", prior, "ana")).lang).to.equal("es");
+
+			// One line of something else does not undo it.
+			prior.note("pt", "ana");
+			expect((await detectLanguage("hola", prior, "ana")).lang).to.equal("es");
+		});
+
+		it("teaches the prior only what a line long enough says by itself", async () => {
+			const prior = new LanguagePrior();
+
+			says(["de", 0.9]);
+			await detectLanguage("ja", prior, "uwe");
 			expect("ja".length).to.be.below(DETECT_MIN_LENGTH);
-
-			await detectLanguage(long, prior, [], {learn: false});
 			expect(prior.top()).to.equal(null);
 
-			await detectLanguage(long, prior);
+			says(["pl", 0.4]);
+			await detectLanguage("I know what to do tho", prior, "uwe");
+			expect(prior.top()).to.equal(null);
+
+			says(["de", 0.9]);
+			await detectLanguage(long, prior, "uwe");
+			expect(prior.of("uwe")).to.deep.equal(["de"]);
 			expect(prior.top()).to.equal("de");
-		});
-
-		it("teaches the prior nothing from a line it could not place", async () => {
-			setIdentifier(() => Promise.resolve(lid([["pl", 0.4]], "en")));
-			const prior = new LanguagePrior();
-
-			await detectLanguage("I know what to do tho", prior);
-			expect(prior.top()).to.equal(null);
 		});
 	});
 });

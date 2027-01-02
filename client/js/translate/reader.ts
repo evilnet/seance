@@ -42,6 +42,8 @@ import {
 import {buildContext} from "./context";
 import {
 	type Detection,
+	DETECT_MIN_LENGTH,
+	LINE_MIN,
 	LanguagePrior,
 	detectLanguage,
 	detectionSkip,
@@ -104,6 +106,12 @@ const considering = new Set<number>();
 /** Translation was just switched on and its first scan has not finished. */
 let firstReadPending = false;
 const priors = new Map<string, LanguagePrior>();
+/**
+ * The own lines the detector placed by themselves, per language: a
+ * language the user wrote two lines in is one they read, and is left alone
+ * like "I also read". Not where they write through the translate panel.
+ */
+const written = new Map<string, Set<string>>();
 const arrivals = new Map<number, number>();
 /**
  * Per channel id, bumped whenever its reading restarts (switched on, off,
@@ -177,6 +185,14 @@ export function alsoReadLanguages(): string[] {
 	return Array.isArray(list)
 		? list.filter((code): code is string => typeof code === "string" && isSupported(code))
 		: [];
+}
+
+/** The languages left as written: "I also read", and what the user writes. */
+function leftAlone(): string[] {
+	return [
+		...alsoReadLanguages(),
+		...[...written].filter(([, ids]) => ids.size > 1).map(([lang]) => lang),
+	];
 }
 
 /** The effective-reading rule (switch.ts `readsHere`) over the store. */
@@ -1092,9 +1108,7 @@ export async function readTopic(network: ClientNetwork, channel: ClientChan): Pr
 
 	const generation = generationOf(channel.id);
 	const prior = priorFor(network, channel);
-	const detection = await detectLanguage(plain, prior, [], {
-		exclude: readingLanguage(),
-	});
+	const detection = await detectLanguage(plain, prior);
 
 	// The wait above is where the world moves: the switch, the language,
 	// the topic itself and the channel are all re-read (cf. translateMessage).
@@ -1112,7 +1126,7 @@ export async function readTopic(network: ClientNetwork, channel: ClientChan): Pr
 
 	const to = readingLanguage();
 
-	if (detectionSkip(detection, to, alsoReadLanguages())) {
+	if (detectionSkip(detection, to, leftAlone())) {
 		// Already readable: no entry, the header shows the topic as it is.
 		items.delete(id);
 		store.commit("translationRemoveMany", [id]);
@@ -1345,21 +1359,44 @@ export async function translateMessage(
 	// A chosen source is the answer detection would have given: no chunk to
 	// download, no verdict to reach, and the previous entry's candidates
 	// stay on offer.
+	const nick = message.from?.nick;
+	const unheard = prior.of(nick) === prior.of();
 	const detected = from
 		? {
 				lang: from,
 				confidence: 1,
 				candidates: store.state.translations[message.id]?.candidates ?? [],
 		  }
-		: await detectLanguage(plainText(), prior, [], {
-				// The language the reader already reads: a lone verdict with it
-				// in the running is no verdict (detect.ts `decide`). The switch
-				// is re-read after the await below; this is the target as it
-				// stands now, which is the one the reader is looking at.
-				exclude: readingLanguage(),
-				// The user's own lines say what they write, not the channel.
-				learn: !message.self,
-		  });
+		: await detectLanguage(plainText(), prior, nick);
+
+	// The first line to say what its speaker writes: their earlier lines
+	// nobody could place are looked at again, now that somebody can.
+	if (unheard && prior.of(nick) !== prior.of()) {
+		for (const earlier of messages) {
+			if (
+				earlier.from?.nick === nick &&
+				store.state.translations[earlier.id]?.reason === "unsure"
+			) {
+				void translateMessage(network, channel, earlier, false, true);
+			}
+		}
+	}
+
+	if (
+		message.self &&
+		!channelTranslation(network, channel).write &&
+		detected.lang &&
+		detected.confidence >= LINE_MIN &&
+		plainText().length >= DETECT_MIN_LENGTH
+	) {
+		written.set(detected.lang, (written.get(detected.lang) ?? new Set()).add(plainText()));
+	}
+
+	// A source the reader chose is what this person writes from now on.
+	if (from && nick) {
+		prior.teach(nick, from);
+	}
+
 	// The sender's word for its language (`+draft/language`, irc/langtag.ts)
 	// as a strong prior: it settles the short lines the detector cannot
 	// place, and loses only to a verdict close to certain (detect.ts
@@ -1390,7 +1427,7 @@ export async function translateMessage(
 	// at all, or placed on doubt in a language the channel is not known to
 	// write: left alone (detect.ts `detectionSkip`), and the toolbar's
 	// Translate still translates it.
-	const skip = force ? null : detectionSkip(detection, to, alsoReadLanguages());
+	const skip = force ? null : detectionSkip(detection, to, leftAlone());
 
 	if (skip) {
 		markSkipped(message.id, skip, to, detection);
@@ -1570,6 +1607,7 @@ function stopReading(): void {
 	firstReadPending = false;
 	topicSources.clear();
 	priors.clear();
+	written.clear();
 	store.commit("translationRemoveMany", Object.keys(store.state.translations).map(Number));
 
 	if (store.state.translation.paused) {

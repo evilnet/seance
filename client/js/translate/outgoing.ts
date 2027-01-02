@@ -34,7 +34,7 @@ export const TERM_MAX_CHARS = 40;
 /**
  * How sure the detector must be (fastText's probability for the verdict,
  * `detect.ts` `Detection.confidence`) before the composer trusts it over the
- * user's reading language: the reading side's `AGREE_MIN`, because a wrong
+ * user's reading language: the reading side's `INHERITED`, because a wrong
  * source here sends the draft to the LLM in the wrong language rather than
  * just skipping a translation.
  */
