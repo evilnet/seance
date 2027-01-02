@@ -88,13 +88,16 @@ function scrollTo(page: Page, top: number) {
 }
 
 async function pageOnce(page: Page, prev: number[], label: string): Promise<number[]> {
-	await scrollTo(page, 0);
-	await expect
-		.poll(async () => (await rows(page))[0], {
-			timeout: 30_000,
-			message: `${label}: no older rows`,
-		})
-		.toBeLessThan(prev[0]);
+	// Again until it lands: for a moment after a page is drawn the list takes no
+	// scroll as the user's own (MessageList.vue autoLoadArmed).
+	await expect(async () => {
+		await scrollTo(page, 240);
+		await page.waitForTimeout(50);
+		await scrollTo(page, 0);
+		await expect
+			.poll(async () => (await rows(page))[0], {timeout: 2_000})
+			.toBeLessThan(prev[0]);
+	}, `${label}: no older rows`).toPass({timeout: 30_000});
 	await page.waitForTimeout(800);
 	const now = await rows(page);
 	expect(now[now.length - 1], `${label}: the newest row changed`).toBe(prev[prev.length - 1]);
