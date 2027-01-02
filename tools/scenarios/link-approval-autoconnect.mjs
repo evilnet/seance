@@ -42,6 +42,10 @@ export default async function run(page) {
 	await page.waitFor(`window.location.hash.startsWith("#/chan-")`, {
 		label: "normal startup after declining",
 	});
+	for (let i = 0; i < 100 && page.wsFrames.length === 0; i++) {
+		await page.sleep(100);
+	}
+
 	page.check("saved network starts after declining", page.wsFrames.length > 0);
 	page.check("approval dialog closed", (await page.count("#connect.link-approval")) === 0);
 	page.check("no console errors", page.consoleErrors.length === 0);

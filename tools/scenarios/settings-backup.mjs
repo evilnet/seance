@@ -79,10 +79,13 @@ export default async function run(page) {
 	await page.goto(page.url, {waitForSelector: "#connect form"});
 	await page.click('#connect input[name="autoconnect"]');
 	await page.click('#connect button[type="submit"]');
-	await page.waitFor(`!!document.querySelector("#form #input")`, {
-		timeout: 20000,
-		label: "chat input up",
-	});
+	await page.waitFor(
+		`!!JSON.parse(localStorage.getItem("thelounge.networks") || "[]")[0]?.cursor`,
+		{
+			timeout: 20000,
+			label: "the connection's last write of the network",
+		}
+	);
 	// Plant a password and a mute straight into storage: the connect form
 	// needs SASL set up for the password field and the dev ircd has no
 	// services, but the backup only cares what the keys hold.

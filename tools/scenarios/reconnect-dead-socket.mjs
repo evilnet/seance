@@ -107,5 +107,6 @@ export default async function run(page) {
 		} ms`
 	);
 	page.check(`redials after 1.5 s (${dialled} ms)`, dialled >= 1400 && dialled < 2500);
+	page.expectWsErrors = true; // it dials again once the proxy is gone
 	proxy.close();
 }

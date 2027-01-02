@@ -72,9 +72,9 @@ export default async function run(page) {
 	await page.goto(page.url, {waitForSelector: "#connect form"});
 	await page.click('#connect input[name="autoconnect"]');
 	await page.click('#connect button[type="submit"]');
-	await page.waitFor(`document.querySelector('${item("#seance")}')`, {
+	await page.waitFor(`document.querySelector('${item("#seance")}:not(.parted-channel)')`, {
 		timeout: 30000,
-		label: "#seance in the sidebar",
+		label: "#seance joined",
 	});
 
 	const bob = talker(TALKER);

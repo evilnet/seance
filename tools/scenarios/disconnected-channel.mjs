@@ -91,6 +91,7 @@ export default async function run(page) {
 	try {
 		await check(page, proxy);
 	} finally {
+		page.expectWsErrors = true; // it dials again once the proxy is gone
 		proxy.close();
 	}
 }
