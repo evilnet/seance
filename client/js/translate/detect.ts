@@ -198,20 +198,10 @@ export function withSenderLanguage(detection: Detection, sender: string | undefi
 
 /** The most common language of `list`, if it holds `share` of it. */
 function most(list: readonly string[], share = 0): string | null {
-	const counts = new Map<string, number>();
-	let top: string | null = null;
+	const count = (lang: string) => list.filter((other) => other === lang).length;
+	const top = [...new Set(list)].sort((a, b) => count(b) - count(a))[0];
 
-	for (const lang of list) {
-		const count = (counts.get(lang) ?? 0) + 1;
-
-		counts.set(lang, count);
-
-		if (count > (top ? counts.get(top)! : 0)) {
-			top = lang;
-		}
-	}
-
-	return top && counts.get(top)! / list.length >= share ? top : null;
+	return top && count(top) / list.length >= share ? top : null;
 }
 
 /** What a channel's recent lines, and each speaker's, were written in. */
@@ -324,7 +314,7 @@ export async function detectLanguage(
 
 	return {
 		lang,
-		confidence: inherit ? INHERITED : own ? Math.round(ranked[0].p * 1000) / 1000 : 0,
+		confidence: inherit ? INHERITED : own ? ranked[0].p : 0,
 		candidates: [
 			...new Set([...(lang ? [lang] : []), ...ranked.map((entry) => entry.lang)]),
 		].slice(0, DETECT_CANDIDATES),
