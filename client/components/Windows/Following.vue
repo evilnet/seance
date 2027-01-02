@@ -12,6 +12,19 @@
 		<PageHeader in-window :title="t('following.title')" @close="leavePage" />
 		<div v-if="follows.length" class="browse-chips">
 			<button
+				v-if="supported"
+				type="button"
+				class="browse-chip on following-play"
+				@click="play"
+			>
+				<span
+					class="browse-icon"
+					:class="playing ? 'following-icon-pause' : 'following-icon-play'"
+					aria-hidden="true"
+				/>
+				{{ playing ? t("following.pause") : t("following.play") }}
+			</button>
+			<button
 				v-for="follow in follows"
 				:key="`${follow.network} ${follow.type} ${follow.name}`"
 				type="button"
@@ -24,11 +37,12 @@
 				<span class="browse-icon browse-icon-remove" aria-hidden="true" />
 			</button>
 		</div>
+		<p v-if="failed" class="following-empty" role="status">{{ t("following.noVoice") }}</p>
 		<div ref="body" class="browse-body" @scroll.passive="onScroll">
 			<p v-if="!runs.length" class="following-empty">
 				{{ follows.length ? t("following.quiet") : t("following.empty") }}
 			</p>
-			<div role="log" aria-live="polite" aria-relevant="additions">
+			<div role="log" :aria-live="playing ? 'off' : 'polite'" aria-relevant="additions">
 				<section
 					v-for="run in runs"
 					:key="run.messages[0].id"
@@ -51,6 +65,8 @@
 						v-for="(message, i) in run.messages"
 						:key="message.id"
 						class="following-line"
+						:class="{reading: playing && message.id === at}"
+						:data-line="message.id"
 						@click="onLineClick($event, run, message)"
 					>
 						<div
@@ -111,6 +127,18 @@
 	font-weight: 400;
 }
 
+.following-icon-play::before {
+	content: "\f04b";
+}
+
+.following-icon-pause::before {
+	content: "\f04c";
+}
+
+.following-line.reading {
+	background: var(--highlight-bg-color);
+}
+
 .following-line {
 	cursor: pointer;
 }
@@ -133,6 +161,7 @@ import Username from "../Username.vue";
 import {follows, removeFollow} from "../../js/follows";
 import {feedRuns, type FeedRun} from "../../js/helpers/followFeed";
 import {recentTime} from "../../js/helpers/messageTime";
+import useReadAloud from "../../js/hooks/use-read-aloud";
 import {leavePage, switchToChannel} from "../../js/router";
 import {useI18n} from "../../js/i18n";
 import {useStore} from "../../js/store";
@@ -144,6 +173,28 @@ const body = ref<HTMLElement>();
 let atBottom = true;
 
 const runs = computed(() => feedRuns(store.state.networks, follows.value));
+const {supported, playing, failed, at, toggle} = useReadAloud(
+	computed(() =>
+		runs.value.flatMap((run) =>
+			run.messages.map((message) => ({name: run.channel.name, message}))
+		)
+	)
+);
+
+/** From where the last reading stopped if that is on screen, else from the
+ * first line on screen. */
+const play = () => {
+	const view = body.value!.getBoundingClientRect();
+	const shown = [...body.value!.querySelectorAll<HTMLElement>("[data-line]")]
+		.filter((el) => {
+			const row = el.getBoundingClientRect();
+			return row.bottom > view.top + 8 && row.top < view.bottom;
+		})
+		.map((el) => Number(el.dataset.line));
+
+	toggle(at.value !== undefined && shown.includes(at.value) ? at.value : shown[0]);
+};
+
 const clock = computed(() => ({
 	use12hClock: store.state.settings.use12hClock,
 	showSeconds: store.state.settings.showSeconds,
@@ -162,6 +213,9 @@ const onScroll = () => {
 
 onMounted(toBottom);
 watch(runs, () => nextTick(toBottom));
+watch(at, (id) =>
+	body.value?.querySelector(`[data-line="${id}"]`)?.scrollIntoView({block: "nearest"})
+);
 
 /** The line in its own conversation, as a mention opens (Mentions.vue). */
 const open = (run: FeedRun, message: ClientMessage) => {

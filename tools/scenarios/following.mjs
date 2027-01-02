@@ -12,7 +12,10 @@
 //   3. a line arriving while the page is up is added, and stays unread in its channel;
 //   4. a click on a line opens its conversation;
 //   5. a chip stops following;
-//   6. no console errors.
+//   6. Read aloud starts at the messages with an offline voice, names the
+//      channel and the speaker only where they change, goes on with a line that
+//      arrives, and Pause stops it (a fake voice: headless Chromium has none);
+//   7. no console errors.
 
 import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
 
@@ -131,7 +134,49 @@ export default async function run(page) {
 				)} + " .badge")?.textContent) === 3`
 			)
 		);
+
+		await page.evaluate(`(() => {
+			window.said = [];
+			let now;
+			window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+			Object.defineProperty(window, "speechSynthesis", {value: {
+				getVoices: () => [
+					{name: "Cloud", lang: "en-US", localService: false, default: true},
+					{name: "Here", lang: "en-US", localService: true, default: false},
+				],
+				get speaking() { return !!now; },
+				cancel() { now = undefined; },
+				speak(u) {
+					now = u;
+					window.said.push(u.voice.name + ": " + u.text);
+					setTimeout(() => { if (now === u) { now = undefined; u.onend(); } }, 100);
+				},
+			}});
+		})()`);
+		await page.click(".following-play");
+		await page.waitFor(`window.said.length === 4`, {label: "four lines read"});
+		await page.sleep(300);
+		say("rubin", "#loud", "see https://example.org/a?b=1 for more");
+		say("spammer", "#loud", "BUY MORE");
+		await page.waitFor(`window.said.length === 5`, {label: "the new line read"});
+		const said = await page.evaluate(`window.said`);
+		page.check(
+			`6. reads the messages and goes on: ${JSON.stringify(said)}`,
+			JSON.stringify(said) ===
+				JSON.stringify([
+					"Here: In loud. rubin says: the server is back",
+					"Here: In quiet. kat says: morning all",
+					"Here: In loud. rubin says: try it again now",
+					"Here: it picked up the new certificate",
+					"Here: see a link for more",
+				])
+		);
 		await page.screenshot("following");
+		await page.click(".following-play");
+		say("rubin", "#loud", "after the pause");
+		await page.waitFor(has("after the pause"), {label: "the line after the pause"});
+		await page.sleep(300);
+		page.check("6. Pause stops it", (await page.evaluate(`window.said.length`)) === 5);
 
 		await page.click(".following-run:last-child .following-text");
 		await page.waitFor(exists(`#chat [data-type="channel"]`), {label: "the conversation"});
@@ -142,14 +187,17 @@ export default async function run(page) {
 		await page.waitFor(exists("#following"), {label: "the page again"});
 		await page.sleep(500);
 		await page.click("#following .browse-chip:last-child");
-		await page.waitFor(`document.querySelectorAll("#following .browse-chip").length === 1`, {
-			label: "one chip",
-		});
+		await page.waitFor(
+			`document.querySelectorAll("#following .browse-chip:not(.following-play)").length === 1`,
+			{
+				label: "one chip",
+			}
+		);
 		page.check(
 			"5. a chip stops following",
 			JSON.stringify(await feed(page)) === JSON.stringify(["#quiet: morning all"])
 		);
-		page.check("6. no console errors", page.consoleErrors.length === 0);
+		page.check("7. no console errors", page.consoleErrors.length === 0);
 	} finally {
 		await ircd.close?.();
 	}

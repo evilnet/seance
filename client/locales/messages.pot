@@ -2900,16 +2900,52 @@ msgctxt "following.empty"
 msgid "You are not following anyone. Choose Follow in the menu of a channel or a person, and what they say shows here."
 msgstr ""
 
+#. Shown on the Following page when Read aloud cannot speak.
+#: client/components/Windows/Following.vue
+msgctxt "following.noVoice"
+msgid "This device has no voice to read with."
+msgstr ""
+
 #. Tooltip of a button on the Following page that opens the conversation a line was said in; {name} is a channel or a nick.
 #: client/components/Windows/Following.vue
 msgctxt "following.open"
 msgid "Open {name}"
 msgstr ""
 
+#. The same button while the messages are being read aloud.
+#: client/components/Windows/Following.vue
+msgctxt "following.pause"
+msgid "Pause"
+msgstr ""
+
+#. Button on the Following page: the device's voice reads the messages, and goes on with new ones.
+#: client/components/Windows/Following.vue
+msgctxt "following.play"
+msgid "Read aloud"
+msgstr ""
+
 #. The Following page when the followed channels and people have said nothing this device holds.
 #: client/components/Windows/Following.vue
 msgctxt "following.quiet"
 msgid "Nothing said yet."
+msgstr ""
+
+#. Spoken, never shown: before the first message read from a conversation. {name} is a channel without its #, or a nick.
+#: client/js/hooks/use-read-aloud.ts
+msgctxt "following.sayIn"
+msgid "In {name}."
+msgstr ""
+
+#. Spoken, never shown: in place of a web address inside a message.
+#: client/js/hooks/use-read-aloud.ts
+msgctxt "following.sayLink"
+msgid "a link"
+msgstr ""
+
+#. Spoken, never shown: {nick} sent the message {text}.
+#: client/js/hooks/use-read-aloud.ts
+msgctxt "following.says"
+msgid "{nick} says: {text}"
 msgstr ""
 
 #. Tooltip and accessible name of a button on the Following page; {name} is a channel or a nick.
