@@ -1,5 +1,6 @@
 #!/bin/sh
-# CI's browser checks that need the real ircd, runnable on Linux with Docker
+# CI's checks that need the real ircd: the browser scenarios, test/irc/<x>.live.ts
+# as live-<x> and test/e2e/<x>.spec.ts as e2e-<x>. Runnable on Linux with Docker
 # and sudo (make server-smoke): each scenario below gets a nefarious2 of its
 # own (tools/nefarious-dev/run.sh -n) and runs inside that container's
 # network, so the ports the scenarios name are free for all of them at once.
@@ -29,6 +30,20 @@ if [ "${1:-}" = --inside ]; then
 	serve 8024 "$OUT/members-only"
 	trap 'kill $pids' EXIT
 	node -e 'const dial=()=>require("net").connect(8067,"127.0.0.1").on("connect",()=>process.exit()).on("error",()=>setTimeout(dial,200));dial();setTimeout(()=>process.exit(1),60000)'
+	case $name in
+	live-*)
+		env -u SEANCE_SASL_ACCOUNT -u SEANCE_SASL_PASSWORD \
+			NODE_ENV=test SEANCE_IRC_URL=ws://127.0.0.1:8067/ timeout -k 5 "${SMOKE_LIMIT:-400}" \
+			pnpm exec mocha --config=test/.mocharc.yml "test/irc/${name#live-}.live.ts"
+		exit
+		;;
+	e2e-*)
+		SEANCE_E2E_IRC_URL=wss://127.0.0.1:8443/ SEANCE_E2E_IRC_HOST=127.0.0.1 \
+			SEANCE_E2E_SASL_ACCOUNT=acct1 SEANCE_E2E_SASL_PASSWORD=pw1 timeout -k 5 "${SMOKE_LIMIT:-400}" \
+			pnpm exec playwright test "${name#e2e-}" --trace off --output "$OUT/$name"
+		exit
+		;;
+	esac
 	timeout -k 5 "${SMOKE_LIMIT:-400}" node tools/browser-drive.mjs "tools/scenarios/$name.mjs" --quiet "--out=$OUT/$name" "$@"
 	exit
 fi
@@ -37,6 +52,14 @@ if [ "${1:-}" = --one ]; then
 	shift
 	box="seance-smoke-$1"
 	start=$(date +%s)
+	if [ "$1" = e2e-filehost ]; then
+		# The address is the spec's own upload host.
+		NEFARIOUS_CONF="$OUT/filehost.conf"
+		export NEFARIOUS_CONF
+		cat tools/nefarious-dev/local.conf - >"$NEFARIOUS_CONF" <<-'EOF'
+			Authtoken "FILEHOST" { url = "http://127.0.0.1:8095/filehost"; pass = "unused"; };
+		EOF
+	fi
 	tools/nefarious-dev/run.sh -n "$box" >/dev/null
 	docker logs -f "$box" >"$OUT/$1.ircd.log" 2>&1 &
 	trap 'docker kill "$box" >/dev/null' EXIT
@@ -70,6 +93,7 @@ deploy members-only '{"appName":"TestNet","defaultNetwork":{"name":"TestNet",'"$
 
 # The slow ones first, so that none is left running alone.
 LIST='translate-reading
+e2e-background-resume
 oper-tools
 away-live
 presence-connect-away
@@ -174,9 +198,26 @@ ui-cleanup
 unignore-menu
 unread-badges
 who-list
-whois-gutter'
+whois-gutter
+e2e-attention
+e2e-filehost
+e2e-history-scrollback
+e2e-history-trim
+e2e-markdown
+e2e-multiline
+live-attach-cursor
+live-client
+live-history
+live-markread
+live-multiline
+live-random-sessions
+live-sasl
+live-transport
+live-webpush'
 if [ $# -gt 0 ]; then
 	# A scenario outside the list runs too.
 	LIST=$(for name; do echo "$LIST" | grep -E "^$name( |\$)" || echo "$name"; done)
 fi
-echo "$LIST" | xargs -P "${SMOKE_JOBS:-4}" -L1 "$0" --one
+# SMOKE_SHARD=2/4: every fourth check from the second, CI's share for one machine.
+SHARD="${SMOKE_SHARD:-1/1}"
+echo "$LIST" | awk "NR % ${SHARD#*/} == ${SHARD%/*} % ${SHARD#*/}" | xargs -P "${SMOKE_JOBS:-4}" -L1 "$0" --one

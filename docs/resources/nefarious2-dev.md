@@ -19,7 +19,7 @@ It runs upstream's own image of the branch, pinned to a build (`ghcr.io/evilnet/
 ```sh
 tools/nefarious-dev/run.sh        # foreground, debug level 5, Ctrl-C to stop
 tools/nefarious-dev/run.sh -d     # detached; docker logs -f nefarious-dev
-tools/server-smoke.sh inbox       # one browser scenario against an ircd of its own; no name runs CI's list (make web-build-dev web-build first)
+tools/server-smoke.sh inbox       # one check against an ircd of its own; no name runs CI's list (make web-build-dev web-build first)
 ```
 
 What the script does:

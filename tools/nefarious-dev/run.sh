@@ -8,6 +8,7 @@
 #
 # Image: upstream's own build of the branch, pinned. Override with
 # NEFARIOUS_IMAGE=<tag>, e.g. one built from a checkout with docker build.
+# NEFARIOUS_CONF=<absolute path> replaces local.conf.
 # Accounts for SASL PLAIN are in users (acct1/pw1, seance1/seancepass1).
 #
 # Ports: 6667 plain IRC, 6697 IRC over TLS, 8067 ws://, 8443 wss://
@@ -47,7 +48,7 @@ exec docker run --rm $ARGS --name "$NAME" \
 	-e IRCD_ADMIN_LOCATION="localhost" \
 	-e IRCD_ADMIN_CONTACT="rubin@afternet.org" \
 	-v "$ROOT/tools/nefarious-dev/ircd.conf:/home/nefarious/ircd/ircd.conf:ro" \
-	-v "$ROOT/tools/nefarious-dev/local.conf:/home/nefarious/ircd/local.conf:ro" \
+	-v "${NEFARIOUS_CONF:-$ROOT/tools/nefarious-dev/local.conf}:/home/nefarious/ircd/local.conf:ro" \
 	-v "$ROOT/tools/nefarious-dev/users:/home/nefarious/ircd/users:ro" \
 	-v "$ROOT/tools/nefarious-dev/ircd.motd:/home/nefarious/ircd/ircd.motd:ro" \
 	-v "$STATE/ircd.pem:/home/nefarious/ircd/ssl/ircd.pem:ro" \

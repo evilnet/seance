@@ -61,7 +61,7 @@ export default async function run(page) {
 		!!handle && handle.width > 0
 	);
 
-	const x = handle.x + handle.width / 2;
+	const {x} = await page.pointAt("#sidebar .sidebar-resizer");
 	const y = handle.y + 200;
 	await drag(page, x, x - 60, y);
 	const narrower = await page.evaluate(WIDTH);
@@ -77,8 +77,8 @@ export default async function run(page) {
 		Math.abs((await page.evaluate(WIDTH)) - narrower) <= 1
 	);
 
-	const again = await page.rect("#sidebar .sidebar-resizer");
-	await drag(page, again.x + again.width / 2, 10, y);
+	const again = await page.pointAt("#sidebar .sidebar-resizer");
+	await drag(page, again.x, 10, y);
 	const min = await page.evaluate(WIDTH);
 	page.check(`it stops at 8rem (${min}px)`, min === 128);
 

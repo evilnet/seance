@@ -31,9 +31,12 @@ function talk() {
 	return new Promise((resolve, reject) => {
 		const ws = new WebSocket(IRCD, ["text.ircv3.net"]);
 		const say = (text, tags = "") => ws.send(`${tags}PRIVMSG ${CHANNEL} :${text}`);
+		// One at a time, a millisecond or more apart: nefarious2 orders the
+		// lines of one millisecond by msgid, whose base64 does not sort as sent.
+		const queue = [];
 		const filler = (count) => {
 			for (let i = 0; i < count; i++) {
-				say(`filler ${i} ${RUN}`);
+				queue.push([`filler ${i} ${RUN}`]);
 			}
 		};
 		let farId;
@@ -60,11 +63,14 @@ function talk() {
 				say(PARENT);
 			} else if (line.endsWith(` :${PARENT}`)) {
 				filler(PUSHED_OFF_PAGE);
-				say(FAR_REPLY, `@+draft/reply=${farId} `);
+				queue.push([FAR_REPLY, `@+draft/reply=${farId} `]);
 				filler(BELOW_THE_FAR_REPLY);
-				say(REPLY, `@+draft/reply=${msgid()} `);
+				queue.push([REPLY, `@+draft/reply=${msgid()} `]);
+				say(...queue.shift());
 			} else if (line.endsWith(REPLY) && !line.endsWith(FAR_REPLY)) {
 				resolve(ws);
+			} else if (/ PRIVMSG /.test(line) && queue.length > 0) {
+				setTimeout(() => say(...queue.shift()), 2);
 			}
 		};
 		setTimeout(() => reject(new Error("the talker never finished")), 60000);

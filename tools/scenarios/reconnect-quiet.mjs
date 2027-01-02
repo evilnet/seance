@@ -269,5 +269,6 @@ export default async function run(page) {
 	await type(MINE, `/part ${MINE}`);
 	await settle(1500);
 	obs.close();
+	page.expectWsErrors = true; // it dials again once the proxy is gone
 	proxy.close();
 }

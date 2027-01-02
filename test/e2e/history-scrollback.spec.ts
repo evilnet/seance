@@ -119,6 +119,23 @@ function scrollTo(page: Page, top: number) {
 	}, top);
 }
 
+/**
+ * Scroll to the top until it asks for a page. For a moment after a page is drawn
+ * the list takes no scroll as the user's own (MessageList.vue autoLoadArmed),
+ * and a slow machine draws it well after it arrived.
+ */
+async function pageAt(page: Page, sent: () => number, expected: number) {
+	await expect(async () => {
+		if (sent() < expected) {
+			await scrollTo(page, 240);
+			await page.waitForTimeout(50);
+			await scrollTo(page, 0);
+		}
+
+		await expect.poll(sent, {timeout: 300}).toBe(expected);
+	}).toPass({timeout: 10_000});
+}
+
 test("scrollback never overlaps requests and keeps the anchor across every prepend", async ({
 	page,
 }) => {
@@ -186,8 +203,7 @@ test("scrollback never overlaps requests and keeps the anchor across every prepe
 		const sentBefore = sent;
 		const landedBefore = landed;
 
-		await scrollTo(page, 0);
-		await expect.poll(() => sent, {timeout: 10_000}).toBe(sentBefore + 1);
+		await pageAt(page, () => sent, sentBefore + 1);
 		const anchorAtTop = await anchor(page);
 
 		// Provoke a second request while the first is in flight. A fast
@@ -294,9 +310,7 @@ test("a compensation the scroller drops is restored, and does not chain-load", a
 	expect(sent, "chain-loaded after the lost compensation").toBe(sentBefore + 1);
 
 	// A scroll of the user's own, later, loads exactly one more page.
-	await page.waitForTimeout(500);
-	await scrollTo(page, 0);
-	await expect.poll(() => sent, {timeout: 10_000}).toBe(sentBefore + 2);
+	await pageAt(page, () => sent, sentBefore + 2);
 	await expect.poll(() => landed, {timeout: 30_000}).toBe(landedBefore + 2);
 	await page.waitForTimeout(800);
 	expect(sent, "more than one page per user scroll").toBe(sentBefore + 2);

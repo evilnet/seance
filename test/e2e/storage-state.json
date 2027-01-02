@@ -7,6 +7,10 @@
         {
           "name": "thelounge.state.installGuide",
           "value": "dismissed"
+        },
+        {
+          "name": "thelounge.push.neverAsk",
+          "value": "1"
         }
       ]
     }

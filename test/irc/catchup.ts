@@ -590,6 +590,23 @@ describe("Connect burst: batched JOIN, catch-up paced by fake lag, lazy MODE (ir
 			expect(fetched(h.sent())).to.deep.equal(["#seance"]);
 		});
 
+		it("refused for a few seconds (439): joined once the last wait is over, with whatever was left out unsaid", function () {
+			const {h} = prefetched();
+			h.transport.lines(
+				":alice!alice@host JOIN #two",
+				":irc.test 439 alice #seance :Target change too fast. Please wait 3 seconds.",
+				":irc.test 439 alice #three :Target change too fast. Please wait 5 seconds."
+			);
+			h.sent();
+			const joins = () => h.sent().filter((line) => line.startsWith("JOIN "));
+			clock.tick(5_900);
+			expect(joins()).to.deep.equal([]);
+			clock.tick(200);
+			expect(joins()).to.deep.equal(["JOIN #four,#seance,#three"]);
+			clock.tick(60_000);
+			expect(joins()).to.deep.equal([]);
+		});
+
 		it("the socket dies first: the next connection's JOIN fetches it, the channel no longer open", function () {
 			const {h} = prefetched();
 			h.transport.closed();

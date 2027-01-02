@@ -150,9 +150,7 @@ test("renders Markdown in own messages", async ({page}) => {
 	await expect(copy).toHaveAttribute("title", "Copy code");
 	await quoted.hover();
 	await copy.click();
-	// The label goes back to "Copy code" after a second and a half, so it is
-	// the only thing asserted between the click and the clipboard read
-	await expect(copy).toHaveAttribute("aria-label", "Copied");
+	await expect(quoted.locator(".msg-copied")).toBeVisible();
 
 	const clipboard = await page.evaluate(() => navigator.clipboard.readText());
 
@@ -271,7 +269,7 @@ test("collapses a long code block to an excerpt", async ({page}) => {
 
 	await msg.hover();
 	await copy.click();
-	await expect(copy).toHaveAttribute("aria-label", "Copied");
+	await expect(msg.locator(".msg-copied")).toBeVisible();
 
 	const clipboard = await page.evaluate(() => navigator.clipboard.readText());
 

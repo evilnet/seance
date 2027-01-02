@@ -91,6 +91,7 @@ export default async function run(page) {
 	try {
 		await check(page, proxy);
 	} finally {
+		page.expectWsErrors = true; // it dials again once the proxy is gone
 		proxy.close();
 	}
 }
@@ -111,6 +112,10 @@ async function check(page, proxy) {
 	await page.waitFor(`document.querySelector("#chat .chat-view[data-type='channel']")`, {
 		timeout: 15000,
 		label: "the channel view",
+	});
+	await page.waitFor(`!document.querySelector(${JSON.stringify(`${ROW}.parted-channel`)})`, {
+		timeout: 15000,
+		label: "the channel to be joined",
 	});
 	await page.sleep(FADE_MS);
 	page.check("1. connected: send is enabled", !(await submitDisabled(page)));
@@ -232,6 +237,11 @@ async function check(page, proxy) {
 	await page.waitFor(`!document.querySelector(${JSON.stringify(BAR)})`, {
 		timeout: 5000,
 		label: "the strip to go",
+	});
+	// Joined again too: until then the row is a parted channel's, faded.
+	await page.waitFor(`!document.querySelector(${JSON.stringify(`${ROW}.parted-channel`)})`, {
+		timeout: 15000,
+		label: "the channel to be joined again",
 	});
 	await page.sleep(FADE_MS);
 	page.check("5. reconnected: the strip is gone", (await page.count(BAR)) === 0);

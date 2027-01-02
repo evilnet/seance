@@ -9,7 +9,8 @@
  *  - a page load changes nothing the user sees: the same lines in the same
  *    order, the same unread counts.
  *
- * Skipped unless SEANCE_IRC_URL is set. In CI and by hand, with Ergo:
+ * Skipped unless SEANCE_IRC_URL is set. CI runs it against nefarious2
+ * (`tools/server-smoke.sh live-random-sessions`) and Ergo. By hand, with Ergo:
  *
  *   tools/ergo-dev/run.sh -d
  *   SEANCE_IRC_URL=ws://127.0.0.1:8097/ NODE_ENV=test pnpm exec mocha \
@@ -556,6 +557,15 @@ describeLive("Random sessions (live server)", function () {
 
 	afterEach(function () {
 		globalThis.Date = RealDate;
+	});
+
+	// nefarious2 lets an address into ten channels at once, then one every two
+	// minutes, and a session reconnects far faster. (The dev ircd's operator;
+	// any other server says no, which is fine.)
+	before(async function () {
+		const oper = new Peer("limits");
+		await oper.open("OPER seanceop seance", "SET TARGET_LIMITING FALSE");
+		oper.close();
 	});
 
 	for (let seed = FIRST_SEED; seed < FIRST_SEED + SESSIONS; seed++) {

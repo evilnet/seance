@@ -103,11 +103,11 @@ const saved = (net) => ({
 	pushEnabled: true,
 });
 
-/** The socket (requestId) that sent `NICK <nick>`. */
+/** The newest socket (requestId) that sent `NICK <nick>`: the page being reloaded may have dialled too. */
 function socketOfNick(page, since, nick) {
 	const hit = page.wsFrames
 		.slice(since)
-		.find((f) => f.dir === "out" && frameText(f).trim() === `NICK ${nick}`);
+		.findLast((f) => f.dir === "out" && frameText(f).trim() === `NICK ${nick}`);
 	return hit?.requestId;
 }
 

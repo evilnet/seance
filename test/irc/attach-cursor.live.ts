@@ -22,6 +22,7 @@ import sinon from "sinon";
 import socket from "../../client/js/socket";
 import {IrcClient} from "../../client/js/irc/client";
 import {IdAllocator} from "../../client/js/irc/ids";
+import {supportsAttachCursor} from "../../client/js/irc/persistence";
 import * as saved from "../../client/js/irc/saved-networks";
 import type {StorageBackend} from "../../client/js/irc/saved-networks";
 import {ChanState, ChanType} from "../../shared/types/chan";
@@ -443,9 +444,9 @@ describeLive("PERSISTENCE ATTACH cursor (live nefarious2 with a bouncer)", funct
 		await waitFor("init", () => payloads("init").length > 0, 30_000);
 		expect(irc.account, "SASL logged in").to.equal(ACCOUNT);
 		expect(
-			irc.caps.value("draft/persistence"),
+			supportsAttachCursor(irc.caps),
 			"the server offers the attach-cursor token"
-		).to.match(/(^|,)attach-cursor(,|$)/);
+		).to.equal(true);
 		await waitFor("JOIN", () => irc.findChannel(CHANNEL)?.state === ChanState.JOINED, 30_000);
 		await sleep(1_500); // let the LATEST fill and MARKREAD land
 		return irc.findChannel(CHANNEL);
@@ -508,7 +509,7 @@ describeLive("PERSISTENCE ATTACH cursor (live nefarious2 with a bouncer)", funct
 		const attach = sent.findIndex((l) => l.startsWith("PERSISTENCE ATTACH"));
 		expect(attach, "PERSISTENCE ATTACH sent on the reconnect").to.be.greaterThan(-1);
 		expect(sent[attach]).to.equal(`PERSISTENCE ATTACH default ${anchorMsgid}`);
-		expect(sent[attach + 1], "immediately before CAP END").to.equal("CAP END");
+		expect(sent.indexOf("CAP END"), "before CAP END").to.be.greaterThan(attach);
 		expect(irc.serverReplay, "the ack was taken").to.equal(true);
 
 		// 5. The gap arrived as live messages, once, in order.

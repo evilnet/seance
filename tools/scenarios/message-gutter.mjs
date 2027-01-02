@@ -51,10 +51,13 @@ export default async function run(page) {
 	);
 	await page.goto(page.url, {waitForSelector: "#connect form"});
 	await page.click('#connect button[type="submit"]');
-	await page.waitFor(`!!document.querySelector("#form #input")`, {
-		timeout: 20000,
-		label: "chat input up",
-	});
+	await page.waitFor(
+		`!!document.querySelector(".channel-list-item[data-type='channel']:not(.parted-channel)")`,
+		{
+			timeout: 20000,
+			label: "the channel to be joined",
+		}
+	);
 	await page.sleep(1500);
 
 	for (const text of ["first line of the gutter check", "a second, so the column has two rows"]) {

@@ -5,6 +5,7 @@
  * `showInActive`, as attic/server/plugins/irc-events/error.ts did).
  */
 
+import {ChanState} from "../../../../shared/types/chan";
 import {MessageType, SharedMsg} from "../../../../shared/types/msg";
 import type {IrcClient} from "../client";
 import {joinRefused} from "../catchup";
@@ -284,6 +285,17 @@ export const numericError: Handler = (client, msg) => {
 	pushError(client, error, error.channel);
 };
 
+/** ERR_TARGETTOOFAST (`… Please wait 3 seconds.`): a channel of ours it kept us out of is joined again. */
+const targetTooFast: Handler = (client, msg) => {
+	numericError(client, msg);
+	const chan = client.findChannel(msg.params[1] ?? "");
+	const wait = /(\d+) seconds/.exec(msg.params[2] ?? "");
+
+	if (wait && chan?.autoJoin && chan.state === ChanState.PARTED) {
+		client.rejoinIn(Number(wait[1]));
+	}
+};
+
 /** ERR_PASSWDMISMATCH: shown as any error; before 001 it also ends the connect. */
 const passwordMismatch: Handler = (client, msg) => {
 	numericError(client, msg);
@@ -313,5 +325,6 @@ export default {
 	"396": hostHidden,
 	"432": badNick,
 	"433": badNick,
+	"439": targetTooFast,
 	"464": passwordMismatch,
 };

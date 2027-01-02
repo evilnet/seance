@@ -594,6 +594,7 @@ export default async function run(page) {
 		await command("/back").catch(() => undefined);
 		await page.sleep(500);
 		obs.close();
+		page.expectWsErrors = true; // it dials again once the proxy is gone
 		proxy.close();
 	}
 
