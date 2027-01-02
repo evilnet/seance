@@ -173,7 +173,6 @@
   "browse.aria": "Browser ng channel para sa {network}",
   "browse.ask": "I-load ang mga channel",
   "browse.clear": "I-clear ang paghahanap",
-  "browse.close": "Isara",
   "browse.count": {
     "one": "{count} na channel",
     "other": "{count} na channel"
@@ -1086,7 +1085,6 @@
   "oper.alertBuilder.form.add": "+ magdagdag",
   "oper.alertBuilder.form.addPrompt": "isang pamantayan…",
   "oper.alertBuilder.form.cancel": "Kanselahin",
-  "oper.alertBuilder.form.close": "Isara ang alert builder",
   "oper.alertBuilder.form.command": "Ang command",
   "oper.alertBuilder.form.copied": "Nakopya.",
   "oper.alertBuilder.form.copy": "Kopyahin ang command",
@@ -1891,7 +1889,6 @@
   "oper.menu.stopWallops": "Ihinto ang pagtanggap ng WALLOPS (-w)",
   "oper.menu.whoIsOn": "Sino ang nasa loob nito",
   "oper.panel.aria": "Mga tool ng oper para sa {network}",
-  "oper.panel.done": "Tapos na",
   "oper.panel.gone": "Wala na ang network na ito.",
   "oper.panel.howGranted": "Lumalabas ang mga tool ng oper kapag ibinigay ito ng server — gamit ang {command} o, sa mga network na gumagawa nito, kapag nag-log in ka.",
   "oper.panel.notOper": "Hindi ka IRC operator sa {network}.",
@@ -3013,7 +3010,6 @@
   "windows.bouncer.delete": "I-delete",
   "windows.bouncer.deleteAsk": "Burahin…",
   "windows.bouncer.dialog": "Mga network ng bouncer sa {network}",
-  "windows.bouncer.done": "Tapos na",
   "windows.bouncer.edit": "I-edit",
   "windows.bouncer.editTitle": "I-edit ang {network}",
   "windows.bouncer.empty": "Wala pang network.",

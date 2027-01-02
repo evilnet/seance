@@ -212,6 +212,13 @@
 	margin-top: -0.375rem;
 }
 
+.search-suggest .oper-chip {
+	min-height: 2.25rem;
+	padding: 0 0.75rem;
+	border: 1px solid var(--oper-line-2);
+	border-radius: 0.5rem;
+}
+
 .search-range {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));

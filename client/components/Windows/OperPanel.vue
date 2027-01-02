@@ -8,64 +8,95 @@
 		:aria-label="t('oper.panel.aria', {network: networkName})"
 	>
 		<div class="settings-modal oper-modal">
-			<div class="settings-modal-header">
-				<h1>
-					{{ t("oper.panel.title")
-					}}<span class="oper-modal-network">
-						· <bdi>{{ networkName }}</bdi></span
-					>
-				</h1>
-				<button
-					class="settings-modal-close settings-modal-done"
-					type="button"
-					@click="close"
-				>
-					{{ t("oper.panel.done") }}
-				</button>
-			</div>
-			<aside class="settings-menu">
-				<ul role="tablist" :aria-label="t('oper.panel.tabs')">
-					<li v-for="tb in tabs" :key="tb.id" role="tab" :aria-selected="tab === tb.id">
-						<button
-							type="button"
-							:class="['icon', tb.cls, {active: tab === tb.id}]"
-							:aria-label="tb.label"
-							:title="tb.title"
-							@click="go(tb.id)"
-						>
-							<span class="tab-label">{{ tb.label }}</span>
-						</button>
-					</li>
-				</ul>
-			</aside>
-			<div class="settings-modal-body">
-				<div class="container">
-					<p v-if="!network" class="oper-panel-empty">{{ t("oper.panel.gone") }}</p>
-					<p v-else-if="!opered" class="oper-panel-empty">
-						{{ notOperFrame[0] }}<bdi>{{ networkName }}</bdi
-						>{{ notOperFrame[1] }} {{ grantFrame[0] }}<code>/oper</code
-						>{{ grantFrame[1] }}
-					</p>
-					<OperActivity v-else-if="tab === 'opers'" :network="network" />
-					<OperAlerts v-else-if="tab === 'alerts'" :network="network" />
-					<OperMe v-else :network="network" />
+			<div class="settings-frame oper-frame">
+				<div class="settings-side">
+					<div class="settings-side-title" aria-hidden="true">
+						{{ t("oper.panel.title") }}
+					</div>
+					<aside class="settings-menu">
+						<ul role="tablist" :aria-label="t('oper.panel.tabs')">
+							<li
+								v-for="tb in tabs"
+								:key="tb.id"
+								role="tab"
+								:aria-selected="tab === tb.id"
+							>
+								<button
+									type="button"
+									:class="['icon', tb.cls, {active: tab === tb.id}]"
+									:aria-label="tb.label"
+									:title="tb.title"
+									@click="go(tb.id)"
+								>
+									<span class="tab-label">{{ tb.label }}</span>
+								</button>
+							</li>
+						</ul>
+					</aside>
 				</div>
-			</div>
-			<div class="settings-modal-footer">
-				<span class="settings-modal-note">{{ t("oper.panel.note") }}</span>
+				<PageHeader :title="t('oper.panel.title')" :subtitle="networkName" @close="close" />
+				<div ref="body" class="settings-modal-body">
+					<div class="container">
+						<p v-if="!network" class="oper-panel-empty">{{ t("oper.panel.gone") }}</p>
+						<p v-else-if="!opered" class="oper-panel-empty">
+							{{ notOperFrame[0] }}<bdi>{{ networkName }}</bdi
+							>{{ notOperFrame[1] }} {{ grantFrame[0] }}<code>/oper</code
+							>{{ grantFrame[1] }}
+						</p>
+						<OperActivity v-else-if="tab === 'opers'" :network="network" />
+						<OperAlerts v-else-if="tab === 'alerts'" :network="network" />
+						<OperMe v-else :network="network" />
+					</div>
+				</div>
+				<div v-if="opered && tab !== 'opers'" class="settings-modal-footer">
+					<span class="settings-modal-note">{{ t("oper.panel.note") }}</span>
+				</div>
 			</div>
 		</div>
 	</div>
 </template>
 
 <style>
-.oper-modal-network {
-	color: var(--body-color-muted);
-	font-weight: normal;
-}
-
 .oper-panel-empty {
 	color: var(--body-color-muted);
+}
+
+/* Settings' frame, with a footer under the page. */
+.settings-frame.oper-frame {
+	grid-template:
+		"head" auto
+		"nav" auto
+		"body" 1fr
+		"foot" auto / minmax(0, 1fr);
+}
+
+.oper-frame > .settings-modal-footer {
+	grid-area: foot;
+}
+
+@container settings (min-width: 44rem) {
+	.settings-frame.oper-frame {
+		grid-template:
+			"nav head" auto
+			"nav body" 1fr
+			"nav foot" auto / 14rem minmax(0, 1fr);
+	}
+}
+
+/* Three tabs leave room for their names under the icons on a narrow pane,
+ * where Settings' seven do not. */
+@container settings (max-width: 43.99rem) {
+	#oper .settings-menu button {
+		flex-direction: column;
+		gap: 0.3rem;
+		font-size: 1.1rem;
+	}
+
+	#oper .settings-menu .tab-label {
+		display: block;
+		font-size: 0.75rem;
+		line-height: 1.2;
+	}
 }
 
 .settings-menu .oper-opers::before {
@@ -82,7 +113,7 @@
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, watch} from "vue";
+import {computed, defineComponent, ref, watch} from "vue";
 import {useRoute, useRouter} from "vue-router";
 import {useStore} from "../../js/store";
 import socket from "../../js/socket";
@@ -93,6 +124,7 @@ import {frameSegments, KEEP} from "../../js/i18n/core";
 import OperActivity from "../Oper/OperActivity.vue";
 import OperAlerts from "../Oper/OperAlerts.vue";
 import OperMe from "../Oper/OperMe.vue";
+import PageHeader from "../PageHeader.vue";
 
 const TAB_IDS = ["opers", "alerts", "me"];
 
@@ -109,7 +141,7 @@ const OLD_TABS: Record<string, string> = {notices: "alerts", modes: "me"};
  */
 export default defineComponent({
 	name: "OperPanel",
-	components: {OperActivity, OperAlerts, OperMe},
+	components: {PageHeader, OperActivity, OperAlerts, OperMe},
 	setup() {
 		const store = useStore();
 		const {t} = useI18n();
@@ -162,6 +194,15 @@ export default defineComponent({
 			{immediate: true}
 		);
 
+		// Each tab starts at its top.
+		const body = ref<HTMLElement>();
+
+		watch(tab, () => {
+			if (body.value) {
+				body.value.scrollTop = 0;
+			}
+		});
+
 		const go = (id: string) => {
 			void router.push(`/oper/${String(route.params.uuid)}/${id}`);
 		};
@@ -170,7 +211,19 @@ export default defineComponent({
 			leavePage();
 		};
 
-		return {t, tabs, notOperFrame, grantFrame, network, networkName, opered, tab, go, close};
+		return {
+			body,
+			t,
+			tabs,
+			notOperFrame,
+			grantFrame,
+			network,
+			networkName,
+			opered,
+			tab,
+			go,
+			close,
+		};
 	},
 });
 </script>

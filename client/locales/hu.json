@@ -175,7 +175,6 @@
   "browse.aria": "Csatornaböngésző: {network}",
   "browse.ask": "Csatornák betöltése",
   "browse.clear": "Keresés törlése",
-  "browse.close": "Bezárás",
   "browse.count": {
     "one": "{count} csatorna",
     "other": "{count} csatorna"
@@ -1110,7 +1109,6 @@
   "oper.alertBuilder.form.add": "+ hozzáadás",
   "oper.alertBuilder.form.addPrompt": "egy feltétel…",
   "oper.alertBuilder.form.cancel": "Mégsem",
-  "oper.alertBuilder.form.close": "A riasztásszerkesztő bezárása",
   "oper.alertBuilder.form.command": "A parancs",
   "oper.alertBuilder.form.copied": "Másolva.",
   "oper.alertBuilder.form.copy": "Parancs másolása",
@@ -1950,7 +1948,6 @@
   "oper.menu.stopWallops": "WALLOPS fogadásának leállítása (-w)",
   "oper.menu.whoIsOn": "Ki van rajta",
   "oper.panel.aria": "Oper-eszközök: {network}",
-  "oper.panel.done": "Kész",
   "oper.panel.gone": "Ez a hálózat már nincs meg.",
   "oper.panel.howGranted": "Az oper-eszközök akkor jelennek meg, amikor a szerver megadja a jogot — ezzel: {command}, vagy az ezt támogató hálózatokon bejelentkezéskor.",
   "oper.panel.notOper": "Nem vagy IRC-operátor itt: {network}.",
@@ -3096,7 +3093,6 @@
   "windows.bouncer.delete": "Törlés",
   "windows.bouncer.deleteAsk": "Törlés…",
   "windows.bouncer.dialog": "Bouncer-hálózatok itt: {network}",
-  "windows.bouncer.done": "Kész",
   "windows.bouncer.edit": "Szerkesztés",
   "windows.bouncer.editTitle": "{network} szerkesztése",
   "windows.bouncer.empty": "Még nincsenek hálózatok.",

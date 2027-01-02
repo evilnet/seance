@@ -136,7 +136,8 @@
 				</p>
 			</div>
 
-			<div class="reaction-picker-preview">
+			<!-- A sheet has no highlight to describe and no Shift key to mention. -->
+			<div v-if="!sheet || active || building" class="reaction-picker-preview">
 				<template v-if="active">
 					<span class="reaction-picker-preview-emoji" :class="{word: !active.emoji}">{{
 						active.label
@@ -147,7 +148,7 @@
 							active.description
 						}}</span>
 					</span>
-					<span class="reaction-picker-preview-hint">{{ hint }}</span>
+					<span v-if="!sheet" class="reaction-picker-preview-hint">{{ hint }}</span>
 				</template>
 				<!-- Nothing highlighted, but something is being built: the bar is
 				     where you see it and where you send it from. -->

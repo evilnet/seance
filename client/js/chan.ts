@@ -10,7 +10,6 @@ export function toClientChan(shared: SharedNetworkChan): ClientChan {
 	const {messages, totalMessages: _, ...props} = shared;
 	const channel: ClientChan = {
 		...props,
-		editTopic: false,
 		pendingMessage: "",
 		inputHistoryPosition: 0,
 		historyLoading: false,

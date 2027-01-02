@@ -200,7 +200,6 @@
   "browse.aria": "‫ċḣàññéľ ḃŕöẃśéŕ ḟöŕ {network}ċḣàññéľ ḃŕöẃśéŕ ḟöŕ {network}‬",
   "browse.ask": "‫ľöàḋ ċḣàññéľśľöàḋ ċḣàññéľś‬",
   "browse.clear": "‫ċľéàŕ śéàŕċḣċľéàŕ śéàŕċḣ‬",
-  "browse.close": "‫ċľöśéċľöśé‬",
   "browse.count": {
     "one": "‫{count} ċḣàññéľ{count} ċḣàññéľ‬",
     "other": "‫{count} ċḣàññéľ{count} ċḣàññéľ‬"
@@ -945,6 +944,7 @@
   "menu.profile": "‫ṗŕöḟïľéṗŕöḟïľé‬",
   "menu.revokeMode": "‫ŕéṽöķé {name} )-{mode}(ŕéṽöķé {name} )-{mode}(‬",
   "menu.revokeModeUnknown": "‫ṁöḋé -{mode}ṁöḋé -{mode}‬",
+  "menu.showTopic": "‫śḣöẃ ţöṗïċśḣöẃ ţöṗïċ‬",
   "menu.unignore": "‫üñïġñöŕé üśéŕüñïġñöŕé üśéŕ‬",
   "menu.unmuteType": "‫üñṁüţé {type}üñṁüţé {type}‬",
   "menu.whois": "‫üśéŕ ïñḟöŕṁàţïöñüśéŕ ïñḟöŕṁàţïöñ‬",
@@ -1155,7 +1155,6 @@
   "oper.alertBuilder.form.add": "‫+ àḋḋ+ àḋḋ‬",
   "oper.alertBuilder.form.addPrompt": "‫à ċŕïţéŕïöñ…à ċŕïţéŕïöñ…‬",
   "oper.alertBuilder.form.cancel": "‫ċàñċéľċàñċéľ‬",
-  "oper.alertBuilder.form.close": "‫ċľöśé ţḣé àľéŕţ ḃüïľḋéŕċľöśé ţḣé àľéŕţ ḃüïľḋéŕ‬",
   "oper.alertBuilder.form.command": "‫ţḣé ċöṁṁàñḋţḣé ċöṁṁàñḋ‬",
   "oper.alertBuilder.form.copied": "‫ċöṗïéḋ.ċöṗïéḋ.‬",
   "oper.alertBuilder.form.copy": "‫ċöṗý ċöṁṁàñḋċöṗý ċöṁṁàñḋ‬",
@@ -2005,7 +2004,6 @@
   "oper.menu.stopWallops": "‫śţöṗ ŕéċéïṽïñġ ẃàľľöṗś )-ẃ(śţöṗ ŕéċéïṽïñġ ẃàľľöṗś )-ẃ(‬",
   "oper.menu.whoIsOn": "‫ẃḣö ïś öñ ïţẃḣö ïś öñ ïţ‬",
   "oper.panel.aria": "‫öṗéŕ ţööľś ḟöŕ {network}öṗéŕ ţööľś ḟöŕ {network}‬",
-  "oper.panel.done": "‫ḋöñéḋöñé‬",
   "oper.panel.gone": "‫ţḣïś ñéţẃöŕķ ïś ġöñé.ţḣïś ñéţẃöŕķ ïś ġöñé.‬",
   "oper.panel.howGranted": "‫ţḣé öṗéŕ ţööľś àṗṗéàŕ ẃḣéñ ţḣé śéŕṽéŕ ġŕàñţś ïţ — ḃý {command} öŕ, öñ ñéţẃöŕķś ţḣàţ ḋö, ẃḣéñ ýöü ľöġ ïñ.ţḣé öṗéŕ ţööľś àṗṗéàŕ ẃḣéñ ţḣé śéŕṽéŕ ġŕàñţś ïţ — ḃý {command} öŕ, öñ ñéţẃöŕķś ţḣàţ ḋö, ẃḣéñ ýöü ľöġ ïñ.‬",
   "oper.panel.notOper": "‫ýöü àŕé ñöţ àñ ïŕċ öṗéŕàţöŕ öñ {network}.ýöü àŕé ñöţ àñ ïŕċ öṗéŕàţöŕ öñ {network}.‬",
@@ -2939,6 +2937,12 @@
   "token.disconnected": "‫ḋïśċöññéċţéḋḋïśċöññéċţéḋ‬",
   "token.failed": "‫ţöķéñ ŕéq́üéśţ ḟàïľéḋ ){code}(ţöķéñ ŕéq́üéśţ ḟàïľéḋ ){code}(‬",
   "token.timeout": "‫ţḣé śéŕṽéŕ ḋïḋ ñöţ àñśẃéŕ ţḣé ţöķéñ ŕéq́üéśţţḣé śéŕṽéŕ ḋïḋ ñöţ àñśẃéŕ ţḣé ţöķéñ ŕéq́üéśţ‬",
+  "topic.clear": "‫ċľéàŕ ţöṗïċċľéàŕ ţöṗïċ‬",
+  "topic.title": "‫ţöṗïċ ḟöŕ {channel}ţöṗïċ ḟöŕ {channel}‬",
+  "topic.tooLong": {
+    "one": "‫ţöö ľöñġ: śḣöŕţéñ ïţ ḃý {count} ċḣàŕàċţéŕ.ţöö ľöñġ: śḣöŕţéñ ïţ ḃý {count} ċḣàŕàċţéŕ.‬",
+    "other": "‫ţöö ľöñġ: śḣöŕţéñ ïţ ḃý {count} ċḣàŕàċţéŕ.ţöö ľöñġ: śḣöŕţéñ ïţ ḃý {count} ċḣàŕàċţéŕ.‬"
+  },
   "translate.action.options": "‫ţŕàñśľàţïöñ öṗţïöñśţŕàñśľàţïöñ öṗţïöñś‬",
   "translate.action.showTranslation": "‫śḣöẃ ţŕàñśľàţïöñśḣöẃ ţŕàñśľàţïöñ‬",
   "translate.action.translate": "‫ţŕàñśľàţéţŕàñśľàţé‬",
@@ -3291,7 +3295,6 @@
   "windows.bouncer.delete": "‫ḋéľéţéḋéľéţé‬",
   "windows.bouncer.deleteAsk": "‫ḋéľéţé…ḋéľéţé…‬",
   "windows.bouncer.dialog": "‫ḃöüñċéŕ ñéţẃöŕķś öñ {network}ḃöüñċéŕ ñéţẃöŕķś öñ {network}‬",
-  "windows.bouncer.done": "‫ḋöñéḋöñé‬",
   "windows.bouncer.edit": "‫éḋïţéḋïţ‬",
   "windows.bouncer.editTitle": "‫éḋïţ {network}éḋïţ {network}‬",
   "windows.bouncer.empty": "‫ñö ñéţẃöŕķś ýéţ.ñö ñéţẃöŕķś ýéţ.‬",

@@ -82,7 +82,9 @@
 					<p v-else-if="looking" class="oper-action-hint">
 						{{ t("oper.action.lookingUp", {nick: request.nick ?? ""}) }}
 					</p>
-					<p v-if="maskCheck.error" class="oper-action-error">{{ maskCheck.error }}</p>
+					<p v-if="mask.trim() && maskCheck.error" class="oper-action-error">
+						{{ maskCheck.error }}
+					</p>
 					<p
 						v-else-if="preview"
 						:class="['oper-action-preview', {wide: preview.count >= 20}]"
@@ -218,7 +220,7 @@
 }
 
 :is(#oper-action-dialog, #ban-dialog) .oper-action-field {
-	flex: 1 1 10rem;
+	flex: 1 1 auto;
 	display: flex;
 	flex-direction: column;
 	gap: 0.35rem;

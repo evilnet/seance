@@ -1,15 +1,18 @@
-// Editing a channel's topic in the chat header (Chat.vue), and the menu of a
+// Editing a channel's topic in its dialog (TopicDialog.vue), and the menu of a
 // channel named in a line. Needs no server: a tiny ircd keeps what it is sent.
 //
 //   pnpm build && python3 -m http.server -d public 8000 &
 //   node tools/browser-drive.mjs tools/scenarios/topic-edit.mjs
 //
 // Claims:
-//   1. what has been typed survives whatever else the header shows: a mention
+//   1. what has been typed survives whatever else arrives: a mention
 //      in another channel, and someone else changing the topic;
 //   2. a topic that begins with a channel's name is this channel's topic, and
 //      not a command about the other one;
 //   3. emptying the field takes the topic off;
+//   5. a tap slides the whole topic down and another puts it away, and Edit is
+//      offered only to who can: not to us under +t, and again once we are
+//      opped; a tap elsewhere puts it away too;
 //   4. a channel we are in, named in a line in another case, is one to go to.
 
 import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
@@ -21,7 +24,7 @@ const NICK = "topical";
 export const url = `${BASE}?host=127.0.0.1&port=${IRCD_PORT}&tls=false&nick=${NICK}&join=%23one,%23two`;
 
 const item = (name) => `.channel-list-item[data-name="${name}"]`;
-const FIELD = "#chat .topic-input";
+const FIELD = "#topic-text";
 
 export default async function run(page) {
 	const sent = [];
@@ -48,7 +51,7 @@ export default async function run(page) {
 	};
 	const save = async () => {
 		sent.length = 0;
-		await page.click("#chat .save-topic");
+		await page.click("#topic-dialog .btn-confirm");
 		await page.sleep(300);
 		return sent.join(" / ");
 	};
@@ -64,6 +67,40 @@ export default async function run(page) {
 			`document.querySelector("#chat .topic")?.textContent.includes("the old topic")`,
 			{label: "the topic"}
 		);
+
+		// 5
+		const tap = (selector) =>
+			page.evaluate(
+				`document.querySelector("${selector}").dispatchEvent(new PointerEvent("pointerdown", {bubbles: true, pointerType: "touch"})); document.querySelector("${selector}").click()`
+			);
+		const read = async (away) => {
+			await tap("#chat .topic");
+			await page.waitFor(`document.querySelector(".topic-panel .topic-read")`, {
+				label: "the topic to read",
+			});
+			const seen = await page.evaluate(
+				`document.querySelector(".topic-read").textContent.trim() + " / " + document.querySelectorAll(".topic-panel button").length`
+			);
+			await tap(away);
+			await page.sleep(400);
+			page.check(
+				`5. a tap on ${away} puts it away`,
+				(await page.count(".topic-panel")) === 0
+			);
+			return seen;
+		};
+		say(`:tiny MODE #one +t`);
+		say(`:tiny MODE #one -o ${NICK}`);
+		await page.sleep(300);
+		const locked = await read("#chat .topic");
+		page.check(
+			`5. under +t the topic is there to read only (${locked})`,
+			locked === "the old topic / 0"
+		);
+		say(`:tiny MODE #one +o ${NICK}`);
+		await page.sleep(300);
+		const opped = await read("#chat .messages");
+		page.check(`5. an op is offered the editor (${opped})`, opped === "the old topic / 1");
 
 		// 1
 		await edit();

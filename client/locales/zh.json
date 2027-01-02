@@ -165,7 +165,6 @@
   "browse.aria": "{network} 的频道浏览器",
   "browse.ask": "加载频道",
   "browse.clear": "清除搜索",
-  "browse.close": "关闭",
   "browse.count": {
     "other": "{count} 个频道"
   },
@@ -1065,7 +1064,6 @@
   "oper.alertBuilder.form.add": "+ 添加",
   "oper.alertBuilder.form.addPrompt": "条件…",
   "oper.alertBuilder.form.cancel": "取消",
-  "oper.alertBuilder.form.close": "关闭警报生成器",
   "oper.alertBuilder.form.command": "命令",
   "oper.alertBuilder.form.copied": "已复制。",
   "oper.alertBuilder.form.copy": "复制命令",
@@ -1884,7 +1882,6 @@
   "oper.menu.stopWallops": "停止接收 WALLOPS（-w）",
   "oper.menu.whoIsOn": "谁在上面",
   "oper.panel.aria": "{network} 的操作员工具",
-  "oper.panel.done": "完成",
   "oper.panel.gone": "该网络已不存在。",
   "oper.panel.howGranted": "服务器授予权限后会出现操作员工具 — 通过 {command}，或在支持的网络上登录时授予。",
   "oper.panel.notOper": "你不是 {network} 上的 IRC 操作员。",
@@ -3011,7 +3008,6 @@
   "windows.bouncer.delete": "删除",
   "windows.bouncer.deleteAsk": "删除…",
   "windows.bouncer.dialog": "{network} 上的 Bouncer 网络",
-  "windows.bouncer.done": "完成",
   "windows.bouncer.edit": "编辑",
   "windows.bouncer.editTitle": "编辑 {network}",
   "windows.bouncer.empty": "还没有网络。",

@@ -52,11 +52,7 @@
 							{{ t("search.window.submit") }}
 						</button>
 					</form>
-					<button
-						v-if="phone"
-						class="oper-btn oper-btn-ghost search-cancel"
-						@click="closeSearch"
-					>
+					<button v-if="phone" class="search-cancel" @click="closeSearch">
 						{{ t("search.window.cancel") }}
 					</button>
 					<button
@@ -126,23 +122,25 @@
 						<div v-if="!criteria" class="search-start">
 							<div v-if="recent.length" class="search-recent">
 								<div class="search-recent-head">
-									<b>{{ t("search.window.recent") }}</b>
+									<b class="search-day">{{ t("search.window.recent") }}</b>
 									<button class="oper-btn oper-btn-ghost" @click="clearRecent">
 										{{ t("search.window.clearRecent") }}
 									</button>
 								</div>
-								<button
-									v-for="q in recent"
-									:key="q"
-									class="search-recent-item"
-									@click="useRecent(q)"
-								>
-									<span
-										class="search-icon search-icon-recent"
-										aria-hidden="true"
-									/>
-									<bdi>{{ q }}</bdi>
-								</button>
+								<div class="card card-rows search-hits">
+									<button
+										v-for="q in recent"
+										:key="q"
+										class="search-recent-item"
+										@click="useRecent(q)"
+									>
+										<span
+											class="search-icon search-icon-recent"
+											aria-hidden="true"
+										/>
+										<bdi>{{ q }}</bdi>
+									</button>
+								</div>
 							</div>
 							<p>
 								{{ t("search.window.start") }}
@@ -217,38 +215,42 @@
 						<template v-else>
 							<template v-for="group in groups" :key="group.label">
 								<div class="search-day">{{ group.label }}</div>
-								<div
-									v-for="hit in group.hits"
-									:key="hit.msg.id"
-									class="search-hit"
-									:data-hit="hit.msg.id"
-									role="button"
-									tabindex="0"
-									@click="clickHit($event, hit)"
-									@keydown.enter.self="openHit(hit)"
-									@keydown.space.self.prevent="openHit(hit)"
-								>
-									<div class="search-line">
-										<div class="search-meta">
-											<Username
-												v-if="hit.msg.from"
-												:user="hit.msg.from"
-												:network="network"
-												@click.stop
-											/>
-											<span class="search-chan">{{ hit.target }}</span>
-											<span class="search-time">{{ hitTime(hit.msg) }}</span>
-											<span
-												v-if="hit.loaded"
-												class="search-dim search-loaded"
-												>{{ t("search.window.loadedRow") }}</span
-											>
-										</div>
-										<div class="search-text">
-											<ParsedMessage
-												:network="network"
-												:message="asClient(hit.msg)"
-											/>
+								<div class="card card-rows search-hits">
+									<div
+										v-for="hit in group.hits"
+										:key="hit.msg.id"
+										class="search-hit"
+										:data-hit="hit.msg.id"
+										role="button"
+										tabindex="0"
+										@click="clickHit($event, hit)"
+										@keydown.enter.self="openHit(hit)"
+										@keydown.space.self.prevent="openHit(hit)"
+									>
+										<div class="search-line">
+											<div class="search-meta">
+												<Username
+													v-if="hit.msg.from"
+													:user="hit.msg.from"
+													:network="network"
+													@click.stop
+												/>
+												<span class="search-chan">{{ hit.target }}</span>
+												<span class="search-time">{{
+													hitTime(hit.msg)
+												}}</span>
+												<span
+													v-if="hit.loaded"
+													class="search-dim search-loaded"
+													>{{ t("search.window.loadedRow") }}</span
+												>
+											</div>
+											<div class="search-text">
+												<ParsedMessage
+													:network="network"
+													:message="asClient(hit.msg)"
+												/>
+											</div>
 										</div>
 									</div>
 								</div>
@@ -396,7 +398,7 @@
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
-	padding: 0.5rem 0.75rem 0.25rem;
+	padding: 0.5rem 1rem 0.25rem;
 }
 
 .search-query {
@@ -405,10 +407,10 @@
 	align-items: center;
 	gap: 0.5rem;
 	min-width: 0;
-	height: 2.5rem;
+	height: 2.75rem;
 	padding: 0 0.75rem;
 	border: 1px solid var(--oper-line-2);
-	border-radius: 0.5rem;
+	border-radius: 0.75rem;
 	background: var(--oper-sunk);
 	color: var(--body-color-muted);
 }
@@ -425,19 +427,31 @@
 }
 
 .search-query:focus-within {
-	border-color: var(--oper-amber);
-	box-shadow: 0 0 0 1px var(--oper-amber);
+	border-color: var(--button-color);
+	box-shadow: 0 0 0 1px var(--button-color);
 }
 
 .search-query .oper-btn {
 	flex: none;
-	height: 2rem;
+	height: 2.25rem;
 	margin-inline-end: -0.5rem;
+	border-radius: 0.5rem;
 }
 
 .search-close,
 .search-cancel {
 	flex: none;
+}
+
+/* As Done in a full page's header. */
+.search-cancel {
+	min-height: 2.75rem;
+	margin-inline-end: -0.5rem;
+	padding: 0 0.5rem;
+	border-radius: 0.5rem;
+	color: var(--button-ink);
+	font-size: 1rem;
+	font-weight: 600;
 }
 
 .search-close {
@@ -446,8 +460,6 @@
 }
 
 .search-recent {
-	display: grid;
-	gap: 0.125rem;
 	margin-bottom: 1rem;
 }
 
@@ -455,16 +467,16 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	color: var(--body-color);
+	margin-bottom: 0.25rem;
 }
 
 .search-recent-item {
 	display: flex;
 	align-items: center;
 	gap: 0.625rem;
-	min-height: 2.5rem;
-	padding: 0 0.5rem;
-	border-radius: 0.375rem;
+	width: 100%;
+	min-height: 2.75rem;
+	padding: 0.375rem 1rem;
 	color: var(--body-color);
 	font: inherit;
 	text-align: start;
@@ -473,7 +485,7 @@
 
 .search-recent-item:hover,
 .search-recent-item:focus-visible {
-	background: var(--oper-panel);
+	background: var(--oper-raised);
 }
 
 .search-recent-item .search-icon {
@@ -484,13 +496,13 @@
 .search-chip-open:focus-visible,
 .search-chip-remove:focus-visible,
 .search-hit:focus-visible {
-	outline: 0.125rem solid var(--oper-amber);
+	outline: 0.125rem solid var(--button-color);
 	outline-offset: -0.125rem;
 }
 
 .search-stale {
 	margin: 0;
-	padding: 0.5rem 0.75rem;
+	padding: 0.5rem 1rem;
 	border-bottom: 1px solid var(--oper-line);
 	color: var(--body-color-muted);
 	font-size: 0.8125rem;
@@ -504,7 +516,7 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.375rem;
-	padding: 0.375rem 0.75rem 0.625rem;
+	padding: 0.375rem 1rem 0.625rem;
 	border-bottom: 1px solid var(--oper-line);
 }
 
@@ -513,15 +525,28 @@
 	align-items: center;
 	gap: 0.3rem;
 	flex: none;
-	height: 2rem;
-	padding: 0 0.625rem;
+	position: relative;
+	height: 2.25rem;
+	padding: 0 0.875rem;
 	border: 1px solid var(--oper-line-2);
 	border-radius: 999px;
 	color: var(--body-color-muted);
-	font-size: 0.8125rem;
+	font-size: 0.875rem;
 	font-weight: 500;
 	white-space: nowrap;
 	cursor: pointer;
+}
+
+/* A thumb gets 2.75rem; the chip stays slim. */
+button.search-chip::after,
+.search-chip > button::after {
+	content: "";
+	position: absolute;
+	inset: -0.25rem 0;
+}
+
+.search-chip > button {
+	position: relative;
 }
 
 .search-chip b {
@@ -530,12 +555,12 @@
 }
 
 .search-chip.on {
-	border-color: color-mix(in oklab, var(--oper-amber) 45%, transparent);
+	border-color: color-mix(in oklab, var(--button-color) 45%, transparent);
 	background: var(--oper-raised);
 }
 
 .search-chip[data-filter] {
-	padding-right: 0.25rem;
+	padding-inline-end: 0.25rem;
 }
 
 .search-chip-open {
@@ -544,8 +569,8 @@
 }
 
 .search-chip-remove {
-	width: 1.5rem;
-	height: 1.5rem;
+	width: 2rem;
+	height: 2rem;
 	color: var(--body-color-muted);
 }
 
@@ -553,10 +578,10 @@
 	display: flex;
 	align-items: center;
 	gap: 0.625rem;
-	margin: 0.625rem 0.75rem 0;
-	padding: 0.625rem 0.75rem;
+	margin: 1rem 1rem 0;
+	padding: 0.75rem 1rem;
 	border: 1px solid color-mix(in oklab, var(--oper-amber) 45%, transparent);
-	border-radius: 0.5rem;
+	border-radius: 0.75rem;
 	color: var(--oper-amber);
 }
 
@@ -593,8 +618,12 @@
 .search-center {
 	display: grid;
 	gap: 0.625rem;
-	padding: 2rem 1.25rem;
+	padding: 2rem 1rem;
 	color: var(--body-color-muted);
+}
+
+.search-start {
+	padding-top: 1rem;
 }
 
 .search-center {
@@ -613,22 +642,36 @@
 }
 
 .search-day {
-	padding: 0.875rem 0.75rem 0.25rem;
+	padding: 1.25rem 1rem 0.5rem;
 	color: var(--body-color-muted);
-	font-size: 0.75rem;
+	font-size: 0.8125rem;
 	font-weight: 600;
-	letter-spacing: 0.06em;
+	letter-spacing: 0.05em;
 	text-transform: uppercase;
 }
 
+.search-recent .search-day {
+	padding: 0;
+}
+
+/* A day's hits, and the recent searches: a card of rows. */
+.search-hits {
+	margin-inline: 1rem;
+	overflow: hidden;
+}
+
+.search-recent .search-hits {
+	margin-inline: 0;
+}
+
 .search-hit {
-	padding: 0.5rem 0.75rem;
+	padding: 0.625rem 1rem;
 	cursor: pointer;
 }
 
 .search-hit:hover,
 .search-hit:focus-visible {
-	background: var(--oper-panel);
+	background: var(--oper-raised);
 }
 
 .search-time {
@@ -688,9 +731,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 0.375rem;
-	margin-top: 0.5rem;
-	padding: 0.75rem;
-	border-top: 1px solid var(--oper-line);
+	padding: 0.75rem 1rem;
 	font-size: 0.8125rem;
 }
 
@@ -705,6 +746,22 @@
 		flex-wrap: nowrap;
 		overflow-x: auto;
 		scrollbar-width: none;
+	}
+}
+/* The bigger text sizes on a phone: the field has a line of its own. */
+@container viewport (max-width: 18rem) {
+	.search-head {
+		flex-wrap: wrap;
+		justify-content: flex-end;
+	}
+
+	.search-query {
+		flex-basis: 100%;
+	}
+
+	/* No room for both it and the words. */
+	.search-query input::-webkit-search-cancel-button {
+		display: none;
 	}
 }
 </style>

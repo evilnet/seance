@@ -16,7 +16,7 @@
 		</p>
 		<section v-for="section in sections" :key="section.id" class="oper-alerts-section">
 			<h2>{{ section.label }}</h2>
-			<ul class="oper-lines">
+			<ul class="card card-rows oper-lines">
 				<li
 					v-for="line in linesIn(section.id)"
 					:key="line.id"
@@ -56,7 +56,7 @@
 			<summary>
 				{{ tCount("oper.alerts.everythingElse", rest.length) }}
 			</summary>
-			<ul class="oper-lines oper-lines-rest">
+			<ul class="card card-rows oper-lines oper-lines-rest">
 				<li v-for="line in rest" :key="line.id" class="oper-line" :data-line="line.id">
 					<div class="oper-line-text">
 						<span class="oper-line-label">{{ line.label }}</span>
@@ -116,7 +116,10 @@
 				>
 					{{ t("oper.alerts.o3.none") }}
 				</p>
-				<ul v-else-if="alerts.state === 'done'" class="oper-lines oper-o3-list">
+				<ul
+					v-else-if="alerts.state === 'done'"
+					class="card card-rows oper-lines oper-o3-list"
+				>
 					<li
 						v-for="a in alerts.list"
 						:key="a.name"
@@ -209,7 +212,7 @@
 					{{ t("oper.alerts.raw.off") }}
 				</button>
 			</div>
-			<ul class="oper-bits">
+			<ul class="card card-rows oper-bits">
 				<li
 					v-for="bit in shownBits"
 					:key="bit.bit"
@@ -219,7 +222,7 @@
 					]"
 					:data-bit="bit.name"
 				>
-					<label class="oper-bit-head">
+					<label class="oper-bit-head oper-switch-row">
 						<input
 							v-switch
 							type="checkbox"
@@ -239,16 +242,9 @@
 </template>
 
 <style>
-.oper-alerts h2 {
-	margin: 0 0 0.25rem;
-	font-size: 1em;
-	color: var(--body-color-muted);
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
-}
-
-.oper-alerts-section + .oper-alerts-section {
-	margin-top: 1.25rem;
+.oper-alerts-section:first-of-type h2,
+.oper-o3-head h2 {
+	margin-top: 0;
 }
 
 .oper-lines {
@@ -262,13 +258,12 @@
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.4rem 1rem;
-	padding: 0.7rem 0;
-	border-bottom: 1px solid var(--oper-line);
+	gap: 0.5rem 1rem;
+	padding: 0.6rem 1rem;
 }
 
 .oper-line-text {
-	flex: 1 1 12rem;
+	flex: 1 1 7rem;
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
@@ -283,7 +278,7 @@
 	display: flex;
 	align-items: center;
 	gap: 0.6rem;
-	margin-left: auto;
+	margin-inline-start: auto;
 }
 
 .oper-line-tmp {
@@ -330,27 +325,16 @@
 	list-style: none;
 	margin: 0;
 	padding: 0;
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-	gap: 0.15rem 1rem;
 }
 
 .oper-bit.unavailable .oper-bit-label {
 	color: var(--body-color-muted);
 }
 
-.oper-bit-head {
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
-	cursor: pointer;
-	padding: 0.15rem 0;
-}
-
 /* The oper service's own alerts: the New button beside the heading, the
  * list folded, Delete asked once inline. */
 .oper-alerts-section.oper-o3 {
-	margin-top: 1.25rem;
+	margin-top: 2rem;
 }
 
 .oper-o3-head {
@@ -363,7 +347,6 @@
 
 .oper-o3-head h2 {
 	flex: 1 1 auto;
-	margin: 0;
 }
 
 .oper-o3 .oper-fold {

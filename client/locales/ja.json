@@ -165,7 +165,6 @@
   "browse.aria": "{network} のチャンネルブラウザー",
   "browse.ask": "チャンネルを読み込む",
   "browse.clear": "検索をクリア",
-  "browse.close": "閉じる",
   "browse.count": {
     "other": "{count} チャンネル"
   },
@@ -1065,7 +1064,6 @@
   "oper.alertBuilder.form.add": "+ 追加",
   "oper.alertBuilder.form.addPrompt": "条件…",
   "oper.alertBuilder.form.cancel": "キャンセル",
-  "oper.alertBuilder.form.close": "アラートビルダーを閉じる",
   "oper.alertBuilder.form.command": "コマンド",
   "oper.alertBuilder.form.copied": "コピーしました。",
   "oper.alertBuilder.form.copy": "コマンドをコピー",
@@ -1884,7 +1882,6 @@
   "oper.menu.stopWallops": "WALLOPS の受信を停止（-w）",
   "oper.menu.whoIsOn": "接続中のユーザー",
   "oper.panel.aria": "{network} のオペレーターツール",
-  "oper.panel.done": "完了",
   "oper.panel.gone": "このネットワークはなくなりました。",
   "oper.panel.howGranted": "オペレーターツールは、サーバーが権限を与えると表示されます（{command} で、またはネットワークによってはログイン時に）。",
   "oper.panel.notOper": "あなたは {network} の IRC オペレーターではありません。",
@@ -3011,7 +3008,6 @@
   "windows.bouncer.delete": "削除",
   "windows.bouncer.deleteAsk": "削除…",
   "windows.bouncer.dialog": "{network} のバウンサーのネットワーク",
-  "windows.bouncer.done": "完了",
   "windows.bouncer.edit": "編集",
   "windows.bouncer.editTitle": "{network} を編集",
   "windows.bouncer.empty": "ネットワークはまだありません。",

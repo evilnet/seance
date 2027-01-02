@@ -200,7 +200,6 @@
   "browse.aria": "Channel browser for {network}",
   "browse.ask": "Load channels",
   "browse.clear": "Clear search",
-  "browse.close": "Close",
   "browse.count": {
     "one": "{count} channel",
     "other": "{count} channels"
@@ -946,6 +945,7 @@
   "menu.profile": "Profile",
   "menu.revokeMode": "Revoke {name} (-{mode})",
   "menu.revokeModeUnknown": "Mode -{mode}",
+  "menu.showTopic": "Show topic",
   "menu.unignore": "Unignore user",
   "menu.unmuteType": "Unmute {type}",
   "menu.whois": "User information",
@@ -1156,7 +1156,6 @@
   "oper.alertBuilder.form.add": "+ add",
   "oper.alertBuilder.form.addPrompt": "a criterion…",
   "oper.alertBuilder.form.cancel": "Cancel",
-  "oper.alertBuilder.form.close": "Close the alert builder",
   "oper.alertBuilder.form.command": "The command",
   "oper.alertBuilder.form.copied": "Copied.",
   "oper.alertBuilder.form.copy": "Copy command",
@@ -2006,7 +2005,6 @@
   "oper.menu.stopWallops": "Stop receiving WALLOPS (-w)",
   "oper.menu.whoIsOn": "Who is on it",
   "oper.panel.aria": "Oper tools for {network}",
-  "oper.panel.done": "Done",
   "oper.panel.gone": "This network is gone.",
   "oper.panel.howGranted": "The oper tools appear when the server grants it — by {command} or, on networks that do, when you log in.",
   "oper.panel.notOper": "You are not an IRC operator on {network}.",
@@ -2940,6 +2938,12 @@
   "token.disconnected": "Disconnected",
   "token.failed": "Token request failed ({code})",
   "token.timeout": "The server did not answer the token request",
+  "topic.clear": "Clear topic",
+  "topic.title": "Topic for {channel}",
+  "topic.tooLong": {
+    "one": "Too long: shorten it by {count} character.",
+    "other": "Too long: shorten it by {count} characters."
+  },
   "translate.action.options": "Translation options",
   "translate.action.showTranslation": "Show translation",
   "translate.action.translate": "Translate",
@@ -3292,7 +3296,6 @@
   "windows.bouncer.delete": "Delete",
   "windows.bouncer.deleteAsk": "Delete…",
   "windows.bouncer.dialog": "Bouncer networks on {network}",
-  "windows.bouncer.done": "Done",
   "windows.bouncer.edit": "Edit",
   "windows.bouncer.editTitle": "Edit {network}",
   "windows.bouncer.empty": "No networks yet.",

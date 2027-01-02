@@ -14,7 +14,7 @@
 			{{ t("push.devices.none") }}
 		</p>
 		<template v-else>
-			<ul class="settings-list push-devices-list">
+			<ul class="card settings-list push-devices-list">
 				<li v-for="row in rows" :key="row.id" class="push-device">
 					<span class="push-device-text">
 						<span class="push-device-name"

@@ -15,32 +15,21 @@
 					</div>
 					<Navigation />
 				</div>
-				<div class="settings-modal-header">
-					<h1>
-						<span v-if="!activeTab" class="settings-title-plain">{{
-							t("windows.settings.title")
-						}}</span>
-						<span v-if="activeTab" class="settings-title-in">
-							<I18nFrame :text="t('windows.settings.titleIn', {section: KEEP})"
-								><template v-slot:section
-									><span class="settings-title-section">{{
-										activeTab.label
-									}}</span></template
-								></I18nFrame
-							>
-						</span>
-						<span v-if="activeTab" class="settings-title-only">{{
-							activeTab.label
-						}}</span>
-					</h1>
-					<button
-						class="settings-modal-close settings-modal-done"
-						type="button"
-						@click="close"
-					>
-						{{ t("windows.settings.done") }}
-					</button>
-				</div>
+				<PageHeader @close="close">
+					<span v-if="!activeTab" class="settings-title-plain">{{
+						t("windows.settings.title")
+					}}</span>
+					<span v-if="activeTab" class="settings-title-in">
+						<I18nFrame :text="t('windows.settings.titleIn', {section: KEEP})"
+							><template v-slot:section
+								><span class="settings-title-section">{{
+									activeTab.label
+								}}</span></template
+							></I18nFrame
+						>
+					</span>
+					<span v-if="activeTab" class="settings-title-only">{{ activeTab.label }}</span>
+				</PageHeader>
 				<div
 					class="settings-modal-body"
 					@touchstart.passive="onSwipeStart"
@@ -69,20 +58,39 @@
  * capitals; an on/off setting a row with its switch at the end; a choice of
  * a few a stack of cards, or, marked .settings-segmented, one row of them;
  * the page's one named group a card that unfolds. */
-:is(#settings, #help, #changelog, #bouncer, .settings-layer) .settings-modal-body > .container {
+:is(#settings, #help, #changelog, #bouncer, #oper, .settings-layer)
+	.settings-modal-body
+	> .container {
 	width: min(42rem, 100%);
-	padding: 1.25rem 1.5rem 2rem;
+	padding: 1.25rem var(--page-inset) 2rem;
 	margin: 0;
 }
 
-@container settings (min-width: 44rem) {
-	:is(#settings, #help, #changelog, #bouncer, .settings-layer) .settings-modal-body > .container {
-		align-self: flex-start;
-		padding-inline: 2rem;
+/* How far a page's content sits from the pane's sides, its title and the
+ * cards under it alike. */
+:is(.settings-modal-header, .settings-modal-body, .settings-modal-footer) {
+	--page-inset: 1.5rem;
+}
+
+@container settings (max-width: 30rem) {
+	:is(.settings-modal-header, .settings-modal-body, .settings-modal-footer) {
+		--page-inset: 1rem;
 	}
 }
 
-:is(#settings, #help, #changelog, #bouncer, .settings-layer) .settings-modal-body h2 {
+@container settings (min-width: 44rem) {
+	:is(.settings-modal-header, .settings-modal-body, .settings-modal-footer) {
+		--page-inset: 2rem;
+	}
+
+	:is(#settings, #help, #changelog, #bouncer, #oper, .settings-layer)
+		.settings-modal-body
+		> .container {
+		align-self: flex-start;
+	}
+}
+
+:is(#settings, #help, #changelog, #bouncer, #oper, .settings-layer) .settings-modal-body h2 {
 	margin: 2rem 0 0.5rem;
 	padding: 0;
 	border: 0;
@@ -130,7 +138,7 @@
  * that solid: on the tint it was dark on dark. */
 #settings .settings-modal-body .btn:not(.dialog .btn):is(:hover, :focus, :disabled) {
 	border-color: var(--button-color);
-	color: var(--button-color);
+	color: var(--button-ink);
 }
 
 #settings .settings-modal-body input[type="time"],
@@ -245,11 +253,18 @@
 	line-height: 1.45;
 }
 
-/* Every control on a page sits on the same card as the pictures: a soft
- * fill a step off the page, a hairline border, round corners. */
-:is(#settings, #help, #changelog, #bouncer, #connect, .settings-layer) {
-	--settings-card-bg: color-mix(in srgb, var(--body-color) 5%, var(--window-bg-color));
-	--settings-card-line: rgb(128 128 128 / 26%);
+/* Every control on a page sits on the same card as the lists (.card,
+ * style.css): an on/off setting, a field with its name above it, a row that
+ * holds a switch beside a button, a short choice, the named group's summary. */
+#settings .opt:has(> input[type="checkbox"]),
+#settings .settings-field,
+#settings .settings-row,
+#settings .notification-sound,
+#settings .settings-segmented,
+:is(#settings, #help) .settings-group > summary {
+	border: 1px solid var(--card-line);
+	border-radius: 0.75rem;
+	background: var(--card-bg);
 }
 
 /* A ? button's help is laid over its own card (or row, or heading), from
@@ -291,9 +306,6 @@
 	display: flow-root;
 	margin-block: 0.5rem;
 	padding: 0.875rem 1rem;
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg);
 	cursor: pointer;
 }
 
@@ -305,9 +317,6 @@
 	gap: 0.5rem;
 	margin-block: 0.5rem;
 	padding: 0.875rem 1rem;
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg);
 }
 
 #settings .settings-field > .input {
@@ -328,9 +337,6 @@
 #settings .notification-sound {
 	margin-block: 0.5rem;
 	padding-inline: 1rem;
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg);
 }
 
 #settings .opt > input[type="checkbox"] {
@@ -371,9 +377,6 @@
 	gap: 0.25rem;
 	margin-block: 0.5rem 0;
 	padding: 0.25rem;
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg);
 }
 
 #settings .settings-segmented .opt:has(> input[type="radio"]) {
@@ -402,20 +405,23 @@
 	outline-offset: 2px;
 }
 
-#settings .settings-modal-body .input {
-	border: 1px solid var(--settings-card-line);
+#settings .settings-modal-body .input,
+.settings-layer .input {
+	border: 1px solid var(--card-line);
 	border-radius: 0.75rem;
-	background-color: var(--settings-card-bg);
+	background-color: var(--card-bg);
 	color: var(--body-color);
 }
 
-#settings .settings-modal-body .input:focus {
+#settings .settings-modal-body .input:focus,
+.settings-layer .input:focus {
 	border-color: var(--button-color);
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--button-color) 30%, transparent);
 }
 
 #settings .settings-modal-body select.input,
-#settings .settings-modal-body input.input {
+#settings .settings-modal-body input.input,
+.settings-layer input.input {
 	height: 3rem;
 	padding-inline: 1rem;
 }
@@ -445,10 +451,7 @@
 :is(#settings, #help) .settings-group > summary {
 	position: relative;
 	padding: 0.875rem 3rem 0.875rem 1rem;
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
 	list-style: none;
-	background: var(--settings-card-bg);
 	cursor: pointer;
 }
 
@@ -535,9 +538,6 @@
  * their own corners instead. */
 #settings .settings-list {
 	margin-block: 0.5rem;
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg);
 }
 
 /* Its rows lose their own card (the :is() only lifts the rule above the
@@ -551,7 +551,7 @@
 }
 
 #settings .settings-list.settings-list > * + :is(*, .opt:has(> input[type="radio"]:checked)) {
-	border-block-start: 1px solid var(--settings-card-line);
+	border-block-start: 1px solid var(--card-line);
 }
 
 #settings
@@ -674,7 +674,7 @@
 	padding: 0.75rem 1rem;
 	border: 0;
 	background: none;
-	color: var(--button-color);
+	color: var(--button-ink);
 	font: inherit;
 	font-weight: 500;
 	text-align: start;
@@ -733,7 +733,7 @@
 
 /* What a list's card needs explaining, under it in a smaller muted line. */
 #settings .settings-modal-body .container .settings-list-foot {
-	margin: 0.375rem 1rem 0;
+	margin: 0.375rem 0 0;
 	color: var(--body-color-muted);
 	font-size: 0.8125rem;
 	line-height: 1.45;
@@ -787,7 +787,7 @@
 	border: 1px solid var(--button-color);
 	border-radius: 50%;
 	background: none;
-	color: var(--button-color);
+	color: var(--button-ink);
 	font-size: 0.875rem;
 }
 
@@ -819,7 +819,7 @@
 }
 
 #settings .network-alerts-name {
-	margin: 0 1rem 0.375rem;
+	margin: 0 0 0.375rem;
 	color: var(--body-color);
 	font-size: 0.9375rem;
 }
@@ -1071,20 +1071,13 @@
 	container-name: settings;
 }
 
-.settings-modal-header {
-	display: flex;
-	align-items: center;
-	padding: 0.75rem 1rem 0;
-}
-
-.settings-modal-header h1 {
-	flex: 1 1 auto;
-	min-width: 0;
-	margin: 0;
-	font-size: 1.375em;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+/* A pane's head (PageHeader.vue) is as tall as the chat's header, so its title
+ * and Done sit on the line the chat's title and buttons do. */
+.settings-modal-header:not(.oper-card-head) {
+	box-sizing: border-box;
+	min-height: 3rem;
+	padding-block: 0;
+	padding-inline-start: var(--page-inset);
 }
 
 /* Settings' own layout (the other dialogs borrow only the pane): the page
@@ -1187,28 +1180,15 @@
 		display: inline;
 	}
 
-	/* At the biggest text sizes the name shrinks to the pane's width
-	 * rather than lose its end to the ellipsis. */
-	.settings-modal-header h1 {
-		font-size: min(1.375em, 7cqi);
+	/* Done ends where the chat's last button does. */
+	.settings-modal-header:not(.oper-card-head) {
+		padding-inline-end: 6px;
 	}
-}
 
-/* Every full page closes with Done at the header's end, where iOS and Android put
- * it; changes save as they are made, so there is nothing to confirm. */
-.settings-modal-header .settings-modal-done {
-	flex-shrink: 0;
-	padding: 0.5rem 0.75rem;
-	border-radius: 0.5rem;
-	color: var(--button-color);
-	/* As the title, the pane's width caps it at the biggest text sizes. */
-	font-size: min(1rem, 5cqi);
-	font-weight: 600;
-}
-
-.settings-modal-header .settings-modal-done:hover,
-.settings-modal-header .settings-modal-done:focus-visible {
-	background: color-mix(in srgb, var(--button-color) 12%, transparent);
+	/* A phone's page titles are all the chat's size. */
+	.page-header.settings-modal-header:not(.oper-card-head) h1 {
+		font-size: min(1.0625rem, 7cqi);
+	}
 }
 
 .settings-modal-close {
@@ -1246,7 +1226,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 1rem;
-	padding: 0.6rem 1rem;
+	padding: 0.6rem var(--page-inset);
 	/* An inset hairline, like the tab strip's, not a border: no box growth. */
 	box-shadow: inset 0 1px 0 rgb(128 128 128 / 30%);
 }
@@ -1292,6 +1272,7 @@ import {useSettingsTabs} from "../../js/hooks/use-settings-tabs";
 import {useStore} from "../../js/store";
 import {leavePage} from "../../js/router";
 import {scrollerTakesSwipe} from "../../js/helpers/sidewaysSwipe";
+import PageHeader from "../PageHeader.vue";
 
 /** A swipe that changes the page: this far sideways, mostly sideways, and
  * quick, so a slow drag while reading or a diagonal scroll is not one. */
@@ -1304,10 +1285,7 @@ const NO_SWIPE = "input, textarea, select, [contenteditable], .settings-layer";
 
 export default defineComponent({
 	name: "Settings",
-	components: {
-		Navigation,
-		I18nFrame,
-	},
+	components: {PageHeader, Navigation, I18nFrame},
 	setup() {
 		const store = useStore();
 		const route = useRoute();

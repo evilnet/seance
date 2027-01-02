@@ -28,7 +28,7 @@
 				certificates) and the STS lock — none of them apply to a browser
 				WebSocket connection, or they wait on later phases (STS: D.6).
 			-->
-			<div v-if="status" class="form-group">
+			<div v-if="status" class="card form-group">
 				<div class="connect-row connect-status">
 					<label>{{ t("form.status") }}</label>
 					<div class="input-wrap">
@@ -46,7 +46,7 @@
 			</div>
 
 			<h2>{{ t("form.networkSettings") }}</h2>
-			<div class="form-group">
+			<div class="card form-group">
 				<div class="connect-row">
 					<label for="connect:name">{{ t("form.name") }}</label>
 					<input
@@ -159,7 +159,7 @@
 			</div>
 
 			<h2>{{ t("form.userPreferences") }}</h2>
-			<div class="form-group">
+			<div class="card form-group">
 				<div class="connect-row">
 					<label for="connect:nick">{{ t("form.nick") }}</label>
 					<input
@@ -237,7 +237,7 @@
 			</div>
 
 			<h2 id="label-auth">{{ t("form.authentication") }}</h2>
-			<div class="form-group" role="group" aria-labelledby="label-auth">
+			<div class="card form-group" role="group" aria-labelledby="label-auth">
 				<label class="opt">
 					<input v-model="defaults.sasl" type="radio" name="sasl" value="" />
 					{{ t("form.noAuth") }}
@@ -358,7 +358,7 @@
 			</div>
 
 			<h2>{{ t("settings.tabs.notifications") }}</h2>
-			<div class="form-group">
+			<div class="card form-group">
 				<label class="opt">
 					<input
 						v-model="defaults.notifyEnabled"
@@ -423,7 +423,7 @@
 			-->
 			<template v-if="showServices">
 				<h2 id="label-services">{{ t("form.servicesHeading") }}</h2>
-				<div class="form-group">
+				<div class="card form-group">
 					<div class="connect-row">
 						<label for="connect:servicesPackage">{{ t("form.servicesPackage") }}</label>
 						<select
@@ -586,9 +586,6 @@
  * of the same list. A line about a section sits under its card. */
 #viewport #connect.form-cards .form-group {
 	margin-block: 0.5rem 0.75rem;
-	border: 1px solid var(--settings-card-line);
-	border-radius: 0.75rem;
-	background: var(--settings-card-bg);
 }
 
 /* No overflow clip on the card, or a ? button's help laid over its row
@@ -605,7 +602,7 @@
 }
 
 #viewport #connect.form-cards .form-group > * + * {
-	border-top: 1px solid var(--settings-card-line);
+	border-top: 1px solid var(--card-line);
 }
 
 /* Every row: the same height and inset, whatever it holds. */
@@ -625,7 +622,7 @@
 }
 
 #viewport #connect.form-cards .form-group > .opt:not(:first-child) {
-	border-top: 1px solid var(--settings-card-line);
+	border-top: 1px solid var(--card-line);
 }
 
 /* A switch row: the words, then the switch at the end. */
@@ -709,7 +706,7 @@
 }
 
 #viewport #connect.form-cards .form-group > .connect-row:focus-within > label {
-	color: var(--button-color);
+	color: var(--button-ink);
 }
 
 /* Host and port on one line, the port as wide as five digits. */
@@ -765,7 +762,7 @@
 
 /* A section's line of explanation, under its card. */
 #viewport #connect.form-cards :is(.connect-apply-note, .presence-mode-hint) {
-	margin: -0.25rem 0.25rem 0.75rem;
+	margin: -0.25rem 0 0.75rem;
 	color: var(--body-color-muted);
 	font-size: 0.8125rem;
 }
@@ -816,9 +813,9 @@
 	position: sticky;
 	bottom: -2rem;
 	z-index: 1;
-	margin: 1.25rem -1.5rem -2rem;
-	padding: 0.75rem 1.5rem calc(0.75rem + 2rem + env(safe-area-inset-bottom, 0px));
-	border-top: 1px solid var(--settings-card-line);
+	margin: 1.25rem calc(-1 * var(--page-inset)) -2rem;
+	padding: 0.75rem var(--page-inset) calc(0.75rem + 2rem + env(safe-area-inset-bottom, 0px));
+	border-top: 1px solid var(--card-line);
 	background: var(--window-bg-color);
 }
 
@@ -837,13 +834,6 @@
 		form:has(:is(input:not([type="checkbox"], [type="radio"]), textarea, select):focus)
 		.network-form-save {
 		position: static;
-	}
-}
-
-@container settings (min-width: 44rem) {
-	#settings #connect.network-form-embedded .network-form-save {
-		margin-inline: -2rem;
-		padding-inline: 2rem;
 	}
 }
 

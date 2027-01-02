@@ -61,6 +61,10 @@ function applyChanges(client: IrcClient, chan: Channel, changes: ModeChange[]): 
 			chan.shared.key = change.add ? change.param ?? "" : "";
 		}
 
+		if (change.mode === "t") {
+			chan.topicLocked = change.add;
+		}
+
 		if (!change.param || !prefixModes.includes(change.mode)) {
 			continue;
 		}
@@ -185,6 +189,7 @@ const channelModeIs: Handler = (client, msg) => {
 		return;
 	}
 
+	chan.topicLocked = false; // the whole set: +t is named when it is on
 	applyChanges(client, chan, parseChannelModes(client, modes, params));
 
 	// The modes are asked for after every (re)JOIN — lazily on first open,

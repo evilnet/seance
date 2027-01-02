@@ -171,7 +171,6 @@
   "browse.aria": "Kanaalbrowser voor {network}",
   "browse.ask": "Kanalen laden",
   "browse.clear": "Zoeken wissen",
-  "browse.close": "Sluiten",
   "browse.count": {
     "one": "{count} kanaal",
     "other": "{count} kanalen"
@@ -1087,7 +1086,6 @@
   "oper.alertBuilder.form.add": "+ toevoegen",
   "oper.alertBuilder.form.addPrompt": "een criterium…",
   "oper.alertBuilder.form.cancel": "Annuleren",
-  "oper.alertBuilder.form.close": "Waarschuwingsbouwer sluiten",
   "oper.alertBuilder.form.command": "Het commando",
   "oper.alertBuilder.form.copied": "Gekopieerd.",
   "oper.alertBuilder.form.copy": "Commando kopiëren",
@@ -1899,7 +1897,6 @@
   "oper.menu.stopWallops": "Geen WALLOPS meer ontvangen (-w)",
   "oper.menu.whoIsOn": "Wie is daar verbonden",
   "oper.panel.aria": "Oper-hulpmiddelen voor {network}",
-  "oper.panel.done": "Klaar",
   "oper.panel.gone": "Dit netwerk bestaat niet meer.",
   "oper.panel.howGranted": "De oper-hulpmiddelen verschijnen wanneer de server de status toekent — via {command} of, op netwerken die dat doen, wanneer u zich aanmeldt.",
   "oper.panel.notOper": "U bent geen IRC-operator op {network}.",
@@ -3016,7 +3013,6 @@
   "windows.bouncer.delete": "Verwijderen",
   "windows.bouncer.deleteAsk": "Verwijderen…",
   "windows.bouncer.dialog": "Bouncer-netwerken op {network}",
-  "windows.bouncer.done": "Klaar",
   "windows.bouncer.edit": "Bewerken",
   "windows.bouncer.editTitle": "{network} bewerken",
   "windows.bouncer.empty": "Nog geen netwerken.",

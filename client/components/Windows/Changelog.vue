@@ -8,16 +8,10 @@
 		:aria-label="ariaLabel"
 	>
 		<div class="settings-modal changelog-modal">
-			<div class="settings-modal-header">
-				<h1>{{ t("windows.changelog.title", {version: build.release}) }}</h1>
-				<button
-					class="settings-modal-close settings-modal-done"
-					type="button"
-					@click="close"
-				>
-					{{ t("windows.settings.done") }}
-				</button>
-			</div>
+			<PageHeader
+				:title="t('windows.changelog.title', {version: build.release})"
+				@close="close"
+			/>
 			<div class="settings-modal-body">
 				<div class="container">
 					<p v-if="pastRelease">
@@ -82,12 +76,11 @@ import {buildIdentityOf, isPastRelease, sourceLinks} from "../../js/helpers/sour
 import I18nFrame from "../I18nFrame.vue";
 import {KEEP} from "../../js/i18n/core";
 import {leavePage} from "../../js/router";
+import PageHeader from "../PageHeader.vue";
 
 export default defineComponent({
 	name: "Changelog",
-	components: {
-		I18nFrame,
-	},
+	components: {PageHeader, I18nFrame},
 	setup() {
 		const store = useStore();
 		const {t} = useI18n();

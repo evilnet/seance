@@ -28,48 +28,34 @@
 			>
 				<div class="header" :data-tauri-drag-region="dragRegion">
 					<SidebarToggle />
-					<span class="title" :aria-label="openTitle"
-						><bdi>{{ channel.name }}</bdi></span
-					>
-					<div
-						v-if="channel.editTopic === true"
-						class="topic-container"
-						data-tauri-drag-region="false"
-					>
-						<input
-							ref="topicInput"
-							v-model="topicDraft"
-							dir="auto"
-							class="topic-input"
-							:placeholder="topicPlaceholder"
-							enterkeyhint="done"
-							@keydown.enter="onTopicEnter"
-							@keyup.esc="channel.editTopic = false"
-						/>
-						<span :aria-label="saveTopicLabel" class="save-topic" @click="saveTopic">
-							<span :aria-label="saveTopicLabel"></span>
-						</span>
-					</div>
-					<span
-						v-else
-						:title="topicTitle"
-						:class="{topic: true, empty: !channel.topic}"
-						data-tauri-drag-region="false"
-						@dblclick="editTopic"
-						><button
-							v-if="topicTranslation"
-							type="button"
-							class="topic-flip"
-							:class="{original: topicTranslation.hidden}"
-							:aria-label="topicFlipLabel"
-							:title="topicFlipLabel"
-							:aria-pressed="!topicTranslation.hidden"
-							@click.stop="flipTopic"
-							@dblclick.stop
+					<div class="header-names">
+						<span class="title" :aria-label="openTitle" @click="tapTopic"
+							><bdi>{{ channel.name }}</bdi></span
 						>
-							<i class="fas fa-language" aria-hidden="true" /></button
-						><ParsedMessage v-if="channel.topic" :network="network" :text="topicShown"
-					/></span>
+						<span
+							:title="topicTitle"
+							:class="{topic: true, empty: !channel.topic}"
+							data-tauri-drag-region="false"
+							@click="tapTopic"
+							@dblclick="editTopic"
+							><button
+								v-if="topicTranslation"
+								type="button"
+								class="topic-flip"
+								:class="{original: topicTranslation.hidden}"
+								:aria-label="topicFlipLabel"
+								:title="topicFlipLabel"
+								:aria-pressed="!topicTranslation.hidden"
+								@click.stop="flipTopic"
+								@dblclick.stop
+							>
+								<i class="fas fa-language" aria-hidden="true" /></button
+							><ParsedMessage
+								v-if="channel.topic"
+								:network="network"
+								:text="topicShown"
+						/></span>
+					</div>
 					<MessageSearchForm
 						v-if="['channel', 'query'].includes(channel.type)"
 						:channel="channel"
@@ -93,7 +79,7 @@
 					<button class="menu" :aria-label="contextMenuLabel" @click="openContextMenu" />
 					<span
 						v-if="channel.type === 'channel'"
-						class="rt-tooltip tooltipped tooltipped-w"
+						class="rt-tooltip tooltipped tooltipped-w tooltipped-no-touch"
 						:aria-label="toggleUserlistLabel"
 					>
 						<button
@@ -103,6 +89,12 @@
 						/>
 					</span>
 				</div>
+				<TopicPanel
+					v-if="channel.type === 'channel'"
+					ref="topicPanel"
+					:network="network"
+					:channel="channel"
+				/>
 				<div v-if="channel.type === 'special'" class="chat-content">
 					<div class="chat">
 						<div class="messages">
@@ -164,6 +156,8 @@
 </template>
 
 <script lang="ts">
+import {isTouchInput} from "../js/helpers/inputModality";
+import {canSetTopic, openTopicDialog, showTopic} from "../js/helpers/topicMenu";
 import socket from "../js/socket";
 import eventbus from "../js/eventbus";
 import ParsedMessage from "./ParsedMessage.vue";
@@ -172,6 +166,7 @@ import {closePast} from "../js/pastView";
 import ChatInput from "./ChatInput.vue";
 import ChatUserList from "./ChatUserList.vue";
 import SidebarToggle from "./SidebarToggle.vue";
+import TopicPanel from "./TopicPanel.vue";
 import MessageSearchForm from "./MessageSearchForm.vue";
 import ListInvites from "./Special/ListInvites.vue";
 import ListExcepts from "./Special/ListExcepts.vue";
@@ -182,7 +177,6 @@ import {
 	ref,
 	computed,
 	watch,
-	nextTick,
 	onMounted,
 	onBeforeUnmount,
 	Component,
@@ -191,7 +185,6 @@ import {watchUserlistOverlay} from "../js/userlistOverlay";
 import {macDragRegion} from "../js/helpers/shell";
 import {channelOpened} from "../js/helpers/lastChannel";
 import {prefetchEmojiCatalog} from "../js/helpers/emoji";
-import {isImeComposing} from "../js/helpers/ime";
 import type {ClientNetwork, ClientChan} from "../js/types";
 import {useStore} from "../js/store";
 import {SpecialChanType, ChanType} from "../../shared/types/chan";
@@ -210,6 +203,7 @@ export default defineComponent({
 		ChatInput,
 		ChatUserList,
 		SidebarToggle,
+		TopicPanel,
 		MessageSearchForm,
 	},
 	props: {
@@ -227,9 +221,7 @@ export default defineComponent({
 		const {t, tCount} = useI18n();
 
 		const messageList = ref<typeof MessageList>();
-		const topicInput = ref<HTMLInputElement | null>(null);
-		/** The topic as typed: bound to the channel's own, any re-render would put that back. */
-		const topicDraft = ref("");
+		const topicPanel = ref<InstanceType<typeof TopicPanel>>();
 
 		const pastStatus = computed(() => {
 			if (props.channel.pastOpening) {
@@ -262,9 +254,6 @@ export default defineComponent({
 		// {type} is the app's internal kind ("channel", "query", "lobby",
 		// "special") and is inserted as-is.
 		const openTitle = computed(() => t("chat.currentlyOpen", {type: props.channel.type}));
-
-		const topicPlaceholder = computed(() => t("chat.topicPlaceholder"));
-		const saveTopicLabel = computed(() => t("chat.saveTopic"));
 
 		// The topic, read like the channel's lines (reader.ts `readTopic`,
 		// topic.ts): a finished translation takes the topic's place in the
@@ -378,30 +367,24 @@ export default defineComponent({
 
 		const editTopic = () => {
 			if (props.channel.type === ChanType.CHANNEL) {
-				props.channel.editTopic = true;
+				if (canSetTopic(props.network, props.channel)) {
+					openTopicDialog(props.network, props.channel);
+				} else {
+					showTopic(props.channel);
+				}
 			}
 		};
 
-		const saveTopic = () => {
-			props.channel.editTopic = false;
-
-			const {id: target, name, topic} = props.channel;
-			const newTopic = topicDraft.value;
-
-			if (topic !== newTopic) {
-				// The channel is named, or a topic beginning with a channel's
-				// name would be set there; an empty /topic only asks.
-				const text = newTopic.trim() ? `/topic ${name} ${newTopic}` : "/cleartopic";
-				socket.emit("input", {target, text});
-			}
-		};
-
-		// At keydown, not keyup: the keyup of the Return that commits an IME
-		// candidate comes after the composition ended and looks like any
-		// other Return (helpers/ime.ts).
-		const onTopicEnter = (event: KeyboardEvent) => {
-			if (!isImeComposing(event)) {
-				saveTopic();
+		// A finger has no tooltip to read a cut-off topic by, so a tap slides
+		// all of it down, and another puts it back. A mouse has one, and selects text with its clicks.
+		const tapTopic = (event: MouseEvent) => {
+			if (
+				isTouchInput() &&
+				props.channel.type === ChanType.CHANNEL &&
+				props.channel.topic &&
+				!(event.target as HTMLElement).closest("a, [role='button'], .inline-channel, .user")
+			) {
+				topicPanel.value?.toggle();
 			}
 		};
 
@@ -449,19 +432,6 @@ export default defineComponent({
 			}
 		);
 
-		watch(
-			[() => props.channel, () => props.channel.editTopic],
-			([channel, editing]) => {
-				if (editing) {
-					topicDraft.value = channel.topic;
-					void nextTick(() => {
-						topicInput.value?.focus();
-					});
-				}
-			},
-			{immediate: true}
-		);
-
 		const chatPane = ref<HTMLElement | null>(null);
 		let stopUserlistOverlay: (() => void) | null = null;
 
@@ -486,12 +456,8 @@ export default defineComponent({
 			store,
 			t,
 			messageList,
-			topicInput,
-			topicDraft,
 			plainTopic,
 			openTitle,
-			topicPlaceholder,
-			saveTopicLabel,
 			topicTranslation,
 			topicShown,
 			topicTitle,
@@ -506,8 +472,8 @@ export default defineComponent({
 			specialComponent,
 			hideUserVisibleError,
 			editTopic,
-			saveTopic,
-			onTopicEnter,
+			tapTopic,
+			topicPanel,
 			openContextMenu,
 			openMentions,
 			mentionCount,

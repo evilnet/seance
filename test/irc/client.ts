@@ -951,6 +951,22 @@ describe("IrcClient", function () {
 			expect(messages(id)).to.have.length(before);
 		});
 
+		it("knows whether only ops may set the topic once the modes are in", function () {
+			const h = setup();
+			joined(h);
+			const chan = h.client.findChannel("#seance")!;
+			expect(chan.topicLocked).to.equal(undefined);
+
+			h.transport.line(":irc.test 324 alice #seance +n");
+			expect(chan.topicLocked).to.equal(false);
+
+			h.transport.line(":bob!bob@host MODE #seance +t");
+			expect(chan.topicLocked).to.equal(true);
+
+			h.transport.line(":irc.test 324 alice #seance +n");
+			expect(chan.topicLocked).to.equal(false);
+		});
+
 		it("shows a 324 only when the user asked for it (/mode)", function () {
 			const h = setup();
 			const id = joined(h);

@@ -19,7 +19,7 @@
 				</template>
 				<!-- Delete at the very end, alone and in red, as a phone's own
 				     account settings put it. -->
-				<div v-if="storedEntry" class="settings-list network-delete">
+				<div v-if="storedEntry" class="card settings-list network-delete">
 					<button
 						type="button"
 						class="settings-action danger"
@@ -36,7 +36,7 @@
 <style>
 .network-settings-back {
 	display: inline-block;
-	margin-top: 20px;
+	margin-bottom: 0.5rem;
 }
 
 /* Settings sync inside the form (SyncSwitch.vue): its label is the whole

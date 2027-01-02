@@ -999,12 +999,6 @@ msgctxt "browse.clear"
 msgid "Clear search"
 msgstr ""
 
-#. Channel browser (a window listing the channels a network has, from the server's LIST, searched on the device): the close button's label.
-#: client/components/Windows/ChannelBrowser.vue
-msgctxt "browse.close"
-msgid "Close"
-msgstr ""
-
 #. Channel browser (a window listing the channels a network has, from the server's LIST, searched on the device): how many channels the list shows after filtering.
 #: client/components/Windows/ChannelBrowser.vue
 msgctxt "browse.count"
@@ -1484,8 +1478,9 @@ msgctxt "chat.past.viewing"
 msgid "You're viewing older messages"
 msgstr ""
 
-#. aria-label of the save control at the right end of the topic editor, shown while the channel topic is being edited; clicking saves the new topic.
+#. Button of the topic dialog: sets the channel's topic to what was typed.
 #: client/components/Chat.vue:35
+#: client/components/TopicDialog.vue:1
 msgctxt "chat.saveTopic"
 msgid "Save topic"
 msgstr ""
@@ -1502,8 +1497,9 @@ msgctxt "chat.toggleUserlist"
 msgid "Toggle user list"
 msgstr ""
 
-#. Placeholder of the input field shown while the channel topic is being edited (double-click the topic line to open it); Enter saves.
+#. Placeholder of the topic dialog's field while it is empty.
 #: client/components/Chat.vue:30
+#: client/components/TopicDialog.vue:1
 msgctxt "chat.topicPlaceholder"
 msgid "Set channel topic"
 msgstr ""
@@ -5194,6 +5190,12 @@ msgctxt "menu.revokeModeUnknown"
 msgid "Mode -{mode}"
 msgstr ""
 
+#. Entry of a channel's menu for someone who may not change its topic: opens the whole topic to read, where the header cuts it off.
+#: client/js/helpers/contextMenu.ts:1
+msgctxt "menu.showTopic"
+msgid "Show topic"
+msgstr ""
+
 #. Context-menu item on a user who is on the ignore list; shows their messages again (runs /unignore <nick>).
 #: client/js/helpers/contextMenu.ts
 msgctxt "menu.unignore"
@@ -6206,12 +6208,6 @@ msgstr ""
 #: client/components/Oper/AlertBuilder.vue
 msgctxt "oper.alertBuilder.form.cancel"
 msgid "Cancel"
-msgstr ""
-
-#. Oper tools, alert builder (a form for the X3 oper service O3's 'addalert' command, shown as an overlay): aria-label of the ✕ button in the header, read by screen readers. Keep IRC/oper jargon as is (G-line, shun, Z-line, K-line, oper, X3, O3, AuthServ, ChanServ) and every {placeholder} verbatim.
-#: client/components/Oper/AlertBuilder.vue
-msgctxt "oper.alertBuilder.form.close"
-msgid "Close the alert builder"
 msgstr ""
 
 #. Oper tools, alert builder (a form for the X3 oper service O3's 'addalert' command, shown as an overlay): label over the read-only box showing the exact O3 command the form builds. Short. Keep IRC/oper jargon as is (G-line, shun, Z-line, K-line, oper, X3, O3, AuthServ, ChanServ) and every {placeholder} verbatim.
@@ -11160,12 +11156,6 @@ msgstr ""
 #: client/components/Windows/OperPanel.vue
 msgctxt "oper.panel.aria"
 msgid "Oper tools for {network}"
-msgstr ""
-
-#. Oper panel (a modal of IRC-operator tools over the app, like Settings). Footer button that closes the panel. Keep IRC/oper jargon as is (G-line, shun, Z-line, K-line, oper, X3, O3, AuthServ, ChanServ) and every {placeholder} verbatim.
-#: client/components/Windows/OperPanel.vue
-msgctxt "oper.panel.done"
-msgid "Done"
 msgstr ""
 
 #. Oper panel (a modal of IRC-operator tools over the app, like Settings). Shown when the panel's network was removed. Keep IRC/oper jargon as is (G-line, shun, Z-line, K-line, oper, X3, O3, AuthServ, ChanServ) and every {placeholder} verbatim.
@@ -16512,6 +16502,26 @@ msgctxt "token.timeout"
 msgid "The server did not answer the token request"
 msgstr ""
 
+#. Button of the topic dialog in place of Save topic when its field was emptied: takes the channel's topic off.
+#: client/components/TopicDialog.vue:1
+msgctxt "topic.clear"
+msgid "Clear topic"
+msgstr ""
+
+#. Title of the dialog that edits a channel's topic. {channel} is its name, such as #help.
+#: client/components/TopicDialog.vue:1
+msgctxt "topic.title"
+msgid "Topic for {channel}"
+msgstr ""
+
+#. Under the topic field, when the server would cut the topic short. Counted as the server counts, so an emoji or an accented letter is more than one.
+#: client/components/TopicDialog.vue:1
+msgctxt "topic.tooLong"
+msgid "Too long: shorten it by {count} character."
+msgid_plural "Too long: shorten it by {count} characters."
+msgstr[0] ""
+msgstr[1] ""
+
 #. Tooltip and aria-label of a translated message's Translate action in its hover toolbar; it opens a menu: show the original, copy, retranslate.
 #: client/components/MessageActions.vue
 msgctxt "translate.action.options"
@@ -18493,12 +18503,6 @@ msgstr ""
 #: client/components/Windows/BouncerPanel.vue
 msgctxt "windows.bouncer.dialog"
 msgid "Bouncer networks on {network}"
-msgstr ""
-
-#. Button at the bottom of the bouncer panel: closes it.
-#: client/components/Windows/BouncerPanel.vue
-msgctxt "windows.bouncer.done"
-msgid "Done"
 msgstr ""
 
 #. Button on a network's row in the bouncer panel: opens the form to change that network's settings on the bouncer.

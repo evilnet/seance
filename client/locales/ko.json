@@ -165,7 +165,6 @@
   "browse.aria": "{network} 채널 브라우저",
   "browse.ask": "채널 불러오기",
   "browse.clear": "검색 초기화",
-  "browse.close": "닫기",
   "browse.count": {
     "other": "채널 {count}개"
   },
@@ -1065,7 +1064,6 @@
   "oper.alertBuilder.form.add": "+ 추가",
   "oper.alertBuilder.form.addPrompt": "조건…",
   "oper.alertBuilder.form.cancel": "취소",
-  "oper.alertBuilder.form.close": "알림 빌더 닫기",
   "oper.alertBuilder.form.command": "명령어",
   "oper.alertBuilder.form.copied": "복사했습니다.",
   "oper.alertBuilder.form.copy": "명령어 복사",
@@ -1882,7 +1880,6 @@
   "oper.menu.stopWallops": "WALLOPS 받지 않기 (-w)",
   "oper.menu.whoIsOn": "접속한 사용자 (WHO)",
   "oper.panel.aria": "{network}의 오퍼 도구",
-  "oper.panel.done": "완료",
   "oper.panel.gone": "이 네트워크가 없어졌습니다.",
   "oper.panel.howGranted": "오퍼 도구는 서버가 권한을 줄 때 나타납니다 — {command}로, 또는 지원하는 네트워크에서는 로그인할 때.",
   "oper.panel.notOper": "{network}에서 IRC 오퍼가 아닙니다.",
@@ -3010,7 +3007,6 @@
   "windows.bouncer.delete": "삭제",
   "windows.bouncer.deleteAsk": "삭제…",
   "windows.bouncer.dialog": "{network}의 바운서 네트워크",
-  "windows.bouncer.done": "완료",
   "windows.bouncer.edit": "편집",
   "windows.bouncer.editTitle": "{network} 편집",
   "windows.bouncer.empty": "아직 네트워크가 없습니다.",

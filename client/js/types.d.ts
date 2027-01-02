@@ -39,7 +39,6 @@ type ClientChan = Omit<SharedChan, "messages"> & {
 	deviceHistory: boolean;
 	/** The gap dividers being loaded, by the id of the message they stand before (`history:fill`). */
 	gapsLoading: number[];
-	editTopic: boolean;
 	messages: ClientMessage[];
 
 	// these are added in store/initChannel

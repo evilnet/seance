@@ -163,8 +163,12 @@
 	pointer-events: none;
 }
 
-.settings-aliases .alias-name {
+/* Room for the slash, over the pages' own inset (Windows/Settings.vue). */
+.settings-aliases .alias-name.input {
 	padding-inline-start: 1.4em;
+}
+
+.settings-aliases .alias-name {
 	font-family: Consolas, Menlo, Monaco, "Lucida Console", "DejaVu Sans Mono", "Courier New",
 		monospace;
 }

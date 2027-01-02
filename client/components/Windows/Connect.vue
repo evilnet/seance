@@ -24,7 +24,7 @@
 
 			<p v-if="signInIntro" class="sign-in-intro">{{ signInIntro }}</p>
 
-			<div class="form-group">
+			<div class="card form-group">
 				<div class="connect-row">
 					<label for="connect:saslAccount">{{ t("connect.account") }}</label>
 					<input
@@ -103,7 +103,7 @@
 
 			<template v-if="guestAccess">
 				<h2 class="sign-in-guest">{{ t("connect.guestTitle") }}</h2>
-				<div class="form-group">
+				<div class="card form-group">
 					<div class="connect-row">
 						<label for="connect:guestNick">{{ t("connect.nick") }}</label>
 						<input
@@ -138,7 +138,7 @@
 			</div>
 
 			<h2 v-if="!hostLocked">{{ t("connect.server") }}</h2>
-			<div class="form-group">
+			<div class="card form-group">
 				<div v-if="hostLocked" class="connect-row connect-network">
 					<label>{{ t("connect.network") }}</label>
 					<div class="input-wrap">
@@ -225,7 +225,7 @@
 			</div>
 
 			<h2>{{ t("connect.user") }}</h2>
-			<div class="form-group">
+			<div class="card form-group">
 				<div class="connect-row">
 					<label for="connect:nick">{{ t("connect.nick") }}</label>
 					<input
@@ -259,7 +259,7 @@
 			</div>
 
 			<h2 id="label-auth">{{ t("connect.authentication") }}</h2>
-			<div class="form-group" role="group" aria-labelledby="label-auth">
+			<div class="card form-group" role="group" aria-labelledby="label-auth">
 				<label class="opt">
 					<input v-model="showSasl" v-switch type="checkbox" name="sasl" />
 					{{ t("connect.saslToggle") }}
@@ -492,11 +492,39 @@
 #viewport #connect.form-cards .container {
 	width: min(35rem, 100%);
 	box-sizing: border-box;
+	padding-inline: 1rem;
 }
 
 #viewport #connect.form-cards h1.title {
 	margin-block: 0 1rem;
 	font-size: 1.5rem;
+}
+
+/* On a phone the title is in the header, beside the menu button, where a
+ * channel's name is (the same list as PHONE_LAYOUT_QUERY, helpers/device.ts). */
+@media (max-width: 480px),
+	(max-width: 768px) and (pointer: coarse),
+	(max-height: 500px) and (hover: none) and (pointer: coarse) {
+	#viewport #connect.form-cards:not(.link-approval, .network-form-embedded) .header {
+		overflow: visible;
+	}
+
+	#viewport #connect.form-cards:not(.link-approval, .network-form-embedded) .header .lt {
+		--header-button-size: min(2.5rem, 56px);
+
+		font-size: min(1.0625rem, 24px);
+		z-index: 1;
+	}
+
+	#viewport #connect.form-cards:not(.link-approval, .network-form-embedded) h1.title {
+		margin-block: -3rem 0.5rem;
+		padding-inline-start: calc(min(2.5rem, 56px) + 12px - 1rem);
+		font-size: 1.0625rem;
+		line-height: 3rem;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
 }
 
 #viewport #connect.form-cards h2 {

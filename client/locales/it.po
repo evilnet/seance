@@ -1010,12 +1010,6 @@ msgctxt "browse.clear"
 msgid "Clear search"
 msgstr "Cancella la ricerca"
 
-#. Channel browser (a window listing the channels a network has, from the server's LIST, searched on the device): the close button's label.
-#: client/components/Windows/ChannelBrowser.vue
-msgctxt "browse.close"
-msgid "Close"
-msgstr "Chiudi"
-
 #. Channel browser (a window listing the channels a network has, from the server's LIST, searched on the device): how many channels the list shows after filtering.
 #: client/components/Windows/ChannelBrowser.vue
 msgctxt "browse.count"
@@ -6203,12 +6197,6 @@ msgctxt "oper.alertBuilder.form.cancel"
 msgid "Cancel"
 msgstr "Annulla"
 
-#. Oper tools, alert builder (a form for the X3 oper service O3's 'addalert' command, shown as an overlay): aria-label of the ✕ button in the header, read by screen readers. Keep IRC/oper jargon as is (G-line, shun, Z-line, K-line, oper, X3, O3, AuthServ, ChanServ) and every {placeholder} verbatim.
-#: client/components/Oper/AlertBuilder.vue
-msgctxt "oper.alertBuilder.form.close"
-msgid "Close the alert builder"
-msgstr "Chiudi il generatore di allerte"
-
 #. Oper tools, alert builder (a form for the X3 oper service O3's 'addalert' command, shown as an overlay): label over the read-only box showing the exact O3 command the form builds. Short. Keep IRC/oper jargon as is (G-line, shun, Z-line, K-line, oper, X3, O3, AuthServ, ChanServ) and every {placeholder} verbatim.
 #: client/components/Oper/AlertBuilder.vue
 msgctxt "oper.alertBuilder.form.command"
@@ -11158,12 +11146,6 @@ msgstr "Chi lo sta usando"
 msgctxt "oper.panel.aria"
 msgid "Oper tools for {network}"
 msgstr "Strumenti oper per {network}"
-
-#. Oper panel (a modal of IRC-operator tools over the app, like Settings). Footer button that closes the panel. Keep IRC/oper jargon as is (G-line, shun, Z-line, K-line, oper, X3, O3, AuthServ, ChanServ) and every {placeholder} verbatim.
-#: client/components/Windows/OperPanel.vue
-msgctxt "oper.panel.done"
-msgid "Done"
-msgstr "Fatto"
 
 #. Oper panel (a modal of IRC-operator tools over the app, like Settings). Shown when the panel's network was removed. Keep IRC/oper jargon as is (G-line, shun, Z-line, K-line, oper, X3, O3, AuthServ, ChanServ) and every {placeholder} verbatim.
 #: client/components/Windows/OperPanel.vue
@@ -18063,12 +18045,6 @@ msgstr "Elimina…"
 msgctxt "windows.bouncer.dialog"
 msgid "Bouncer networks on {network}"
 msgstr "Reti del bouncer su {network}"
-
-#. Button at the bottom of the bouncer panel: closes it.
-#: client/components/Windows/BouncerPanel.vue
-msgctxt "windows.bouncer.done"
-msgid "Done"
-msgstr "Fatto"
 
 #. Button on a network's row in the bouncer panel: opens the form to change that network's settings on the bouncer.
 #: client/components/Windows/BouncerPanel.vue

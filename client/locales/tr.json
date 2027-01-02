@@ -175,7 +175,6 @@
   "browse.aria": "{network} için kanal tarayıcısı",
   "browse.ask": "Kanalları yükle",
   "browse.clear": "Aramayı temizle",
-  "browse.close": "Kapat",
   "browse.count": {
     "one": "{count} kanal",
     "other": "{count} kanal"
@@ -1110,7 +1109,6 @@
   "oper.alertBuilder.form.add": "+ ekle",
   "oper.alertBuilder.form.addPrompt": "bir ölçüt…",
   "oper.alertBuilder.form.cancel": "İptal",
-  "oper.alertBuilder.form.close": "Uyarı oluşturucuyu kapat",
   "oper.alertBuilder.form.command": "Komut",
   "oper.alertBuilder.form.copied": "Kopyalandı.",
   "oper.alertBuilder.form.copy": "Komutu kopyala",
@@ -1951,7 +1949,6 @@
   "oper.menu.stopWallops": "WALLOPS almayı durdur (-w)",
   "oper.menu.whoIsOn": "Kimler bağlı",
   "oper.panel.aria": "{network} için oper araçları",
-  "oper.panel.done": "Bitti",
   "oper.panel.gone": "Bu ağ artık yok.",
   "oper.panel.howGranted": "Oper araçları, sunucu yetkiyi verdiğinde görünür — {command} ile ya da bunu yapan ağlarda oturum açtığında.",
   "oper.panel.notOper": "{network} ağında IRC operatörü değilsin.",
@@ -3099,7 +3096,6 @@
   "windows.bouncer.delete": "Sil",
   "windows.bouncer.deleteAsk": "Sil…",
   "windows.bouncer.dialog": "{network} üzerindeki bouncer ağları",
-  "windows.bouncer.done": "Bitti",
   "windows.bouncer.edit": "Düzenle",
   "windows.bouncer.editTitle": "{network} düzenle",
   "windows.bouncer.empty": "Henüz ağ yok.",

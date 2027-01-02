@@ -3,7 +3,7 @@
 		<LinkPreviews />
 		<AvatarLoad />
 		<h2>{{ t("settings.general.typingHeading") }}</h2>
-		<div class="settings-list">
+		<div class="card settings-list">
 			<label class="opt">
 				<input
 					v-switch
@@ -16,7 +16,7 @@
 		</div>
 		<p class="settings-list-foot">{{ sendTypingHelp }}</p>
 		<h2>{{ t("settings.general.privateHeading") }}</h2>
-		<div class="settings-list">
+		<div class="card settings-list">
 			<label class="opt">
 				<input
 					v-switch

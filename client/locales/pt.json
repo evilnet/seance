@@ -174,7 +174,6 @@
   "browse.aria": "Explorador de canais de {network}",
   "browse.ask": "Carregar canais",
   "browse.clear": "Limpar busca",
-  "browse.close": "Fechar",
   "browse.count": {
     "one": "{count} canal",
     "other": "{count} canais"
@@ -1103,7 +1102,6 @@
   "oper.alertBuilder.form.add": "+ adicionar",
   "oper.alertBuilder.form.addPrompt": "um critério…",
   "oper.alertBuilder.form.cancel": "Cancelar",
-  "oper.alertBuilder.form.close": "Fechar o construtor de alertas",
   "oper.alertBuilder.form.command": "O comando",
   "oper.alertBuilder.form.copied": "Copiado.",
   "oper.alertBuilder.form.copy": "Copiar comando",
@@ -1922,7 +1920,6 @@
   "oper.menu.stopWallops": "Parar de receber WALLOPS (-w)",
   "oper.menu.whoIsOn": "Quem está nele",
   "oper.panel.aria": "Ferramentas de oper para {network}",
-  "oper.panel.done": "Concluído",
   "oper.panel.gone": "Esta rede não existe mais.",
   "oper.panel.howGranted": "As ferramentas de oper aparecem quando o servidor concede o status — com {command} ou, nas redes que fazem isso, quando você faz login.",
   "oper.panel.notOper": "Você não é um operador de IRC em {network}.",
@@ -3058,7 +3055,6 @@
   "windows.bouncer.delete": "Excluir",
   "windows.bouncer.deleteAsk": "Excluir…",
   "windows.bouncer.dialog": "Redes do bouncer em {network}",
-  "windows.bouncer.done": "Concluído",
   "windows.bouncer.edit": "Editar",
   "windows.bouncer.editTitle": "Editar {network}",
   "windows.bouncer.empty": "Nenhuma rede ainda.",

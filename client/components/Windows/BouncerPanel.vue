@@ -8,26 +8,18 @@
 		:aria-label="t('windows.bouncer.dialog', {network: networkName})"
 	>
 		<div class="settings-modal">
-			<div class="settings-modal-header">
-				<h1>
-					{{ t("windows.bouncer.title")
-					}}<span class="bouncer-modal-network"> · {{ networkName }}</span>
-				</h1>
-				<button
-					class="settings-modal-close settings-modal-done"
-					type="button"
-					@click="close"
-				>
-					{{ t("windows.bouncer.done") }}
-				</button>
-			</div>
+			<PageHeader
+				:title="t('windows.bouncer.title')"
+				:subtitle="networkName"
+				@close="close"
+			/>
 			<div class="settings-modal-body">
 				<div class="container">
 					<p v-if="!network?.bouncer" class="bouncer-empty">
 						{{ t("windows.bouncer.notBouncer", {network: networkName}) }}
 					</p>
 					<template v-else>
-						<ul class="bouncer-list">
+						<ul class="card card-rows bouncer-list">
 							<li v-for="net in network.bouncer" :key="net.netid" class="bouncer-row">
 								<span
 									:class="['bouncer-state', net.attrs.state ?? 'disconnected']"
@@ -154,7 +146,6 @@
 </template>
 
 <style>
-#bouncer .bouncer-modal-network,
 #bouncer .bouncer-host,
 #bouncer .bouncer-empty {
 	color: var(--body-color-muted);
@@ -171,8 +162,7 @@
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
-	padding: 0.5rem 0;
-	box-shadow: inset 0 -1px 0 rgb(128 128 128 / 20%);
+	padding: 0.625rem 1rem;
 }
 
 #bouncer .bouncer-row .btn {
@@ -228,6 +218,7 @@ import socket from "../../js/socket";
 import {useI18n} from "../../js/i18n";
 import {panelValue} from "../../js/irc/bouncer";
 import type {SharedBouncerNetwork} from "../../../shared/types/network";
+import PageHeader from "../PageHeader.vue";
 
 /** The spec's standard attributes the form edits; `state` and `error` are read-only. */
 const FIELDS = [
@@ -268,6 +259,7 @@ let requestIds = 0;
  */
 export default defineComponent({
 	name: "BouncerPanel",
+	components: {PageHeader},
 	setup() {
 		const store = useStore();
 		const route = useRoute();

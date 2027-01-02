@@ -641,16 +641,9 @@
  * the room. */
 .appearance-preview-wrap {
 	z-index: 2;
-	margin: -1.25rem -1.5rem 0;
-	padding: 1.25rem 1.5rem 0.5rem;
+	margin: -1.25rem calc(-1 * var(--page-inset)) 0;
+	padding: 1.25rem var(--page-inset) 0.5rem;
 	background: var(--window-bg-color);
-}
-
-@container settings (min-width: 44rem) {
-	.appearance-preview-wrap {
-		margin-inline: -2rem;
-		padding-inline: 2rem;
-	}
 }
 
 @media (min-height: 40rem) {
@@ -673,7 +666,7 @@
 	box-sizing: border-box;
 	height: 12.5rem;
 	padding: 0.6em 0.75em;
-	border: 1px solid var(--settings-card-line, rgb(127 127 127 / 30%));
+	border: 1px solid var(--card-line);
 	border-radius: 0.75rem;
 	background: var(--chat-bg, var(--window-bg-color));
 	color: var(--body-color);

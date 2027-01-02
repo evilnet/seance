@@ -165,7 +165,6 @@
   "browse.aria": "Trình duyệt kênh của {network}",
   "browse.ask": "Tải danh sách kênh",
   "browse.clear": "Xóa tìm kiếm",
-  "browse.close": "Đóng",
   "browse.count": {
     "other": "{count} kênh"
   },
@@ -1065,7 +1064,6 @@
   "oper.alertBuilder.form.add": "+ thêm",
   "oper.alertBuilder.form.addPrompt": "một tiêu chí…",
   "oper.alertBuilder.form.cancel": "Hủy",
-  "oper.alertBuilder.form.close": "Đóng trình tạo cảnh báo",
   "oper.alertBuilder.form.command": "Lệnh",
   "oper.alertBuilder.form.copied": "Đã sao chép.",
   "oper.alertBuilder.form.copy": "Sao chép lệnh",
@@ -1882,7 +1880,6 @@
   "oper.menu.stopWallops": "Ngừng nhận WALLOPS (-w)",
   "oper.menu.whoIsOn": "Ai đang ở đó (WHO)",
   "oper.panel.aria": "Công cụ oper cho {network}",
-  "oper.panel.done": "Xong",
   "oper.panel.gone": "Mạng này không còn nữa.",
   "oper.panel.howGranted": "Công cụ oper xuất hiện khi máy chủ cấp quyền — bằng {command} hoặc, trên các mạng có hỗ trợ, khi bạn đăng nhập.",
   "oper.panel.notOper": "Bạn không phải IRC operator trên {network}.",
@@ -3006,7 +3003,6 @@
   "windows.bouncer.delete": "Xóa",
   "windows.bouncer.deleteAsk": "Xóa…",
   "windows.bouncer.dialog": "Các mạng của bouncer trên {network}",
-  "windows.bouncer.done": "Xong",
   "windows.bouncer.edit": "Sửa",
   "windows.bouncer.editTitle": "Sửa {network}",
   "windows.bouncer.empty": "Chưa có mạng nào.",

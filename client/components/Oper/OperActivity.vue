@@ -50,7 +50,7 @@
 		</p>
 
 		<!-- By oper: actor → coarse kind → the notices. -->
-		<ul v-else-if="view === 'oper'" class="oper-rollup">
+		<ul v-else-if="view === 'oper'" class="card card-rows oper-rollup">
 			<li
 				v-for="row in byOper"
 				:key="row.key"
@@ -68,7 +68,7 @@
 							:user="{nick: row.actor.name, mode: ''}"
 							:network="network"
 						/>
-						<span v-else class="oper-server">{{
+						<span v-else class="oper-muted">{{
 							row.actor.type === "service"
 								? t("oper.activity.services")
 								: t("oper.activity.servers")
@@ -119,7 +119,7 @@
 		</ul>
 
 		<!-- By kind: coarse kind → the timeline, with who did each one. -->
-		<ul v-else class="oper-rollup">
+		<ul v-else class="card card-rows oper-rollup">
 			<li
 				v-for="g in byKind"
 				:key="g.coarse"
@@ -173,7 +173,18 @@
 }
 
 .oper-activity-view {
-	margin-left: auto;
+	margin-inline-start: auto;
+}
+
+/* Narrow: each choice takes the width, one under the other. */
+@container settings (max-width: 30rem) {
+	.oper-activity-bar .oper-seg {
+		flex: 1 1 100%;
+	}
+
+	.oper-activity-bar .oper-seg button {
+		flex: 1 1 auto;
+	}
 }
 
 .oper-activity-missing {
@@ -184,7 +195,7 @@
 	margin: 0 0 1rem;
 	padding: 0.75rem 1rem;
 	border: 1px dashed var(--oper-line-2);
-	border-radius: 0.55rem;
+	border-radius: 0.75rem;
 	color: var(--body-color-muted);
 	font-size: 0.875rem;
 }
@@ -195,17 +206,12 @@
 	padding: 0;
 }
 
-.oper-rollup-row {
-	border-bottom: 1px solid var(--oper-line);
+.oper-tier2 > li {
+	border-top: 1px solid var(--card-line);
 }
 
-.oper-tier2 {
-	margin-left: 1.25rem;
-	margin-bottom: 0.4rem;
-}
-
-.oper-tier2 .oper-rollup-row:last-child {
-	border-bottom: 0;
+.oper-tier2 > li > .oper-row {
+	padding-inline-start: 2.25rem;
 }
 
 .oper-row {
@@ -213,10 +219,10 @@
 	align-items: baseline;
 	gap: 0.7rem;
 	width: 100%;
-	padding: 0.75rem 0.5rem;
-	text-align: left;
+	min-height: 2.75rem;
+	padding: 0.75rem 1rem;
+	text-align: start;
 	color: var(--body-color);
-	border-radius: 0.4rem;
 }
 
 .oper-row:hover,
@@ -236,6 +242,24 @@
 
 .oper-row[aria-expanded="true"]::before {
 	content: "\f0d7"; /* https://fontawesome.com/icons/caret-down?style=solid */
+}
+
+.oper-tier2 .oper-timeline {
+	padding-inline-start: 3.75rem;
+}
+
+.oper-rollup > li:first-child > .oper-row {
+	border-start-start-radius: 0.75rem;
+	border-start-end-radius: 0.75rem;
+}
+
+.oper-rollup > li:last-child > .oper-row[aria-expanded="false"] {
+	border-end-start-radius: 0.75rem;
+	border-end-end-radius: 0.75rem;
+}
+
+.oper-tier2 > li:first-child > .oper-row {
+	border-radius: 0;
 }
 
 .oper-row-name {
@@ -269,8 +293,9 @@
 
 .oper-timeline {
 	list-style: none;
-	margin: 0 0 0.75rem 1.5rem;
-	padding: 0;
+	margin: 0;
+	padding-block: 0 0.75rem;
+	padding-inline: 2.5rem 1rem;
 	font-size: 0.9375em;
 }
 

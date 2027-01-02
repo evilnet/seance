@@ -45,7 +45,7 @@ How Seance's interface looks and talks, for whoever adds to it. Read it before y
 - The title says what is asked. The body is one or two sentences. Only the body scrolls; the buttons stay (on a short screen, all of it scrolls).
 - **Two answers** sit side by side, Cancel first and the action last. **Three or more** go under each other with `.dialog-actions-stacked`, the main one first.
 - It closes with Cancel, the backdrop and Escape, and all three mean the same. A text field in it needs the class `mousetrap`, or Escape does nothing while it has the focus.
-- The focus starts on Cancel when the answer cannot be taken back, otherwise on the main button or the first field. Not on a field on a touch phone: the keyboard would cover the sheet.
+- The focus starts on Cancel when the answer cannot be taken back, otherwise on the main button or the first field. Not on a field on a touch phone: the keyboard would cover the sheet. The one exception is a dialog that is only a field, such as the topic's (`TopicDialog.vue`).
 - The overlay is inside `#viewport`, which shrinks for the keyboard. Do not make it `position: fixed`.
 
 ## Buttons
@@ -69,25 +69,53 @@ Focus is a ring, never a fill: a filled Cancel reads as the answer to give.
 
 ![Help, one of its sections open, the connect form and a link's question on a phone](design/pages-phone.webp)
 
+- The header is `PageHeader.vue`, for every one of them: `title`, a muted `subtitle` for the network or channel it is about, and Done. `in-window` is for a page beside the sidebar (Browse channels), which starts with the menu button. On a phone every title is the chat's size. A test fails a page that draws its own.
+- The card is the class `.card` (style.css), with `.card-rows` for a hairline between its rows. Its colours are `--card-bg` and `--card-line`; a page adds only margins and what is in a row. A control that is a card by itself in Settings gets the look from `Windows/Settings.vue`. A test fails a second drawing of it.
 - Settings is the model: one header with the title and **one** way out at its end. Not a ✕ above and a Done below as well.
 - A footer is only for a note or a link back, never for Done.
 - A long reference folds: `.settings-group` (Help's commands and shortcuts).
 - Group what belongs together in a card with a small heading, one row per thing, the label at the start and the control at the end.
 - A checkbox is a switch (`v-switch`). A choice of a few is a select or a segmented control.
+- The oper pages follow the same rules: a list is a `.card.card-rows`, an on/off row is `label.oper-switch-row`, and a choice of a few is an `.oper-seg`, which takes the row's width when it stands alone on a phone.
+- A strip of tabs names each one under its icon when there are few enough to fit (the oper panel's three). Every tab opens at its top.
+- What you cannot act on is not an error yet: a field nobody has typed in says nothing in red.
 - What a phone user needs comes first. Keyboard shortcuts come after gestures and commands, or in a section that opens.
+
+## Lists from the server
+
+![Browse channels, a refused join and a channel's bans on a phone](design/lists-phone.webp)
+
+`Windows/ChannelBrowser.vue` and `Windows/BanList.vue` share the `.browse-*` parts, styled in the first of them.
+
+- Done in the head, then the search, then the filter chips. The chips scroll sideways; nothing that must be found goes at their end.
+- The sort is in the head of the list it sorts, beside the count.
+- The list is one `.card.card-rows`, a row for each thing, with a hairline between them.
+- When the whole row is the button, its action is only a tinted label (`.browse-action`). A list of filled buttons has no main one.
+- An action on everything shown ("Unban these 4") comes after the list, in red words.
+- Results under dates, recent searches and mentions are the same card under a small heading: `.search-hits` (`Windows/SearchResults.vue`), `.mentions-card` (`Mentions.vue`).
+- One answer at a time: when a search names a channel the list lacks, its join row is the answer, with no "nothing matches" under it.
+
+![Mentions, message search and the oper alert form on a phone](design/results-phone.webp)
 
 ## Forms
 
 - A form is cards of rows: `.form-cards` on the form's root, `.form-group` for a card, `.connect-row` for a name and its field, `label.opt` for a switch. `Windows/Connect.vue` and `NetworkForm.vue` share them.
 - The main button is filled and stays in view at the bottom; with a keyboard up it goes back to the form's end, so it never covers the field.
 - At the biggest text sizes the name goes above its field.
+- A form over the app, such as the oper alert form, has Cancel, then the other buttons, then the main one in its foot, and no ✕ in its head.
 
 ## Size, colour, space
 
+- Every page's header is the chat's: 3rem tall, the menu button and title where the channel's are, Done ending where the last button does. Nothing in it moves when one page replaces another.
+- Something short to read that belongs to the header, such as the topic, slides down under it over the messages (`TopicPanel.vue`) instead of opening a dialog. The next tap anywhere puts it away.
+- A page has one left edge: title, headings, cards and the notes under them all start on it (`--page-inset`, 1rem on a phone).
 - `rem` always, so the text size setting carries everything. Check at the biggest size: a button whose words do not fit takes a line of its own.
 - A touch target is at least 2.75rem (44px); a dialog's button on a phone is 3rem.
+- A small pop-up that is a sheet on a phone (the emoji picker) has the dialog sheet's 1.25rem top corners and a fixed height, so it does not jump as a search narrows, and it shows no keyboard hints.
+- A control on top of a picture is a round 2.75rem dark button with a white icon, the same size and inset for all of them (`#image-viewer`).
+- A container query in `rem` goes on an element made when its pop-up opens, not on an overlay that waits hidden: Chromium keeps a hidden container's `rem` at the text size it first had (`#user-card`).
 - Padding inside a dialog or a card is 1.25rem, gaps 0.5rem or 0.75rem. Corners: 1.25rem on a phone sheet's top, 0.75rem on a dialog, button or card, 0.5rem on something small.
-- Colours come from variables, never a literal: `--window-bg-color`, `--body-color`, `--body-color-muted`, `--button-color` with `--button-text-color-hover` on it, `--danger-color` with `--window-bg-color` on it, `--overlay-bg-color`. A raised surface is `color-mix(in oklab, var(--body-color) 9%, var(--window-bg-color))`, so it works in all 20 themes.
+- Colours come from variables, never a literal: `--window-bg-color`, `--body-color`, `--body-color-muted`, `--button-color` with `--button-text-color-hover` on it, `--button-ink` for the accent as text, `--danger-color` with `--window-bg-color` on it, `--overlay-bg-color`. A raised surface is `color-mix(in oklab, var(--body-color) 9%, var(--window-bg-color))`, so it works in all 20 themes.
 - Text on a fill reads at 4.5:1 or better in every theme.
 - Logical properties (`margin-inline-start`), for right to left.
 - State is never colour alone: a red button also names what it does.

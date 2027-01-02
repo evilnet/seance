@@ -15,16 +15,7 @@
 				tabindex="-1"
 				@keydown.tab="onTab"
 			>
-				<div class="settings-modal-header">
-					<h1>{{ t("settings.aliases.titleHeading") }}</h1>
-					<button
-						class="settings-modal-close settings-modal-done"
-						type="button"
-						@click="close"
-					>
-						{{ t("windows.settings.done") }}
-					</button>
-				</div>
+				<PageHeader :title="t('settings.aliases.titleHeading')" @close="close" />
 				<div class="settings-modal-body">
 					<div class="container">
 						<AliasSettings />
@@ -48,6 +39,7 @@ import {navigate} from "../../js/router";
 import {useI18n} from "../../js/i18n";
 import {useLayerFocus} from "../../js/hooks/use-layer-focus";
 import AliasSettings from "./Aliases.vue";
+import PageHeader from "../PageHeader.vue";
 
 /**
  * The aliases (Settings/Aliases.vue), opened from the first row of
@@ -57,9 +49,7 @@ import AliasSettings from "./Aliases.vue";
  */
 export default defineComponent({
 	name: "AliasesOverlay",
-	components: {
-		AliasSettings,
-	},
+	components: {PageHeader, AliasSettings},
 	setup() {
 		const {t} = useI18n();
 		const pane = ref<HTMLElement>();

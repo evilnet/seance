@@ -173,7 +173,7 @@
 	}
 
 	.settings-menu button.active {
-		color: var(--button-color);
+		color: var(--button-ink);
 	}
 }
 </style>

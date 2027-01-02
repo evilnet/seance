@@ -240,6 +240,10 @@
 <style>
 /* Mostly facts: the whole card scrolls. */
 #user-card {
+	/* What the facts ask for their width (below). On the card, which is made
+	 * when it opens, not on the overlay, which is always there: Chromium keeps
+	 * a hidden container's rem at the text size it first had. */
+	container: usercard / inline-size;
 	overflow-y: auto;
 }
 
@@ -262,8 +266,8 @@
 	z-index: 1;
 	inset-block-start: 0.625rem;
 	inset-inline-end: 0.625rem;
-	width: 2rem;
-	height: 2rem;
+	width: 2.75rem;
+	height: 2.75rem;
 	border: 0;
 	border-radius: 50%;
 	background: rgb(0 0 0 / 45%);
@@ -473,6 +477,18 @@ button.user-card-avatar {
 	overflow-wrap: anywhere;
 }
 
+/* The biggest text sizes on a phone: a fact goes under its name. */
+@container usercard (max-width: 18rem) {
+	.user-card-section dl {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.125rem;
+	}
+
+	.user-card-section dd {
+		margin-block-end: 0.5rem;
+	}
+}
+
 .user-card-skeleton {
 	display: flex;
 	flex-direction: column;
@@ -512,6 +528,14 @@ button.user-card-avatar {
 	margin-inline-start: auto;
 	padding: 0.25rem 0.625rem;
 	font-size: 0.75rem;
+}
+
+@media (pointer: coarse) {
+	.user-card-foot .user-card-refresh {
+		min-height: 2.75rem;
+		padding-inline: 1rem;
+		font-size: 0.875rem;
+	}
 }
 
 .user-card-untrust,

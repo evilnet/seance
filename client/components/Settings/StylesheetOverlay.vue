@@ -15,16 +15,7 @@
 				tabindex="-1"
 				@keydown.tab="onTab"
 			>
-				<div class="settings-modal-header">
-					<h1>{{ t("settings.appearance.customStylesheet") }}</h1>
-					<button
-						class="settings-modal-close settings-modal-done"
-						type="button"
-						@click="close"
-					>
-						{{ t("windows.settings.done") }}
-					</button>
-				</div>
+				<PageHeader :title="t('settings.appearance.customStylesheet')" @close="close" />
 				<div class="settings-modal-body">
 					<div class="container">
 						<label for="user-specified-css-input" class="sr-only">
@@ -79,6 +70,7 @@ import {navigate} from "../../js/router";
 import {useStore} from "../../js/store";
 import {useI18n} from "../../js/i18n";
 import {useLayerFocus} from "../../js/hooks/use-layer-focus";
+import PageHeader from "../PageHeader.vue";
 
 /**
  * The custom stylesheet, opened from its row on Settings → Tools: a layer
@@ -88,6 +80,7 @@ import {useLayerFocus} from "../../js/hooks/use-layer-focus";
  */
 export default defineComponent({
 	name: "StylesheetOverlay",
+	components: {PageHeader},
 	setup() {
 		const store = useStore();
 		const {t} = useI18n();

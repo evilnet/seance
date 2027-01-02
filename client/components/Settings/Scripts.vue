@@ -5,7 +5,7 @@
 		<!-- Aliases are no script, and work with Lua off: their row sits
 		     above the switch, which reads as governing only what is under it.
 		     The custom stylesheet opens over the page the same way. -->
-		<div class="settings-list scripts-rows">
+		<div class="card settings-list scripts-rows">
 			<router-link class="scripts-aliases settings-link" to="/settings/tools/aliases">
 				<span class="scripts-aliases-name">{{ t("settings.scripts.aliases") }}</span>
 				<span class="scripts-aliases-list" dir="auto">{{ aliasSummary }}</span>
@@ -42,7 +42,7 @@
 		<div v-if="store.state.settings.enableScripting" class="scripts-library">
 			<!-- The ways to a new script, as rows: write one, bring a file,
 			     or start from an example. -->
-			<div class="settings-list scripts-actions">
+			<div class="card settings-list scripts-actions">
 				<button class="settings-action" type="button" @click="addNew">
 					{{ t("settings.scripts.new") }}
 				</button>
@@ -59,7 +59,7 @@
 				@change="onImportChosen"
 			/>
 			<p class="scripts-examples">{{ t("settings.scripts.examples") }}</p>
-			<div class="settings-list scripts-example-rows">
+			<div class="card settings-list scripts-example-rows">
 				<button class="settings-action" type="button" @click="addTemplate('responder')">
 					{{ t("settings.scripts.exampleResponder") }}
 				</button>
