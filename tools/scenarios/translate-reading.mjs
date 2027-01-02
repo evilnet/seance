@@ -85,7 +85,8 @@ import {
 	openTranslationSheet,
 } from "./lib/translation.mjs";
 
-const RUN = Date.now().toString(36);
+// Digits: letters would count as a word to the language detector.
+const RUN = String(Date.now()).slice(-6);
 const NICK = `tr${RUN}`;
 const SPEAKER = `de${RUN}`;
 const CHANNEL = "#seance-translate";

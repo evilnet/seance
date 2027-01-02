@@ -40,7 +40,8 @@ import {
 	setReadingThroughSheet,
 } from "./lib/translation.mjs";
 
-const RUN = Date.now().toString(36);
+// Digits: letters would count as a word to the language detector.
+const RUN = String(Date.now()).slice(-6);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const CHANNEL = "#seance-langtags";
 const IRCD = process.env.SEANCE_IRC_WS || "ws://127.0.0.1:8067/";
@@ -296,7 +297,7 @@ export default async function run(page) {
 		);
 
 		// 3. Tagged in the reader's own language: no request.
-		const english = `hola ${RUN}`;
+		const english = "hola";
 
 		raw.say(english, "+draft/language=en");
 		await b.waitFor(`!!(${messageOf(english)})`, {
