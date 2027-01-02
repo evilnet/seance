@@ -1,5 +1,5 @@
 /**
- * FILEHOST in a real browser against a real ircd and a real upload host
+ * FILEHOST in a real browser against a real ircd and an upload host of its own
  * (client/js/upload.ts `uploadFilehost`, client/js/irc/authtoken.ts).
  *
  * The network advertises `draft/FILEHOST`; the browser asks the ircd for a
@@ -7,12 +7,13 @@
  * bearer token, and the returned Location lands in the composer.
  *
  * Needs SEANCE_E2E_IRC_HOST/PORT for a PLAIN WebSocket port (the client
- * refuses an `http:` upload host over `wss:`, as the draft requires, and the
- * testnet's paste container speaks http), SEANCE_E2E_SASL_ACCOUNT/PASSWORD
- * (TOKEN GENERATE needs an account), and the ircd's `draft/FILEHOST` URL
- * reachable from the test runner.
+ * refuses an `http:` upload host over `wss:`, as the draft requires),
+ * SEANCE_E2E_SASL_ACCOUNT/PASSWORD (TOKEN GENERATE needs an account), and an
+ * ircd whose FILEHOST is http://127.0.0.1:8095/filehost, where the spec
+ * listens: `tools/server-smoke.sh e2e-filehost` sets one up.
  */
 
+import http from "node:http";
 import {expect, test} from "@playwright/test";
 
 const host = process.env.SEANCE_E2E_IRC_HOST;
@@ -31,11 +32,40 @@ const PNG = Buffer.from(
 	"base64"
 );
 
+const files = new Map<string, {type: string; body: Buffer}>();
+const bearers: string[] = [];
+const filehost = http.createServer((req, res) => {
+	res.setHeader("Access-Control-Allow-Origin", "*");
+	res.setHeader("Access-Control-Allow-Headers", "*, Authorization");
+	res.setHeader("Access-Control-Expose-Headers", "Location");
+
+	if (req.method === "POST") {
+		const chunks: Buffer[] = [];
+		req.on("data", (chunk) => chunks.push(chunk));
+		req.on("end", () => {
+			const type = req.headers["content-type"] ?? "";
+			const path = `/filehost/f${files.size}${type === "image/png" ? ".png" : ""}`;
+			files.set(path, {type, body: Buffer.concat(chunks)});
+			bearers.push(req.headers.authorization ?? "");
+			res.writeHead(201, {Location: `http://127.0.0.1:8095${path}`}).end();
+		});
+		return;
+	}
+
+	const file = files.get(req.url ?? "");
+	res.writeHead(file || req.method === "OPTIONS" ? 200 : 404, {"Content-Type": file?.type ?? ""});
+	res.end(file?.body);
+});
+
+test.beforeAll(() => new Promise<void>((resolve) => filehost.listen(8095, "127.0.0.1", resolve)));
+test.afterAll(() => filehost.close());
+
 test("a file dropped on a network with draft/FILEHOST goes up with an authtoken and its URL lands in the composer", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
 	const sent: string[] = [];
+	const tokens: string[] = [];
 	let welcomed = "";
 	page.on("websocket", (ws) => {
 		ws.on("framesent", (f) => sent.push(String(f.payload)));
@@ -46,6 +76,12 @@ test("a file dropped on a network with draft/FILEHOST goes up with an authtoken 
 
 			if (m) {
 				welcomed = m[1];
+			}
+
+			const token = / TOKEN GENERATE FILEHOST :?(\S+)/.exec(String(f.payload));
+
+			if (token) {
+				tokens.push(`Bearer ${token[1]}`);
 			}
 		});
 	});
@@ -116,7 +152,10 @@ test("a file dropped on a network with draft/FILEHOST goes up with an authtoken 
 		.toBe(1);
 	await expect
 		.poll(() => page.inputValue("#input"), {timeout: 20_000})
-		.toMatch(/https?:\/\/\S+\/(raw\/|paste\.php)/);
+		.toMatch(/\/filehost\/f1\s*$/);
 	const text = await (await fetch((await page.inputValue("#input")).trim())).text();
 	expect(text).toContain("hello from seance");
+	// Each upload carried the token the ircd had just made for it.
+	expect(tokens).toHaveLength(2);
+	expect(bearers).toEqual(tokens);
 });

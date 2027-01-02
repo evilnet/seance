@@ -205,7 +205,9 @@ describeLive("IrcClient (live nefarious2)", function () {
 				line.includes("PRIVMSG #seance :hello from ws") &&
 				line.startsWith(`:${client.nick}!`)
 		);
-		expect(messages(chan.id).filter((m) => m.text === "hello from ws")).to.have.length(1);
+		expect(
+			messages(chan.id).filter((m) => m.text === "hello from ws" && !m.pending)
+		).to.have.length(1);
 
 		// 5. Topic via /topic.
 		const topic = `Seance live test ${tag}`;

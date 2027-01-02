@@ -214,10 +214,10 @@ describeLive("CHATHISTORY (live nefarious2)", function () {
 		expect(client.isupport.chathistory, "ISUPPORT CHATHISTORY").to.be.a("number");
 		await waitFor("JOIN", () => chan.state === ChanState.JOINED);
 
-		const latest = transcript.find(
-			(l) => l.startsWith(">>") && l.includes("CHATHISTORY LATEST")
-		);
-		expect(latest, "LATEST request sent").to.be.a("string");
+		const findLatest = () =>
+			transcript.find((l) => l.startsWith(">>") && l.includes("CHATHISTORY LATEST"));
+		await waitFor("LATEST request sent", () => findLatest() !== undefined);
+		const latest = findLatest();
 		expect(latest).to.match(/CHATHISTORY LATEST #seance \* \d+$/);
 
 		await waitFor("chathistory batch answered", () => payloads("more").length > 0, 15_000);

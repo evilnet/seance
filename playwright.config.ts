@@ -27,6 +27,7 @@ export default defineConfig({
 		// errors are ignored so the suite can also be pointed at the
 		// self-signed dev ircd (`tools/nefarious-dev`).
 		launchOptions: {
+			executablePath: process.env.CHROME_BIN,
 			args: ["--no-sandbox", "--disable-gpu", "--ignore-certificate-errors"],
 		},
 		ignoreHTTPSErrors: true,

@@ -2437,6 +2437,7 @@ export class IrcClient {
 		resetModeLists(this);
 		abortHistory(this);
 		resetSearches(this);
+		clearTimeout(this.rejoinTimer);
 		cancelCatchup(this);
 		cancelRestoration(this);
 		this.cursor = this.heldCursor ?? this.cursor; // cut off mid-replay
@@ -2681,6 +2682,18 @@ export class IrcClient {
 		}
 
 		this.autojoin();
+	}
+
+	private rejoinTimer: ReturnType<typeof setTimeout> | undefined;
+
+	/**
+	 * The server lets an address into only so many channels at once (439): ask
+	 * again for all that are missing once the newest wait is over. One timer,
+	 * because every refusal lengthens the wait, and a long one comes without a 439.
+	 */
+	rejoinIn(seconds: number): void {
+		clearTimeout(this.rejoinTimer);
+		this.rejoinTimer = setTimeout(() => this.autojoin(), (seconds + 1) * 1000);
 	}
 
 	/**
