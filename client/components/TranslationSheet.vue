@@ -346,7 +346,7 @@
 </template>
 
 <script lang="ts">
-import {computed, nextTick, onBeforeUnmount, onMounted, PropType, ref, watch} from "vue";
+import {computed, nextTick, onMounted, PropType, ref, watch} from "vue";
 import {hasVirtualKeyboard} from "../js/helpers/device";
 import {isImeComposing} from "../js/helpers/ime";
 import friendlysize from "../js/helpers/friendlysize";
@@ -372,14 +372,10 @@ import {llmChoice, normalizeDeviceChoice} from "../js/translate/models";
 import {isLimitedLanguage} from "../js/translate/routes.default";
 import type {RouteVerdict} from "../js/translate/router";
 import type {Formality} from "../js/translate/channelStore";
+import {besideAnchor, EDGE, GAP, useSheetPopover} from "../js/hooks/use-popover";
 import {useStore} from "../js/store";
 import type {ClientChan, ClientNetwork} from "../js/types";
 
-/** Gap between the button and the popover, and the margin it keeps off screen edges. */
-const GAP = 6;
-const EDGE = 8;
-/** The width below which the popover becomes a sheet: the phone layout's breakpoint. */
-const NARROW = "(max-width: 479px)";
 /** The "Spoken in #chan lately" chips: the channel's most written languages. */
 const RECENT_CHIPS = 4;
 
@@ -789,100 +785,31 @@ watch(side, () => {
 	query.value = "";
 });
 
-const narrowQuery =
-	typeof window !== "undefined" && typeof window.matchMedia === "function"
-		? window.matchMedia(NARROW)
-		: null;
-const narrow = ref(narrowQuery ? narrowQuery.matches : false);
-const onNarrow = (event: MediaQueryListEvent) => {
-	narrow.value = event.matches;
-};
+// Over the button, which sits at the bottom of the screen; under it only
+// where there is more room there. Its inline end at the button's: the button
+// is at the composer's end, so the sheet opens back over the composer.
+const {phone, style, reposition} = useSheetPopover(
+	root,
+	() => props.anchor,
+	close,
+	(rect, el) => {
+		const above = rect.top - GAP - EDGE;
+		const below = window.innerHeight - rect.bottom - GAP - EDGE;
+		const rtl = getComputedStyle(el).direction === "rtl";
 
-// A touch-primary device, or a window as narrow as the phone layout:
-// the same markup becomes a sheet along the chat pane's bottom edge.
-const phone = computed(() => hasVirtualKeyboard() || narrow.value);
-const style = ref<Record<string, string>>({});
-
-const reposition = () => {
-	const el = root.value;
-	const anchor = props.anchor;
-
-	if (!el) {
-		return;
-	}
-
-	if (phone.value) {
-		// Docked to the chat pane, not the screen: on a tablet the
-		// sidebar beside the chat stays clear of it.
-		const pane = document.getElementById("chat")?.getBoundingClientRect();
-		style.value = pane
-			? {
-					left: `${Math.round(Math.max(0, pane.left))}px`,
-					right: `${Math.round(Math.max(0, window.innerWidth - pane.right))}px`,
-			  }
-			: {};
-		return;
-	}
-
-	if (!anchor) {
-		return;
-	}
-
-	// Over the button, which sits at the bottom of the screen; under
-	// it only where there is more room there.
-	const rect = anchor.getBoundingClientRect();
-	const vh = window.innerHeight;
-	const vw = window.innerWidth;
-	const width = el.offsetWidth;
-	const above = rect.top - GAP - EDGE;
-	const below = vh - rect.bottom - GAP - EDGE;
-	const flip = above >= below;
-	// Its inline end at the button's: the button is at the
-	// composer's end, so the sheet opens back over the composer.
-	const rtl = getComputedStyle(el).direction === "rtl";
-	const left = Math.min(
-		Math.max(rtl ? rect.left : rect.right - width, EDGE),
-		Math.max(EDGE, vw - width - EDGE)
-	);
-
-	style.value = {
-		left: `${Math.round(left)}px`,
-		maxHeight: `min(32rem, ${Math.round(Math.max(flip ? above : below, 0))}px)`,
-		...(flip
-			? {bottom: `${Math.round(vh - rect.top + GAP)}px`}
-			: {top: `${Math.round(rect.bottom + GAP)}px`}),
-	};
-};
-
-// The sidebar opening (a swipe, the menu button) is somewhere else to
-// be: the sheet would otherwise stay over it.
-watch(
-	() => store.state.sidebarOpen,
-	(open) => {
-		if (open) {
-			close();
-		}
+		return {
+			...besideAnchor(
+				rect,
+				el,
+				rtl ? rect.left : rect.right - el.offsetWidth,
+				above >= below
+			),
+			maxHeight: `min(32rem, ${Math.round(Math.max(above, below, 0))}px)`,
+		};
 	}
 );
 
-// Outside the sheet closes it; the button it hangs off is left to
-// its own click, which toggles it.
-const onDocumentMouseDown = (event: MouseEvent) => {
-	const target = event.target as Node;
-
-	if (root.value && !root.value.contains(target) && !props.anchor?.contains(target)) {
-		close();
-	}
-};
-
 onMounted(() => {
-	// Capture: the Mac app's window-drag script (Tauri's drag region,
-	// helpers/shell.ts macDragRegion) stops a press on the header from
-	// bubbling, and that press must still close the picker.
-	document.addEventListener("mousedown", onDocumentMouseDown, true);
-	window.addEventListener("resize", reposition);
-	narrowQuery?.addEventListener("change", onNarrow);
-
 	void nextTick(() => {
 		reposition();
 
@@ -899,15 +826,5 @@ onMounted(() => {
 			?.querySelector(".language-sheet-row[aria-current='true'], .pending")
 			?.scrollIntoView({block: "nearest"});
 	});
-});
-
-onBeforeUnmount(() => {
-	document.removeEventListener("mousedown", onDocumentMouseDown, true);
-	window.removeEventListener("resize", reposition);
-	narrowQuery?.removeEventListener("change", onNarrow);
-
-	if (root.value?.contains(document.activeElement)) {
-		props.anchor?.focus();
-	}
 });
 </script>

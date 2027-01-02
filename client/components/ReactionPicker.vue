@@ -180,6 +180,7 @@
 </template>
 
 <script lang="ts">
+import {EDGE, GAP, usePopover} from "../js/hooks/use-popover";
 import {computed, nextTick, onBeforeUnmount, onMounted, PropType, reactive, ref, watch} from "vue";
 import eventbus from "../js/eventbus";
 import {useI18n} from "../js/i18n";
@@ -226,9 +227,6 @@ type Option = {
  */
 type Section = {key: string; label: string; start: number; count: number; options: Option[]};
 
-/** Gap between the anchor and the popover, and the margin it keeps off screen edges. */
-const GAP = 6;
-const EDGE = 8;
 /** How tall the popover gets, and how little space is still worth opening into. */
 const MAX_HEIGHT = 360;
 const MIN_HEIGHT = 180;
@@ -1018,12 +1016,7 @@ const onEscape = (layer: string | null) => {
 	}
 };
 
-// Bubble-phase so the opener can `@mousedown.stop` and toggle instead.
-const onDocumentMouseDown = (e: MouseEvent) => {
-	if (root.value && !root.value.contains(e.target as Node)) {
-		close();
-	}
-};
+usePopover(root, () => props.anchor, close);
 
 watch(query, (next, previous) => {
 	// Searching, there is always a best guess to highlight; browsing or
@@ -1082,10 +1075,6 @@ onMounted(() => {
 
 	eventbus.emit(PICKER_OPENED, uid);
 	eventbus.on(PICKER_OPENED, onOtherOpened);
-	// Capture: the Mac app's window-drag script (Tauri's drag region,
-	// helpers/shell.ts macDragRegion) stops a press on the header from
-	// bubbling, and that press must still close the picker.
-	document.addEventListener("mousedown", onDocumentMouseDown, true);
 	window.addEventListener("scroll", onPageScroll, true);
 	window.addEventListener("resize", repositionSettled);
 	window.visualViewport?.addEventListener("resize", repositionSettled);
@@ -1106,18 +1095,12 @@ onBeforeUnmount(() => {
 	backWatcher?.destroy();
 	backWatcher = null;
 	eventbus.off(PICKER_OPENED, onOtherOpened);
-	document.removeEventListener("mousedown", onDocumentMouseDown, true);
 	window.removeEventListener("scroll", onPageScroll, true);
 	window.removeEventListener("resize", repositionSettled);
 	window.visualViewport?.removeEventListener("resize", repositionSettled);
 	cancelSettle();
 	sheetQuery.removeEventListener("change", onSheetChange);
 	eventbus.off("escapekey", onEscape);
-
-	// Give the keyboard back to where it came from.
-	if (root.value?.contains(document.activeElement)) {
-		props.anchor?.focus();
-	}
 });
 
 defineExpose({navigate});

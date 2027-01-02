@@ -5,7 +5,7 @@
 		<div
 			ref="root"
 			class="source-language-picker"
-			:class="{'source-language-picker--sheet': phone, flipped}"
+			:class="{'source-language-picker--sheet': phone, flipped: flipped && !phone}"
 			:style="style"
 			role="dialog"
 			tabindex="-1"
@@ -56,22 +56,16 @@
 </template>
 
 <script lang="ts">
-import {computed, nextTick, onBeforeUnmount, onMounted, PropType, ref, watch} from "vue";
+import {computed, nextTick, onBeforeUnmount, onMounted, PropType, ref} from "vue";
 import {hasVirtualKeyboard} from "../js/helpers/device";
 import {useI18n} from "../js/i18n";
 import {collator} from "../js/i18n/collation";
 import {SUPPORTED_LANGUAGES, languageName} from "../js/translate/languages";
 import {liveLlmName, pairVerdict, readingLanguage} from "../js/translate/reader";
 import {translateWhyText} from "../js/helpers/translateWhy";
-import {useStore} from "../js/store";
+import {besideAnchor, EDGE, GAP, useSheetPopover} from "../js/hooks/use-popover";
 
 let pickers = 0;
-
-/** Gap between the chip and the popover, and the margin it keeps off screen edges. */
-const GAP = 6;
-const EDGE = 8;
-/** The width below which the popover becomes a sheet: the phone layout's breakpoint. */
-const NARROW = "(max-width: 479px)";
 </script>
 
 <script setup lang="ts">
@@ -91,7 +85,6 @@ const props = defineProps({
 const emit = defineEmits(["pick", "close"]);
 
 const {t} = useI18n();
-const store = useStore();
 const root = ref<HTMLDivElement | null>(null);
 const select = ref<HTMLSelectElement | null>(null);
 const name = (code: string) => languageName(code, readingLanguage());
@@ -130,87 +123,26 @@ const blockedWhy = computed(() => {
 	return v && !v.route ? translateWhyText(v.why, liveLlmName()) : "";
 });
 
-const narrowQuery =
-	typeof window !== "undefined" && typeof window.matchMedia === "function"
-		? window.matchMedia(NARROW)
-		: null;
-const narrow = ref(narrowQuery ? narrowQuery.matches : false);
-
-const onNarrow = (event: MediaQueryListEvent) => {
-	narrow.value = event.matches;
-};
-
-// A touch-primary device has no pointer for a popover's small
-// controls, and a window as narrow as the phone's chat layout has no
-// room for one: the same markup becomes the sheet.
-const phone = computed(() => hasVirtualKeyboard() || narrow.value);
-
-const style = ref<Record<string, string>>({});
+const close = () => emit("close");
 const flipped = ref(false);
 
-/**
- * Pin the popover under (or, with no room, over) the chip. It is
- * `position: fixed` and teleported to the body, so the anchor is
- * followed by hand: on scroll and on resize. Scrolled past the
- * message it belongs to, it closes rather than float over an
- * unrelated part of the conversation (ReactionPicker.vue's rule).
- */
-const reposition = () => {
-	const el = root.value;
-	const anchor = props.anchor;
+// Under the chip or, with no room, over it. Scrolled past the message it
+// belongs to, it closes rather than float over an unrelated part of the
+// conversation (ReactionPicker.vue's rule).
+const {phone, style, reposition} = useSheetPopover(
+	root,
+	() => props.anchor,
+	close,
+	(rect, el) => {
+		const vh = window.innerHeight;
 
-	if (!el || !anchor) {
-		return;
-	}
-
-	if (phone.value) {
-		// Docked to the chat pane, not the screen: on a tablet the
-		// sidebar beside the chat stays clear of it.
-		const pane = document.getElementById("chat")?.getBoundingClientRect();
-		style.value = pane
-			? {
-					left: `${Math.round(Math.max(0, pane.left))}px`,
-					right: `${Math.round(Math.max(0, window.innerWidth - pane.right))}px`,
-			  }
-			: {};
-		flipped.value = false;
-		return;
-	}
-
-	const rect = anchor.getBoundingClientRect();
-	const vh = window.innerHeight;
-	const vw = window.innerWidth;
-
-	if (rect.bottom < 0 || rect.top > vh) {
-		emit("close");
-		return;
-	}
-
-	const height = el.offsetHeight;
-	const width = el.offsetWidth;
-	const below = vh - rect.bottom - GAP - EDGE;
-	const flip = below < height && rect.top - GAP - EDGE > below;
-	const left = Math.min(Math.max(rect.left, EDGE), Math.max(EDGE, vw - width - EDGE));
-
-	flipped.value = flip;
-	style.value = {
-		left: `${Math.round(left)}px`,
-		...(flip
-			? {bottom: `${Math.round(vh - rect.top + GAP)}px`}
-			: {top: `${Math.round(rect.bottom + GAP)}px`}),
-	};
-};
-
-const close = () => emit("close");
-
-// The sidebar opening (a swipe, the menu button) is somewhere else
-// to be: the sheet would otherwise stay over it.
-watch(
-	() => store.state.sidebarOpen,
-	(open) => {
-		if (open) {
+		if (rect.bottom < 0 || rect.top > vh) {
 			close();
 		}
+
+		const below = vh - rect.bottom - GAP - EDGE;
+		flipped.value = below < el.offsetHeight && rect.top - GAP - EDGE > below;
+		return besideAnchor(rect, el, rect.left, flipped.value);
 	}
 );
 
@@ -228,23 +160,9 @@ const onKey = (event: KeyboardEvent) => {
 	}
 };
 
-// Bubble phase, like the reaction picker's: the opener stops its own
-// mousedown, so its button toggles instead of reopening.
-const onDocumentMouseDown = (event: MouseEvent) => {
-	if (root.value && !root.value.contains(event.target as Node)) {
-		close();
-	}
-};
-
 onMounted(() => {
 	document.addEventListener("keydown", onKey);
-	// Capture: the Mac app's window-drag script (Tauri's drag region,
-	// helpers/shell.ts macDragRegion) stops a press on the header from
-	// bubbling, and that press must still close the picker.
-	document.addEventListener("mousedown", onDocumentMouseDown, true);
 	window.addEventListener("scroll", reposition, true);
-	window.addEventListener("resize", reposition);
-	narrowQuery?.addEventListener("change", onNarrow);
 
 	// Focus on the select with a keyboard, so arrows pick at once.
 	// Never on a touch screen: there, focusing a select opens the
@@ -262,14 +180,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
 	document.removeEventListener("keydown", onKey);
-	document.removeEventListener("mousedown", onDocumentMouseDown, true);
 	window.removeEventListener("scroll", reposition, true);
-	window.removeEventListener("resize", reposition);
-	narrowQuery?.removeEventListener("change", onNarrow);
-
-	// The caret goes back to the chip it came from.
-	if (root.value?.contains(document.activeElement)) {
-		props.anchor?.focus();
-	}
 });
 </script>
