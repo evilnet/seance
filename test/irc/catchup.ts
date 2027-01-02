@@ -409,9 +409,11 @@ describe("Connect burst: batched JOIN, catch-up paced by fake lag, lazy MODE (ir
 		};
 
 		expect(next(1)).to.match(/^MARKREAD #seance /);
+		const jumped = Date.now();
 		// Too soon after the last jump: behind the waiting fetches.
 		expect(next(2)).to.satisfy(isFetch);
-		clock.tick(MARKREAD_JUMP_GAP_MS);
+		// The gap runs from the jump, not from the marker that came too soon.
+		clock.tick(jumped + MARKREAD_JUMP_GAP_MS - Date.now() - MARKREAD_DEBOUNCE_MS + 100);
 		h.sent();
 		expect(next(3)).to.match(/^MARKREAD #seance /);
 	});
@@ -901,12 +903,12 @@ describe("Connect burst: batched JOIN, catch-up paced by fake lag, lazy MODE (ir
 			joinAll(h);
 			const [targets] = collect(h, 1, isTargets).map((s) => s.line);
 			const label = /^@label=(\S+) /.exec(targets)![1];
-			const shown = (socket.dispatch as sinon.SinonSpy).callCount;
+			const shown = h.dispatch.callCount;
 			h.transport.line(
 				`@label=${label} :irc.test FAIL CHATHISTORY INVALID_PARAMS TARGETS :TARGETS requires timestamp references`
 			);
 			// Nobody typed it: the FAIL is not shown.
-			expect((socket.dispatch as sinon.SinonSpy).callCount).to.equal(shown);
+			expect(h.dispatch.callCount).to.equal(shown);
 			expect(fetched(collect(h, 20).map((s) => s.line))).to.deep.equal([
 				"#two",
 				"#three",
@@ -977,6 +979,63 @@ describe("Connect burst: batched JOIN, catch-up paced by fake lag, lazy MODE (ir
 				"#three",
 				"#four",
 				"#two",
+			]);
+		});
+
+		it("asks again on the next connection after a failure waiting may mend", function () {
+			const h = connected();
+			h.client.open(h.client.findChannel("#seance")!.id);
+			joinAll(h);
+			const [targets] = collect(h, 1, isTargets).map((s) => s.line);
+			const label = /^@label=(\S+) /.exec(targets)![1];
+			h.transport.line(
+				`@label=${label} :irc.test FAIL CHATHISTORY MESSAGE_ERROR TARGETS :Messages could not be retrieved`
+			);
+			expect(fetched(collect(h, 20).map((s) => s.line))).to.deep.equal([
+				"#two",
+				"#three",
+				"#four",
+			]);
+
+			h.transport.closed();
+			register(h, CAPS);
+			h.sent();
+			joinAll(h);
+			expect(collect(h, 1, isTargets)).to.have.length(1);
+		});
+
+		it("is not answered by a FAIL carrying another label", function () {
+			const h = connected();
+			h.client.open(h.client.findChannel("#seance")!.id);
+			joinAll(h);
+			const [targets] = collect(h, 1, isTargets).map((s) => s.line);
+			h.transport.line(
+				"@label=someone-else :irc.test FAIL CHATHISTORY INVALID_PARAMS TARGETS :no"
+			);
+			expect(pendingCatchup(h.client).map((c) => c.name)).to.have.members([
+				"#two",
+				"#three",
+				"#four",
+			]);
+			answerTargets(h, targets, [["#four", "2026-08-27T12:00:00.000Z"]]);
+			expect(fetched(collect(h, 20).map((s) => s.line))[0]).to.equal("#four");
+		});
+
+		it("does not let the answer rank a channel joined after the question, even one it lists", function () {
+			const h = heldThenDropped(HELD);
+			const [targets] = collect(h, 1, isTargets).map((s) => s.line);
+			h.client.joinChannels([{name: "#five"}]);
+			h.sent();
+			h.transport.line(":alice!alice@host JOIN #five");
+			answerTargets(h, targets, [
+				["#five", "2026-08-27T12:09:00.000Z"],
+				["#three", "2026-08-27T12:05:00.000Z"],
+			]);
+			expect(fetched(collect(h, 20).map((s) => s.line))).to.deep.equal([
+				"#three",
+				"#two",
+				"#four",
+				"#five",
 			]);
 		});
 

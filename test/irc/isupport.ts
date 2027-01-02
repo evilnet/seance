@@ -220,6 +220,25 @@ describe("irc/isupport", function () {
 			expect(targmax.get("KICK")).to.equal(undefined);
 			expect(targmax.size).to.equal(5);
 		});
+
+		it("maps every prefix symbol to its mode and back, not just the first", function () {
+			const isupport = make("PREFIX=(qov)~@+");
+
+			expect(isupport.modeForPrefix("@")).to.equal("o");
+			expect(isupport.modeForPrefix("+")).to.equal("v");
+			expect(isupport.prefixForMode("v")).to.equal("+");
+			expect(isupport.prefixForMode("x")).to.equal(undefined);
+			expect(isupport.modeForPrefix("!")).to.equal(undefined);
+		});
+
+		it("skips empty TARGMAX entries and limits that are not integers", function () {
+			expect([...make("TARGMAX=PRIVMSG:4,,JOIN:4x,PART:x4").targmax]).to.deep.equal([
+				["PRIVMSG", 4],
+				["JOIN", undefined],
+				["PART", undefined],
+			]);
+			expect(make("TARGMAX=").targmax.size).to.equal(0);
+		});
 	});
 
 	describe("nefarious2 transcript", function () {

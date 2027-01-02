@@ -8,6 +8,7 @@ import {
 	MAX_BODY_LENGTH,
 	MAX_DEPTH,
 	MAX_LINES,
+	MAX_NAME_LENGTH,
 	saveAliases,
 	STORAGE_KEY,
 	useStorageBackend,
@@ -114,8 +115,7 @@ describe("command aliases (helpers/aliases.ts)", function () {
 
 			set(list);
 			const result = expandAlias("/n0 go", {});
-			expect(result).to.have.length(1);
-			expect(result?.[0]).to.match(/^\/n\d+ deep$/);
+			expect(result).to.deep.equal([`/n${MAX_DEPTH} deep`]);
 		});
 
 		it("stops at MAX_LINES however the aliases multiply", function () {
@@ -149,6 +149,12 @@ describe("command aliases (helpers/aliases.ts)", function () {
 			const started = Date.now();
 			expect(expandAlias("/a", {})).to.deep.equal([]);
 			expect(Date.now() - started).to.be.below(1000);
+		});
+
+		it("needs the slash: text that ends in an alias's name is text", function () {
+			set([{name: "ave", body: "/me hails"}]);
+			expect(expandAlias("wave", {})).to.equal(null);
+			expect(expandAlias("/ave", {})).to.deep.equal(["/me hails"]);
 		});
 
 		it("prefers an explicit list over storage (the settings preview)", function () {
@@ -214,7 +220,8 @@ describe("command aliases (helpers/aliases.ts)", function () {
 			expect(isValidAliasName("-wave")).to.equal(false);
 			expect(isValidAliasName("wa ve")).to.equal(false);
 			expect(isValidAliasName("/wave")).to.equal(false);
-			expect(isValidAliasName("a".repeat(33))).to.equal(false);
+			expect(isValidAliasName("a".repeat(MAX_NAME_LENGTH))).to.equal(true);
+			expect(isValidAliasName("a".repeat(MAX_NAME_LENGTH + 1))).to.equal(false);
 		});
 	});
 });

@@ -1,6 +1,7 @@
 import {expect} from "chai";
 import sinon from "sinon";
 import {expectAvatarSub} from "../../client/js/irc/avatars";
+import {scriptManager} from "../../client/js/irc/scripting/manager";
 import socket from "../../client/js/socket";
 import storage from "../../client/js/localStorage";
 import {IrcClient, IrcClientOptions} from "../../client/js/irc/client";
@@ -8,6 +9,7 @@ import {IdAllocator} from "../../client/js/irc/ids";
 import {commandNames} from "../../client/js/irc/commands";
 import {draftGate, sendableTranslation} from "../../client/js/translate/outgoing";
 import {loadAliases} from "../../client/js/helpers/aliases";
+import eventbus from "../../client/js/eventbus";
 import {ignoreListFor} from "../../client/js/ignore";
 import {ChanType, SpecialChanType} from "../../shared/types/chan";
 import {MessageType, SharedMsg} from "../../shared/types/msg";
@@ -1448,6 +1450,347 @@ describe("irc commands", function () {
 			h.client.input(lobby, "/alias greet /say hi");
 			expect(lastMessage(lobby).text).to.equal("Alias /greet added.");
 			expect(loadAliases()).to.deep.equal([{name: "greet", body: "/say hi"}]);
+		});
+	});
+});
+
+describe("irc commands: edges", function () {
+	beforeEach(function () {
+		dispatch = sinon.spy();
+		const data = new Map<string, string>();
+		sinon.stub(storage, "get").callsFake((key: string) => data.get(key) ?? null);
+		sinon
+			.stub(storage, "set")
+			.callsFake((key: string, value: string) => void data.set(key, value));
+		sinon.stub(storage, "remove").callsFake((key: string) => void data.delete(key));
+	});
+
+	afterEach(function () {
+		sinon.restore();
+		socket.unhandle("network:new");
+	});
+
+	describe("dispatchInput", function () {
+		it("ignores an empty line, even in the lobby", function () {
+			const h = setup();
+			joined(h);
+			const lobby = h.client.lobby.id;
+			dispatch.resetHistory();
+			h.client.input(lobby, "");
+			h.client.input(lobby, "\n");
+			expect(messages(lobby)).to.deep.equal([]);
+			expect(h.sentAfter()).to.deep.equal([]);
+		});
+
+		it("reports an unknown command where it was typed while the network is down", function () {
+			const h = setup();
+			const id = joined(h);
+			h.transport.closed(1006);
+			dispatch.resetHistory();
+			h.client.input(id, "/frobnicate now");
+			expect(lastMessage(id).text).to.equal(
+				"You are not connected to the IRC network, unable to send your command."
+			);
+			expect(messages(h.client.lobby.id)).to.deep.equal([]);
+		});
+	});
+
+	describe("/join", function () {
+		it("a bare /join outside a channel is a usage error", function () {
+			const h = setup();
+			joined(h);
+			const lobby = h.client.lobby.id;
+			h.client.input(lobby, "/join");
+			expect(lastMessage(lobby).text).to.equal("Usage: /join <channel> [key]");
+			expect(h.sentAfter()).to.deep.equal([]);
+		});
+
+		it("drops empty names and keeps the keys in place", function () {
+			const h = setup();
+			const id = joined(h);
+			h.client.input(id, "/join #a,,#b");
+			h.client.input(id, "/join #a,#b,#c k1,,k3,");
+			h.client.input(id, "/join #a,#b k1,,");
+			expect(h.sentAfter()).to.deep.equal([
+				"JOIN #a,#b",
+				"JOIN #a,#b,#c k1,,k3",
+				"JOIN #a,#b k1",
+			]);
+		});
+
+		it("marks a listed channel for autojoin and keeps its key unless a new one is given", function () {
+			const h = setup();
+			const id = joined(h);
+			const chan = h.client.findChannel("#seance")!;
+			chan.autoJoin = false;
+
+			h.client.input(id, "/join #seance");
+			expect(chan.autoJoin).to.equal(true);
+			expect(chan.shared.key).to.equal("key");
+
+			h.client.input(id, "/join #seance newkey");
+			expect(chan.shared.key).to.equal("newkey");
+			h.client.input(id, "/join #seance");
+			expect(h.sentAfter()).to.deep.equal([
+				"JOIN #seance",
+				"JOIN #seance newkey",
+				"JOIN #seance",
+			]);
+
+			// A bare /join here now rejoins with the new key.
+			h.client.input(id, "/join");
+			expect(h.sentAfter()).to.deep.equal(["JOIN #seance newkey"]);
+		});
+	});
+
+	describe("/topic", function () {
+		it("outside a channel needs a channel name, and /cleartopic never takes one", function () {
+			const h = setup();
+			joined(h);
+			const lobby = h.client.lobby.id;
+			h.client.input(lobby, "/topic hello");
+			expect(lastMessage(lobby).text).to.equal("topic command can only be used in channels.");
+			h.client.input(lobby, "/cleartopic #seance");
+			expect(lastMessage(lobby).text).to.equal(
+				"cleartopic command can only be used in channels."
+			);
+			h.client.input(lobby, "/topic");
+			expect(lastMessage(lobby).text).to.equal("topic command can only be used in channels.");
+			expect(h.sentAfter()).to.deep.equal([]);
+		});
+	});
+
+	describe("/part", function () {
+		it("parting a channel never records a closed query", function () {
+			const h = setup();
+			const id = joined(h, "", "message-tags");
+			h.transport.line(
+				"@msgid=c1;time=2026-10-01T10:00:00.000Z :bob!b@h PRIVMSG #seance :hello"
+			);
+			h.client.input(id, "/part");
+			expect(h.sentAfter()).to.deep.equal(["PART #seance :Seance"]);
+			expect(h.client.closed.entries()).to.deep.equal([]);
+		});
+
+		it("refuses to part the lobby", function () {
+			const h = setup();
+			joined(h);
+			const lobby = h.client.lobby.id;
+			h.client.input(lobby, "/part");
+			expect(lastMessage(lobby).text).to.equal(
+				"You can not part from networks, use /quit instead."
+			);
+			expect(h.sentAfter()).to.deep.equal([]);
+		});
+
+		it("works disconnected: the channel is dropped and leaves autojoin", function () {
+			const h = setup();
+			const id = joined(h);
+			const chan = h.client.findChannel("#seance")!;
+			h.transport.closed(1006);
+			h.client.input(id, "/part");
+			expect(chan.autoJoin).to.equal(false);
+			expect(h.client.findChannel("#seance")).to.equal(undefined);
+		});
+	});
+
+	describe("/msg and /query", function () {
+		it("refuses query windows for channels, user prefixes and NULs", function () {
+			const h = setup();
+			const id = joined(h);
+			h.client.input(id, "/query #nowhere hello");
+			expect(lastMessage(id).text).to.equal(
+				"You can not open query windows for channels, use /join instead."
+			);
+			h.client.input(id, "/query @bob hello");
+			expect(lastMessage(id).text).to.equal(
+				"You can not open query windows for names starting with a user prefix."
+			);
+			h.client.input(id, "/query bo\0b hello");
+			expect(lastMessage(id).text).to.equal(
+				"You can not open query windows for names containing spaces."
+			);
+			expect(h.sentAfter()).to.deep.equal([]);
+			expect(h.client.findChannel("@bob")).to.equal(undefined);
+		});
+
+		it("/query of an open window just opens it", function () {
+			const h = setup();
+			const id = joined(h);
+			h.transport.line(":bob!b@h PRIVMSG alice :psst");
+			const query = h.client.findChannel("bob")!;
+			h.client.input(id, "/query bob hello");
+			expect(payloads<{chan: number}>("msg:special").map((p) => p.chan)).to.deep.equal([
+				query.id,
+			]);
+			expect(h.sentAfter()).to.deep.equal(["PRIVMSG bob :hello"]);
+		});
+
+		it("a bare /msg or /notice to a query is not writing in it", function () {
+			const h = setup();
+			const id = joined(h);
+			h.transport.line(":bob!b@h PRIVMSG alice :psst");
+			const query = h.client.findChannel("bob")!;
+			expect(query.autoOpened).to.equal(true);
+			h.client.input(id, "/msg bob");
+			h.client.input(id, "/notice bob");
+			expect(query.autoOpened).to.equal(true);
+			expect(h.sentAfter()).to.deep.equal([]);
+		});
+	});
+
+	describe("/react", function () {
+		function withMessage(h: Harness): number {
+			const id = joined(h, "", "message-tags");
+			h.transport.line("@msgid=abc :bob!b@h PRIVMSG #seance :hi");
+			h.sentAfter();
+			return id;
+		}
+
+		it("reacts to the newest message, or to the msgid given last", function () {
+			const h = setup();
+			const id = withMessage(h);
+			h.client.input(id, "/react 👍");
+			h.client.input(id, "/react abc");
+			h.client.input(id, "/react lol wow abc");
+			h.client.input(id, "/react  abc");
+			expect(h.sentAfter()).to.deep.equal([
+				"@+draft/react=👍;+reply=abc;+draft/reply=abc TAGMSG #seance",
+				"@+draft/react=abc;+reply=abc;+draft/reply=abc TAGMSG #seance",
+				"@+draft/react=lol\\swow;+reply=abc;+draft/reply=abc TAGMSG #seance",
+				"@+draft/react=abc;+reply=abc;+draft/reply=abc TAGMSG #seance",
+			]);
+		});
+	});
+
+	it("/lua shows what the snippet returned, that it ran, or why it failed", async function () {
+		const h = setup();
+		const id = joined(h);
+		const evaluate = sinon.stub(scriptManager, "evalSnippet");
+		const run = async () => {
+			h.client.input(id, "/lua x");
+			await new Promise(setImmediate);
+			const {type, text} = lastMessage(id);
+			return [type, text];
+		};
+
+		try {
+			evaluate.resolves({success: true, result: "4"});
+			expect(await run()).to.deep.equal([MessageType.MONOSPACE_BLOCK, "4"]);
+			evaluate.resolves({success: true});
+			expect((await run())[0]).to.equal(MessageType.MESSAGE);
+			evaluate.resolves({success: false, error: "no such x"});
+			const [refused, why] = await run();
+			expect(refused).to.equal(MessageType.ERROR);
+			expect(why).to.include("no such x");
+			evaluate.rejects(new Error("no engine"));
+			const [failed, reason] = await run();
+			expect(failed).to.equal(MessageType.ERROR);
+			expect(reason).to.include("no engine");
+		} finally {
+			evaluate.restore();
+		}
+	});
+
+	describe("/me and /slap", function () {
+		it("slaps the named user, and a bare /slap or /me sends nothing", function () {
+			const h = setup();
+			const id = joined(h);
+			h.client.input(id, "/slap");
+			h.client.input(id, "/me");
+			h.client.input(id, "/slap bob");
+			expect(h.sentAfter()).to.deep.equal([
+				"PRIVMSG #seance :\x01ACTION slaps bob around a bit with a large trout\x01",
+			]);
+		});
+
+		it("only works in channels and queries", function () {
+			const h = setup();
+			joined(h);
+			const lobby = h.client.lobby.id;
+			h.client.input(lobby, "/me waves");
+			expect(lastMessage(lobby).text).to.equal(
+				"me command can only be used in channels and queries."
+			);
+			expect(h.sentAfter()).to.deep.equal([]);
+			h.transport.line(":bob!b@h PRIVMSG alice :psst");
+			h.client.input(h.client.findChannel("bob")!.id, "/me waves");
+			expect(h.sentAfter()).to.deep.equal(["PRIVMSG bob :\x01ACTION waves\x01"]);
+		});
+	});
+
+	describe("/nick", function () {
+		it("validates the new nick before sending it", function () {
+			const h = setup();
+			const id = joined(h);
+			h.client.input(id, "/nick");
+			expect(lastMessage(id).text).to.equal("Usage: /nick <your new nick>");
+			h.client.input(id, "/nick  ");
+			expect(lastMessage(id).text).to.equal("Usage: /nick <your new nick>");
+			h.client.input(id, "/nick two words");
+			expect(lastMessage(id).text).to.equal("Nicknames may not contain spaces.");
+			h.client.input(id, `/nick ${"n".repeat(101)}`);
+			expect(lastMessage(id).text).to.equal("Nicknames may not be this long.");
+			expect(h.sentAfter()).to.deep.equal([]);
+
+			h.client.input(id, `/nick ${"n".repeat(100)}`);
+			expect(h.sentAfter()).to.deep.equal([`NICK ${"n".repeat(100)}`]);
+		});
+	});
+
+	describe("/mode", function () {
+		it("fills in the query's name, and /deop takes ops", function () {
+			const h = setup();
+			const id = joined(h);
+			h.transport.line(":bob!b@h PRIVMSG alice :psst");
+			const query = h.client.findChannel("bob")!;
+			h.sentAfter();
+			h.client.input(query.id, "/mode +x");
+			h.client.input(id, "/mode -m");
+			h.client.input(id, "/deop bob");
+			expect(h.sentAfter()).to.deep.equal([
+				"MODE bob +x",
+				"MODE #seance -m",
+				"MODE #seance -o bob",
+			]);
+		});
+	});
+
+	describe("small commands", function () {
+		it("/raw, /send and /quote send the line; whitespace alone sends nothing", function () {
+			const h = setup();
+			const id = joined(h);
+			h.client.input(id, "/raw PING a");
+			h.client.input(id, "/send PING b");
+			h.client.input(id, "/quote PING c");
+			h.client.input(id, "/raw   ");
+			expect(h.sentAfter()).to.deep.equal(["PING a", "PING b", "PING c"]);
+		});
+
+		it("/quit, /ignorelist, /lua and /investigate work while disconnected", function () {
+			const h = setup();
+			const lobby = h.client.lobby.id;
+			const investigations: unknown[] = [];
+			const listener = (data: unknown) => void investigations.push(data);
+			eventbus.on("oper:investigate", listener);
+
+			try {
+				h.client.input(lobby, "/ignorelist");
+				expect(lastMessage(lobby).text).to.equal("Ignorelist is empty");
+				h.client.input(lobby, "/lua");
+				expect(lastMessage(lobby).text).to.match(/^Usage: \/lua /);
+				h.client.input(lobby, "/investigate bob");
+				expect(investigations).to.deep.equal([
+					{network: h.client.uuid, kind: "user", target: "bob"},
+				]);
+				h.client.input(lobby, "/quit");
+				expect(payloads("quit")).to.deep.equal([{network: h.client.uuid}]);
+				expect(
+					messages(lobby).filter((m) => /You are not connected/.test(m.text ?? ""))
+				).to.deep.equal([]);
+			} finally {
+				eventbus.off("oper:investigate", listener);
+			}
 		});
 	});
 });

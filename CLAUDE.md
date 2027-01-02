@@ -77,7 +77,7 @@ The dev soju (for `soju.im/bouncer-networks`) is `tools/soju-dev/` (`docker buil
 
 ## Tests
 
-Tests mirror the source under `test/` (`test/irc/`, `test/helpers/`, `test/push/`, …); mocha config `test/.mocharc.yml`. IRC tests inject a `FakeTransport` through `transportFactory` and assert on `sinon.spy(socket, "dispatch")`. `test/irc/client.ts` installs that spy in a root-level `beforeEach` that applies to every file, so other files check `socket.dispatch.isSinonProxy` and only `restore()` a spy they own — follow that pattern. With `echo-message` and `labeled-response` negotiated, outgoing PRIVMSG/NOTICE carry `@label=s<n>`.
+Tests mirror the source under `test/` (`test/irc/`, `test/helpers/`, `test/push/`, …); mocha config `test/.mocharc.yml`. IRC tests inject a `FakeTransport` through `transportFactory` and assert on `sinon.spy(socket, "dispatch")`. `IrcClient` catches and logs what a handler throws; `test/hooks.ts` makes that fail the test. `test/irc/client.ts` installs that spy in a root-level `beforeEach` that applies to every file, so other files check `socket.dispatch.isSinonProxy` and only `restore()` a spy they own — follow that pattern. With `echo-message` and `labeled-response` negotiated, outgoing PRIVMSG/NOTICE carry `@label=s<n>`.
 
 ## Issues and docs
 

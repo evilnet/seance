@@ -346,16 +346,21 @@ describe("Session persistence and quiet re-joins (irc/persistence.ts)", function
 			register(h, CAPS, HOLD);
 
 			// No batch: the burst arrives line by line, the note in the middle.
-			clock.tick(RESTORE_WAIT_MS - RESTORE_QUIET_MS);
+			clock.tick(RESTORE_WAIT_MS - RESTORE_QUIET_MS + 100);
 			h.transport.line(
 				":irc.test NOTE BOUNCER ALIAS_ATTACHED :Attached to session AZ7 as alias on irc.test"
 			);
 			expect(h.messages().filter((m) => /BOUNCER/.test(m.text ?? ""))).to.deep.equal([]);
+			// Each holds it past the wait before: the note past the first, the
+			// burst past the note's.
 			clock.tick(RESTORE_QUIET_MS - 1);
+			expect(awaitingRestoration(h.client)).to.equal(true);
 			h.transport.lines(...joinBurst("Welcome"));
+			clock.tick(RESTORE_QUIET_MS - 1);
+			expect(awaitingRestoration(h.client)).to.equal(true);
 			expect(h.sent().filter((l) => l.startsWith("JOIN"))).to.deep.equal([]);
 
-			clock.tick(RESTORE_QUIET_MS);
+			clock.tick(1);
 			expect(awaitingRestoration(h.client)).to.equal(false);
 			// Only the channel the server did not give back.
 			expect(h.sent().filter((l) => l.startsWith("JOIN"))).to.deep.equal(["JOIN #other"]);

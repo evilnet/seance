@@ -151,4 +151,11 @@ describe("findChannels", () => {
 
 		expect(actual).to.deep.equal(expected);
 	});
+
+	it("finds every channel in the text, not only the first", () => {
+		expect(findChannels("join #one and #two", ["#"], ["@", "+"])).to.deep.equal([
+			{channel: "#one", start: 5, end: 9},
+			{channel: "#two", start: 14, end: 18},
+		]);
+	});
 });

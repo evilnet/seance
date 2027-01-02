@@ -686,9 +686,10 @@ fn install_mac_menu(app: &AppHandle) -> tauri::Result<()> {
 /// view. WebKit offers a key equivalent to the page first and passes it on to
 /// the menu only when the page leaves it, and with the focus in a text field
 /// (the composer, almost always) it keeps ⌘1–9 and ⌘, for itself, so those
-/// items answered a click and never their keys. AppKit's own items (⌘H, ⌘Q,
-/// ⌘C) are not touched: only these chords are taken, and only when the menu
-/// has an enabled item for them.
+/// items answered a click and never their keys. ⌘M (Minimize) is taken too, so
+/// the page can never claim it. AppKit's other items (⌘H, ⌘Q, ⌘C) are not
+/// touched: only these chords are taken, and only when the menu has an enabled
+/// item for them.
 #[cfg(target_os = "macos")]
 fn page_menu_shortcuts_first() {
     use block2::RcBlock;
@@ -710,7 +711,7 @@ fn page_menu_shortcuts_first() {
             .unwrap_or_default();
         let cmd = NSEventModifierFlags::Command;
         let ours = match key.as_str() {
-            "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "," => mods == cmd,
+            "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "," | "m" => mods == cmd,
             "s" => mods == cmd | NSEventModifierFlags::Control,
             "/" | "?" => mods == cmd | NSEventModifierFlags::Shift,
             _ => false,

@@ -267,6 +267,12 @@ describe("multiline batches", function () {
 			).to.equal("\x01ACTION a\nb\x01");
 		});
 
+		it("unwraps only the lines of an action batch that carry the framing", function () {
+			expect(
+				joinMultiline(parsed(line("\x01ACTION waves\x01"), line("and bows")))?.text
+			).to.equal("\x01ACTION waves\nand bows\x01");
+		});
+
 		it("rejects an empty batch, mixed targets and mixed commands", function () {
 			expect(joinMultiline([])).to.equal(undefined);
 			expect(
@@ -632,6 +638,63 @@ describe("multiline sending", function () {
 			expect(
 				texts(planMultiline("aaa\nbbb", 0, {maxBytes: 20, maxLines: 100}, 9))
 			).to.deep.equal([["aaa"], ["bbb"]]);
+		});
+
+		it("breaks a long paragraph after the last space or tab that fits", function () {
+			// Budget 5: the break character stays at the end of its chunk.
+			expect(planMultiline("aa bbbbbbb", MAX_LINE_BYTES - 5, LIMITS)).to.deep.equal([
+				[
+					{text: "aa ", concat: false},
+					{text: "bbbbb", concat: true},
+					{text: "bb", concat: true},
+				],
+			]);
+			expect(texts(planMultiline("aa\tbbbbbbb", MAX_LINE_BYTES - 5, LIMITS))).to.deep.equal([
+				["aa\t", "bbbbb", "bb"],
+			]);
+		});
+
+		it("keeps the rest of a paragraph whole once it fits", function () {
+			expect(texts(planMultiline("aaaaaa b c", MAX_LINE_BYTES - 6, LIMITS))).to.deep.equal([
+				["aaaaaa", " b c"],
+			]);
+		});
+
+		it("never splits a surrogate pair or a character at U+FFFF", function () {
+			expect(texts(planMultiline("🎉🎉🎉", MAX_LINE_BYTES - 8, LIMITS))).to.deep.equal([
+				["🎉🎉", "🎉"],
+			]);
+			expect(
+				texts(planMultiline("\uffff\uffff\uffff", MAX_LINE_BYTES - 6, LIMITS))
+			).to.deep.equal([["\uffff\uffff", "\uffff"]]);
+		});
+
+		it("subtracts the body overhead from the line budget", function () {
+			// max-bytes 12 less 9 bytes of framing leaves 3 per line.
+			expect(
+				texts(planMultiline("abcdef", 0, {maxBytes: 12, maxLines: 100}, 9))
+			).to.deep.equal([["abc"], ["def"]]);
+		});
+
+		it("starts a split paragraph after another line on a new line, not a continuation", function () {
+			expect(planMultiline("a\nbbbbbb", MAX_LINE_BYTES - 3, LIMITS)).to.deep.equal([
+				[
+					{text: "a", concat: false},
+					{text: "bbb", concat: false},
+					{text: "bbb", concat: true},
+				],
+			]);
+		});
+
+		it("counts a line feed only before a line that is not a continuation", function () {
+			// abc + def (concat) is 6 bytes: no line feed between them.
+			expect(
+				texts(planMultiline("abcdef", MAX_LINE_BYTES - 3, {maxBytes: 6, maxLines: 100}))
+			).to.deep.equal([["abc", "def"]]);
+			// aaa + LF + bbb is 7 bytes, one over.
+			expect(texts(planMultiline("aaa\nbbb", 0, {maxBytes: 6, maxLines: 100}))).to.deep.equal(
+				[["aaa"], ["bbb"]]
+			);
 		});
 
 		it("never plans a line larger than one message may be", function () {
@@ -1283,6 +1346,31 @@ describe("multiline sending", function () {
 				clock.restore();
 			}
 		});
+	});
+});
+
+describe("batchCooldownMs", function () {
+	it("counts the action framing on every line and a line feed before each new line", function () {
+		// (2 + 9) + LF + (2 + 9) = 23 bytes.
+		expect(
+			batchCooldownMs({
+				lines: [
+					{text: "ab", concat: false},
+					{text: "cd", concat: false},
+				],
+				action: true,
+			})
+		).to.equal(3180);
+		// A continuation joins without a line feed: 22 bytes.
+		expect(
+			batchCooldownMs({
+				lines: [
+					{text: "ab", concat: false},
+					{text: "cd", concat: true},
+				],
+				action: true,
+			})
+		).to.equal(3172);
 	});
 });
 

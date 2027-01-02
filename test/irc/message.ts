@@ -342,6 +342,14 @@ describe("irc/message", function () {
 			expect(utf8ByteLength("\udf89")).to.equal(3);
 		});
 
+		it("switches width exactly at each UTF-8 boundary", function () {
+			expect(utf8ByteLength("\u007f")).to.equal(1);
+			expect(utf8ByteLength("\u0080")).to.equal(2);
+			expect(utf8ByteLength("\u07ff")).to.equal(2);
+			expect(utf8ByteLength("\u0800")).to.equal(3);
+			expect(utf8ByteLength("\uffff")).to.equal(3);
+		});
+
 		it("agrees with TextEncoder", function () {
 			const samples = ["plain", "héllo wörld", "日本語テキスト", "🎉🎊 mixed é", "\ud83c x"];
 
@@ -491,6 +499,27 @@ describe("irc/message", function () {
 			const chunks = splitMessage(prefix.length, text, prefix.length + 40);
 			check(chunks, prefix.length + 40);
 			expect(chunks.join(" ")).to.equal(text);
+		});
+
+		it("counts each character's width exactly at the UTF-8 boundaries", function () {
+			expect(splitMessage(0, "\u007f".repeat(5), 4)).to.deep.equal([
+				"\u007f".repeat(4),
+				"\u007f",
+			]);
+			expect(splitMessage(0, "\u0080".repeat(3), 4)).to.deep.equal([
+				"\u0080\u0080",
+				"\u0080",
+			]);
+			expect(splitMessage(0, "\u07ff".repeat(3), 4)).to.deep.equal([
+				"\u07ff\u07ff",
+				"\u07ff",
+			]);
+			expect(splitMessage(0, "\u0800".repeat(2), 4)).to.deep.equal(["\u0800", "\u0800"]);
+			expect(splitMessage(0, "\uffff".repeat(2), 4)).to.deep.equal(["\uffff", "\uffff"]);
+			expect(splitMessage(0, "\u{10000}".repeat(2), 7)).to.deep.equal([
+				"\u{10000}",
+				"\u{10000}",
+			]);
 		});
 
 		it("throws when the prefix leaves no room", function () {

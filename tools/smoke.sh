@@ -73,6 +73,7 @@ known-networks
 landscape-phone
 live-rows
 looks
+monospace-shortcut
 reaction-picker-keyboard --mobile --width=820 --height=1180
 scripting-editor
 search-layout
