@@ -94,7 +94,7 @@ const note = (...a) => (quiet ? undefined : console.log(...a));
 
 // ---------------------------------------------------------------- chromium
 
-const port = 9222 + Math.floor(Math.random() * 1000);
+const port = 20000 + Math.floor(Math.random() * 10000);
 const ownProfile = opt("profile", null) === null;
 const profile = ownProfile
 	? mkdtempSync(join(tmpdir(), "seance-browser-drive-"))

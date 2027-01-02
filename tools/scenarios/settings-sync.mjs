@@ -30,9 +30,9 @@ import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
 
 const PORT = process.env.SEANCE_PORT ?? "8000";
 const BASE = `http://localhost:${PORT}/`;
-// Outside browser-drive.mjs's DevTools ports (9222–10221), which are picked at random.
-const IRCD_PORT = 9176;
-const FILE_PORT = 9177;
+// Outside browser-drive.mjs's DevTools ports (20000–29999), which are picked at random.
+const IRCD_PORT = 9308;
+const FILE_PORT = 9309;
 const FILEHOST = `http://127.0.0.1:${FILE_PORT}`;
 const SYNC_KEY = "seance/sync";
 const ACCOUNT = "syncer";
@@ -301,9 +301,7 @@ export default async function run(page) {
 		page.check("it names the account", question.includes(ACCOUNT));
 		page.check(
 			"it offers three answers",
-			(await b.count(
-				"#confirm-dialog .btn-confirm, #confirm-dialog .btn-alt, #confirm-dialog .btn-cancel"
-			)) === 3
+			(await b.count("#confirm-dialog .dialog-actions button")) === 3
 		);
 		await b.sleep(700); // the question takes no answer in its first 450 ms
 		await b.click("#confirm-dialog .btn-confirm");

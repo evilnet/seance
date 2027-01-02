@@ -37,7 +37,7 @@ const PORT = process.env.SEANCE_PORT ?? "8000";
 const THEME = process.env.SEANCE_THEME ?? "";
 const LOOK = process.env.SEANCE_LOOK ?? "";
 const BASE = `http://localhost:${PORT}/`;
-// Outside browser-drive.mjs's DevTools ports (9222–10221), which are picked at random.
+// Outside browser-drive.mjs's DevTools ports (20000–29999), which are picked at random.
 const IRCD_PORT = 9177;
 const IMG_PORT = 9178;
 const IMG = "https://img.test";

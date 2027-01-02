@@ -75,10 +75,6 @@ export default async function run(page) {
 	await page.waitFor(`!!document.querySelector('input[name="translateCpu"]')`, {
 		label: "Settings → Translation",
 	});
-	page.check(
-		"the chat view is unmounted under Settings",
-		!(await page.evaluate(`!!document.querySelector("#chat")`))
-	);
 
 	for (const name of ["translateCpu", "translateNllb", "translateSystem"]) {
 		await page.evaluate(

@@ -236,8 +236,10 @@ trusted by account) needs the e-testnet described in
 
 ## What this is not
 
-It is a debugging instrument and a smoke check, not a test framework. There is
-no runner, no parallelism, no retries, and nothing here runs in CI.
+It is a debugging instrument and a smoke check, not a test framework. CI runs
+only the scenarios listed in `tools/smoke.sh` (`make web-smoke`): the ones that
+pass against a production build with no IRC server, side by side, no retries.
+Add a new scenario of that kind there, with ports no other one in the list uses.
 
 If the job grows into a real UI suite — many flows, retries, CI gating — bring
 in **Playwright** rather than growing `browser-drive.mjs` into a worse version

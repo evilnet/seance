@@ -4,70 +4,10 @@ import socket from "../../client/js/socket";
 import {IrcClient} from "../../client/js/irc/client";
 import {IdAllocator} from "../../client/js/irc/ids";
 import {parseListTime} from "../../client/js/irc/handlers/lists";
-import type {Transport} from "../../client/js/irc/types";
-import type {TransportEvent, TransportState} from "../../client/js/irc/transport";
 import {ChanType, SpecialChanType} from "../../shared/types/chan";
 import {MessageType, SharedMsg} from "../../shared/types/msg";
 import type {SharedNetworkChan} from "../../shared/types/network";
-
-/** Minimal in-memory transport: only what registration and line feeding need. */
-class FakeTransport implements Transport {
-	state: TransportState = "closed";
-	sent: string[] = [];
-	private listeners: ((ev: TransportEvent) => void)[] = [];
-
-	on(listener: (ev: TransportEvent) => void): () => void {
-		this.listeners.push(listener);
-
-		return () => {
-			this.listeners = this.listeners.filter((l) => l !== listener);
-		};
-	}
-
-	connect(): void {
-		this.state = "connecting";
-	}
-
-	send(line: string): void {
-		this.sent.push(line);
-	}
-
-	close(): void {
-		this.state = "closed";
-	}
-
-	open(): void {
-		this.state = "open";
-		this.emit({type: "open", subprotocol: "text.ircv3.net"});
-	}
-
-	line(line: string): void {
-		this.emit({type: "line", line});
-	}
-
-	lines(...lines: string[]): void {
-		lines.forEach((line) => this.line(line));
-	}
-
-	/** The socket drops; the transport will dial again. */
-	closed(): void {
-		this.state = "reconnect-wait";
-		this.emit({
-			type: "close",
-			code: 1006,
-			reason: "",
-			wasClean: false,
-			willReconnect: true,
-			delayMs: 1000,
-		});
-	}
-
-	private emit(ev: TransportEvent): void {
-		for (const listener of [...this.listeners]) {
-			listener(ev);
-		}
-	}
-}
+import {FakeTransport} from "./support";
 
 interface JoinPayload {
 	network: string;
@@ -249,7 +189,7 @@ describe("IRC channel list numerics (lists.ts)", function () {
 				":irc.test 348 alice #seance stale!*@* alice 1",
 				":irc.test 346 alice #seance stale!*@* alice 1"
 			);
-			transport.closed();
+			transport.closed(1000);
 			transport.open();
 			transport.lines(
 				":irc.test CAP * LS :multi-prefix",

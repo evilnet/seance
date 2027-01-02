@@ -31,57 +31,10 @@ import {
 import {applyModeString, levelOf, parseFeature, parsePrivs} from "../../client/js/irc/oper";
 import {parseLine} from "../../client/js/irc/message";
 import {request, REQUEST_TIMEOUT_MS} from "../../client/js/irc/request";
-import type {Transport} from "../../client/js/irc/types";
-import type {TransportEvent, TransportState} from "../../client/js/irc/transport";
 import {MessageType, SharedMsg} from "../../shared/types/msg";
 import type {SharedOperState} from "../../shared/types/oper";
 import {NO_FAKE_LAG} from "../../client/js/irc/fakelag";
-
-class FakeTransport implements Transport {
-	state: TransportState = "closed";
-	sent: string[] = [];
-	private listeners: ((ev: TransportEvent) => void)[] = [];
-
-	on(listener: (ev: TransportEvent) => void): () => void {
-		this.listeners.push(listener);
-
-		return () => {
-			this.listeners = this.listeners.filter((l) => l !== listener);
-		};
-	}
-
-	connect(): void {
-		this.state = "connecting";
-	}
-
-	send(line: string): void {
-		this.sent.push(line);
-	}
-
-	close(): void {
-		this.state = "closed";
-		this.emit({type: "close", code: 1006, reason: "", willReconnect: false});
-	}
-
-	open(): void {
-		this.state = "open";
-		this.emit({type: "open", subprotocol: "text.ircv3.net"});
-	}
-
-	line(line: string): void {
-		this.emit({type: "line", line});
-	}
-
-	lines(...lines: string[]): void {
-		lines.forEach((line) => this.line(line));
-	}
-
-	private emit(ev: TransportEvent): void {
-		for (const listener of [...this.listeners]) {
-			listener(ev);
-		}
-	}
-}
+import {FakeTransport} from "./support";
 
 let dispatch: sinon.SinonSpy;
 let ownsSpy = false;

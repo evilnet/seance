@@ -26,8 +26,7 @@ import {
 	type StorageBackend,
 } from "../../client/js/irc/muteMemory";
 import * as saved from "../../client/js/irc/saved-networks";
-import type {Transport} from "../../client/js/irc/types";
-import type {TransportEvent, TransportState} from "../../client/js/irc/transport";
+import {FakeTransport} from "./support";
 
 describe("push mute value (irc/pushMute.ts)", function () {
 	const NOW = 1_800_000_000;
@@ -111,66 +110,6 @@ describe("the pushMute.ts ↔ presence.ts import cycle", function () {
 		});
 	}
 });
-
-class FakeTransport implements Transport {
-	state: TransportState = "closed";
-	sent: string[] = [];
-	private listeners: ((ev: TransportEvent) => void)[] = [];
-
-	on(listener: (ev: TransportEvent) => void): () => void {
-		this.listeners.push(listener);
-
-		return () => {
-			this.listeners = this.listeners.filter((l) => l !== listener);
-		};
-	}
-
-	connect(): void {
-		this.state = "connecting";
-	}
-
-	send(line: string): void {
-		if (this.state !== "open") {
-			throw new Error("WsTransport: not open");
-		}
-
-		this.sent.push(line);
-	}
-
-	close(): void {
-		const wasOpen = this.state === "open";
-		this.state = "closed";
-
-		if (wasOpen) {
-			this.emit({
-				type: "close",
-				code: 1000,
-				reason: "",
-				wasClean: true,
-				willReconnect: false,
-			});
-		}
-	}
-
-	open(): void {
-		this.state = "open";
-		this.emit({type: "open", subprotocol: "text.ircv3.net"});
-	}
-
-	line(line: string): void {
-		this.emit({type: "line", line});
-	}
-
-	lines(...lines: string[]): void {
-		lines.forEach((line) => this.line(line));
-	}
-
-	private emit(ev: TransportEvent): void {
-		for (const listener of [...this.listeners]) {
-			listener(ev);
-		}
-	}
-}
 
 const CAPS =
 	"server-time message-tags batch labeled-response draft/metadata-2 draft/pre-away cap-notify";

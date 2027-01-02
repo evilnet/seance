@@ -11,64 +11,8 @@ import {
 	useStorageBackend as useTrustBackend,
 } from "../../client/js/irc/saslTrust";
 import type {SavedNetwork, StorageBackend} from "../../client/js/irc/saved-networks";
-import type {Transport} from "../../client/js/irc/types";
-import type {TransportEvent, TransportState} from "../../client/js/irc/transport";
 import type {SharedNetwork} from "../../shared/types/network";
-
-/** In-memory transport driven by the tests (same shape as test/irc/client.ts). */
-class FakeTransport implements Transport {
-	state: TransportState = "closed";
-	sent: string[] = [];
-	closeCalls = 0;
-	/** The URL the client built for this transport. */
-	url = "";
-	private listeners: ((ev: TransportEvent) => void)[] = [];
-
-	on(listener: (ev: TransportEvent) => void): () => void {
-		this.listeners.push(listener);
-
-		return () => {
-			this.listeners = this.listeners.filter((l) => l !== listener);
-		};
-	}
-
-	connect(): void {
-		this.state = "connecting";
-	}
-
-	send(line: string): void {
-		if (this.state !== "open") {
-			throw new Error("WsTransport: not open");
-		}
-
-		this.sent.push(line);
-	}
-
-	close(): void {
-		this.closeCalls++;
-		this.state = "closed";
-	}
-
-	open(): void {
-		this.state = "open";
-		this.emit({type: "open", subprotocol: "text.ircv3.net"});
-	}
-
-	lines(...lines: string[]): void {
-		lines.forEach((line) => this.emit({type: "line", line}));
-	}
-
-	closed(code = 1006, reason = "", willReconnect = false): void {
-		this.state = willReconnect ? "reconnect-wait" : "closed";
-		this.emit({type: "close", code, reason, wasClean: false, willReconnect});
-	}
-
-	private emit(ev: TransportEvent): void {
-		for (const listener of [...this.listeners]) {
-			listener(ev);
-		}
-	}
-}
+import {FakeTransport} from "./support";
 
 class MemoryBackend implements StorageBackend {
 	data = new Map<string, string>();
@@ -322,10 +266,10 @@ describe("multiple networks", function () {
 		expect(payloads<{network: string}>("quit")).to.deep.equal([{network: "net-b"}]);
 		expect(manager.removed).to.deep.equal(["net-b"]);
 		expect(tb.sent[tb.sent.length - 1]).to.equal("QUIT :bye");
-		expect(tb.closeCalls).to.equal(1);
+		expect(tb.closeCalls).to.have.length(1);
 		tb.closed(1000);
 
-		expect(ta.closeCalls).to.equal(0);
+		expect(ta.closeCalls).to.have.length(0);
 		expect(a.isConnected).to.equal(true);
 		expect(a.findChannel("#one")!.users.size).to.equal(2);
 		expect(manager.clientForChannel(one)).to.equal(a);
@@ -631,7 +575,7 @@ describe("multiple networks", function () {
 
 			const after = manager.transportOf(a);
 			expect(after).to.not.equal(before);
-			expect(before.closeCalls).to.equal(1);
+			expect(before.closeCalls).to.have.length(1);
 			expect(after.url).to.equal("ws://net-a.test:8067/");
 			expect(after.state).to.equal("connecting");
 			expect(a.options).to.include({host: "net-a.test", port: 8067, tls: false});
@@ -662,14 +606,14 @@ describe("multiple networks", function () {
 			// Nothing happens to the live connection.
 			expect(manager.transportOf(a)).to.equal(live);
 			expect(live.state).to.equal("open");
-			expect(live.closeCalls).to.equal(0);
+			expect(live.closeCalls).to.have.length(0);
 			expect(a.options).to.include({host: "net-a.test", port: 8443, tls: true});
 
 			// The automatic reconnect after a drop goes to the new endpoint.
 			live.closed(1006, "connection reset", true);
 			const next = manager.transportOf(a);
 			expect(next).to.not.equal(live);
-			expect(live.closeCalls).to.equal(1);
+			expect(live.closeCalls).to.have.length(1);
 			expect(next.url).to.equal("ws://other.test:8067/");
 			expect(next.state).to.equal("connecting");
 			expect(a.options).to.include({
@@ -697,7 +641,7 @@ describe("multiple networks", function () {
 			});
 
 			expect(manager.transportOf(a)).to.equal(t);
-			expect(t.closeCalls).to.equal(0);
+			expect(t.closeCalls).to.have.length(0);
 			expect(t.state).to.equal("reconnect-wait");
 			expect(a.options).to.include({port: 8443, tls: true, join: "#one, #three"});
 		});

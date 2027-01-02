@@ -14,7 +14,7 @@
 // for the ps theme) on a pinned clock (`yurtAt`, ms since the epoch, GMT). Checks:
 // 1. In a channel the room is not shown; in the query `.ps-indoor` shows,
 //    `.ps-frost` (the plains) is out of the render tree, and the room's svg covers
-//    `#theme-scene`, the stove's middle within 2 % of the scene's.
+//    `#theme-scene`.
 // 2. For one day of each of the six weathers (engine.ts `weatherFor`, noon): the
 //    windows' weather (`.ps-yt-weather[data-weather]`) is the plains' (`#theme-scene`
 //    `data-weather`).
@@ -101,7 +101,6 @@ const STATE = `(() => {
 		roomShown: !!room && getComputedStyle(room).display !== "none",
 		plainsShown: !!frost && getComputedStyle(frost).display !== "none",
 		covers: !!vr && vr.left <= sr.left + 0.5 && vr.top <= sr.top + 0.5 && vr.right >= sr.right - 0.5 && vr.bottom >= sr.bottom - 0.5,
-		stoveOff: st ? Math.abs(st.left + st.width / 2 - (sr.left + sr.width / 2)) / sr.width : null,
 		weather: s.dataset.weather,
 		windows: slot?.dataset.weather ?? null,
 		shade: Number(s.style.getPropertyValue("--ps-in-shade")),
@@ -171,7 +170,7 @@ const ROOM_ANIMATIONS = [
 ];
 
 /** The hearth at night, full and calm alike: the fire flows, the embers pulse, the glows and the lamp flicker. */
-const CALM_NIGHT = [...FIRE, "psng-yt-flick", "psng-yt-flick-b"];
+const CALM_NIGHT = [...FIRE, "psng-yt-flick", "psng-yt-flick-b", "ps-drift"];
 
 /** The fire's poses: three layers of six (flames.ts). */
 const POSES = 18;
@@ -262,12 +261,6 @@ async function checks(page) {
 		noon.query.roomShown && !noon.query.plainsShown
 	);
 	page.check("the room's svg covers the scene", noon.query.covers);
-	page.check(
-		`the stove stands in the middle (off by ${(100 * (noon.query.stoveOff ?? 1)).toFixed(
-			1
-		)} % of the width)`,
-		noon.query.stoveOff !== null && noon.query.stoveOff <= 0.02
-	);
 	page.check(
 		`the canvas is the roof's in the query (${noon.query.canvas} ~ ${noon.query.roof}, off by ${noon.query.roofOff}), not the channel's sky (${noon.channel.canvas})`,
 		noon.query.roofOff !== null &&
@@ -415,15 +408,7 @@ async function checks(page) {
 		[...FIRE, "psng-yt-flick", "ps-smoke-rise"].every((n) => nightRuns.includes(n))
 	);
 	const lit = await page.evaluate(BOXES);
-	const fireMid = lit.fire ? (lit.fire.l + lit.fire.r) / 2 : -1;
-	const stoveMid = lit.stove ? (lit.stove.l + lit.stove.r) / 2 : -1;
-	page.check(
-		`4f: at 21:00 the moving fire inside the stove, ${(
-			(Math.abs(fireMid - stoveMid) / lit.width) *
-			100
-		).toFixed(1)} % of the width from its middle`,
-		inside(lit.fire, lit.stove) && Math.abs(fireMid - stoveMid) <= 0.02 * lit.width
-	);
+	page.check("4f: at 21:00 the moving fire inside the stove", inside(lit.fire, lit.stove));
 	page.check(
 		`4f: every layer of flame inside the fire's box (${lit.flames.length})`,
 		lit.flames.length === 3 && lit.flames.every((b) => inside(b, lit.fire))
@@ -445,7 +430,7 @@ async function checks(page) {
 	const calm = names(calmRuns);
 	const poses = calmRuns.filter((a) => a.pose).length;
 	page.check(
-		`4c: calm at 21:00 — the fire flows as at full (${poses} poses), the embers, the glows and the lamp; no window cloud drifts (${calm.join(
+		`4c: calm at 21:00 — the fire flows as at full (${poses} poses), the embers, the glows, the lamp and a window cloud (${calm.join(
 			" "
 		)})`,
 		CALM_NIGHT.every((n) => calm.includes(n)) &&

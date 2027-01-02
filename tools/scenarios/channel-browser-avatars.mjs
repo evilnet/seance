@@ -31,8 +31,8 @@ import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
 
 const PORT = process.env.SEANCE_PORT ?? "8000";
 const BASE = `http://localhost:${PORT}/`;
-// Outside browser-drive.mjs's DevTools ports (9222–10221), which are picked at random.
-const TAGGED_PORT = 9177;
+// Outside browser-drive.mjs's DevTools ports (20000–29999), which are picked at random.
+const TAGGED_PORT = 9310;
 const PLAIN_PORT = 9178;
 const TAG = "evilnet.github.io/avatar";
 

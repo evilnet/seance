@@ -6,7 +6,7 @@
 //
 // No ircd needed: lib/tiny-ircd.mjs answers the JOIN and a poster sends three
 // pictures of different sizes, served by the scenario on SEANCE_MEDIA_PORT
-// (default 8033). With --mobile, by finger: a tap on the picture hides and
+// (default 8035). With --mobile, by finger: a tap on the picture hides and
 // shows the buttons; a double tap zooms in on that point and back out; a
 // pinch keeps the part of the picture between the fingers there; a pinch
 // past the maximum or below fitted springs back; a swipe left or right goes
@@ -22,8 +22,8 @@ import {png} from "./lib/png.mjs";
 import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
 
 const PORT = process.env.SEANCE_PORT ?? "8000";
-const MEDIA_PORT = Number(process.env.SEANCE_MEDIA_PORT ?? "8033");
-const IRCD_PORT = 9877;
+const MEDIA_PORT = Number(process.env.SEANCE_MEDIA_PORT ?? "8035");
+const IRCD_PORT = 9303;
 const CHANNEL = "#gestures";
 const RUN = Date.now().toString(36).slice(-5);
 

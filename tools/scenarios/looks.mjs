@@ -27,7 +27,7 @@ import {CHANNEL, DAY, NICK, PEER, conversation} from "./lib/gallery-conversation
 import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
 
 const PORT = process.env.SEANCE_PORT ?? "8000";
-const IRCD_PORT = 9883;
+const IRCD_PORT = 9305;
 
 export const url = `http://localhost:${PORT}/?host=127.0.0.1&port=${IRCD_PORT}&tls=false&nick=${NICK}&join=${encodeURIComponent(
 	CHANNEL
@@ -556,7 +556,7 @@ export default async function run(page) {
 			const m = ${rowAt("message", index)};
 			const t = m.querySelector(".time");
 			const a = m.querySelector(".content a");
-			const r = a?.getBoundingClientRect();
+			const r = a?.getClientRects()[0];
 			const hit = document.elementFromPoint(${at.x}, ${at.y});
 			return {shown: getComputedStyle(t).visibility, hit: hit?.closest(".time") ? "time" : hit?.className ?? null,
 				hover: t.matches(":hover"), tip: getComputedStyle(t, "::after").display,
@@ -661,7 +661,7 @@ export default async function run(page) {
 		// ---- the setting
 		await openAppearance();
 		const choices = await page.evaluate(
-			`[...document.querySelectorAll('input[name="messageLayout"]')].map((i) => i.value + "=" + [...i.closest("label").childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim())`
+			`[...document.querySelectorAll('input[name="messageLayout"]')].map((i) => i.value + "=" + i.closest("label").querySelector(".settings-picture-label").textContent.trim())`
 		);
 		page.check(
 			`Look offers Classic, Messenger and Workspace (${choices.join(", ")})`,
@@ -673,8 +673,8 @@ export default async function run(page) {
 			(await page.evaluate(LAYOUT)) === "lines" && (await page.evaluate(STORED)) === null
 		);
 		page.check(
-			"no Combine messages switch under Classic",
-			(await page.count('input[name="psGroupMessages"]')) === 0
+			"the Combine messages switch is off limits under Classic",
+			(await page.count('input[name="psGroupMessages"]:disabled')) === 1
 		);
 		await page.click(RADIO("workspace"));
 		await page.sleep(200);
@@ -684,8 +684,8 @@ export default async function run(page) {
 				(await page.evaluate(STORED)) === "workspace"
 		);
 		page.check(
-			"Workspace shows the Combine messages switch",
-			(await page.count('input[name="psGroupMessages"]')) === 1
+			"Workspace offers the Combine messages switch",
+			(await page.count('input[name="psGroupMessages"]:enabled')) === 1
 		);
 		await page.screenshot("1-settings-workspace", {selector: "#settings"});
 		await backToChat();

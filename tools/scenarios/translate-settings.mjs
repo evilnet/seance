@@ -244,7 +244,7 @@ export default async function run(page) {
 	await page.evaluate(
 		`document.querySelector('input[name="translateFormality"][value="formal"]').scrollIntoView({block: "center"})`
 	);
-	await page.click(`input[name="translateFormality"][value="formal"]`);
+	await page.click(`label:has(> input[name="translateFormality"][value="formal"])`);
 	// The German interface's longer labels push the toggle below the pane's
 	// visible area — the formality row needed the same nudge above.
 	await page.evaluate(

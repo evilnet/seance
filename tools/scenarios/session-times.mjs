@@ -24,7 +24,7 @@
 import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
 
 const PORT = process.env.SEANCE_PORT ?? "8000";
-const IRCD_PORT = 9884;
+const IRCD_PORT = 9307;
 const NICK = "seer";
 const CHANNEL = "#sessions";
 const DAY = "2026-11-24";

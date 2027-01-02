@@ -17,11 +17,19 @@ import type {SharedMsg} from "../../shared/types/msg";
 import {parseBotWhois, recordBotWhois} from "../../client/js/irc/bottrust";
 import {parseLine} from "../../client/js/irc/message";
 
-/** In-memory transport driven by the tests (same shape as test/irc/client.ts). */
+/** In-memory transport driven by the tests. */
 export class FakeTransport implements Transport {
 	state: TransportState = "closed";
 	sent: string[] = [];
+	connectCalls = 0;
+	closeCalls: {code: number; reason: string}[] = [];
+	abandonCalls: string[] = [];
+	/** False: the close event never comes, as when a socket closes late. */
+	closesAtOnce = true;
+	throttleWaits: (number | undefined)[] = [];
 	private listeners: ((ev: TransportEvent) => void)[] = [];
+
+	constructor(public url = "") {}
 
 	on(listener: (ev: TransportEvent) => void): () => void {
 		this.listeners.push(listener);
@@ -32,6 +40,7 @@ export class FakeTransport implements Transport {
 	}
 
 	connect(): void {
+		this.connectCalls++;
 		this.state = "connecting";
 	}
 
@@ -43,34 +52,66 @@ export class FakeTransport implements Transport {
 		this.sent.push(line);
 	}
 
-	close(): void {
+	close(code = 1000, reason = ""): void {
+		this.closeCalls.push({code, reason});
+
+		if (this.state === "open" && this.closesAtOnce) {
+			this.closed(code, reason);
+		}
+
 		this.state = "closed";
 	}
 
+	abandon(reason: string): void {
+		this.abandonCalls.push(reason);
+		this.closed(1006, reason, true);
+	}
+
+	throttled(delayMs?: number): void {
+		this.throttleWaits.push(delayMs);
+	}
+
+	// --- drivers ---
 	open(): void {
 		this.state = "open";
-		this.emit({type: "open", subprotocol: "text.ircv3.net"});
+		this.event({type: "open", subprotocol: "text.ircv3.net"});
 	}
 
 	line(line: string): void {
-		this.emit({type: "line", line});
+		this.event({type: "line", line});
 	}
 
 	lines(...lines: string[]): void {
 		lines.forEach((line) => this.line(line));
 	}
 
-	closed(): void {
-		this.state = "closed";
-		this.emit({type: "close", code: 1006, reason: "", wasClean: false, willReconnect: false});
+	closed(code = 1006, reason = "", willReconnect = false): void {
+		this.state = willReconnect ? "reconnect-wait" : "closed";
+		this.event({
+			type: "close",
+			code,
+			reason,
+			wasClean: code === 1000,
+			willReconnect,
+			delayMs: willReconnect ? 1000 : undefined,
+		});
+
+		if (willReconnect) {
+			this.event({type: "reconnecting", attempt: 1, delayMs: 1000});
+		}
 	}
 
-	/** Any transport event, as the real transport would emit it. */
+	retry(attempt: number): void {
+		this.state = "connecting";
+		this.event({type: "retry", attempt});
+	}
+
+	/** Any event, as the transport would emit it. */
 	event(ev: TransportEvent): void {
-		this.emit(ev);
-	}
+		if (ev.type === "reconnecting") {
+			this.state = "reconnect-wait";
+		}
 
-	private emit(ev: TransportEvent): void {
 		for (const listener of [...this.listeners]) {
 			listener(ev);
 		}

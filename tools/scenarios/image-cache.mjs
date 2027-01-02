@@ -35,7 +35,7 @@ import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
 
 const PORT = process.env.SEANCE_PORT ?? "8000";
 const MEDIA_PORT = Number(process.env.SEANCE_MEDIA_PORT ?? "8033");
-// Outside browser-drive.mjs's DevTools ports (9222–10221), which are picked at random.
+// Outside browser-drive.mjs's DevTools ports (20000–29999), which are picked at random.
 const IRCD_PORT = 9177;
 const RUN = Date.now().toString(36).slice(-5);
 

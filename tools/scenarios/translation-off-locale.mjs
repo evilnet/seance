@@ -46,7 +46,7 @@ const LABEL = `(() => {
 	return {
 		select: !!select,
 		label: label ? label.querySelector("span").textContent.trim() : "",
-		disabledHint: [...document.querySelectorAll(".translate-hint")].map((el) => el.textContent.trim()),
+		disabledHint: [...document.querySelectorAll(".settings-hint")].map((el) => el.textContent.trim()),
 		models: !!document.querySelector(".translate-models"),
 		userSwitch: !!document.querySelector('input[name="translationEnabled"]'),
 		tab: document.querySelector(".settings-menu button.translation .tab-label")?.textContent.trim() ?? "",
@@ -110,7 +110,7 @@ export default async function run(page) {
 	);
 	await page.screenshot("off-de");
 
-	// Translation on: the same select, labelled for both languages.
+	// Translation on: the same select.
 	await page.evaluate(`(() => {
 		localStorage.removeItem("seance.test.translation");
 		const settings = JSON.parse(localStorage.getItem("settings") || "{}");
@@ -126,8 +126,8 @@ export default async function run(page) {
 	const on = await page.evaluate(LABEL);
 
 	page.check(
-		`translation on: the select reads "${EN["translate.settings.languageLabel"]}" (${on.label})`,
-		on.select && on.label === EN["translate.settings.languageLabel"]
+		`translation on: the select reads "${EN["translate.settings.interfaceLanguageLabel"]}" (${on.label})`,
+		on.select && on.label === EN["translate.settings.interfaceLanguageLabel"]
 	);
 	await page.screenshot("on-en");
 }

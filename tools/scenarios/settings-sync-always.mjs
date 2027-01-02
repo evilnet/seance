@@ -37,7 +37,7 @@ import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
 
 const PORT = process.env.SEANCE_PORT ?? "8000";
 const BASE = `http://localhost:${PORT}/`;
-// Outside browser-drive.mjs's DevTools ports (9222–10221) and settings-sync.mjs's own.
+// Outside browser-drive.mjs's DevTools ports (20000–29999) and settings-sync.mjs's own.
 const IRCD_PORT = 9186;
 const FILE_PORT = 9187;
 const FILEHOST = `http://127.0.0.1:${FILE_PORT}`;

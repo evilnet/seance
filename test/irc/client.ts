@@ -12,103 +12,12 @@ import {IdAllocator} from "../../client/js/irc/ids";
 import * as saved from "../../client/js/irc/saved-networks";
 import {registerBusHandlers} from "../../client/js/irc/bus";
 import {utf8ByteLength} from "../../client/js/irc/message";
-import type {Transport} from "../../client/js/irc/types";
-import type {TransportEvent, TransportOptions, TransportState} from "../../client/js/irc/transport";
+import type {TransportOptions} from "../../client/js/irc/transport";
 import {CTCP_REPLY_INTERVAL_MS} from "../../client/js/irc/handlers/privmsg";
 import {ChanState, ChanType} from "../../shared/types/chan";
 import {MessageType, SharedMsg} from "../../shared/types/msg";
 import type {SharedNetwork, SharedNetworkChan} from "../../shared/types/network";
-
-/** In-memory transport driven by the tests. */
-class FakeTransport implements Transport {
-	state: TransportState = "closed";
-	sent: string[] = [];
-	connectCalls = 0;
-	closeCalls: {code: number; reason: string}[] = [];
-	private listeners: ((ev: TransportEvent) => void)[] = [];
-
-	on(listener: (ev: TransportEvent) => void): () => void {
-		this.listeners.push(listener);
-
-		return () => {
-			this.listeners = this.listeners.filter((l) => l !== listener);
-		};
-	}
-
-	connect(): void {
-		this.connectCalls++;
-		this.state = "connecting";
-	}
-
-	send(line: string): void {
-		if (this.state !== "open") {
-			throw new Error("WsTransport: not open");
-		}
-
-		this.sent.push(line);
-	}
-
-	close(code = 1000, reason = ""): void {
-		this.closeCalls.push({code, reason});
-		this.state = "closed";
-	}
-
-	throttleWaits: (number | undefined)[] = [];
-
-	throttled(delayMs?: number): void {
-		this.throttleWaits.push(delayMs);
-	}
-
-	// --- drivers ---
-	open(): void {
-		this.state = "open";
-		this.emit({type: "open", subprotocol: "text.ircv3.net"});
-	}
-
-	line(line: string): void {
-		this.emit({type: "line", line});
-	}
-
-	lines(...lines: string[]): void {
-		lines.forEach((line) => this.line(line));
-	}
-
-	closed(code: number, reason = "", willReconnect = false): void {
-		this.state = willReconnect ? "reconnect-wait" : "closed";
-		this.emit({
-			type: "close",
-			code,
-			reason,
-			wasClean: code === 1000,
-			willReconnect,
-			delayMs: willReconnect ? 1000 : undefined,
-		});
-
-		if (willReconnect) {
-			this.emit({type: "reconnecting", attempt: 1, delayMs: 1000});
-		}
-	}
-
-	retry(attempt: number): void {
-		this.state = "connecting";
-		this.emit({type: "retry", attempt});
-	}
-
-	/** Any event, as the transport would emit it. */
-	emitEvent(ev: TransportEvent): void {
-		if (ev.type === "reconnecting") {
-			this.state = "reconnect-wait";
-		}
-
-		this.emit(ev);
-	}
-
-	private emit(ev: TransportEvent): void {
-		for (const listener of [...this.listeners]) {
-			listener(ev);
-		}
-	}
-}
+import {FakeTransport} from "./support";
 
 const OFFERED_CAPS =
 	"multi-prefix userhost-in-names extended-join away-notify account-notify cap-notify server-time echo-message account-tag chghost invite-notify labeled-response batch setname standard-replies message-tags";
@@ -1826,7 +1735,7 @@ describe("IrcClient: offline (transport.ts OFFLINE_RETRY_MS)", function () {
 
 	/** The socket fails with no network, and the transport waits for it. */
 	function lostOffline(h: Harness): void {
-		h.transport.emitEvent({
+		h.transport.event({
 			type: "close",
 			code: 1006,
 			reason: "",
@@ -1834,7 +1743,7 @@ describe("IrcClient: offline (transport.ts OFFLINE_RETRY_MS)", function () {
 			willReconnect: true,
 			delayMs: 30_000,
 		});
-		h.transport.emitEvent({
+		h.transport.event({
 			type: "reconnecting",
 			attempt: 1,
 			delayMs: 30_000,

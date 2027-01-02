@@ -17,56 +17,8 @@ import {fateText} from "../../client/js/helpers/verdict";
 import {X3_DEFAULTS} from "../../client/js/irc/services/x3";
 import {x3Lookups} from "../../client/js/irc/services/x3/lookups";
 import type {ServiceLookup} from "../../client/js/irc/services/types";
-import type {Transport} from "../../client/js/irc/types";
-import type {TransportEvent, TransportState} from "../../client/js/irc/transport";
 import type {ServicesConfig} from "../../shared/types/network";
-import {trustBot} from "./support";
-
-class FakeTransport implements Transport {
-	state: TransportState = "closed";
-	sent: string[] = [];
-	private listeners: ((ev: TransportEvent) => void)[] = [];
-
-	on(listener: (ev: TransportEvent) => void): () => void {
-		this.listeners.push(listener);
-
-		return () => {
-			this.listeners = this.listeners.filter((l) => l !== listener);
-		};
-	}
-
-	connect(): void {
-		this.state = "connecting";
-	}
-
-	send(line: string): void {
-		this.sent.push(line);
-	}
-
-	close(): void {
-		this.state = "closed";
-		this.emit({type: "close", code: 1006, reason: "", willReconnect: false});
-	}
-
-	open(): void {
-		this.state = "open";
-		this.emit({type: "open", subprotocol: "text.ircv3.net"});
-	}
-
-	line(line: string): void {
-		this.emit({type: "line", line});
-	}
-
-	lines(...lines: string[]): void {
-		lines.forEach((line) => this.line(line));
-	}
-
-	private emit(ev: TransportEvent): void {
-		for (const listener of [...this.listeners]) {
-			listener(ev);
-		}
-	}
-}
+import {FakeTransport, trustBot} from "./support";
 
 let dispatch: sinon.SinonSpy;
 let ownsSpy = false;

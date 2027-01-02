@@ -6,66 +6,10 @@ import {IdAllocator} from "../../client/js/irc/ids";
 import {registerBusHandlers} from "../../client/js/irc/bus";
 import {SEANCE_CAPS} from "../../client/js/irc/caps";
 import {MARKREAD_DEBOUNCE_MS} from "../../client/js/irc/handlers/markread";
-import type {Transport} from "../../client/js/irc/types";
-import type {TransportEvent, TransportState} from "../../client/js/irc/transport";
 import {MessageType, type SharedMsg} from "../../shared/types/msg";
 import type {InboxEntry} from "../../shared/types/mention";
 import {NO_FAKE_LAG} from "../../client/js/irc/fakelag";
-
-class FakeTransport implements Transport {
-	state: TransportState = "closed";
-	sent: string[] = [];
-	private listeners: ((ev: TransportEvent) => void)[] = [];
-
-	on(listener: (ev: TransportEvent) => void): () => void {
-		this.listeners.push(listener);
-
-		return () => {
-			this.listeners = this.listeners.filter((l) => l !== listener);
-		};
-	}
-
-	connect(): void {
-		this.state = "connecting";
-	}
-
-	send(line: string): void {
-		if (this.state !== "open") {
-			throw new Error("WsTransport: not open");
-		}
-
-		this.sent.push(line);
-	}
-
-	close(): void {
-		this.state = "closed";
-	}
-
-	open(): void {
-		this.state = "open";
-		this.emit({type: "open", subprotocol: "text.ircv3.net"});
-	}
-
-	/** The socket is lost; the transport will redial. */
-	drop(): void {
-		this.state = "closed";
-		this.emit({type: "close", code: 1006, reason: "", wasClean: false, willReconnect: true});
-	}
-
-	line(line: string): void {
-		this.emit({type: "line", line});
-	}
-
-	lines(...lines: string[]): void {
-		lines.forEach((line) => this.line(line));
-	}
-
-	private emit(ev: TransportEvent): void {
-		for (const listener of [...this.listeners]) {
-			listener(ev);
-		}
-	}
-}
+import {FakeTransport} from "./support";
 
 interface MarkreadPayload {
 	chan: number;
@@ -481,7 +425,7 @@ describe("Read markers (handlers/markread.ts)", function () {
 			const chanId = joined(h);
 			live(h, 1); // unread: the channel is not open
 
-			h.transport.drop();
+			h.transport.closed(1006, "", true);
 			reopen(h);
 			h.sent();
 
@@ -506,7 +450,7 @@ describe("Read markers (handlers/markread.ts)", function () {
 			live(h, 2);
 			h.sent();
 
-			h.transport.drop(); // inside the debounce
+			h.transport.closed(1006, "", true); // inside the debounce
 			clock.tick(MARKREAD_DEBOUNCE_MS);
 			reopen(h);
 			expect(markreads(h.sent())).to.deep.equal([]);
@@ -525,7 +469,7 @@ describe("Read markers (handlers/markread.ts)", function () {
 				expect(join(h)).to.include("MARKREAD #seance");
 				marker(h, "timestamp=*");
 
-				h.transport.drop();
+				h.transport.closed(1006, "", true);
 				reopen(h);
 				welcome(h);
 				// The server says nothing after the re-JOIN: an account's is asked.
@@ -539,7 +483,7 @@ describe("Read markers (handlers/markread.ts)", function () {
 		it("asks for no marker or history page before 001", function () {
 			const h = setup();
 			joined(h);
-			h.transport.drop();
+			h.transport.closed(1006, "", true);
 			reopen(h);
 			h.sent();
 
@@ -748,14 +692,14 @@ describe("Read markers (handlers/markread.ts)", function () {
 				const h = setup();
 				joined(h);
 				relay(h);
-				h.transport.drop();
+				h.transport.closed(1006, "", true);
 				expect(answers()).to.deep.equal([{network: h.client.uuid, id: 7, ok: false}]);
 			});
 
 			it("answers not ok at once, sending nothing, while the network is not connected", function () {
 				const h = setup();
 				joined(h);
-				h.transport.drop();
+				h.transport.closed(1006, "", true);
 				dispatch.resetHistory();
 				relay(h);
 				expect(h.sent()).to.deep.equal([]);

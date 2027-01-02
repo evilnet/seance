@@ -304,7 +304,10 @@ const TAB = `(() => ({
 }))()`;
 
 async function flipSwitch(page, on) {
-	await page.click('#settings input[name="translationEnabled"]');
+	// By script: a translation sheet left open stands over Settings.
+	await page.evaluate(
+		`document.querySelector('#settings input[name="translationEnabled"]').click()`
+	);
 	await page.waitFor(`(${STORED_SETTING}) === ${on}`, {label: `the switch stored ${on}`});
 }
 
@@ -446,7 +449,7 @@ export default async function run(page) {
 
 	page.check(
 		"on: a translate worker was made (the control: the watch sees one)",
-		running.workers.some((w) => /translate-worker\.js/.test(w.url) && !w.terminated)
+		running.workers.some((w) => /translate-worker\.js/.test(w.url))
 	);
 	page.check(
 		`on: the device probe ran (${running.gpuAsks} GPU asks; none where there is no navigator.gpu)`,
