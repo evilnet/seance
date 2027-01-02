@@ -26,7 +26,7 @@ pnpm, at the version `package.json`'s `packageManager` names (`npm i -g pnpm@12.
 | Serve the built SPA                                       | `python3 -m http.server -d public 8000`           |
 | Serve the SPA and an ircd WS proxy on one HTTPS port      | `python3 tools/serve.py` (`--http`, `--upstream`) |
 | Lint everything (oxlint + prettier + stylelint)           | `pnpm lint`                                       |
-| Type-check (TypeScript 7; not test/ or `.vue`)            | `pnpm typecheck`                                  |
+| Type-check (TypeScript 7; not test/)                      | `pnpm typecheck`                                  |
 | Auto-format                                               | `pnpm format:prettier`                            |
 | Full test (lint + typecheck + mocha)                      | `pnpm test`                                       |
 | Mocha only (builds first)                                 | `pnpm test:mocha`                                 |
