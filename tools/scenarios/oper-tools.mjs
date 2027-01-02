@@ -37,7 +37,7 @@ const MOBILE = process.argv.includes("--mobile");
 const ME = "operwatch";
 const PORT = process.env.SEANCE_PORT ?? "8000";
 
-export const url = `http://localhost:${PORT}/?host=localhost&port=8443&tls=true&nick=${ME}&join=%23seance`;
+export const url = `http://localhost:${PORT}/?host=127.0.0.1&port=8443&tls=true&nick=${ME}&join=%23seance`;
 
 /** A helper client on the dev ircd: joins the channel, runs `onReady`. */
 function helper(nick, onReady = () => {}, realname = `Oper scenario ${nick}`, channel = CHANNEL) {

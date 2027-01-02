@@ -86,6 +86,26 @@ export default async function run(page) {
 	await page.waitFor(`!document.querySelector("#chat .msg.pending")`, {label: "the echoes"});
 	await page.sleep(300);
 
+	// 0. At every length the box is as tall as its text, with no spare row.
+	const spare = await page.evaluate(`(async () => {
+		const el = document.querySelector("#input");
+		const spare = [];
+		for (let n = 60; n < 420; n++) {
+			el.value = ${JSON.stringify(LONG + LONG)}.slice(0, n);
+			el.dispatchEvent(new Event("input", {bubbles: true}));
+			await new Promise((resolve) => setTimeout(resolve));
+			const {height} = el.style;
+			el.style.height = "0";
+			el.style.minHeight = "0";
+			el.style.overflow = "hidden";
+			const text = el.scrollHeight;
+			Object.assign(el.style, {height, minHeight: "", overflow: ""});
+			if (Math.abs(el.clientHeight - text) > 2) spare.push(n);
+		}
+		return spare;
+	})()`);
+	await page.check(`no blank row under the text (at ${spare.length} lengths)`, !spare.length);
+
 	// 1. A wrapped draft: ArrowUp climbs its rows, then recalls history.
 	await page.click("#input");
 	await page.fill("#input", DRAFT);
