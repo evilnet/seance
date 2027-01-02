@@ -32,6 +32,7 @@ import {forgetSeen} from "../avatars/registry";
 import {forgetLogin} from "./saslTrust";
 import {forgetIgnoreList} from "../ignore";
 import {forgetNetworkFavorites} from "../favorites";
+import {forgetNetworkFollows} from "../follows";
 import {forgetSyncNetwork} from "../sync/state";
 import type {ConnectOptions} from "./types";
 import {accountRequired, getBranding, type BrandingNetwork} from "../branding";
@@ -826,6 +827,7 @@ export function remove(uuid: string): void {
 	// And its favorites, which would stand in the sidebar as placeholders
 	// for a network nothing can connect any more.
 	forgetNetworkFavorites(uuid);
+	forgetNetworkFollows(uuid);
 }
 
 /** Mark an entry as the most recently used one. */

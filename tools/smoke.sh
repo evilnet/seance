@@ -60,6 +60,7 @@ conversation-store
 dialogs
 dormant-networks
 favorites
+following
 forced-colors
 help-modal
 history-autoload
