@@ -29,6 +29,7 @@
 				@focus="activateSearch"
 			/>
 		</div>
+		<FollowingRow v-if="!searchText && follows.length" />
 		<FavoriteList v-if="!searchText && favoriteRows.length" :rows="favoriteRows" />
 		<div v-if="searchText" class="jump-to-results">
 			<div v-if="results.length">
@@ -212,11 +213,13 @@ import ChannelBrowserRow from "./ChannelBrowserRow.vue";
 import Channel from "./Channel.vue";
 import DormantNetwork from "./DormantNetwork.vue";
 import FavoriteList from "./FavoriteList.vue";
+import FollowingRow from "./FollowingRow.vue";
 import useSavedNetworks from "../js/hooks/use-saved-networks";
 import {autoconnectPending} from "../js/irc/manager";
 
 import {sortNetworks, sortChannels} from "../js/sort";
 import {favorites} from "../js/favorites";
+import {follows} from "../js/follows";
 import {favoriteRows as rowsOf, favoriteChannelIds} from "../js/helpers/sidebarOrder";
 import collapseNetworkHelper from "../js/helpers/collapseNetwork";
 import isIgnoredKeybind from "../js/helpers/isIgnoredKeybind";

@@ -14,6 +14,7 @@ import Help from "../components/Windows/Help.vue";
 import BanList from "../components/Windows/BanList.vue";
 import ChannelBrowser from "../components/Windows/ChannelBrowser.vue";
 import Changelog from "../components/Windows/Changelog.vue";
+import Following from "../components/Windows/Following.vue";
 import NetworkEdit from "../components/Windows/NetworkEdit.vue";
 import OperPanel from "../components/Windows/OperPanel.vue";
 import BouncerPanel from "../components/Windows/BouncerPanel.vue";
@@ -191,6 +192,12 @@ const router = createRouter({
 			name: "ChannelBrowser",
 			path: "/browse/:uuid",
 			component: ChannelBrowser,
+		},
+		{
+			// The followed channels and people, woven together (js/follows.ts).
+			name: "Following",
+			path: "/following",
+			component: Following,
 		},
 		{
 			// The Bans window (docs/resources/client-features.md § Channel

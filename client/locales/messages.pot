@@ -2894,6 +2894,73 @@ msgctxt "favorites.openQuery"
 msgid "Open conversation with {name} on {network}"
 msgstr ""
 
+#. The Following page with nothing followed. Follow is the context-menu item menu.follow.
+#: client/components/Windows/Following.vue
+msgctxt "following.empty"
+msgid "You are not following anyone. Choose Follow in the menu of a channel or a person, and what they say shows here."
+msgstr ""
+
+#. Shown on the Following page when Read aloud cannot speak.
+#: client/components/Windows/Following.vue
+msgctxt "following.noVoice"
+msgid "This device has no voice to read with."
+msgstr ""
+
+#. Tooltip of a button on the Following page that opens the conversation a line was said in; {name} is a channel or a nick.
+#: client/components/Windows/Following.vue
+msgctxt "following.open"
+msgid "Open {name}"
+msgstr ""
+
+#. The same button while the messages are being read aloud.
+#: client/components/Windows/Following.vue
+msgctxt "following.pause"
+msgid "Pause"
+msgstr ""
+
+#. Button on the Following page: the device's voice reads the messages, and goes on with new ones.
+#: client/components/Windows/Following.vue
+msgctxt "following.play"
+msgid "Read aloud"
+msgstr ""
+
+#. The Following page when the followed channels and people have said nothing this device holds.
+#: client/components/Windows/Following.vue
+msgctxt "following.quiet"
+msgid "Nothing said yet."
+msgstr ""
+
+#. Spoken, never shown: before the first message read from a conversation. {name} is a channel without its #, or a nick.
+#: client/js/hooks/use-read-aloud.ts
+msgctxt "following.sayIn"
+msgid "In {name}."
+msgstr ""
+
+#. Spoken, never shown: in place of a web address inside a message.
+#: client/js/hooks/use-read-aloud.ts
+msgctxt "following.sayLink"
+msgid "a link"
+msgstr ""
+
+#. Spoken, never shown: {nick} sent the message {text}.
+#: client/js/hooks/use-read-aloud.ts
+msgctxt "following.says"
+msgid "{nick} says: {text}"
+msgstr ""
+
+#. Tooltip and accessible name of a button on the Following page; {name} is a channel or a nick.
+#: client/components/Windows/Following.vue
+msgctxt "following.stop"
+msgid "Stop following {name}"
+msgstr ""
+
+#. Heading of the page that weaves together what the channels and people you follow say, and its line at the top of the sidebar.
+#: client/components/Windows/Following.vue
+#: client/components/FollowingRow.vue
+msgctxt "following.title"
+msgid "Following"
+msgstr ""
+
 #. Label of the services account (login name) field on the network edit form, shown when SASL is on.
 #: client/components/NetworkForm.vue:168
 msgctxt "form.account"
@@ -5076,6 +5143,12 @@ msgctxt "menu.favoriteRemove"
 msgid "Remove from favorites"
 msgstr ""
 
+#. Context-menu item on a channel, a private conversation or a user; clicking adds what they say to the Following page, which weaves several conversations together. Verb.
+#: client/js/helpers/contextMenu.ts
+msgctxt "menu.follow"
+msgid "Follow"
+msgstr ""
+
 #. Context-menu item that grants an IRC channel role to a user; {name} is the role's name ('operator'), {mode} the bare mode letter (e.g. o) — the + before it is part of the text, so the item reads (+o).
 #: client/js/helpers/contextMenu.ts
 msgctxt "menu.giveMode"
@@ -5194,6 +5267,12 @@ msgstr ""
 #: client/js/helpers/contextMenu.ts:1
 msgctxt "menu.showTopic"
 msgid "Show topic"
+msgstr ""
+
+#. Context-menu item on a channel, a private conversation or a user already followed; clicking takes them off the Following page. Verb.
+#: client/js/helpers/contextMenu.ts
+msgctxt "menu.unfollow"
+msgid "Unfollow"
 msgstr ""
 
 #. Context-menu item on a user who is on the ignore list; shows their messages again (runs /unignore <nick>).

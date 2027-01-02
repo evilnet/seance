@@ -37,6 +37,7 @@ import {
 	type Favorite,
 	type FavoriteType,
 } from "../favorites";
+import {addFollow, findFollow, removeFollow, type Follow} from "../follows";
 import {channelByName} from "./channelByName";
 import {favoriteRows} from "./sidebarOrder";
 import {canSetTopic, openTopicDialog, showTopic} from "./topicMenu";
@@ -313,6 +314,11 @@ export function generateChannelContextMenu(
 				channel.type === ChanType.QUERY ? "query" : "channel",
 				row?.favorite ?? null,
 				network.serverOptions.CASEMAPPING
+			),
+			followItem(
+				network,
+				channel.name,
+				channel.type === ChanType.QUERY ? "person" : "channel"
 			)
 		);
 	}
@@ -424,6 +430,21 @@ export function favoriteItem(
 				addFavorite(uuid, name, type, mapping);
 			}
 		},
+	};
+}
+
+/** Follow a channel or a person on the Following page, or stop (follows.ts). */
+function followItem(network: ClientNetwork, name: string, type: Follow["type"]): ContextMenuItem {
+	const mapping = network.serverOptions.CASEMAPPING;
+	const account = type === "person" && accountFor({uuid: network.uuid, nick: name, self: false});
+	const follow: Follow = {network: network.uuid, name, type, ...(account ? {account} : {})};
+	const followed = findFollow(follow, mapping);
+
+	return {
+		label: followed ? t("menu.unfollow") : t("menu.follow"),
+		type: "item",
+		class: followed ? "unfollow" : "follow",
+		action: () => (followed ? removeFollow(followed) : addFollow(follow, mapping)),
 	};
 }
 
@@ -639,6 +660,10 @@ export function generateUserContextMenu(
 			action: () => queryUser(network, channel, user.nick),
 		},
 	];
+
+	if (!same(user.nick, network.nick)) {
+		items.push(followItem(network, user.nick, "person"));
+	}
 
 	items.push(...avatarUserItems(store, network, user.nick));
 
