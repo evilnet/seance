@@ -175,15 +175,25 @@ export default async function run(page) {
 	s = await press("ArrowUp");
 	await page.check(
 		`ArrowUp in an empty input edits the newest own message (${s.editing})`,
-		s.value === NEWEST && s.editing === NEWEST && s.caret === 0
+		s.value === NEWEST && s.editing === NEWEST && s.caret === NEWEST.length
 	);
 	s = await press("ArrowUp");
 	await page.check(
-		`ArrowUp steps the edit to the long message, caret at its start (${s.caret})`,
-		s.value === LONG && s.editing?.startsWith(`arrows ${RUN} long`) && s.caret === 0
+		`ArrowUp steps the edit to the long message, caret at its end (${s.caret})`,
+		s.value === LONG && s.editing?.startsWith(`arrows ${RUN} long`) && s.caret === LONG.length
 	);
-	s = await press("ArrowUp");
-	await page.check("the next ArrowUp steps past it at once", s.value === SHORT);
+	presses = 0;
+	const longRows = s.rows;
+
+	while (s.value === LONG && presses < 12) {
+		s = await press("ArrowUp");
+		presses++;
+	}
+
+	await page.check(
+		`ArrowUp climbs its rows, then steps past it (${presses} presses for ${longRows} rows)`,
+		presses === longRows && s.value === SHORT
+	);
 	s = await press("ArrowDown");
 	await page.check(
 		`ArrowDown steps back to it, caret at its end (${s.caret})`,

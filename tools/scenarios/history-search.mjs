@@ -53,7 +53,6 @@ function speaker(nick) {
 		if (params[1] === "PONG" && line.endsWith(":drained")) {
 			onDrained();
 		} else if (params[1] === "001") {
-			ws.send("OPER seanceop seance"); // no fake lag for the filler lines
 			ws.send(`JOIN ${HOME},${OTHER}`);
 		} else if (params[1] === "JOIN" && params[0].includes(nick) && ++joins === 2) {
 			onJoined();
@@ -544,6 +543,11 @@ export default async function run(page) {
 	}
 	await talker.drained();
 	await page.sleep(1000);
+	// As on another device: this one keeps every line it was sent.
+	await page.send("Storage.clearDataForOrigin", {
+		origin: new URL(BASE).origin,
+		storageTypes: "indexeddb",
+	});
 	await page.goto(BASE, {waitForSelector: "#chat, #connect"});
 	await page.waitFor(`document.querySelector(${JSON.stringify(ROW(OTHER))})`, {
 		timeout: 30000,

@@ -4,7 +4,7 @@ _Noted 2026-09-01. Status: **implemented 2026-09-01** (branch
 `feat/webpush-subscribe`): M2–M8 as planned below, the probe at
 `tools/webpush-probe.mjs` and the live test at `test/irc/webpush.live.ts` (M1),
 unit tests at `test/irc/webpush.ts` (M9), and the browser scenario at
-`tools/scenarios/webpush-subscribe.mjs` — all green against the testnet ircd.
+`webpush-subscribe.mjs` (since replaced by `tools/scenarios/push-renew.mjs`) — all green against the testnet ircd.
 One deviation from the text below: the Settings toggle ships **enabled**
 (what the verification checklist requires), with the phase-2 caveat that a
 push arriving before the worker has a `push` handler would be undeliverable.

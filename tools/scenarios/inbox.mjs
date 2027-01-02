@@ -60,7 +60,6 @@ function speaker(nick) {
 		if (params[1] === "PONG" && line.endsWith(":drained")) {
 			onDrained();
 		} else if (params[1] === "001") {
-			ws.send("OPER seanceop seance");
 			ws.send(`JOIN ${HOME},${OTHER}`);
 		} else if (params[1] === "JOIN" && params[0].includes(nick) && ++joins === 2) {
 			onJoined();
@@ -218,19 +217,23 @@ export default async function run(page) {
 	await page.waitFor(`!document.querySelector("${POPUP}")`, {label: "closed by its ✕"});
 
 	// Mentions: two in the other channel, one in a channel being looked at
-	// (read at once: never in the inbox), one plain line.
+	// (read at once), one plain line.
 	// Older lines than one command brings: the lines around a mention page both ways.
 	for (let i = 1; i <= 60; i++) {
 		talker.say(OTHER, `old line ${i} ${RUN}`);
 	}
 
 	await talker.drained();
+	await page.sleep(50); // an instant each, so the newest is first
 	talker.say(OTHER, `${NICK}: are you around? the deploy is stuck on step 3 ${RUN}`);
+	await page.sleep(50);
 	talker.say(OTHER, `just a line nobody is named in ${RUN}`);
+	await page.sleep(50);
 	talker.say(
 		OTHER,
 		`${NICK} never mind, found it — it was the **cache** again. Long line to see the clamp: lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua ${RUN}`
 	);
+	await page.sleep(50);
 	talker.say(
 		OTHER,
 		`So here is the long story of what happened with the build last night, from the very start, and then: what do you say, ${NICK}? ${RUN}`
@@ -252,6 +255,19 @@ export default async function run(page) {
 	await press("#chat button.mentions");
 	await page.waitFor(`document.querySelector(".mentions-group")`, {label: "a group"});
 	await page.sleep(300);
+	// Read at once, so listed dimmed and not counted; out of the way for the rest.
+	const read = ".mentions-entry-read";
+	await page.check(
+		"the mention in the open channel is listed as read",
+		await page.evaluate(
+			`document.querySelectorAll("${read}").length === 1 && document.querySelector("${read}").textContent.includes("hi in the open channel")`
+		)
+	);
+	await page.evaluate(`document.querySelector("${read} .msg-dismiss").click()`);
+	await clickBackdrop(page, "#mentions-popup-container");
+	await press("#chat button.mentions");
+	await page.waitFor(`document.querySelector(".mentions-group")`, {label: "the group again"});
+	await page.sleep(300);
 	const groups = await page.evaluate(groupNames);
 	await page.check(`one group, the other channel (${groups})`, groups === OTHER);
 	await page.check(
@@ -262,7 +278,7 @@ export default async function run(page) {
 		`Array.from(document.querySelectorAll(".mentions-entry .content")).map((e) => e.textContent.trim()).find((t) => t.includes("what do you say")) ?? ""`
 	);
 	await page.check(
-		"entries of the same instant keep the order they were said in",
+		"the entries are in the order they were said in",
 		await page.evaluate(
 			`Array.from(document.querySelectorAll(".mentions-entry .content")).map((e) => e.textContent).findIndex((t) => t.includes("never mind")) === 1`
 		)
@@ -333,8 +349,11 @@ export default async function run(page) {
 	await page.sleep(250);
 	await page.screenshot("3-hover", {selector: POPUP, pad: 16});
 
-	// Dismiss one (this device only).
-	await press(".mentions-entry .msg-dismiss");
+	// Dismiss one (this device only), not the newest: that one is opened below.
+	await page.evaluate(
+		`document.querySelectorAll(".mentions-entry")[1].setAttribute("data-dismiss", "")`
+	);
+	await press(".mentions-entry[data-dismiss] .msg-dismiss");
 	await page.sleep(300);
 	await page.check(
 		`two entries left (${await page.evaluate(entryCount)})`,
@@ -386,7 +405,7 @@ export default async function run(page) {
 	const held = await page.evaluate(`localStorage.getItem("thelounge.mentions.dismissed")`);
 	await page.check(
 		`an undone dismissal is forgotten, the earlier ones kept (${held})`,
-		JSON.parse(held).length === 3 - left
+		JSON.parse(held).length === 4 - left
 	);
 	await clickBackdrop(page, "#mentions-popup-container");
 
@@ -394,15 +413,15 @@ export default async function run(page) {
 	talker.say(OTHER, `${NICK}: and another thing ${RUN}`);
 	await page.sleep(1500);
 
-	// Three private lines are one entry; then 60 lines push the mentions out
-	// of the first history page a reload fetches.
+	// Three private lines are one entry; then 110 lines push the mentions out
+	// of what a reload shows (conversationStore.ts RESTORE_LINES).
 	// Paced: the dev ircd drops a burst of private lines to one target.
 	for (const line of ["hey, got a minute?", "it's about the deploy", "ping me back"]) {
 		talker.say(NICK, `${line} ${RUN}`);
 		await page.sleep(1500);
 	}
 
-	for (let i = 1; i <= 60; i++) {
+	for (let i = 1; i <= 110; i++) {
 		talker.say(OTHER, `filler line ${i} ${RUN}`);
 	}
 

@@ -23,6 +23,23 @@ export interface OAuthConfig {
 	scope?: string;
 }
 
+/**
+ * Whether a redirect back may finish the sign-in `started`: the code and
+ * verifier go only to the provider it started with, and an answer that names
+ * its provider (RFC 9207's `iss`, which Keycloak sends) must name that one.
+ */
+export function isAnswerTo(
+	started: {issuer: string; clientId: string},
+	config: OAuthConfig,
+	iss: string | null
+): boolean {
+	return (
+		started.issuer === config.issuer &&
+		started.clientId === config.clientId &&
+		(iss === null || iss.replace(/\/+$/, "") === config.issuer)
+	);
+}
+
 /** The two endpoints the flow uses, from the issuer's discovery document. */
 export interface OAuthEndpoints {
 	authorization: string;

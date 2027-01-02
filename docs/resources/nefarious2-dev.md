@@ -14,23 +14,18 @@ git worktree add ../nefarious2-ircv3 origin/ircv3.2-upgrade
 
 ## Option A: Docker (recommended) — automated by `tools/nefarious-dev/run.sh`
 
-The native build needs `librocksdb-dev` (a hard `configure` requirement on the branch) which is not installed here, so Docker is the path. The branch's `Dockerfile` is multi-stage, runs the cmocka unit tests during the build, and pulls a prebuilt `ghcr.io/evilnet/libkc:sha-10aa335` (the `latest` tag does not exist; the pinned one does).
+It runs upstream's own image of the branch, pinned to a build (`ghcr.io/evilnet/nefarious2:ircv3.2-upgrade-<commit>`); `NEFARIOUS_IMAGE=<tag>` runs another, such as one built with `docker build` from a checkout.
 
 ```sh
-# once (~5 min): the checkout in tmp/ is gitignored
-git clone --branch ircv3.2-upgrade https://github.com/evilnet/nefarious2.git tmp/nefarious2
-(cd tmp/nefarious2 && docker build -t nefarious2:ircv3 .)
-docker tag nefarious2:ircv3 nefarious2:ircv3-fixed   # alias the run.sh default expects
-
-# every time
 tools/nefarious-dev/run.sh        # foreground, debug level 5, Ctrl-C to stop
 tools/nefarious-dev/run.sh -d     # detached; docker logs -f nefarious-dev
+tools/server-smoke.sh inbox       # one browser scenario against an ircd of its own; no name runs CI's list
 ```
 
 What the script does:
 
 - Bind-mounts `tools/nefarious-dev/ircd.conf` **over the image's own `ircd.conf`**. The image's file `include`s `linesync.conf` and `gitsync/gitsync.conf`; the latter is never created in a standalone container and a missing include is a fatal parse error (`ircd_lexer.l:366-371`). Ours includes only `base.conf` and `local.conf`.
-- Bind-mounts `tools/nefarious-dev/local.conf` (test oper, plain WS port, features — see below).
+- Bind-mounts `tools/nefarious-dev/local.conf` (test oper, plain WS port, SASL, bouncer sessions, features — see below), `users` (the SASL accounts, `account:password`) and `ircd.motd` (featured channels).
 - Generates `tmp/nefarious-dev/ircd.pem` once with a SAN for `localhost`/`127.0.0.1`/`irc.seance.test` so it can be trusted by a browser, and mounts it read-only.
 - Publishes on 127.0.0.1 only: `6667` plain IRC, `6697` IRC/TLS, `8067` `ws://`, `8443` `wss://`. (`8080` was the original choice but another container on this host already owns it.)
 - Sets `IRCD_GENERAL_NAME=irc.seance.test`, network name `SeanceDev`.
@@ -38,7 +33,7 @@ What the script does:
 Gotchas found on first run:
 
 - `Operator {}` blocks must carry `local = no;` (or `yes`) or the config fails with `... have no LOCAL setting`.
-- The WebSocket fixes (#97/#98/#99) and the client-cert/ALPN follow-up were merged upstream on 2026-08-28 (PR [#101](https://github.com/evilnet/nefarious2/pull/101), `fceb160`), so **a stock build of current `ircv3.2-upgrade` needs no patch**. There is now only one image: `nefarious2:ircv3`, built from stock `ircv3.2-upgrade`, and `nefarious2:ircv3-fixed` is just an alias tag for it (`docker tag nefarious2:ircv3 nefarious2:ircv3-fixed`) so that the script default and older notes keep working. Rebuilt 2026-08-28 from `3ab3038`. The old distinction only matters for an image built from a checkout older than `fceb160` — with such a pre-merge stock image, plain `ws://` on 8067 does not work and no real browser can connect at all.
+- The WebSocket fixes (#97/#98/#99) and the client-cert/ALPN follow-up were merged upstream on 2026-08-28 (PR [#101](https://github.com/evilnet/nefarious2/pull/101), `fceb160`). With an image built from an older checkout, plain `ws://` on 8067 does not work and no real browser can connect at all.
 
 How the container config is assembled (`tools/docker/dockerentrypoint.sh`, `tools/docker/ircd.conf`):
 

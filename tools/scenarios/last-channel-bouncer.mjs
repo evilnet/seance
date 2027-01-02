@@ -16,6 +16,8 @@
 // view. The account's session may hold more channels from earlier runs;
 // those are restore joins too, and must not move the view either.
 
+import {fillConnectForm} from "./lib/connect-form.mjs";
+
 const ACCOUNT = process.env.SEANCE_SASL_ACCOUNT;
 const PASSWORD = process.env.SEANCE_SASL_PASSWORD;
 const RUN = Date.now().toString(36);
@@ -26,7 +28,7 @@ const BASE = "http://localhost:8001/";
 
 export const url = `${BASE}?host=127.0.0.1&port=8067&tls=false&nick=${NICK}&join=%23seance&saslAccount=${encodeURIComponent(
 	ACCOUNT ?? ""
-)}&saslPassword=${encodeURIComponent(PASSWORD ?? "")}`;
+)}`;
 
 const ACTIVE = `(document.querySelector("#chat-container")?.dataset.currentChannel ?? null)`;
 const STORED = `localStorage.getItem("thelounge.state.lastChannel")`;
@@ -65,9 +67,7 @@ export default async function run(page) {
 
 	// 1. Connect with SASL, the password remembered so autoconnect can use it.
 	await page.goto(page.url, {waitForSelector: "#connect form"});
-	await page.click('#connect input[name="rememberPassword"]');
-	await page.click('#connect input[name="autoconnect"]');
-	await page.click('#connect button[type="submit"]');
+	await fillConnectForm(page, PASSWORD);
 	await page.waitFor(joined("#seance"), {timeout: 25000, label: "joined #seance (SASL)"});
 	await page.sleep(500);
 	await dismissPushPrompt();

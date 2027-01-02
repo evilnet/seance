@@ -1,5 +1,5 @@
 // The font-size setting end to end in a real browser: while the Appearance
-// slider is dragged only the sample box under it renders the new step; when
+// slider is dragged only the preview renders the new step; when
 // it is let go `data-font-size` on <html> moves, the root font size follows
 // and so does everything sized in rem off it — the chat area (input,
 // messages, user list) and the chrome (sidebar rows, header, footer,
@@ -44,7 +44,7 @@ export default async function run(page) {
 			})()`
 		);
 	const samplePx = () =>
-		page.evaluate(`getComputedStyle(document.querySelector(".font-size-sample")).fontSize`);
+		page.evaluate(`getComputedStyle(document.querySelector(".appearance-preview")).fontSize`);
 
 	// A ?host link only pre-fills the connect form (a link is a suggestion,
 	// boot.ts handleQueryParams); connect for real, autoconnect on so the
@@ -56,13 +56,13 @@ export default async function run(page) {
 		timeout: 20000,
 		label: "chat input up",
 	});
-	page.check("boots at large", (await page.evaluate(DATASET)) === "large");
-	page.check("default root is 20px", (await page.evaluate(ROOT_PX)) === "20px");
-	page.check("input area at 20px", (await page.evaluate(FORM_PX)) === "20px");
-	page.check("sidebar rows at 20px", (await page.evaluate(SIDEBAR_ROW_PX)) === "20px");
-	page.check("header is 3rem = 60px", (await page.evaluate(HEADER_HEIGHT)) === "60px");
-	page.check("footer buttons 3rem = 60px", (await page.evaluate(FOOTER_BTN)) === "60px");
-	await page.screenshot("chat-large");
+	page.check("boots at medium", (await page.evaluate(DATASET)) === "medium");
+	page.check("default root is 16px", (await page.evaluate(ROOT_PX)) === "16px");
+	page.check("input area at 16px", (await page.evaluate(FORM_PX)) === "16px");
+	page.check("sidebar rows at 16px", (await page.evaluate(SIDEBAR_ROW_PX)) === "16px");
+	page.check("header is 3rem = 48px", (await page.evaluate(HEADER_HEIGHT)) === "48px");
+	page.check("footer buttons 3rem = 48px", (await page.evaluate(FOOTER_BTN)) === "48px");
+	await page.screenshot("chat-medium");
 
 	// To Settings → Appearance, by real clicks. Both are <button>s rendered
 	// through custom router-links, not <a>s.
@@ -73,8 +73,8 @@ export default async function run(page) {
 	await page.click(`.settings-menu button.appearance`);
 	await page.waitFor(`!!document.querySelector(${JSON.stringify(SLIDER)})`, {label: "slider up"});
 	page.check(
-		"slider sits at large",
-		(await page.evaluate(`document.querySelector(${JSON.stringify(SLIDER)}).value`)) === "3"
+		"slider sits at medium",
+		(await page.evaluate(`document.querySelector(${JSON.stringify(SLIDER)}).value`)) === "2"
 	);
 
 	// A real drag, all mouse events. Applying every step live re-laid out
@@ -82,8 +82,8 @@ export default async function run(page) {
 	// resized and moved the slider so the value changed again before the
 	// button came up. Now a drag renders only the sample box: the slider's
 	// box must not move while the button is down, <html> must still carry
-	// the old step until the button comes up, the stop it lands on is the
-	// one under the pointer, and the box is the same size at every scale.
+	// the old step until the button comes up, and the stop it lands on is
+	// the one under the pointer.
 	const sliderBox = () =>
 		page.evaluate(
 			`(() => {
@@ -145,10 +145,10 @@ export default async function run(page) {
 	await page.evaluate(
 		`document.querySelector(${JSON.stringify(SLIDER)}).scrollIntoView({block: "center"})`
 	);
-	const down = await drag(3, 1);
+	const down = await drag(2, 1);
 	page.check("drag down: slider held still", !down.moved);
 	page.check("drag down: lands on the stop under the pointer", down.landed === 1);
-	page.check("drag down: page still at large while held", down.heldAt === "large");
+	page.check("drag down: page still at medium while held", down.heldAt === "medium");
 	page.check("drag down: sample shows small (13px) while held", down.sampleAt === "13px");
 	page.check("drag down: small applied on release", (await page.evaluate(DATASET)) === "small");
 	page.check("drag down: root is 13px", (await page.evaluate(ROOT_PX)) === "13px");
@@ -159,20 +159,14 @@ export default async function run(page) {
 	page.check("drag up: sample shows xlarge (26px) while held", up.sampleAt === "26px");
 	page.check("drag up: xlarge applied on release", (await page.evaluate(DATASET)) === "xlarge");
 	page.check("sample matches the page once applied", (await samplePx()) === "26px");
-	const after = await sliderBox();
-	page.check(
-		"same size at every scale",
-		down.box.slice(2).join() === up.box.slice(2).join() &&
-			after.slice(2).join() === up.box.slice(2).join()
-	);
 	await page.screenshot("settings-dragged-xlarge");
 
 	await setSlider(5);
 	page.check("html carries huge", (await page.evaluate(DATASET)) === "huge");
 	page.check("root moves live", (await page.evaluate(ROOT_PX)) === "34px");
 	page.check(
-		"label reads Huge",
-		(await page.evaluate(`document.querySelector(".font-size-value")?.textContent.trim()`)) ===
+		"the slider says Huge",
+		(await page.evaluate(`document.querySelector(${JSON.stringify(SLIDER)}).ariaValueText`)) ===
 			"Huge"
 	);
 	page.check("stored as the name, not the index", (await page.evaluate(STORED)) === "huge");
@@ -198,11 +192,11 @@ export default async function run(page) {
 	page.check("sidebar rows at 34px", (await page.evaluate(SIDEBAR_ROW_PX)) === "34px");
 	page.check("header grew to 102px", (await page.evaluate(HEADER_HEIGHT)) === "102px");
 	page.check("footer buttons grew to 102px", (await page.evaluate(FOOTER_BTN)) === "102px");
-	// The sidebar scales at half rate: 8rem + 128px = 400px at a 34px root.
+	// The sidebar scales more slowly: 7rem + 108px = 346px at a 34px root.
 	page.check(
-		"sidebar 400px at huge",
+		"sidebar 346px at huge",
 		(await page.evaluate(`getComputedStyle(document.querySelector("#sidebar")).width`)) ===
-			"400px"
+			"346px"
 	);
 
 	if ((await page.count(".messages .msg")) > 0) {

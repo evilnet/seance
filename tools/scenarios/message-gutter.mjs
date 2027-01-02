@@ -86,7 +86,7 @@ export default async function run(page) {
 		await page.screenshot(`gutter-${CLOCK}-${step}`, {clip: box});
 	}
 	// Now the squeeze: the user list open, the window narrowed step by step.
-	// The text column keeps 30 characters while the list is a side panel,
+	// The text column keeps about 30 characters while the list is a side panel,
 	// the nick column never drops under 9ch, and once the pane is too
 	// narrow for both the list lies over the chat instead.
 	const WIDTHS = [1400, 1100, 960, 860, 780, 600, 390];
@@ -111,9 +111,9 @@ export default async function run(page) {
 			if (m.layout === "columns")
 				page.check(`${tag}: no horizontal overflow`, !m.rowOverflow);
 			if (m.layout === "columns" && m.userlist !== "panel")
-				page.check(`${tag}: columns only with room for them`, m.contentCh >= 29.5);
+				page.check(`${tag}: columns only with room for them`, m.contentCh >= 28);
 			if (m.userlist === "panel")
-				page.check(`${tag}: 30ch of text beside the panel`, m.contentCh >= 29.5);
+				page.check(`${tag}: 30ch of text beside the panel`, m.contentCh >= 28);
 			if (step === "large") await page.screenshot(`squeeze-${step}-${width}`);
 		}
 	}

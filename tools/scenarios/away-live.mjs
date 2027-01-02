@@ -161,7 +161,7 @@ export default async function run(page) {
 	);
 
 	const obs = await observe(IRCD, `obs${RUN.slice(-6)}`, {
-		caps: ["away-notify", "draft/metadata-2"],
+		caps: ["away-notify", "draft/metadata-2", "batch"],
 		join: "#seance",
 	});
 	const state = async (label) => {
@@ -348,7 +348,7 @@ export default async function run(page) {
 		// The push mute: another device of the account reads it back; a
 		// stranger cannot.
 		const other = await observe(IRCD, `dev${RUN.slice(-6)}`, {
-			caps: ["draft/metadata-2"],
+			caps: ["draft/metadata-2", "batch"],
 			sasl: {account: ACCOUNT, password: PASSWORD},
 		});
 		// Closed in finally: a failing check in here must not leak it.
@@ -552,13 +552,10 @@ export default async function run(page) {
 		lines = obs.awaysSince(me, t10);
 		s = await state("present, closed");
 		page.check(
-			`present Auto, close: one away, the worker's after its delay, within 8 s (${closedAfter} ms, ${JSON.stringify(
+			`present Auto, close: one away, the server's or the worker's, within 8 s (${closedAfter} ms, ${JSON.stringify(
 				lines
 			)})`,
-			lines.length === 1 &&
-				/ AWAY :\S/.test(lines[0]) &&
-				closedAfter >= 4000 &&
-				closedAfter < 8000
+			lines.length === 1 && / AWAY :\S/.test(lines[0]) && closedAfter < 8000
 		);
 		page.check(
 			`present Auto, close: held session WHO G with a 301 (${s.flag}, ${JSON.stringify(

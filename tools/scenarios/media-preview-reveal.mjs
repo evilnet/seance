@@ -2,7 +2,6 @@
 //
 //   pnpm build && python3 -m http.server -d public 8000 &
 //   tools/nefarious-dev/run.sh -d
-//   node tools/scenarios/seed-media.mjs
 //   node tools/browser-drive.mjs tools/scenarios/media-preview-reveal.mjs
 //
 // Asserts the privacy claim that matters: nothing is fetched from the media
@@ -12,6 +11,8 @@
 // on screen and may point at servers that are no longer up. Everything here
 // therefore targets the **last** preview — the one `seed-media.mjs` just
 // posted — and reads its URL out of the DOM rather than assuming one.
+
+import {seedMedia} from "./lib/seed-media.mjs";
 
 export const url =
 	"http://localhost:8000/?host=localhost&port=8443&tls=true&nick=drivebot&join=%23seance";
@@ -31,6 +32,11 @@ export default async function run(page) {
 	// A fresh profile has no saved network, so the form is pre-filled from the
 	// query parameters and only needs submitting.
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
+	await page.waitFor(`document.querySelector('.channel-list-item[data-name="#seance"]')`, {
+		timeout: 20000,
+		label: "#seance joined",
+	});
+	seedMedia();
 	await page.waitFor(`document.querySelector(".media-veil")`, {
 		timeout: 30000,
 		label: "a media preview to arrive in #seance",
@@ -59,7 +65,7 @@ export default async function run(page) {
 	const target = await page.evaluate(LAST_VEIL);
 
 	if (!target?.link) {
-		throw new Error("no seeded preview on screen — run tools/scenarios/seed-media.mjs first");
+		throw new Error("no seeded preview on screen");
 	}
 
 	console.log(`  target: ${target.link}`);

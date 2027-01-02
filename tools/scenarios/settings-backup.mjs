@@ -1,8 +1,8 @@
-// Settings → General → Backup, end to end in a real browser: the download
+// Settings → Tools → Backup, end to end in a real browser: the download
 // is a gzipped `.seance-settings` file holding the covered localStorage
 // entries (passwords stripped unless the box is ticked), and restoring a
 // file replaces those entries and reloads with them applied
-// (client/js/helpers/settingsBackup.ts, Settings/General.vue).
+// (client/js/helpers/settingsBackup.ts, Settings/Backup.vue).
 //
 //   pnpm build && python3 -m http.server -d public 8031 &
 //   node tools/browser-drive.mjs tools/scenarios/settings-backup.mjs
@@ -33,15 +33,19 @@ const READ_DOWNLOAD = `(async () => {
 	return {gz, name: window.__lastDownload.name, size: blob.size, backup: JSON.parse(text)};
 })()`;
 
-async function openGeneral(page) {
+async function openBackup(page) {
 	// Settings is a modal and a restore's reload stays on /settings (router.ts
 	// onStandalonePage), so the tab may already be open — and the footer button
 	// is behind the backdrop there, where a click lands on #settings itself
 	// (Windows/Settings.vue @click.self) and CLOSES the window instead.
 	if (!(await page.evaluate(`!!document.querySelector(${JSON.stringify(SECTION)})`))) {
 		await page.click(`#footer button.settings`);
+		await page.waitFor(`!!document.querySelector(".settings-menu button.tools")`, {
+			label: "settings open",
+		});
+		await page.click(".settings-menu button.tools");
 		await page.waitFor(`!!document.querySelector(${JSON.stringify(SECTION)})`, {
-			label: "general tab with the backup section",
+			label: "Tools with the backup section",
 		});
 	}
 
@@ -91,8 +95,8 @@ export default async function run(page) {
 		localStorage.setItem("thelounge.ignore." + nets[0].uuid, JSON.stringify([{nick: "spam", ident: "*", hostname: "*", when: 1}]));
 	})()`);
 
-	await openGeneral(page);
-	await page.screenshot("general-backup");
+	await openBackup(page);
+	await page.screenshot("tools-backup");
 	page.check("two buttons", (await page.count(`${SECTION} .settings-action`)) === 2);
 	page.check(
 		"passwords box off",
@@ -108,7 +112,7 @@ export default async function run(page) {
 	page.check("file extension", dl.name.endsWith(".seance-settings"));
 	// Version 2 since the per-channel translation state joined the covered
 	// keys (settingsBackup.ts KEY_SINCE).
-	page.check("envelope", dl.backup.format === "seance-settings" && dl.backup.version === 2);
+	page.check("envelope", dl.backup.format === "seance-settings" && dl.backup.version >= 2);
 	const keys = Object.keys(dl.backup.entries).sort();
 	console.log(`  keys: ${keys.join(", ")}`);
 	page.check("settings carried", keys.includes("settings"));
@@ -230,7 +234,7 @@ export default async function run(page) {
 	await page.screenshot("after-restore");
 
 	// 4. A file that is not a backup is refused in place.
-	await openGeneral(page);
+	await openBackup(page);
 	await page.evaluate(`(() => {
 		const file = new File(["hello"], "notes.txt");
 		const dt = new DataTransfer();

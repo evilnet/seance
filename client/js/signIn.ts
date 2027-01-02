@@ -20,6 +20,7 @@ import {
 	discover,
 	endSessionUrl,
 	exchangeCode,
+	isAnswerTo,
 	isProviderServer,
 	pkceChallenge,
 	randomToken,
@@ -281,16 +282,7 @@ export async function finishProviderSignIn(): Promise<SignInOutcome | null> {
 		return {ok: false, error: params.get("error_description") || params.get("error") || ""};
 	}
 
-	// The code and verifier go only to the provider the sign-in started
-	// with, and the answer must say it came from that provider (RFC 9207's
-	// `iss`, which Keycloak sends).
-	const iss = params.get("iss");
-
-	if (
-		pending.issuer !== config.issuer ||
-		pending.clientId !== config.clientId ||
-		(iss !== null && iss.replace(/\/+$/, "") !== config.issuer)
-	) {
+	if (!isAnswerTo(pending, config, params.get("iss"))) {
 		return {ok: false, error: "the sign-in came back from another provider"};
 	}
 

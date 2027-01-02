@@ -2,7 +2,6 @@
 //
 //   pnpm build && python3 -m http.server -d public 8000 &
 //   tools/nefarious-dev/run.sh -d
-//   node tools/scenarios/seed-media.mjs
 //   node tools/browser-drive.mjs tools/scenarios/image-viewer-back.mjs
 //   node tools/browser-drive.mjs tools/scenarios/image-viewer-back.mjs --mobile
 //
@@ -20,6 +19,7 @@
 // beside a zoomed image does, a tap at the fitted size does; on a desktop,
 // that a mouse pan let go over the backdrop is not a click. SEANCE_APP overrides the app's origin.
 
+import {seedMedia} from "./lib/seed-media.mjs";
 import {finger, key, mouse, tapAt, touch} from "./lib/input.mjs";
 
 const app = process.env.SEANCE_APP || "http://localhost:8000";
@@ -133,9 +133,14 @@ export default async function run(page) {
 	mobile = await page.evaluate(`matchMedia("(hover: none) and (pointer: coarse)").matches`);
 	await page.evaluate(WRAP_CLOSE_WATCHER);
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
+	await page.waitFor(`document.querySelector('.channel-list-item[data-name="#seance"]')`, {
+		timeout: 20000,
+		label: "#seance joined",
+	});
+	seedMedia();
 	await page.waitFor(`document.querySelector(".media-veil, .media-frame img")`, {
 		timeout: 30000,
-		label: "an image preview in #seance (run seed-media.mjs first)",
+		label: "an image preview in #seance",
 	});
 	await page.sleep(800);
 	await page.evaluate(`document.querySelector("#chat .messages")?.scrollTo(0, 1e9)`);

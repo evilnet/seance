@@ -31,7 +31,7 @@ IOS_TRACKED := $(TAURI)/src-tauri/gen/apple/seance-tauri.xcodeproj/project.pbxpr
 .NOTPARALLEL:
 
 .PHONY: help deps tauri-deps web-build web-test web-lint web-typecheck web-mocha \
-	web-smoke web-run mac-build mac-test linux-build linux-test android-build android-test android-release \
+	web-smoke server-smoke web-run mac-build mac-test linux-build linux-test android-build android-test android-release \
 	ios-sim-build ios-device-build ios-install ios-run mac-install android-install \
 	ircd e2e clean
 
@@ -66,6 +66,9 @@ web-mocha: deps
 
 web-smoke: deps
 	tools/smoke.sh
+
+server-smoke: deps ## the browser checks that need nefarious2 (Docker, Linux; build first)
+	tools/server-smoke.sh
 
 web-run: web-build ## build, then serve public/ on :8765 (tools/serve.sh)
 	tools/serve.sh

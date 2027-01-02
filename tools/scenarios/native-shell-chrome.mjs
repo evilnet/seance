@@ -164,16 +164,12 @@ export default async function run(page) {
 
 	// One press closes one layer: a context menu over the search results goes
 	// and the search stays; the next press leaves the search.
-	const SEARCHING = `!!document.querySelector("#chat .header .title")?.textContent.includes("Searching in")`;
+	const SEARCHING = `!!document.querySelector("#search-panel")`;
 	await page.fill("#input", "/search inset");
 	await page.evaluate(
 		`document.querySelector("#form").dispatchEvent(new Event("submit", {cancelable: true}))`
 	);
-	await page.waitFor(SEARCHING, {label: "the search results"});
-	await page.waitFor(`document.querySelector("#chat .messages .user")`, {
-		label: "a nick in the results",
-	});
-	// A click on a result jumps to it; the nick's menu is a right-click here.
+	await page.waitFor(SEARCHING, {label: "the search panel"});
 	await page.evaluate(`(() => {
 		const nick = document.querySelector("#chat .messages .user");
 		const box = nick.getBoundingClientRect();

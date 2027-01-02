@@ -13,12 +13,11 @@
 //   3. re-checking and saving flips it back (and the row reads Subscribed
 //      once a fake subscription for the server's VAPID key is planted).
 
-const IRCD = "ws://127.0.0.1:8067/";
+import {fillConnectForm} from "./lib/connect-form.mjs";
 
 export const url =
 	`http://127.0.0.1:8100/?host=127.0.0.1&port=8067&tls=false` +
-	`&nick=puinet&join=%23seance&sasl=plain&saslAccount=testaccount&saslPassword=mypassword` +
-	`&autoconnect=1`;
+	`&nick=puinet&join=%23seance&sasl=plain&saslAccount=testaccount`;
 
 const frameText = (f) => (typeof f.payloadData === "string" ? f.payloadData : "");
 
@@ -45,7 +44,8 @@ async function waitRegistered(page, before) {
 
 export default async function run(page) {
 	let before = page.wsFrames.length;
-	await page.goto(page.url);
+	await page.goto(page.url, {waitForSelector: "#connect form"});
+	await fillConnectForm(page, "mypassword");
 	await page.waitFor(`!!document.querySelector("#chat")`, {
 		label: "the chat to render",
 		timeout: 60000,
@@ -180,7 +180,7 @@ export default async function run(page) {
 	// the attempt ends in the "blocked" state - which is the proof it fired).
 	await page.evaluate(`localStorage.removeItem("thelounge.push")`);
 	await page.grantPermissions(["notifications"], "http://127.0.0.1:8100");
-	await page.goto(page.url);
+	await page.goto("http://127.0.0.1:8100/");
 	await page.waitFor(`!!document.querySelector("#chat")`, {
 		label: "the chat to render (auto-subscribe pass)",
 		timeout: 60000,

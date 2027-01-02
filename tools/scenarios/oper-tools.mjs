@@ -947,7 +947,7 @@ export default async function run(page) {
 			" · "
 		)})`,
 		channelCard.chips.some((c) => /^server irc\.seance\.test/.test(c)) &&
-			channelCard.chips.some((c) => /^172\.17\.0\.\*/.test(c)) &&
+			channelCard.chips.some((c) => /^(172\.17|127\.0)\.0\.\*/.test(c)) &&
 			channelCard.chips.some((c) => /^not authed/.test(c))
 	);
 	page.check(
@@ -1010,7 +1010,7 @@ export default async function run(page) {
 			rowOf("server")?.on === false &&
 			rowOf("ip")?.wide === true &&
 			rowOf("ip")?.on === false &&
-			/^172\.17\.0\.0\/24$/.test(rowOf("ip")?.value ?? "")
+			/^(172\.17|127\.0)\.0\.0\/24$/.test(rowOf("ip")?.value ?? "")
 	);
 	page.check(
 		`the command is assembled live, reason last (${builderState.command})`,
@@ -1098,7 +1098,7 @@ export default async function run(page) {
 	page.check(
 		`the user card's facts (${userCard.facts.join(" | ")})`,
 		userCard.facts.some((f) => /^Host=opbot3@/.test(f)) &&
-			userCard.facts.some((f) => /^IP=172\.17\.0\.1\b/.test(f)) &&
+			userCard.facts.some((f) => /^IP=(172\.17|127\.0)\.0\.1\b/.test(f)) &&
 			userCard.facts.some((f) => /^Server=irc\.seance\.test$/.test(f)) &&
 			userCard.facts.some((f) => /^Realname=irc client$/.test(f)) &&
 			userCard.facts.some((f) => /^Connected=(\d|now)/.test(f)) &&
@@ -1110,7 +1110,7 @@ export default async function run(page) {
 		`seen before finds opbot2 from the same IP and not opbot3 themself (${userCard.seen.join(
 			" | "
 		)})`,
-		userCard.seen.some((s) => /\bopbot2\s*from 172\.17\.0\.1 .*same IP/.test(s)) &&
+		userCard.seen.some((s) => /\bopbot2\s*from (172\.17|127\.0)\.0\.1 .*same IP/.test(s)) &&
 			!userCard.seen.some((s) => /\bopbot3\s*from /.test(s))
 	);
 	page.check(

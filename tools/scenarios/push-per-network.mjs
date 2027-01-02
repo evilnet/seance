@@ -22,6 +22,7 @@
 //   4. push off for one network unsubscribes it alone: its UNREGISTER, its
 //      entry and its registration go, the other's stay.
 
+import {fillConnectForm} from "./lib/connect-form.mjs";
 import {
 	FAKE_PUSH_API,
 	announcedVapid,
@@ -38,8 +39,7 @@ const NET2 = {account: "pushtest2", password: "pushtest2-pass", nick: "pwpn2", n
 
 export const url =
 	`${ORIGIN}/?host=127.0.0.1&port=8067&tls=false` +
-	`&nick=${NET1.nick}&join=%23seance&sasl=plain&saslAccount=${NET1.account}&saslPassword=${NET1.password}` +
-	`&autoconnect=1`;
+	`&nick=${NET1.nick}&join=%23seance&sasl=plain&saslAccount=${NET1.account}`;
 
 const frameText = (f) => (typeof f.payloadData === "string" ? f.payloadData : "");
 const promptOpened = `document.querySelector("#push-prompt-overlay")?.classList.contains("opened")`;
@@ -156,7 +156,8 @@ export default async function run(page) {
 
 	// --- setup: network 1 from the URL, then a second saved network ---------
 	let before = page.wsFrames.length;
-	await page.goto(page.url);
+	await page.goto(page.url, {waitForSelector: "#connect form"});
+	await fillConnectForm(page, NET1.password);
 	await page.waitFor(`!!document.querySelector("#chat")`, {
 		label: "the chat to render",
 		timeout: 60000,

@@ -112,7 +112,7 @@ export default async function run(page) {
 	const NONE = "rgba(0, 0, 0, 0)";
 
 	const pick = async (value) => {
-		await page.click(RADIO(value));
+		await page.click(`label:has(${RADIO(value)})`);
 		await page.sleep(150);
 	};
 	const openAppearance = async () => {
@@ -124,6 +124,7 @@ export default async function run(page) {
 		await page.waitFor(`!!document.querySelector(${JSON.stringify(RADIO("muted"))})`, {
 			label: "the own-messages radios",
 		});
+		await page.evaluate(`document.querySelector("#settings details").open = true`);
 		await page.evaluate(
 			`document.querySelector(${JSON.stringify(
 				RADIO("muted")
