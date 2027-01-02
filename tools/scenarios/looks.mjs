@@ -1282,11 +1282,9 @@ export default async function run(page) {
 			'#chat .chat .msg[data-type="message"]',
 			await page.evaluate(ROW_WITH("shipped!", "message"))
 		);
-		await page.sleep(200);
-		page.check(
-			"Messenger: hovering the message brings the add chip",
-			(await page.evaluate(CHIPS("shipped!"))).add?.opacity === "1"
-		);
+		await page.waitFor(`(${CHIPS("shipped!")}).add?.opacity === "1"`, {
+			label: "Messenger: hovering the message brings the add chip",
+		});
 		await page.screenshot("9c-messenger-reactions-hover");
 		await unhover();
 		await page.sleep(200);

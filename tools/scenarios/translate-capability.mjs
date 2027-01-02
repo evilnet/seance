@@ -308,7 +308,10 @@ export default async function run(page) {
 
 		if (first) {
 			first = false;
-			await page.goto(new URL(path, BASE).href, {waitForSelector: "#app"});
+			await page.goto(new URL(path, BASE).href, {waitForSelector: "#connect form"});
+			// The app takes the link off the address as it starts: once it
+			// has, it cannot take off the one set below.
+			await page.waitFor(`!location.search`, {label: "the link taken off the address"});
 			await page.evaluate(
 				`(() => { localStorage.clear(); localStorage.setItem("seance.test.gpu", ${JSON.stringify(
 					device
