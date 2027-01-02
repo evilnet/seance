@@ -22,9 +22,8 @@ class FuzzyPortREBuilder extends REBuilder {
 
 	get_fuzzy_url_host(): RegExp {
 		return (this.cache.fuzzy_url_host ??= new RegExp(
-			`(?:(?:${this.get_domain().source})\\.){1,10}(?:${this.get_tld().source})` +
-				this.get_port().source +
-				this.get_host_terminator().source,
+			`(?:(?:${this.get_domain().source})\\.){0,9}(?:${this.get_domain().source})` +
+				this.get_tld_search().source,
 			"i"
 		));
 	}

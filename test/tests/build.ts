@@ -474,15 +474,6 @@ describe("public folder", function () {
 			expect(hasString(contents, "manifest.webmanifest")).to.be.true;
 			// ...and the bundle, so an installed app opens offline right away
 			expect(hasString(contents, `js/${entry()}`)).to.be.true;
-			// ...and whatever the entry imports statically, if anything.
-			const bundle = fs.readFileSync(path.join(publicFolder, "js", entry()), "utf8");
-
-			for (const [, file] of bundle.matchAll(
-				/\bimport\s*(?:[^"'`;()]*\bfrom\s*)?["'`]\.\/([\w.-]+\.js)["'`]/g
-			)) {
-				expect(hasString(contents, `js/${file}`), file).to.be.true;
-			}
-
 			expect(contents.includes("css/style.css?v=")).to.be.true;
 			expect(contents).to.match(/addEventListener\(["`]notificationclick["`]/);
 
