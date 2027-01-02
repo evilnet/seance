@@ -426,11 +426,14 @@ export function registrationAwayLine(client: IrcClient): string | null {
  * rule read: a device on Away that resumed a session another device had
  * left present showed the account present, and was never pushed while it
  * had spoken recently. The declaration still keeps the attach itself from
- * counting as present; this repeats it where it lasts.
+ * counting as present; this repeats it where it lasts. A star declared
+ * there and no longer wanted (the registration burst ended shareUnread's
+ * hold before the MOTD did) stays counted as sent, so syncPresence takes
+ * it back: newer servers keep it as the connection's own state.
  */
 export function presenceRegistered(client: IrcClient): void {
 	const p = client.presence;
-	p.starSent = false;
+	p.starSent &&= !p.userAway && !wantsStar(client);
 
 	if (p.userAway && canSend(client)) {
 		p.quietReplies++;

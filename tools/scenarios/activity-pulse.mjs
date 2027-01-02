@@ -43,8 +43,14 @@ const SAMPLE_ICON = `(async () => {
 	return seen;
 })()`;
 
-/** `--channel-activity-color`, the blue the icon must reach. */
-const ACTIVITY_RGB = [0x7f, 0xb8, 0xe8];
+/** The theme's `--channel-activity-color`, the blue the icon must reach. */
+const ACTIVITY_COLOR = `(() => {
+	const probe = document.body.appendChild(document.createElement("i"));
+	probe.style.color = "var(--channel-activity-color)";
+	const {color} = getComputedStyle(probe);
+	probe.remove();
+	return color;
+})()`;
 
 const parseRgb = (value) => (value.match(/\d+/g) ?? []).slice(0, 3).map(Number);
 const distance = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
@@ -128,7 +134,8 @@ export default async function run(page) {
 	// What the icon is actually painted, not just which class it carries.
 	const samples = (await page.evaluate(SAMPLE_ICON)) ?? [];
 	const colours = samples.map(parseRgb).filter((c) => c.length === 3);
-	const nearest = Math.min(...colours.map((c) => distance(c, ACTIVITY_RGB)));
+	const activity = parseRgb(await page.evaluate(ACTIVITY_COLOR));
+	const nearest = Math.min(...colours.map((c) => distance(c, activity)));
 	await page.check(
 		`the icon colour animates (${new Set(samples).size} distinct of ${samples.length})`,
 		new Set(samples).size > 2

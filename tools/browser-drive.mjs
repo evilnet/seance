@@ -447,6 +447,9 @@ async function pointAt(selector, index) {
 			const box = at.getBoundingClientRect();
 			clipped ||= x < box.left || x > box.right || y < box.top || y > box.bottom;
 		}
+		// Or under a bar pinned over it, which would take the click.
+		const top = document.elementFromPoint(x, y);
+		clipped ||= !!top && !el.contains(top) && !top.contains(el);
 		return {w: innerWidth, h: innerHeight, clipped};
 	})()`);
 

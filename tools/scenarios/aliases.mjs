@@ -93,7 +93,7 @@ export default async function run(page) {
 		(await page.evaluate(
 			`location.hash === "#/settings/tools/aliases" &&
 			!!document.querySelector("#aliases-overlay.settings-layer ${PAGE}") &&
-			document.querySelector(".settings-menu button.active")?.classList.contains("scripts")`
+			document.querySelector(".settings-menu button.active")?.classList.contains("tools")`
 		)) === true
 	);
 	await page.check(

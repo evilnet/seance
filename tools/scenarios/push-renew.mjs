@@ -78,14 +78,20 @@ const promptArmed = `document.querySelector("#push-prompt[data-armed]") !== null
 /** The overlay is hidden once the prompt closes (it closes without a fade). */
 const promptGone = `getComputedStyle(document.querySelector("#push-prompt-overlay")).visibility === "hidden"`;
 
-/** Wait for the *next* registration after `before` (PERSISTENCE SET ON goes
- * out from onRegistered, so seeing one means SASL succeeded). */
+/** Wait for the *next* registration after `before` (PERSISTENCE STATUS comes
+ * in with every login, so seeing one means SASL succeeded). */
 async function waitRegistered(page, before) {
 	await page.waitFor(`!!document.querySelector("#chat")`, {
 		label: "the chat to render",
 		timeout: 60000,
 	});
-	await waitFrame(page, before, "out", /^PERSISTENCE/, "the registration (PERSISTENCE SET)");
+	await waitFrame(
+		page,
+		before,
+		"in",
+		/PERSISTENCE STATUS/,
+		"the registration (PERSISTENCE STATUS)"
+	);
 }
 
 /** Load `target`, wait for the registration, and make sure this document
@@ -424,7 +430,7 @@ export default async function run(page) {
 
 	// The form is longer than the viewport: bring each control on screen
 	// before the real click (a click outside the viewport hits nothing).
-	for (const selector of ['input[name="pushEnabled"]', 'button[type="submit"]']) {
+	for (const selector of ['input[name="pushEnabled"]', '#connect button[type="submit"]']) {
 		await page.evaluate(
 			`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block: "center"})`
 		);

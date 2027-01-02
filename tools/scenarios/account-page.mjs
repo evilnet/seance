@@ -149,6 +149,14 @@ export default async function run(page) {
 		"the guest's nick is shown",
 		(await page.evaluate(IDENTITY)) === `Guest: ${guestNick}`
 	);
+	page.check(
+		"the network, who and the status stand on lines of their own",
+		await page.evaluate(`(() => {
+			const [name, who, status] = [...document.querySelector(".network-settings-summary").children]
+				.map((el) => el.getBoundingClientRect());
+			return who.top >= name.bottom - 1 && status.top >= who.bottom - 1;
+		})()`)
+	);
 	page.check("connected", (await page.evaluate(STATUS)).includes("is-connected"));
 	page.check(
 		"Disconnect and Sign in, and nothing else",
@@ -159,7 +167,7 @@ export default async function run(page) {
 	);
 	page.check(
 		"no edit link, no delete, no add",
-		(await page.count(".account-settings a")) === 0 &&
+		(await page.count(".account-settings .network-settings-open")) === 0 &&
 			(await page.count(".account-settings .btn-danger")) === 0 &&
 			(await page.count(".network-settings-list")) === 0
 	);
@@ -303,6 +311,12 @@ export default async function run(page) {
 	);
 	await page.sleep(1500);
 	await page.screenshot("4-signed-in-lobby");
+
+	// A server with web push asks about it after the sign-in, over the page.
+	if (await eventually(`!!document.querySelector("#push-prompt[data-armed]")`, 3000, "push")) {
+		await page.click("#pushPromptNo");
+		await page.sleep(300);
+	}
 
 	await openAccountPage();
 	page.check(

@@ -368,7 +368,7 @@ export default async function run(page) {
 	page.check(
 		"an empty list says so and offers to add",
 		(await text(page, "#ban-browser .browse-center")).includes("No bans in") &&
-			(await count(page, "#ban-browser .browse-center .oper-btn")) === 1
+			(await count(page, "#ban-browser .browse-center .btn")) === 1
 	);
 	await page.screenshot("11-empty");
 

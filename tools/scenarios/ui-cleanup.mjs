@@ -36,8 +36,8 @@ export const url =
 
 const frameText = (f) => (typeof f.payloadData === "string" ? f.payloadData : "");
 
-/** Wait for the *next* registration after `before` (PERSISTENCE SET ON goes
- * out from onRegistered, so seeing one means SASL succeeded and the server
+/** Wait for the *next* registration after `before` (PERSISTENCE STATUS comes
+ * in with every login, so seeing one means SASL succeeded and the server
  * burst is done). */
 async function waitRegistered(page, before) {
 	await page.waitFor(`!!document.querySelector("#chat")`, {label: "the chat to render"});
@@ -45,14 +45,14 @@ async function waitRegistered(page, before) {
 	const deadline = Date.now() + 20000;
 
 	while (Date.now() < deadline) {
-		if (page.wsFrames.slice(before).some((f) => frameText(f).startsWith("PERSISTENCE"))) {
+		if (page.wsFrames.slice(before).some((f) => frameText(f).includes("PERSISTENCE STATUS"))) {
 			return;
 		}
 
 		await page.sleep(100);
 	}
 
-	throw new Error("timed out waiting for the registration (PERSISTENCE SET)");
+	throw new Error("timed out waiting for the registration (PERSISTENCE STATUS)");
 }
 
 const promptOpened = `document.querySelector("#push-prompt-overlay")?.classList.contains("opened")`;
@@ -193,7 +193,7 @@ export default async function run(page) {
 		label: "the push checkbox in Edit network",
 	});
 
-	for (const selector of ['input[name="pushEnabled"]', 'button[type="submit"]']) {
+	for (const selector of ['input[name="pushEnabled"]', '#connect button[type="submit"]']) {
 		await page.evaluate(
 			`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block: "center"})`
 		);

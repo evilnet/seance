@@ -4,17 +4,21 @@
 			<h2>{{ t("settings.account.heading") }}</h2>
 		</div>
 
-		<div class="network-settings-item">
-			<div class="network-settings-summary">
-				<strong>{{ networkName }}</strong>
-				<span class="account-identity">{{ identity }}</span>
-				<span :class="['network-settings-status', statusClass]">{{ statusLabel }}</span>
-			</div>
-			<div class="network-settings-actions">
+		<div class="card settings-list">
+			<div class="network-settings-item">
+				<span :class="['network-settings-dot', statusClass]" />
+				<div class="network-settings-summary">
+					<strong class="network-settings-name" dir="auto">{{ networkName }}</strong>
+					<span class="network-settings-sub account-identity">{{ identity }}</span>
+					<span
+						:class="['network-settings-sub', 'network-settings-status', statusClass]"
+						>{{ statusLabel }}</span
+					>
+				</div>
 				<button
 					v-if="online"
 					type="button"
-					class="btn btn-sm account-disconnect"
+					class="btn btn-sm network-settings-connect account-disconnect"
 					@click="disconnect"
 				>
 					{{ t("settings.account.disconnect") }}
@@ -22,7 +26,7 @@
 				<button
 					v-else-if="entry || live"
 					type="button"
-					class="btn btn-sm account-connect"
+					class="btn btn-sm network-settings-connect account-connect"
 					@click="connect"
 				>
 					{{ t("settings.networks.connect") }}
@@ -30,12 +34,17 @@
 				<button
 					v-if="account"
 					type="button"
-					class="btn btn-sm account-sign-out"
+					class="btn btn-sm network-settings-connect account-sign-out"
 					@click="signOut"
 				>
 					{{ t("settings.account.signOut") }}
 				</button>
-				<button v-else type="button" class="btn btn-sm account-sign-in" @click="signIn">
+				<button
+					v-else
+					type="button"
+					class="btn btn-sm network-settings-connect account-sign-in"
+					@click="signIn"
+				>
 					{{ t("settings.account.signIn") }}
 				</button>
 			</div>

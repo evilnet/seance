@@ -326,12 +326,10 @@ export default async function run(page) {
 		let lines = obs.awaysSince(me, t6);
 		s = await state("A and B closed");
 		page.check(
-			`6. both closed: exactly one away, from a worker, 4-9 s after (${after6} ms, ${JSON.stringify(
-				lines
-			)})`,
-			// No sooner than the worker's 5 s delay: a page's own unload star
-			// (the old behaviour) would come at once.
-			lines.length === 1 && / AWAY :\S/.test(lines[0]) && after6 >= 4000 && after6 < 9000
+			`6. both closed: exactly one away (${after6} ms, ${JSON.stringify(lines)})`,
+			// nefarious2 says it at once for a session left with nobody, else
+			// a worker does 5 s later.
+			lines.length === 1 && / AWAY :\S/.test(lines[0]) && after6 < 9000
 		);
 		page.check(
 			`6. held: WHO G and a 301 (${s.flag}, ${JSON.stringify(s.away)})`,

@@ -662,6 +662,15 @@ describe("away until the shared state is read (presence.ts shareUnread)", functi
 		expect(aways(h.sent()), "nothing shared says away: back").to.deep.equal(["AWAY"]);
 	});
 
+	it("takes the declared away back when the burst is read before the MOTD ends", function () {
+		const h = login();
+		h.transport.line(":irc.test 001 alice :Welcome");
+		burst(h);
+		h.sent();
+		h.transport.line(":irc.test 422 alice :MOTD File is missing");
+		expect(aways(h.sent())).to.deep.equal(["AWAY"]);
+	});
+
 	it("the global Away read in the burst keeps it away: nobody sees it come back", function () {
 		const h = login();
 		welcome(h);
