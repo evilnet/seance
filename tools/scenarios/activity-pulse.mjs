@@ -105,10 +105,13 @@ export default async function run(page) {
 	// A fresh profile has no saved network, so the form is pre-filled from the
 	// query parameters and only needs submitting.
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]')`, {
-		timeout: 30000,
-		label: `${CHANNEL} in the sidebar`,
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]:not(.parted-channel)')`,
+		{
+			timeout: 30000,
+			label: `${CHANNEL} in the sidebar`,
+		}
+	);
 
 	// Read the lobby somewhere else so #seance is a background channel: the
 	// pulse is deliberately suppressed for the channel already on screen.

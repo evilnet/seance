@@ -61,10 +61,13 @@ const TIMED_ROWS = `Array.from(document.querySelectorAll("#chat .msg[data-type='
 export default async function run(page) {
 	await page.goto(page.url, {waitForSelector: "#connect form"});
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="#seance"]')`, {
-		timeout: 30000,
-		label: "#seance in the sidebar",
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="#seance"]:not(.parted-channel)')`,
+		{
+			timeout: 30000,
+			label: "#seance in the sidebar",
+		}
+	);
 	await page.click(`.channel-list-item[data-name="#seance"]`);
 	await page.waitFor(`document.querySelector("#input")`, {label: "the input box"});
 	await page.sleep(2500); // join burst + catch-up

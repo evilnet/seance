@@ -45,10 +45,13 @@ export default async function run(page) {
 
 	await page.goto(page.url, {waitForSelector: "#connect form"});
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]')`, {
-		timeout: 30000,
-		label: `${CHANNEL} in the sidebar`,
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]:not(.parted-channel)')`,
+		{
+			timeout: 30000,
+			label: `${CHANNEL} in the sidebar`,
+		}
+	);
 
 	// --- Settings → Tools → Aliases ------------------------------------------
 	// By URL: on the phone layout the sidebar, and its cog, start closed.

@@ -81,9 +81,12 @@ export default async function run(page) {
 	await page.goto(page.url, {waitForSelector: "#connect form"});
 	await page.evaluate(`window.localStorage.removeItem("thelounge.reactions.recent")`);
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]')`, {
-		timeout: 30000,
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]:not(.parted-channel)')`,
+		{
+			timeout: 30000,
+		}
+	);
 	await page.click(`.channel-list-item[data-name="${CHANNEL}"]`);
 
 	const token = `prof-${Date.now().toString(36)}`;

@@ -108,8 +108,8 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      - name: Production build
-        run: make web-build
+      - name: Development and production builds
+        run: make web-build-dev web-build
 
       # The sysctl and the browser: as in `check`.
       - name: Browser checks against nefarious2

@@ -43,9 +43,12 @@ export default async function run(page) {
 	// 2. Approve: name yourself, click Connect, land in the linked channel.
 	await page.fill("#connect\\:nick", "linkapprove");
 	await page.click("#connect button[type=submit]");
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="#seance"]')`, {
-		label: "joined #seance after approval",
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="#seance"]:not(.parted-channel)')`,
+		{
+			label: "joined #seance after approval",
+		}
+	);
 	// The row is no proof of a dial: an autojoin channel is listed as a
 	// placeholder before the socket opens. Wait for the socket itself.
 	for (let waited = 0; page.wsFrames.length === 0 && waited < 5000; waited += 100) {
@@ -63,9 +66,12 @@ export default async function run(page) {
 
 	// 3. The same link again: saved match, connects without the form.
 	await page.goto(page.url, {waitForSelector: "#viewport"});
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="#seance"]')`, {
-		label: "auto-connected to the saved network",
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="#seance"]:not(.parted-channel)')`,
+		{
+			label: "auto-connected to the saved network",
+		}
+	);
 	page.check("no approval form the second time", (await page.count("#connect form")) === 0);
 	await page.screenshot("link-saved-reconnect");
 

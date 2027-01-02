@@ -133,10 +133,13 @@ export default async function run(page) {
 	mobile = await page.evaluate(`matchMedia("(hover: none) and (pointer: coarse)").matches`);
 	await page.evaluate(WRAP_CLOSE_WATCHER);
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="#seance"]')`, {
-		timeout: 20000,
-		label: "#seance joined",
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="#seance"]:not(.parted-channel)')`,
+		{
+			timeout: 20000,
+			label: "#seance joined",
+		}
+	);
 	seedMedia();
 	await page.waitFor(`document.querySelector(".media-veil, .media-frame img")`, {
 		timeout: 30000,

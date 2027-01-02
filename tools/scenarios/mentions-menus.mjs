@@ -88,10 +88,13 @@ export default async function run(page) {
 	}]))`);
 	await page.goto(page.url, {waitForSelector: "#connect form"});
 	await page.evaluate(`document.querySelector("#connect form button[type=submit]").click()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]')`, {
-		timeout: 20000,
-		what: "joined",
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]:not(.parted-channel)')`,
+		{
+			timeout: 20000,
+			what: "joined",
+		}
+	);
 	await page.sleep(800);
 	await page.evaluate(`location.hash = "#/connect"`);
 	await page.sleep(500);

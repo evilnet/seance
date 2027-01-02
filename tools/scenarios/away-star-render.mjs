@@ -26,10 +26,13 @@ export default async function run(page) {
 		peer.send("AWAY *");
 		await page.goto(page.url, {waitForSelector: "#connect form"});
 		await page.click('#connect button[type="submit"]');
-		await page.waitFor(`!!document.querySelector('.channel-list-item[data-name="#seance"]')`, {
-			timeout: 20000,
-			label: "joined",
-		});
+		await page.waitFor(
+			`!!document.querySelector('.channel-list-item[data-name="#seance"]:not(.parted-channel)')`,
+			{
+				timeout: 20000,
+				label: "joined",
+			}
+		);
 		const command = async (text) => {
 			await page.fill("#input", text);
 			await page.click("#submit");
@@ -38,6 +41,9 @@ export default async function run(page) {
 
 		await command(`/query ${PEER}`);
 		await command("hello");
+		await page.waitFor(`!!document.querySelector('#chat .msg[data-type="away"]')`, {
+			label: "the away line",
+		});
 		const awayLine = await page.evaluate(
 			`[...document.querySelectorAll('#chat .msg[data-type="away"]')].map((m) => m.textContent.replace(/\\s+/g, " ").trim()).pop() ?? ""`
 		);

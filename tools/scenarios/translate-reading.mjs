@@ -1025,7 +1025,8 @@ async function scenario(page) {
 	);
 
 	// The toolbar's Translate on a line the pipeline leaves alone, once more.
-	const toolbarAsk = `one more line in english for the toolbar ${RUN}`;
+	// No run id in it: a made-up word can leave the detector unsure.
+	const toolbarAsk = "one more line in english, this time for the button in the toolbar";
 
 	other.say(toolbarAsk);
 	await page.waitFor(`!!(${newestRow(toolbarAsk)})`, {label: "the toolbar line arrived"});
@@ -1749,7 +1750,7 @@ async function scenario(page) {
 	// An own line said just before leaving, so the rejoin's history (newest
 	// first, capped) is sure to bring it back: read live into French first.
 	const ownPartMarker = `Abschiedszeile${RUN}`;
-	const ownPart = `La mia riga scritta poco prima di lasciare il canale, ${ownPartMarker}.`;
+	const ownPart = `Questa è la mia ultima riga, scritta qui poco prima di lasciare il canale: ci vediamo domani mattina, ${ownPartMarker}.`;
 	const ownPartRow = `[...document.querySelectorAll(".msg.self:not(.pending)")].filter((m) => m.textContent.includes(${JSON.stringify(
 		ownPartMarker
 	)})).pop()`;

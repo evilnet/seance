@@ -124,10 +124,13 @@ export default async function run(page) {
 
 	await page.goto(page.url, {waitForSelector: "#connect form"});
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="${HOME}"]')`, {
-		timeout: 30000,
-		label: `${HOME} in the sidebar`,
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="${HOME}"]:not(.parted-channel)')`,
+		{
+			timeout: 30000,
+			label: `${HOME} in the sidebar`,
+		}
+	);
 	await page.sleep(1500);
 
 	// 1. Two ways in: the network's Browse channels line, or `/list` from the

@@ -32,10 +32,13 @@ export default async function run(page) {
 	// A fresh profile has no saved network, so the form is pre-filled from the
 	// query parameters and only needs submitting.
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="#seance"]')`, {
-		timeout: 20000,
-		label: "#seance joined",
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="#seance"]:not(.parted-channel)')`,
+		{
+			timeout: 20000,
+			label: "#seance joined",
+		}
+	);
 	seedMedia();
 	await page.waitFor(`document.querySelector(".media-veil")`, {
 		timeout: 30000,

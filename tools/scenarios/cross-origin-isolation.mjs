@@ -367,10 +367,13 @@ export default async function run(page) {
 		//    trip through Settings left behind.
 		await load(page);
 		await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-		await page.waitFor(`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]')`, {
-			timeout: 30000,
-			label: `${CHANNEL} in the sidebar`,
-		});
+		await page.waitFor(
+			`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]:not(.parted-channel)')`,
+			{
+				timeout: 30000,
+				label: `${CHANNEL} in the sidebar`,
+			}
+		);
 		await page.click(`.channel-list-item[data-name="${CHANNEL}"]`);
 
 		const bob = talker(TALKER);

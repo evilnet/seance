@@ -421,9 +421,12 @@ export default async function run(page) {
 			`document.querySelector('${LOBBY} .connection-status-icon.is-connected')`,
 			{timeout: 30000, label: "connected"}
 		);
-		await page.waitFor(`document.querySelector('.channel-list-item[data-name="#seance"]')`, {
-			label: "#seance joined",
-		});
+		await page.waitFor(
+			`document.querySelector('.channel-list-item[data-name="#seance"]:not(.parted-channel)')`,
+			{
+				label: "#seance joined",
+			}
+		);
 
 		const command = async (text) => {
 			await page.fill("#input", text);
