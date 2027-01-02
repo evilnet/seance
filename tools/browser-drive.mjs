@@ -420,24 +420,26 @@ async function waitFor(expression, {timeout = defaultTimeout, label} = {}) {
 const count = (selector) => evaluate(`document.querySelectorAll(${jsString(selector)}).length`);
 
 /**
- * Where to press `selector`, once nothing covers it: the loading screen and a
- * closing dialog outlive what shows beneath them by a frame or more. One still
- * covered after a second is pressed all the same.
+ * Where to press `selector`, once it holds still and nothing covers it: a
+ * popover slides as it pops in, and the loading screen and a closing dialog
+ * outlive what shows beneath them by a frame or more. One that never settles
+ * is pressed all the same after a second.
  */
 async function pointAt(selector, index = 0) {
-	for (let i = 0; i < 20; i++) {
-		const covered = await evaluate(`(() => {
+	for (let i = 0, last; i < 20; i++) {
+		const at = await evaluate(`(() => {
 			const el = document.querySelectorAll(${jsString(selector)})[${Number(index)}];
-			if (!el) return false;
+			if (!el) return "";
 			const r = el.getClientRects()[0] ?? el.getBoundingClientRect();
 			const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-			return !!top && !el.contains(top) && !top.contains(el);
+			return !top || el.contains(top) || top.contains(el) ? [r.x, r.y, r.width, r.height].join() : null;
 		})()`);
 
-		if (!covered) {
+		if (at === "" || (at !== null && at === last)) {
 			break;
 		}
 
+		last = at;
 		await sleep(50);
 	}
 
