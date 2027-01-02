@@ -171,7 +171,7 @@ import MessageSearchForm from "./MessageSearchForm.vue";
 import ListInvites from "./Special/ListInvites.vue";
 import ListExcepts from "./Special/ListExcepts.vue";
 import ListIgnored from "./Special/ListIgnored.vue";
-import {PropType, ref, computed, watch, onMounted, onBeforeUnmount, Component} from "vue";
+import {PropType, ref, computed, watch, onMounted, onBeforeUnmount, type Component} from "vue";
 import {watchUserlistOverlay} from "../js/userlistOverlay";
 import {macDragRegion} from "../js/helpers/shell";
 import {channelOpened} from "../js/helpers/lastChannel";
