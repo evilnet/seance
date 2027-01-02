@@ -44,6 +44,9 @@ async function waitRegistered(page, before) {
 
 export default async function run(page) {
 	let before = page.wsFrames.length;
+	// Before connecting: a prompt that had opened would close with the switch
+	// below, and the app ignores clicks for 250 ms after that (PushPrompt.vue).
+	await page.addInitScript(`localStorage.setItem("thelounge.push.neverAsk", "1")`);
 	await page.goto(page.url, {waitForSelector: "#connect form"});
 	await fillConnectForm(page, "mypassword");
 	await page.waitFor(`!!document.querySelector("#chat")`, {
@@ -51,9 +54,6 @@ export default async function run(page) {
 		timeout: 60000,
 	});
 	await waitRegistered(page, before);
-
-	// Keep the connect-time prompt out of the way for the rest of the run.
-	await page.evaluate(`localStorage.setItem("thelounge.push.neverAsk", "1")`);
 
 	// The uuid of the network the URL parameters just created/saved.
 	const uuid = await page.evaluate(
@@ -180,6 +180,7 @@ export default async function run(page) {
 	// the attempt ends in the "blocked" state - which is the proof it fired).
 	await page.evaluate(`localStorage.removeItem("thelounge.push")`);
 	await page.grantPermissions(["notifications"], "http://127.0.0.1:8100");
+	before = page.wsFrames.length;
 	await page.goto("http://127.0.0.1:8100/");
 	await page.waitFor(`!!document.querySelector("#chat")`, {
 		label: "the chat to render (auto-subscribe pass)",
@@ -202,8 +203,7 @@ export default async function run(page) {
 		"notification permission is granted to the page",
 		await page.evaluate(`Notification.permission === "granted"`)
 	);
-	let before2 = page.wsFrames.length;
-	await waitRegistered(page, before2);
+	await waitRegistered(page, before);
 	await page.waitFor(`!(${promptOpened})`, {label: "no prompt when permission is granted"});
 	page.check(
 		"auto-subscribe: no prompt while permission is granted and enabled",
