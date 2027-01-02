@@ -767,7 +767,7 @@ button.search-chip::after,
 </style>
 
 <script lang="ts">
-import dayjs from "dayjs";
+import {startOfDay} from "../../js/helpers/days";
 import {computed, nextTick, onMounted, onUnmounted, ref, watch} from "vue";
 import {useRoute, useRouter} from "vue-router";
 
@@ -933,7 +933,7 @@ const chips = computed<Chip[]>(() => {
 		parts.push(
 			before &&
 				t("search.window.chip.dateTo", {
-					day: shortDay(dayjs(dayStart(before)).subtract(1, "day").toDate()),
+					day: shortDay(startOfDay(dayStart(before) as Date, -1)),
 				})
 		);
 		result.push({

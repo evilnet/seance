@@ -3,7 +3,7 @@
 // in the interface language (client/js/i18n/dates.ts); only the words
 // around it ("Today", "Yesterday {time}") are catalog keys.
 
-import dayjs from "dayjs";
+import {startOfDay} from "./days";
 import {t} from "../i18n/core";
 import {formatShortDay, formatTime, formatWeekday} from "../i18n/dates";
 
@@ -13,11 +13,11 @@ const ms = (value: string | Date) => new Date(value).getTime();
 
 /** The year only when it is not this one. */
 export function shortDay(value: string | Date): string {
-	return formatShortDay(ms(value), !dayjs(value).isSame(dayjs(), "year"));
+	return formatShortDay(ms(value), new Date(value).getFullYear() !== new Date().getFullYear());
 }
 
 const daysAgo = (time: string | Date) =>
-	dayjs().startOf("day").diff(dayjs(time).startOf("day"), "day");
+	Math.round((startOfDay(Date.now()).getTime() - startOfDay(time).getTime()) / 86400000);
 
 export function dayLabel(time: string | Date): string {
 	const days = daysAgo(time);

@@ -238,11 +238,11 @@
 </style>
 
 <script lang="ts">
-import dayjs from "dayjs";
+import {isoDay, startOfDay} from "../js/helpers/days";
 import {onMounted, onUnmounted, PropType, ref} from "vue";
 import eventbus from "../js/eventbus";
 import {trapTab} from "../js/helpers/trapTab";
-import {ALL_CHANNELS, type SearchFilters, type SearchHas} from "../js/searchQuery";
+import {ALL_CHANNELS, dayStart, type SearchFilters, type SearchHas} from "../js/searchQuery";
 import {useI18n} from "../js/i18n";
 import {hasLabel as searchHasLabel} from "../js/helpers/searchLabels";
 
@@ -252,7 +252,8 @@ const DATE_OPTIONS: {id: DateChoice}[] = [{id: "any"}, {id: "week"}, {id: "month
 
 const HAS_OPTIONS: {id: SearchHas}[] = [{id: "link"}, {id: "image"}];
 
-const daysAgo = (days: number) => dayjs().subtract(days, "day").format("YYYY-MM-DD");
+const nextTo = (day: string, shift: number) => isoDay(startOfDay(dayStart(day) as Date, shift));
+const daysAgo = (days: number) => isoDay(startOfDay(Date.now(), -days));
 
 /** `docker "dev image"`: words and phrases, a typed `-` meaning the same thing. */
 function parseWords(text: string): string[] {
@@ -292,9 +293,7 @@ const from = ref(props.filters.from ?? "");
 const account = ref(props.filters.account ?? "");
 const after = ref(props.filters.after ?? "");
 // The form's last day is included; `before:` stops at the start of its day.
-const before = ref(
-	props.filters.before ? dayjs(props.filters.before).subtract(1, "day").format("YYYY-MM-DD") : ""
-);
+const before = ref(props.filters.before ? nextTo(props.filters.before, -1) : "");
 const has = ref<SearchHas[]>([...props.filters.has]);
 const without = ref(props.filters.without.map((w) => (/\s/.test(w) ? `"${w}"` : w)).join(" "));
 
@@ -373,7 +372,7 @@ const apply = () => {
 	}
 
 	if (before.value) {
-		next.before = dayjs(before.value).add(1, "day").format("YYYY-MM-DD");
+		next.before = nextTo(before.value, 1);
 	}
 
 	emit("apply", next);

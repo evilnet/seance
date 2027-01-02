@@ -334,7 +334,7 @@
 
 <script lang="ts">
 import {computed, onMounted, onUnmounted, PropType, ref} from "vue";
-import dayjs from "dayjs";
+import {sameDay} from "../../js/helpers/days";
 import type {ClientNetwork} from "../../js/types";
 import type {LoggedNotice} from "../../js/irc/noticelog";
 import socket from "../../js/socket";
@@ -466,7 +466,7 @@ const keptSince = computed(() => {
 		return "";
 	}
 
-	return dayjs(first).isSame(dayjs(now.value), "day")
+	return sameDay(first, now.value)
 		? clock(first)
 		: new Intl.DateTimeFormat(locale.value, {
 				day: "numeric",
