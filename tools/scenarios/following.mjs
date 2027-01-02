@@ -15,7 +15,9 @@
 //   6. Read aloud starts at the messages with an offline voice, names the
 //      channel and the speaker only where they change, goes on with a line that
 //      arrives, and Pause stops it (a fake voice: headless Chromium has none);
-//   7. no console errors.
+//   7. the messages come before the buttons in the page's own order, which is
+//      what a phone's read-aloud and a screen reader follow;
+//   8. no console errors.
 
 import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
 
@@ -176,6 +178,15 @@ export default async function run(page) {
 		say("rubin", "#loud", "after the pause");
 		await page.waitFor(has("after the pause"), {label: "the line after the pause"});
 		await page.sleep(300);
+		page.check(
+			"7. the messages come first in the page, and below the chips on screen",
+			await page.evaluate(`(() => {
+				const body = document.querySelector("#following > .browse-body");
+				return body.previousElementSibling === null &&
+					body.getBoundingClientRect().top >=
+						document.querySelector("#following > .browse-chips").getBoundingClientRect().bottom;
+			})()`)
+		);
 		page.check("6. Pause stops it", (await page.evaluate(`window.said.length`)) === 5);
 
 		await page.click(".following-run:last-child .following-text");
@@ -197,7 +208,7 @@ export default async function run(page) {
 			"5. a chip stops following",
 			JSON.stringify(await feed(page)) === JSON.stringify(["#quiet: morning all"])
 		);
-		page.check("7. no console errors", page.consoleErrors.length === 0);
+		page.check("8. no console errors", page.consoleErrors.length === 0);
 	} finally {
 		await ircd.close?.();
 	}

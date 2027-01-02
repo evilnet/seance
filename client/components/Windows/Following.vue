@@ -2,42 +2,15 @@
 	<!-- What the followed channels and people say, woven together by time
 	     (helpers/followFeed.ts). Laid out to be listened to as well: the
 	     conversation is named where it changes, the speaker where they change,
-	     and the clock is left out of what a screen reader reads. -->
+	     and the clock is left out of what a screen reader reads. The messages
+	     come before the header and the chips, which CSS puts above them: a
+	     phone's own read-aloud goes through the page in this order. -->
 	<div
 		id="following"
 		class="window browse-window"
 		role="region"
 		:aria-label="t('following.title')"
 	>
-		<PageHeader in-window :title="t('following.title')" @close="leavePage" />
-		<div v-if="follows.length" class="browse-chips">
-			<button
-				v-if="supported"
-				type="button"
-				class="browse-chip on following-play"
-				@click="play"
-			>
-				<span
-					class="browse-icon"
-					:class="playing ? 'following-icon-pause' : 'following-icon-play'"
-					aria-hidden="true"
-				/>
-				{{ playing ? t("following.pause") : t("following.play") }}
-			</button>
-			<button
-				v-for="follow in follows"
-				:key="`${follow.network} ${follow.type} ${follow.name}`"
-				type="button"
-				class="browse-chip"
-				:aria-label="t('following.stop', {name: follow.name})"
-				:title="t('following.stop', {name: follow.name})"
-				@click="removeFollow(follow)"
-			>
-				<bdi>{{ follow.name }}</bdi>
-				<span class="browse-icon browse-icon-remove" aria-hidden="true" />
-			</button>
-		</div>
-		<p v-if="failed" class="following-empty" role="status">{{ t("following.noVoice") }}</p>
 		<div ref="body" class="browse-body" @scroll.passive="onScroll">
 			<p v-if="!runs.length" class="following-empty">
 				{{ follows.length ? t("following.quiet") : t("following.empty") }}
@@ -89,10 +62,43 @@
 				</section>
 			</div>
 		</div>
+		<PageHeader in-window :title="t('following.title')" @close="leavePage" />
+		<div v-if="follows.length" class="browse-chips">
+			<button
+				v-if="supported"
+				type="button"
+				class="browse-chip on following-play"
+				@click="play"
+			>
+				<span
+					class="browse-icon"
+					:class="playing ? 'following-icon-pause' : 'following-icon-play'"
+					aria-hidden="true"
+				/>
+				{{ playing ? t("following.pause") : t("following.play") }}
+			</button>
+			<button
+				v-for="follow in follows"
+				:key="`${follow.network} ${follow.type} ${follow.name}`"
+				type="button"
+				class="browse-chip"
+				:aria-label="t('following.stop', {name: follow.name})"
+				:title="t('following.stop', {name: follow.name})"
+				@click="removeFollow(follow)"
+			>
+				<bdi>{{ follow.name }}</bdi>
+				<span class="browse-icon browse-icon-remove" aria-hidden="true" />
+			</button>
+		</div>
+		<p v-if="failed" class="following-empty" role="status">{{ t("following.noVoice") }}</p>
 	</div>
 </template>
 
 <style>
+#following > .browse-body {
+	order: 1;
+}
+
 .following-empty {
 	margin: 0;
 	padding: 2rem 1rem;
