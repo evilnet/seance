@@ -13,7 +13,8 @@
 //
 // Claims:
 //   1. with notifications allowed, a PM shows a notification that is not
-//      silent and the page plays nothing;
+//      silent and the page plays nothing; on Linux, whose notifications
+//      make no sound, it is silent and the page plays the ping;
 //   2. with the sound setting off, the notification is silent and the page
 //      plays nothing;
 //   3. without the permission, the page plays the ping and shows nothing;
@@ -23,6 +24,7 @@ const ORIGIN = process.env.SEANCE_URL ?? "http://127.0.0.1:8005";
 const IRCD = process.env.SEANCE_IRC_WS ?? "ws://127.0.0.1:8067/";
 const RUN = Date.now().toString(36);
 const BOT = `nsbot${RUN.slice(-5)}`;
+const OS_SOUND = process.platform !== "linux";
 const NICK = `nspage${RUN.slice(-4)}`;
 const UUID = "ns-" + Math.random().toString(36).slice(2, 10);
 
@@ -161,8 +163,14 @@ export default async function run(page) {
 	// --- 1. allowed, sound on -------------------------------------------
 	const one = await ping(`sound on ${RUN}`, true);
 	page.check(`1. a notification is shown (${JSON.stringify(one.found)})`, Boolean(one.found));
-	page.check(`1. it is not silent (silent=${one.found?.silent})`, one.found?.silent === false);
-	page.check(`1. the page plays nothing (${one.plays} plays)`, one.plays === 0);
+	page.check(
+		`1. it is ${OS_SOUND ? "not " : ""}silent (silent=${one.found?.silent})`,
+		one.found?.silent === !OS_SOUND
+	);
+	page.check(
+		`1. the page plays ${OS_SOUND ? "nothing" : "the ping"} (${one.plays} plays)`,
+		one.plays === (OS_SOUND ? 0 : 1)
+	);
 
 	// --- 2. allowed, sound off ------------------------------------------
 	await page.evaluate(SET_SOUND(false));

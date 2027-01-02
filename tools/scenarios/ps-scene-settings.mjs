@@ -61,9 +61,12 @@ const ALL = [
 	"skeins",
 	"daybirds",
 	"sun",
+	"meteors",
+	"hearth",
+	"steam",
 ];
-/** Calm is the clouds alone (psng/groups.ts CALM; plan 5, spec §11). */
-const CALM = ["clouds"];
+/** scenes/psng/groups.ts CALM. */
+const CALM = ["clouds", "hearth"];
 const WORDS = ["bubbles", "glass", "scrim", "outline", "rim", "glow"];
 
 /** The scene root's motion classes: its groups (sorted), `psng-calm` and `psng-frozen`. */
@@ -94,16 +97,16 @@ async function closeSettings(page) {
 
 async function setLevel(page, level) {
 	await openAppearance(page);
-	await page.click(`#settings input[name="psAnimation"][value="${level}"]`);
+	await page.click(`#settings label:has(input[name="psAnimation"][value="${level}"])`);
 	await closeSettings(page);
 	await page.sleep(1500);
 }
 
 async function setWords(page, words) {
 	await openAppearance(page);
-	await page.click(`#settings input[name="psWords"][value="${words}"]`);
+	await page.click(`#settings label:has(input[name="psWords"][value="${words}"])`);
 	await closeSettings(page);
-	await page.sleep(400);
+	await page.sleep(1200); // the words fade over 0.8 s
 }
 
 /** What the page shows under a words treatment: the attribute and the probe its CSS proves it by. */
@@ -140,9 +143,12 @@ export default async function run(page) {
 		S.prototype = R.prototype; S.now = () => R.now() + off; S.UTC = R.UTC; S.parse = R.parse; window.Date = S; })();`);
 	await page.goto(page.url, {waitForSelector: "#connect form"});
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]')`, {
-		timeout: 30000,
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]:not(.parted-channel)')`,
+		{
+			timeout: 30000,
+		}
+	);
 	await page.click(`.channel-list-item[data-name="${CHANNEL}"]`);
 
 	// The section is there under ps, with its defaults.
@@ -297,10 +303,6 @@ export default async function run(page) {
 	await page.sleep(500);
 	page.check(
 		"under coffee, Appearance has no ps settings",
-		!(await page.evaluate(
-			`!!${SETTING("psAnimation")} || !!${SETTING("psGroupMessages")} || !!${SETTING(
-				"psWords"
-			)}`
-		))
+		!(await page.evaluate(`!!${SETTING("psAnimation")} || !!${SETTING("psWords")}`))
 	);
 }

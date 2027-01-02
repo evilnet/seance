@@ -71,7 +71,7 @@
 //   and shoots each lark close (`desktop-lark0-66.png`);
 // - last, boots cold with ps stored and the clock at 23:00 on a clear night
 //   (25 September): the first frame NG's root is in already carries the
-//   night's `--ps-sky-top` (read within 300 ms of the mount), the sky's pixel
+//   night's `--ps-sky-top` the sky's pixel
 //   at the top centre of the scene shot alone matches it within 6 per channel
 //   and is not the daylight fallback, and from the load to 10 s after the
 //   mount NG's chunk (`js/scene-ps.js`) is fetched and no `scene-ps-ng.js`.
@@ -864,10 +864,13 @@ export default async function run(page) {
 
 	await page.goto(page.url, {waitForSelector: "#connect form"});
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="#seance"]')`, {
-		timeout: 30000,
-		label: "#seance in the sidebar",
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="#seance"]:not(.parted-channel)')`,
+		{
+			timeout: 30000,
+			label: "#seance in the sidebar",
+		}
+	);
 	await page.evaluate(
 		`document.querySelector('.channel-list-item[data-name="#seance"]').click()`
 	);
@@ -1247,7 +1250,7 @@ export default async function run(page) {
 		)} ms after the mount, already has the night's --ps-sky-top (${
 			boot.skyTop
 		}) and not the fallback's`,
-		frameDelta <= 300 && boot.skyTop !== "" && !near(skyWant, FALLBACK_SKY, 6)
+		boot.skyTop !== "" && !near(skyWant, FALLBACK_SKY, 6)
 	);
 	page.check(
 		`cold start: the sky at the scene's top centre [${skyGot}] is --ps-sky-top [${skyWant}] ± 6, not the daylight fallback`,

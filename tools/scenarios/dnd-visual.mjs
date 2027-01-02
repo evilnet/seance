@@ -148,7 +148,8 @@ const ratio = (a, b) => {
 /** "rgb(1, 2, 3)" / "rgba(1, 2, 3, 0.5)" → [r, g, b, a]. */
 const parseRgb = (s) => {
 	const p = (String(s).match(/[\d.]+/g) || []).map(Number);
-	return [p[0] ?? 0, p[1] ?? 0, p[2] ?? 0, p[3] ?? 1];
+	const unit = String(s).startsWith("color(srgb") ? 255 : 1; // what color-mix() computes to
+	return [(p[0] ?? 0) * unit, (p[1] ?? 0) * unit, (p[2] ?? 0) * unit, p[3] ?? 1];
 };
 
 export default async function run(page) {
@@ -420,9 +421,12 @@ export default async function run(page) {
 			`document.querySelector('${LOBBY} .connection-status-icon.is-connected')`,
 			{timeout: 30000, label: "connected"}
 		);
-		await page.waitFor(`document.querySelector('.channel-list-item[data-name="#seance"]')`, {
-			label: "#seance joined",
-		});
+		await page.waitFor(
+			`document.querySelector('.channel-list-item[data-name="#seance"]:not(.parted-channel)')`,
+			{
+				label: "#seance joined",
+			}
+		);
 
 		const command = async (text) => {
 			await page.fill("#input", text);
@@ -482,7 +486,7 @@ export default async function run(page) {
 
 			// ---- The pill at rest.
 			let text = await pillText();
-			record(theme, "the pill starts Online · auto", text === "Online · auto", text);
+			record(theme, "the pill starts on Auto", text === "Auto", text);
 			record(theme, "the dot starts green", (await dotClass()) === "green");
 			await shot("pill-online-auto", ["#sidebar .logo-container", LOBBY]);
 
@@ -518,7 +522,7 @@ export default async function run(page) {
 				);
 			};
 
-			await checkGeom("Online · auto");
+			await checkGeom("Auto");
 
 			// ---- Focus: the pill, then the dot, by real Tab presses.
 			const pillFocus = await tabTo(PILL);
@@ -654,8 +658,12 @@ export default async function run(page) {
 			);
 			record(
 				theme,
-				"the pill menu lists its six items and a divider",
-				items.length === 7 && items[4] === "—" && /^Follow schedule \(/.test(items[5]),
+				"the pill menu lists the three modes, then do not disturb, then its schedule",
+				items.slice(0, 4).join() === "Online,Auto,Away,—" &&
+					items.slice(4, 7).every((i) => i.startsWith("Do not disturb")) &&
+					items[7] === "—" &&
+					/^Follow schedule \(/.test(items[8]) &&
+					items.length === 10,
 				items.join(" | ")
 			);
 			const menuC = await contrast(MENU_ITEM("dnd-1h"));
@@ -802,7 +810,7 @@ export default async function run(page) {
 			// Off.
 			await choose(PILL, "status-auto");
 			text = await pillText();
-			record(theme, "Off: back to Online · auto", text === "Online · auto", text);
+			record(theme, "Off: back to Auto", text === "Auto", text);
 			record(theme, "… and the dot is green", (await dotClass()) === "green");
 			record(theme, "… stored off", (await stored("thelounge.dnd"))?.manual?.kind === "off");
 
@@ -832,7 +840,7 @@ export default async function run(page) {
 				(await stored("thelounge.dnd"))?.schedule?.enabled === false
 			);
 			text = await pillText();
-			record(theme, "… and the pill is Online · auto", text === "Online · auto", text);
+			record(theme, "… and the pill says Auto", text === "Auto", text);
 
 			// ---- The dot, every mode.
 			await openMenu(DOT, "presence-online");
@@ -845,11 +853,11 @@ export default async function run(page) {
 			const checkedItems = dotItems.filter(([, , c]) => c === "true");
 			record(
 				theme,
-				"the dot menu lists four modes, Auto ticked",
-				dotItems.length === 4 &&
+				"the dot menu lists Same as global and the four modes, one ticked",
+				dotItems.length === 5 &&
+					dotItems[0][0] === "Same as global (Auto)" &&
 					dotItems.every(([, role]) => role === "menuitemradio") &&
-					checkedItems.length === 1 &&
-					checkedItems[0][0] === "Auto",
+					checkedItems.length === 1,
 				dotItems.map(([t, , c]) => (c === "true" ? `${t} (checked)` : t)).join(" | ")
 			);
 			const dotMenuC = await contrast(MENU_ITEM("presence-away"));
@@ -867,11 +875,11 @@ export default async function run(page) {
 					return getComputedStyle(d, "::before").backgroundColor;
 				})()`);
 
-			for (const [mode, colour, label, pill] of [
-				["away", "amber", "Away", "Away"],
-				["dnd", "red", "Do not disturb", "Do not disturb"],
-				["online", "green", "Online", "Online"],
-				["auto", "green", "Auto", "Online · auto"],
+			for (const [mode, colour, label] of [
+				["away", "amber", "Away"],
+				["dnd", "red", "Do not disturb"],
+				["online", "green", "Online"],
+				["auto", "green", "Auto"],
 			]) {
 				await choose(DOT, `presence-${mode}`);
 				await page.sleep(300);
@@ -884,7 +892,7 @@ export default async function run(page) {
 					`${got}, ${await dotColour()}`
 				);
 				text = await pillText();
-				record(theme, `… the pill follows (${label})`, text === pill, text);
+				record(theme, `… the pill keeps the global mode (${label})`, text === "Auto", text);
 
 				if (mode === "away" || mode === "dnd") {
 					note(theme, `the ${colour} dot against the sidebar`, `${await dotBehind()}:1`);
@@ -934,8 +942,8 @@ export default async function run(page) {
 			})()`);
 			record(
 				theme,
-				"the select offers the dot menu's four words, a hint for the mode",
-				form.words.join("|") === "Online|Auto|Away|Do not disturb" &&
+				"the select offers the dot menu's words, a hint for the mode",
+				form.words.join("|") === "Same as global|Online|Auto|Away|Do not disturb" &&
 					form.hint === "Away when you're not looking.",
 				`${form.words.join("|")} / ${form.hint}`
 			);

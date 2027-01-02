@@ -75,10 +75,13 @@ function speaker(nick) {
 export default async function run(page) {
 	await page.goto(page.url, {waitForSelector: "#connect form"});
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]')`, {
-		timeout: 30000,
-		label: `${CHANNEL} in the sidebar`,
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]:not(.parted-channel)')`,
+		{
+			timeout: 30000,
+			label: `${CHANNEL} in the sidebar`,
+		}
+	);
 	await page.click(`.channel-list-item[data-name="${CHANNEL}"]`);
 	await page.waitFor(`document.querySelector("#input")`, {label: "the input box"});
 	await page.sleep(2500); // let the join burst and the catch-up settle

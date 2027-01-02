@@ -25,9 +25,8 @@
 //   node tools/browser-drive.mjs tools/scenarios/sign-in.mjs
 //   cp /tmp/config.json.orig client/config.json
 //
-// The dev ircd runs no services, so a SASL login cannot succeed here. That
-// is not a gap — it is what makes the failure path testable, and the failure
-// path is the one with teeth. What the scenario pins down:
+// The dev ircd does not know the account, so the login fails: account-page.mjs
+// signs in for real. What the scenario pins down:
 //
 //   * the panel has no server fields at all, and no network row either (the
 //     deploy is that network's own client);
@@ -37,10 +36,8 @@
 //     rather than quietly registering the user as a stranger
 //     (`features.saslDisconnectOnFail`), and the view comes back to the panel
 //     (`network:aborted`, helpers/signInRefusal.ts) with the reason above the
-//     button, the account filled in and the password empty and focused. The
-//     dev ircd offers no `sasl`, which is what nefarious2 does while its
-//     services are split away, so the reason here is "The login service is
-//     offline…"; a second try from there comes back the same way;
+//     button, the account filled in and the password empty and focused. A
+//     second try from there comes back the same way;
 //   * a refused login also stands the entry's `autoconnect` down, so the
 //     next visit asks again instead of failing the same way for ever with
 //     no route back to the panel (client.ts `onSaslRejected`);
@@ -181,7 +178,7 @@ export default async function run(page) {
 	const NOTICE = `(document.querySelector("#connect form.sign-in .connect-notice")?.textContent ?? "").trim()`;
 	const ACCOUNT = `document.querySelector("[id='connect:saslAccount']")`;
 	const PASSWORD = `document.querySelector("[id='connect:saslPassword']")`;
-	const backOnPanel = `${PANEL} && ${NOTICE}.includes("login service is offline")`;
+	const backOnPanel = `${PANEL} && ${NOTICE}.includes("were not accepted")`;
 	const panelState = `({
 		account: ${ACCOUNT}.value,
 		password: ${PASSWORD}.value,
@@ -190,7 +187,7 @@ export default async function run(page) {
 	})`;
 
 	page.check(
-		"the refusal brings the sign-in panel back, saying the login service is offline",
+		"the refusal brings the sign-in panel back, saying the login was not accepted",
 		await eventually(backOnPanel, 20000, "the panel with the reason")
 	);
 	await page.sleep(300);

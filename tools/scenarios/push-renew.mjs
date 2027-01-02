@@ -30,6 +30,7 @@
 // The run ends by turning push off for the network, which unsubscribes it
 // and drops its registration, so the account keeps none of the endpoints.
 
+import {fillConnectForm} from "./lib/connect-form.mjs";
 import {
 	FAKE_ENDPOINT,
 	FAKE_PUSH_API,
@@ -53,23 +54,6 @@ const PASSWORD = "pushtest1-pass";
 export const url =
 	`${ORIGIN}/?host=127.0.0.1&port=8067&tls=false` +
 	`&nick=pwren&join=%23seance&sasl=plain&saslAccount=${ACCOUNT}`;
-
-/** The link's connect form: the password typed in, remembered, autoconnect on. */
-async function fillConnectForm(page) {
-	await page.fill('#connect input[name="saslPassword"]', PASSWORD);
-
-	for (const name of ["rememberPassword", "autoconnect"]) {
-		if (
-			!(await page.evaluate(
-				`document.querySelector('#connect input[name="${name}"]')?.checked ?? true`
-			))
-		) {
-			await page.click(`#connect input[name="${name}"]`);
-		}
-	}
-
-	await page.click('#connect button[type="submit"]');
-}
 
 const promptOpened = `document.querySelector("#push-prompt-overlay")?.classList.contains("opened")`;
 // A prompt takes no answer in its first moments (webpush.ts PROMPT_ARM_MS);
@@ -108,7 +92,7 @@ async function connect(page, target) {
 	);
 
 	if (!(await page.evaluate(`!!document.querySelector("#chat")`))) {
-		await fillConnectForm(page);
+		await fillConnectForm(page, PASSWORD);
 	}
 
 	await waitRegistered(page, before);

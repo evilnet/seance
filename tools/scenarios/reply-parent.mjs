@@ -76,10 +76,13 @@ export default async function run(page) {
 
 	await page.goto(page.url, {waitForSelector: "#connect form"});
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]')`, {
-		timeout: 30000,
-		label: `${CHANNEL} in the sidebar`,
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]:not(.parted-channel)')`,
+		{
+			timeout: 30000,
+			label: `${CHANNEL} in the sidebar`,
+		}
+	);
 	await page.click(`.channel-list-item[data-name="${CHANNEL}"]`);
 
 	const ROW = `Array.from(document.querySelectorAll("#chat .msg")).find((m) => m.textContent.includes(${JSON.stringify(
@@ -119,6 +122,7 @@ export default async function run(page) {
 	const FAR = `Array.from(document.querySelectorAll("#chat .msg")).find((m) => m.textContent.includes(${JSON.stringify(
 		FAR_REPLY
 	)}))`;
+	await page.waitFor(`${FAR} !== undefined`, {label: "the far reply"});
 	await page.check(
 		"the quote off screen has not asked",
 		await page.evaluate(

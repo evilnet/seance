@@ -1,12 +1,15 @@
 import {expect} from "chai";
 import socket from "../../client/js/socket";
 import {
+	applyNoticeRoute,
 	banServiceBot,
 	canBan,
 	operChanFor,
 	operTargetItems,
 	userhostItem,
 } from "../../client/js/helpers/operMenu";
+import {getOperPrefs, useOperPrefsBackend} from "../../client/js/irc/operprefs";
+import type {NoticeKind} from "../../client/js/irc/profiles/types";
 import type {ClientNetwork} from "../../client/js/types";
 
 /** A network as the menu helpers see it: the oper state and the services setting. */
@@ -135,5 +138,25 @@ describe("userhostItem (helpers/operMenu.ts)", function () {
 		expect(userhostItem([line("302", "alice=+a@host.example")], "302", "bob")).to.equal(
 			undefined
 		);
+	});
+});
+
+describe("routing a server notice (helpers/operMenu.ts applyNoticeRoute)", function () {
+	it("stores a choice that differs from the kind's default, and forgets one that matches it", function () {
+		const kind = {kind: "oper.up", route: "network"} as NoticeKind;
+		const prefs = new Map<string, string>();
+		useOperPrefsBackend({
+			get: (key) => prefs.get(key) ?? null,
+			set: (key, value) => prefs.set(key, value),
+		});
+
+		try {
+			applyNoticeRoute(network({}), [kind], "off");
+			expect(getOperPrefs("n1").routes).to.deep.equal({"oper.up": "off"});
+			applyNoticeRoute(network({}), [kind], "network");
+			expect(getOperPrefs("n1").routes).to.equal(undefined);
+		} finally {
+			useOperPrefsBackend(null);
+		}
 	});
 });

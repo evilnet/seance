@@ -403,6 +403,9 @@ const setInputSize = () => {
 
 		form.style.minHeight = `${form.offsetHeight}px`;
 		input.value.style.height = "";
+		// The collapsed box would get a scrollbar, which narrows the text and
+		// can wrap it to one more row than the full box needs.
+		input.value.style.overflow = "hidden";
 
 		// scrollHeight is an integer and the line height is 1.4 × the font
 		// size, fractional at every font step but the default: two lines of
@@ -410,6 +413,7 @@ const setInputSize = () => {
 		input.value.style.height = `${
 			Math.round(input.value.scrollHeight / lineHeight) * lineHeight
 		}px`;
+		input.value.style.overflow = "";
 		form.style.minHeight = "";
 	});
 };

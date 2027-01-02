@@ -69,10 +69,13 @@ export default async function run(page) {
 
 	await page.goto(page.url, {waitForSelector: "#connect form"});
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]')`, {
-		timeout: 30000,
-		label: `${CHANNEL} in the sidebar`,
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]:not(.parted-channel)')`,
+		{
+			timeout: 30000,
+			label: `${CHANNEL} in the sidebar`,
+		}
+	);
 	await page.click(`.channel-list-item[data-name="${CHANNEL}"]`);
 	await page.waitFor(`document.querySelector("#input")`, {label: "the input box"});
 	await page.sleep(1500);
@@ -85,6 +88,26 @@ export default async function run(page) {
 
 	await page.waitFor(`!document.querySelector("#chat .msg.pending")`, {label: "the echoes"});
 	await page.sleep(300);
+
+	// 0. At every length the box is as tall as its text, with no spare row.
+	const spare = await page.evaluate(`(async () => {
+		const el = document.querySelector("#input");
+		const spare = [];
+		for (let n = 60; n < 420; n++) {
+			el.value = ${JSON.stringify(LONG + LONG)}.slice(0, n);
+			el.dispatchEvent(new Event("input", {bubbles: true}));
+			await new Promise((resolve) => setTimeout(resolve));
+			const {height} = el.style;
+			el.style.height = "0";
+			el.style.minHeight = "0";
+			el.style.overflow = "hidden";
+			const text = el.scrollHeight;
+			Object.assign(el.style, {height, minHeight: "", overflow: ""});
+			if (Math.abs(el.clientHeight - text) > 2) spare.push(n);
+		}
+		return spare;
+	})()`);
+	await page.check(`no blank row under the text (at ${spare.length} lengths)`, !spare.length);
 
 	// 1. A wrapped draft: ArrowUp climbs its rows, then recalls history.
 	await page.click("#input");
@@ -175,15 +198,25 @@ export default async function run(page) {
 	s = await press("ArrowUp");
 	await page.check(
 		`ArrowUp in an empty input edits the newest own message (${s.editing})`,
-		s.value === NEWEST && s.editing === NEWEST && s.caret === 0
+		s.value === NEWEST && s.editing === NEWEST && s.caret === NEWEST.length
 	);
 	s = await press("ArrowUp");
 	await page.check(
-		`ArrowUp steps the edit to the long message, caret at its start (${s.caret})`,
-		s.value === LONG && s.editing?.startsWith(`arrows ${RUN} long`) && s.caret === 0
+		`ArrowUp steps the edit to the long message, caret at its end (${s.caret})`,
+		s.value === LONG && s.editing?.startsWith(`arrows ${RUN} long`) && s.caret === LONG.length
 	);
-	s = await press("ArrowUp");
-	await page.check("the next ArrowUp steps past it at once", s.value === SHORT);
+	presses = 0;
+	const longRows = s.rows;
+
+	while (s.value === LONG && presses < 12) {
+		s = await press("ArrowUp");
+		presses++;
+	}
+
+	await page.check(
+		`ArrowUp climbs its rows, then steps past it (${presses} presses for ${longRows} rows)`,
+		presses === longRows && s.value === SHORT
+	);
 	s = await press("ArrowDown");
 	await page.check(
 		`ArrowDown steps back to it, caret at its end (${s.caret})`,

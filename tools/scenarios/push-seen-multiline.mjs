@@ -8,7 +8,7 @@
 // Against another rig, point both ends elsewhere:
 //   SEANCE_IRC_WS=ws://127.0.0.1:8067/ node tools/browser-drive.mjs \
 //     tools/scenarios/push-seen-multiline.mjs \
-//     --url='http://127.0.0.1:8002/?host=127.0.0.1&port=8067&tls=false&nick=seenpage&autoconnect=1'
+//     --url='http://127.0.0.1:8002/?host=127.0.0.1&port=8067&tls=false&nick=seenpage'
 //
 // What `pnpm test` cannot see: a live page that receives a multiline
 // message over its own WebSocket writes the msgid from the BATCH opener
@@ -26,8 +26,7 @@ const IRCD = process.env.SEANCE_IRC_WS ?? "wss://localhost:8443/";
 const RUN = Date.now().toString(36);
 const BOT = `mlbot${RUN.slice(-5)}`;
 
-export const url =
-	"http://localhost:8000/?host=localhost&port=8443&tls=true&nick=seenpage&autoconnect=1";
+export const url = "http://localhost:8000/?host=localhost&port=8443&tls=true&nick=seenpage";
 
 /** `@a=1;b=x :prefix …` → {a: "1", b: "x"} (values unescaped enough for a msgid). */
 function tagsOf(line) {
@@ -185,7 +184,8 @@ async function seenUntil(page, pred, timeout = 8000) {
 }
 
 export default async function run(page) {
-	await page.goto(page.url, {waitForSelector: "#sidebar"});
+	await page.goto(page.url, {waitForSelector: "#connect form"});
+	await page.click('#connect button[type="submit"]');
 
 	// The nick the page ended up with is on the server's welcome.
 	const welcome = await frameMatching(page, /^(?:@\S+ )?:\S+ 001 (\S+) /, "the page's 001");

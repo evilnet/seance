@@ -29,7 +29,7 @@
 //                  "multiNetwork": false, "saveNetworks": true, "editNetworks": false}
 //   }
 //   JSON
-//   python3 -m http.server -d /tmp/members-only 8031 &
+//   python3 -m http.server -d /tmp/members-only 8024 &
 //   node tools/browser-drive.mjs tools/scenarios/sign-in-members-only.mjs
 //   node tools/browser-drive.mjs tools/scenarios/sign-in-members-only.mjs \
 //     --width=390 --height=844 --mobile
@@ -67,7 +67,7 @@
 //     without a SASL success (903) first.
 
 const RUN = Date.now().toString(36).slice(-5);
-const BASE = `http://localhost:${process.env.SEANCE_PORT ?? "8031"}/`;
+const BASE = `http://localhost:${process.env.SEANCE_PORT ?? "8024"}/`;
 const ACCOUNT = process.env.SEANCE_ACCOUNT ?? "seance1";
 const PASSWORD = process.env.SEANCE_PASSWORD ?? "seancepass1";
 
@@ -390,10 +390,10 @@ export default async function run(page) {
 	);
 	await shot("3-wrong-password");
 
-	// 4. `/server` in that lobby: a network with no login, refused before it
-	//    dials. (It used to register a guest.)
+	// 4. `/server` in that lobby, to a host the login is not for: a network
+	//    without one, refused before it dials. (It used to register a guest.)
 	mark = page.wsFrames.length;
-	await page.fill("#input", `/server ${net.host} ${net.port}`);
+	await page.fill("#input", `/server localhost ${net.port}`);
 	await page.evaluate(`document.querySelector("#form").requestSubmit()`);
 	page.check(
 		"/server is refused, and the lobby says why",
@@ -513,6 +513,15 @@ export default async function run(page) {
 	// 9. Sign out lands on the panel.
 	if (features.editNetworks === false) {
 		await page.sleep(1500);
+
+		// A server with web push asks about it after the sign-in, over the page.
+		if (
+			await eventually(`!!document.querySelector("#push-prompt[data-armed]")`, 3000, "push")
+		) {
+			await page.click("#pushPromptNo");
+			await page.sleep(300);
+		}
+
 		await openAccountPage();
 		page.check(
 			"the Account page says who is signed in",

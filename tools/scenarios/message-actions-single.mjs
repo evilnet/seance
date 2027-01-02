@@ -162,10 +162,13 @@ export default async function run(page) {
 	);
 
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]')`, {
-		timeout: 30000,
-		label: `${CHANNEL} in the sidebar`,
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]:not(.parted-channel)')`,
+		{
+			timeout: 30000,
+			label: `${CHANNEL} in the sidebar`,
+		}
+	);
 	// A tap, as on a phone: a mouse click would tell the app a mouse is in
 	// use (helpers/inputModality.ts) and give it the hover toolbar.
 	await tap(page, `.channel-list-item[data-name="${CHANNEL}"] .name`);

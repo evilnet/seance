@@ -7,7 +7,7 @@
 // password and joined with it.
 //
 //   pnpm build && python3 -m http.server -d public 8000 &
-//   tools/nefarious-dev/run.sh -d        # with tmp/nefarious-dev/ircd.motd mounted for the cards
+//   tools/nefarious-dev/run.sh -d
 //   node tools/browser-drive.mjs tools/scenarios/channel-browser.mjs
 //   node tools/browser-drive.mjs tools/scenarios/channel-browser.mjs --mobile --width=390 --height=844
 //
@@ -124,10 +124,13 @@ export default async function run(page) {
 
 	await page.goto(page.url, {waitForSelector: "#connect form"});
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="${HOME}"]')`, {
-		timeout: 30000,
-		label: `${HOME} in the sidebar`,
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="${HOME}"]:not(.parted-channel)')`,
+		{
+			timeout: 30000,
+			label: `${HOME} in the sidebar`,
+		}
+	);
 	await page.sleep(1500);
 
 	// 1. Two ways in: the network's Browse channels line, or `/list` from the

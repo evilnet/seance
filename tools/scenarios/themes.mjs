@@ -50,7 +50,7 @@ const OWN_COLOR = {
 	princess_: "#000000",
 	keeki: "#22143a",
 	keekiblush: "#f1d6e4",
-	ps: "#f4f9ff",
+	ps: null, // the hour's sky (scenes/ps/publish.ts)
 };
 
 export const url =
@@ -222,10 +222,13 @@ export default async function run(page) {
 		(await page.evaluate(THEME_HREF)) === "themes/coffee.css"
 	);
 	await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-	await page.waitFor(`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]')`, {
-		timeout: 30000,
-		label: `${CHANNEL} in the sidebar`,
-	});
+	await page.waitFor(
+		`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]:not(.parted-channel)')`,
+		{
+			timeout: 30000,
+			label: `${CHANNEL} in the sidebar`,
+		}
+	);
 	await page.click(`.channel-list-item[data-name="${CHANNEL}"]`);
 	await page.waitFor(`document.querySelector("#input")`, {label: "the input box"});
 	await page.sleep(2500); // let the join burst and the catch-up settle
@@ -289,7 +292,7 @@ export default async function run(page) {
 		const stored = await page.evaluate(STORED);
 		page.check(`${name}: stored by name (${stored})`, stored === name);
 		const meta = await page.evaluate(META);
-		const wanted = OWN_COLOR[name] ?? deployColor;
+		const wanted = OWN_COLOR[name] === null ? meta : OWN_COLOR[name] ?? deployColor;
 		page.check(
 			`${name}: browser chrome is ${
 				OWN_COLOR[name] ? "its own" : "the deploy's"

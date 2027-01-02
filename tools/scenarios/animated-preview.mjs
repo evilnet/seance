@@ -113,10 +113,13 @@ export default async function run(page) {
 	try {
 		await page.goto(page.url, {waitForSelector: "#connect form"});
 		await page.evaluate(`document.querySelector("#connect form").requestSubmit()`);
-		await page.waitFor(`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]')`, {
-			timeout: 30000,
-			label: `${CHANNEL} in the sidebar`,
-		});
+		await page.waitFor(
+			`document.querySelector('.channel-list-item[data-name="${CHANNEL}"]:not(.parted-channel)')`,
+			{
+				timeout: 30000,
+				label: `${CHANNEL} in the sidebar`,
+			}
+		);
 		await page.click(`.channel-list-item[data-name="${CHANNEL}"]`);
 
 		const bob = talker(TALKER);
@@ -128,7 +131,7 @@ export default async function run(page) {
 			timeout: 10000,
 			label: "the preview veil",
 		});
-		await page.click("#chat .msg:last-child .media-veil-main");
+		await page.click("#chat .media-veil-main");
 		await page.waitFor(`${stateOf("cors.gif")} && JSON.parse(${stateOf("cors.gif")}).loaded`, {
 			timeout: 10000,
 			label: "the GIF loaded",
@@ -204,7 +207,7 @@ export default async function run(page) {
 		// 4. A host without CORS: the file cannot be read, one play is 6 s.
 		bob.say(`and ${media("/plain.gif")}`);
 		await page.sleep(500);
-		await page.click("#chat .msg:last-child .media-veil-main");
+		await page.click("#chat .media-veil-main");
 		await page.waitFor(
 			`${stateOf("plain.gif")} && JSON.parse(${stateOf("plain.gif")}).loaded`,
 			{

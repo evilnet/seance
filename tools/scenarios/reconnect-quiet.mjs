@@ -103,13 +103,10 @@ export default async function run(page) {
 		});
 	const describe = (list) =>
 		list.map((m) => `${m.chan} ${m.type} ${m.text.slice(0, 40)}`).join("; ") || "none";
-	// The page's own state lines (no msgid: the server did not store them).
-	const stateLines = (snapshot) =>
-		snapshot.flatMap((c) =>
-			c.msgs
-				.filter((m) => !m.msgid && STATE_TYPES.has(m.type))
-				.map((m) => ({chan: c.name, ...m}))
-		);
+	// The page's own state lines (no msgid: the server did not store them)
+	// that were not there before; the device keeps the one of a join by hand.
+	const stateLines = (before, after) =>
+		newLines(before, after).filter((m) => !m.msgid && STATE_TYPES.has(m.type));
 	const backUp = async (label) => {
 		await page.sleep(1000);
 		await page.waitFor(CONNECTED, {timeout: 40000, label});
@@ -197,13 +194,14 @@ export default async function run(page) {
 	);
 
 	// 5. F5. The page that comes back remembers nothing; nothing may say so.
+	before = await lines();
 	t = Date.now();
 	await page.send("Page.reload", {});
 	await backUp("back after F5");
 	let after = await lines();
 	page.check(
-		`F5 adds no topic or mode line (${describe(stateLines(after))})`,
-		stateLines(after).length === 0
+		`F5 adds no topic or mode line (${describe(stateLines(before, after))})`,
+		stateLines(before, after).length === 0
 	);
 	page.check(
 		"… the headers have the topics",
@@ -236,14 +234,17 @@ export default async function run(page) {
 
 	// 6. The phone: the socket dies in the background, the app is killed,
 	//    and it is opened again (no QUIT gets out).
+	before = await lines();
 	t = Date.now();
 	proxy.cut();
 	await page.send("Page.reload", {});
 	await backUp("back after the kill");
 	after = await lines();
 	page.check(
-		`a killed app comes back without a topic or mode line (${describe(stateLines(after))})`,
-		stateLines(after).length === 0
+		`a killed app comes back without a topic or mode line (${describe(
+			stateLines(before, after)
+		)})`,
+		stateLines(before, after).length === 0
 	);
 	page.check(
 		`… other users see nothing (${seenOfMe(t).join(" | ") || "nothing"})`,

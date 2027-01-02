@@ -36,7 +36,14 @@ export async function observe(url, nick, {caps = [], sasl = null, join = null} =
 		new Promise((resolve, reject) => {
 			const timer = setTimeout(() => {
 				if (waiters.delete(w)) {
-					reject(new Error(`observer ${nick}: timed out waiting for ${label}`));
+					const last = lines.slice(-4).map((l) => l.line);
+					reject(
+						new Error(
+							`observer ${nick}: timed out waiting for ${label}, after ${last.join(
+								" / "
+							)}`
+						)
+					);
 				}
 			}, ms);
 			const w = {
@@ -148,7 +155,7 @@ export async function observe(url, nick, {caps = [], sasl = null, join = null} =
 		async metadataGet(target, key) {
 			const t = Date.now();
 			send(`METADATA ${target} GET ${key}`);
-			await waitFor((l) => / (761|766|762|FAIL METADATA)/.test(l), 10000, "METADATA reply");
+			await waitFor((l) => / (76\d|FAIL METADATA)/.test(l), 10000, "METADATA reply");
 			await new Promise((r) => setTimeout(r, 300));
 			return since(t).filter((l) => / (76\d) |FAIL METADATA/.test(l));
 		},

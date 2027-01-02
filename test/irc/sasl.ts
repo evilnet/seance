@@ -319,7 +319,9 @@ describe("SASL OAUTHBEARER", function () {
 	it("waits for a token that comes after the server's +", function () {
 		const auth = new SaslAuth("OAUTHBEARER");
 		auth.start();
-		expect(auth.handle(msg("AUTHENTICATE +")).send).to.deep.equal([]);
+		const waiting = auth.handle(msg("AUTHENTICATE +"));
+		expect(waiting.send).to.deep.equal([]);
+		expect(waiting.done).to.equal(false);
 		expect(auth.supplyToken(TOKEN).send).to.deep.equal([
 			`AUTHENTICATE ${encodeOAuthBearer(TOKEN)}`,
 		]);

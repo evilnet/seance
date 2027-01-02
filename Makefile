@@ -30,8 +30,8 @@ IOS_TRACKED := $(TAURI)/src-tauri/gen/apple/seance-tauri.xcodeproj/project.pbxpr
 # The web and shell builds all write public/; the shell builds the icons too.
 .NOTPARALLEL:
 
-.PHONY: help deps tauri-deps web-build web-test web-lint web-typecheck web-mocha \
-	web-smoke web-run mac-build mac-test linux-build linux-test android-build android-test android-release \
+.PHONY: help deps tauri-deps web-build web-build-dev web-test web-lint web-typecheck web-mocha \
+	web-smoke server-smoke web-run mac-build mac-test linux-build linux-test android-build android-test android-release \
 	ios-sim-build ios-device-build ios-install ios-run mac-install android-install \
 	ircd e2e clean
 
@@ -51,6 +51,12 @@ tauri-deps: deps
 web-build: deps ## production build of the SPA into public/
 	NODE_ENV=production pnpm build
 
+web-build-dev: deps ## development build into tmp/public-dev/, for server-smoke; public/ needs web-build after
+	NODE_ENV=development pnpm build
+	rm -rf tmp/public-dev
+	mkdir -p tmp
+	mv public tmp/public-dev
+
 # One production build for mocha and the smoke check, as in ci.yml (pnpm
 # test:mocha would rebuild in development mode).
 web-test: web-build web-lint web-typecheck web-mocha web-smoke ## lint, typecheck, mocha, smoke
@@ -66,6 +72,9 @@ web-mocha: deps
 
 web-smoke: deps
 	tools/smoke.sh
+
+server-smoke: deps ## the browser checks that need nefarious2 (Docker, Linux; web-build-dev web-build first)
+	tools/server-smoke.sh
 
 web-run: web-build ## build, then serve public/ on :8765 (tools/serve.sh)
 	tools/serve.sh

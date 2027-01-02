@@ -1574,7 +1574,7 @@ p {
 	width: var(--sidebar-width);
 	max-height: 100%;
 	will-change: transform;
-	color: #b7c5d1; /* same as .channel-list-item color */
+	color: #bdcad5; /* same as .channel-list-item color */
 }
 
 #viewport.menu-open #sidebar {
@@ -1759,7 +1759,7 @@ html.sidebar-resizing * {
 	 * colour, so the dot holds 3:1 against any rail, light or dark (WCAG
 	 * 1.4.11), whatever its fill. */
 	--presence-fill: var(--presence-online, #6fbf73);
-	--presence-ring: color-mix(in srgb, var(--rail-fg, #b7c5d1) 85%, transparent);
+	--presence-ring: color-mix(in srgb, var(--rail-fg, #bdcad5) 85%, transparent);
 
 	display: inline-block;
 	flex: none;
@@ -1774,7 +1774,7 @@ html.sidebar-resizing * {
 }
 
 html[data-contrast="more"] .presence-dot {
-	--presence-ring: var(--rail-fg, #b7c5d1);
+	--presence-ring: var(--rail-fg, #bdcad5);
 }
 
 .presence-dot.is-away {
@@ -1992,7 +1992,7 @@ wrapper is what the jump-to results' server glyph (::before) sits beside. */
 	text-align: end;
 
 	/* A theme with a rail palette (coffee, creama) lends its muted rail text;
-	the fallback is day's sidebar #b7c5d1, stepped back. */
+	the fallback is day's sidebar #bdcad5, stepped back. */
 	color: var(--rail-fg-muted, rgb(183 197 209 / 75%));
 }
 
@@ -2445,7 +2445,7 @@ so the toolbar has one weight; green is what marks a subscribed bell. */
 }
 
 #footer button {
-	color: #b7c5d1;
+	color: #bdcad5;
 	display: inline-block;
 	width: 3rem;
 	height: 100%;

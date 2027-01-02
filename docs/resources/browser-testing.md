@@ -229,17 +229,16 @@ node tools/scenarios/seed-media.mjs wss://localhost:8443/ '#seance' https://medi
 ```
 
 Posts a media link with a unique query string so each run is distinguishable
-from the scrollback. The dev ircd has no services, so there are no accounts and
-no `account-tag`: anything account-shaped (SASL, `draft/persistence`, media
-trusted by account) needs the e-testnet described in
-`docs/resources/nefarious2-dev.md`.
+from the scrollback. A scenario that needs an account logs in to the dev ircd as
+one of `tools/nefarious-dev/users` (`lib/connect-form.mjs` takes the password).
 
 ## What this is not
 
 It is a debugging instrument and a smoke check, not a test framework. CI runs
-only the scenarios listed in `tools/smoke.sh` (`make web-smoke`): the ones that
-pass against a production build with no IRC server, side by side, no retries.
-Add a new scenario of that kind there, with ports no other one in the list uses.
+the scenarios listed in `tools/smoke.sh` (`make web-smoke`), which pass against a
+production build with no IRC server, and in `tools/server-smoke.sh` (`make
+server-smoke`), which get a nefarious2 each; side by side, no retries. Add a new
+scenario to the list it fits, in the first one with ports no other one uses.
 
 If the job grows into a real UI suite — many flows, retries, CI gating — bring
 in **Playwright** rather than growing `browser-drive.mjs` into a worse version

@@ -420,6 +420,10 @@ export default async function run(page) {
 			label: "composer translate button enabled",
 		});
 		await page.click("#translate-once");
+		await page.waitFor(`!!document.querySelector(".translate-panel-language")`, {
+			label: "translate panel open",
+		});
+		await page.click(".translate-panel-language");
 		await page.waitFor(`!!document.querySelector(${JSON.stringify(PICKER)})`, {
 			label: "translate dialog open",
 		});
@@ -480,6 +484,10 @@ export default async function run(page) {
 		);
 		await page.waitFor(`!document.querySelector(${JSON.stringify(PICKER)})`, {
 			label: "dialog closed",
+		});
+		await page.click("#translate-once");
+		await page.waitFor(`!document.querySelector(".translate-panel")`, {
+			label: "translate panel closed",
 		});
 	};
 
@@ -1373,8 +1381,11 @@ export default async function run(page) {
 		});
 		const reasons = [
 			offerFor(
-				EN["translate.model.opus"].replace("{from}", "German").replace("{to}", "English"),
-				113_000_000,
+				EN["translate.model.namedPair"]
+					.replace("{name}", "OPUS-MT (AfterNET)")
+					.replace("{from}", "German")
+					.replace("{to}", "English"),
+				109_486_611,
 				"translate.why.downloadCpu"
 			),
 			...Object.entries(sizeOf).map(([model, bytes]) =>

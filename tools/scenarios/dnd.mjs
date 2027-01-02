@@ -169,9 +169,12 @@ export default async function run(page) {
 				label: "connected",
 			}
 		);
-		await page.waitFor(`document.querySelector('.channel-list-item[data-name="#seance"]')`, {
-			label: "#seance joined",
-		});
+		await page.waitFor(
+			`document.querySelector('.channel-list-item[data-name="#seance"]:not(.parted-channel)')`,
+			{
+				label: "#seance joined",
+			}
+		);
 		await openDrawer();
 
 		// ---- The pill and the dot at rest.

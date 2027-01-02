@@ -14,6 +14,7 @@ import {
 	KEEPALIVE_MIN_MS,
 	REFRESH_LOCK,
 	FetchLike,
+	isAnswerTo,
 	pkceChallenge,
 	scopeOf,
 	StorageLike,
@@ -106,6 +107,33 @@ describe("oauth: the provider sign-in", function () {
 			authorization: DISCOVERY.authorization_endpoint,
 			token: DISCOVERY.token_endpoint,
 		});
+	});
+
+	it("refuses a discovery document that names another issuer", async function () {
+		const naming =
+			(issuer: string): FetchLike =>
+			() =>
+				Promise.resolve({
+					ok: true,
+					status: 200,
+					json: () => Promise.resolve({...DISCOVERY, issuer}),
+				});
+
+		await discover(CONFIG.issuer, naming(CONFIG.issuer + "/"));
+		const error = await discover(CONFIG.issuer, naming("https://evil.test")).catch(
+			(e: Error) => e.message
+		);
+		expect(error).to.equal("discovery document is for another issuer");
+	});
+
+	it("takes an answer only from the provider and client the sign-in started with", function () {
+		for (const iss of [null, CONFIG.issuer, CONFIG.issuer + "/"]) {
+			expect(isAnswerTo(CONFIG, CONFIG, iss), String(iss)).to.equal(true);
+		}
+
+		expect(isAnswerTo(CONFIG, CONFIG, "https://evil.test")).to.equal(false);
+		expect(isAnswerTo({...CONFIG, issuer: "https://old.test"}, CONFIG, null)).to.equal(false);
+		expect(isAnswerTo({...CONFIG, clientId: "old"}, CONFIG, null)).to.equal(false);
 	});
 
 	it("builds the authorize URL with PKCE S256 and openid first", async function () {

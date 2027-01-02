@@ -26,7 +26,8 @@
 import {readFileSync} from "node:fs";
 import {TRANSLATION_ON, TRANSLATION_OFFERED, setReadingThroughSheet} from "./lib/translation.mjs";
 
-const RUN = Date.now().toString(36);
+// Digits: letters would count as a word to the language detector.
+const RUN = String(Date.now()).slice(-6);
 const NICK = `cn${RUN}`;
 const SPEAKER = `it${RUN}`;
 const CHANNEL = "#seance-consent";
