@@ -1045,7 +1045,6 @@ export async function readTopic(network: ClientNetwork, channel: ClientChan): Pr
 
 	const id = topicEntryId(channel.id);
 	const topic = channel.topic;
-	const initial = channelTranslation(network, channel);
 
 	if (!readsHere(network, channel) || !topic) {
 		forgetTopic(channel.id);
@@ -1308,7 +1307,6 @@ export async function translateMessage(
 		return "stale";
 	}
 
-	const initial = channelTranslation(network, channel);
 	// Every name this line may carry, not only the user list: the sender
 	// (who may have left), a query's other party, and whoever has spoken
 	// here lately (names.ts `namesFor`). The same set is fenced and listed.

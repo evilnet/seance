@@ -1,0 +1,14 @@
+name: Setup
+description: Node.js and pnpm, at the versions the repository names
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: ".node-version"
+
+    # The exact version package.json's packageManager names (pnpm does not
+    # switch itself: pmOnFail is off, see pnpm-workspace.yaml). Not through
+    # corepack: Node 25+ ships none.
+    - run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+      shell: bash

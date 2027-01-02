@@ -51,7 +51,7 @@ The dev soju (for `soju.im/bouncer-networks`) is `tools/soju-dev/` (`docker buil
 - **`client/js/i18n/`**, **`client/locales/`**, **`tools/i18n/`** — the interface's 24 languages: `messages.pot`, the `.po` catalogs compiled to JSON by `pnpm i18n:compile` (`pnpm build` runs it). `docs/resources/i18n.md`.
 - **`shells/`** — the app shell around `public/`: `tauri/` (iOS, Android, Windows, macOS, Linux). The page reaches it through one bridge, `client/js/helpers/shell.ts`. Plan: `docs/projects/desktop-shells.md`; the shell has a README.
 - **`shared/`** — cross-cutting types and helpers.
-- **`attic/`** — TheLounge's old server. Reference only; never import from it.
+- **`attic/`** in comments and docs is TheLounge's old server, deleted; read it [in the history](https://github.com/evilnet/seance/tree/9c2ad63/attic).
 - **`tools/`** — dev ircd, `irc-ws-probe.mjs`, `browser-drive.mjs` + `scenarios/` (real-Chromium checks; `docs/resources/browser-testing.md`), `mix.mjs` (open PRs merged at pinned shas into a worktree of their own, to build and test together; usage at its top), `worktrees.mjs` (every worktree's size and whether it is safe to remove; removes them and other worktrees' build output).
 
 ## Rules

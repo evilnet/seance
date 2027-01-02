@@ -22,13 +22,7 @@
 import {mkdirSync, readFileSync, readdirSync, rmSync} from "node:fs";
 import {basename, dirname, resolve} from "node:path";
 import {parsePo, PoEntry} from "./po";
-import {
-	categoryIndexMap,
-	categoryReadsOtherCounts,
-	PLURAL_RULES,
-	parsePluralForms,
-	PluralRule,
-} from "./plural";
+import {categoryIndexMap, categoryReadsOtherCounts, PLURAL_RULES, parsePluralForms} from "./plural";
 
 // Re-exported: the toolchain test (and anything older) imports it from here.
 export {categoryIndexMap};

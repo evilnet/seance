@@ -13,6 +13,7 @@ on:
     paths: &shell-paths
       - "Makefile"
       - ".github/workflows/android.yml"
+      - ".github/actions/setup/**"
       - "shells/tauri/**"
       # The Apple and desktop-only parts of the shell.
       - "!shells/tauri/src-tauri/gen/apple/**"
@@ -53,13 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: ".node-version"
-
-      - name: Install pnpm
-        run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+      - uses: ./.github/actions/setup
 
       - name: Setup Java
         uses: actions/setup-java@v6

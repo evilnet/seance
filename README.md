@@ -132,7 +132,6 @@ Where things live:
   in-progress work.
 - `tools/` — the dev ircd runner, a WebSocket IRC probe and a PWA
   installability check.
-- `attic/` — the original server code, kept for reference only.
 
 See [`CLAUDE.md`](CLAUDE.md) for a fuller map of the codebase and its
 conventions.

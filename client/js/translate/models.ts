@@ -3,7 +3,7 @@
 // and the cache API the worker answers "is it downloaded" / "delete it"
 // with. A router candidate names a catalog entry, never a URL.
 
-import {Device, DeviceChoice, DeviceCopy, EngineName, ModelRef, SmallBufferBuild} from "./engine";
+import {Device, DeviceChoice, DeviceCopy, ModelRef, SmallBufferBuild} from "./engine";
 import type {Capability, CapabilityReason, Tier} from "./capability";
 
 /** What the route table lists: the LLM, NLLB, or an OPUS-MT pair. */

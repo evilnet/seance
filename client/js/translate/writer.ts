@@ -51,15 +51,8 @@ import {
 	keepQuestionMark,
 	stripPolishLabel,
 } from "./outgoing";
-import {
-	channelTranslation,
-	holdReading,
-	readingLanguage,
-	releaseReading,
-	setChannelOptions,
-} from "./reader";
+import {channelTranslation, holdReading, readingLanguage, releaseReading} from "./reader";
 import type {Route} from "./router";
-import {WORKER_DISPOSED} from "./client";
 import {sentReadBacks} from "./sentReadBack";
 import {LLM_MARKERS, type MarkerForm, stripCopiedNickPrefix} from "./spans";
 

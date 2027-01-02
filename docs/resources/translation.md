@@ -2541,8 +2541,7 @@ packages the browser build never loads, and both carry install scripts:
 pnpm runs neither: an install script runs only when `pnpm-workspace.yaml`'s
 `allowBuilds` says so, and it lists both, with `protobufjs`'s version
 check, as denied (`false`; pnpm refuses an install that has not decided).
-The Pages workflow also sets `ONNXRUNTIME_NODE_INSTALL=skip`, for a yarn
-tree from before the move. The browser bundle is
+The browser bundle is
 unaffected -- it only ever reaches `onnxruntime-web` -- and the Node-side
 tools (`tools/i18n/fill.ts`, `tools/translate-llm.ts`) run on the CPU
 runtime the tarball carries; only a platform without a sharp prebuilt is
