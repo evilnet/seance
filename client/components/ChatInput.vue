@@ -263,7 +263,7 @@ import {
 	editText,
 	startEdit,
 } from "../js/helpers/compose";
-import {hasVirtualKeyboard} from "../js/helpers/device";
+import {hasVirtualKeyboard, isApplePlatform} from "../js/helpers/device";
 import {isImeComposing} from "../js/helpers/ime";
 import {resetKeyboardSoon} from "../js/helpers/viewport";
 import {useI18n} from "../js/i18n";
@@ -321,7 +321,8 @@ const formattingHotkeys = {
 	"mod+i": "\x1D",
 	"mod+o": "\x0F",
 	"mod+s": "\x1e",
-	"mod+m": "\x11",
+	// ⌘M minimizes the window on a Mac.
+	[isApplePlatform() ? "ctrl+m" : "mod+m"]: "\x11",
 };
 
 // Autocomplete bracket and quote characters like in a modern IDE

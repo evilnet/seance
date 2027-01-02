@@ -864,7 +864,7 @@
 							<div class="help-item">
 								<div class="subject">
 									<span v-if="!isApple"><kbd>Ctrl</kbd> <kbd>M</kbd></span>
-									<span v-else><kbd>⌘</kbd> <kbd>M</kbd></span>
+									<span v-else><kbd>⌃</kbd> <kbd>M</kbd></span>
 								</div>
 								<div class="description">
 									<p>
