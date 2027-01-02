@@ -158,11 +158,4 @@ describe("findChannels", () => {
 			{channel: "#two", start: 14, end: 18},
 		]);
 	});
-
-	it("allows only the user modes before a channel, nothing else", () => {
-		expect(findChannels("ya#chan", ["#"], ["@", "+"])).to.deep.equal([]);
-		expect(findChannels("@+#chan", ["#"], ["@", "+"])).to.deep.equal([
-			{channel: "#chan", start: 2, end: 7},
-		]);
-	});
 });

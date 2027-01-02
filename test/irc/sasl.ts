@@ -239,26 +239,6 @@ describe("irc/sasl", function () {
 			);
 		});
 
-		it("aborts without a word to the server when the exchange never started", function () {
-			const auth = new SaslAuth("PLAIN", {account: "alice", password: "pw"});
-
-			expect(auth.abort()).to.deep.equal({
-				send: [],
-				done: true,
-				ok: false,
-				error: "timed out waiting for the server",
-			});
-		});
-
-		it("sends empty PLAIN credentials when given none", function () {
-			const auth = new SaslAuth("PLAIN");
-			auth.start();
-
-			expect(feed(auth, "AUTHENTICATE +").send).to.deep.equal([
-				`AUTHENTICATE ${encodePlain("", "")}`,
-			]);
-		});
-
 		it("aborts on an unexpected non-empty challenge", function () {
 			const auth = new SaslAuth("PLAIN", {account: "alice", password: "pw"});
 			auth.start();

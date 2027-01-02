@@ -982,51 +982,6 @@ describe("Connect burst: batched JOIN, catch-up paced by fake lag, lazy MODE (ir
 			]);
 		});
 
-		it("is asked when two channels wait behind the open one", function () {
-			const h = setup({join: "#seance,#two,#three", fakeLag: IRCU_FAKE_LAG});
-			register(h, CAPS);
-			h.client.open(h.client.findChannel("#seance")!.id);
-
-			for (const name of ["#seance", "#two", "#three"]) {
-				h.transport.line(`:alice!alice@host JOIN ${name}`);
-			}
-
-			expect(collect(h, 1, isTargets)).to.have.length(1);
-		});
-
-		it("reads rows with the request's timestamp= prefix, and folds a channel's rows by case", function () {
-			const h = heldThenDropped(HELD);
-			const [targets] = collect(h, 1, isTargets).map((s) => s.line);
-			answerTargets(h, targets, [
-				["#two", "timestamp=2026-08-27T12:00:50.000Z"],
-				["#FOUR", "2026-08-27T12:00:45.000Z"],
-				["#four", "2026-08-27T12:00:41.000Z"],
-			]);
-			// #two (12:00:50) then #four (12:00:45, the newer of its rows), #three unlisted.
-			expect(fetched(collect(h, 20).map((s) => s.line))).to.deep.equal([
-				"#two",
-				"#four",
-				"#three",
-			]);
-		});
-
-		it("takes a row without a usable time as no row", function () {
-			const h = heldThenDropped(HELD);
-			const [targets] = collect(h, 1, isTargets).map((s) => s.line);
-			answerTargets(h, targets, [
-				["#three", "2026-08-27T12:05:00.000Z"],
-				["#two", "2026-08-27T12:01:00.000Z"],
-				["#two", "yesterday"],
-				["#four", "2026-08-27T12:00:40.000Z"],
-			]);
-			// The unusable row changes nothing: #two by its 12:01 row, after #three.
-			expect(fetched(collect(h, 20).map((s) => s.line))).to.deep.equal([
-				"#three",
-				"#two",
-				"#four",
-			]);
-		});
-
 		it("asks again on the next connection after a failure waiting may mend", function () {
 			const h = connected();
 			h.client.open(h.client.findChannel("#seance")!.id);

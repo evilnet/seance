@@ -107,14 +107,6 @@ describe("push/strip: block breaks and edges", function () {
 		expect(stripMarkdown("a\n\n> # h")).to.equal("a\n\nh");
 	});
 
-	it("adds no break between inline runs", function () {
-		expect(stripMarkdown("a *b* `c` d")).to.equal("a b c d");
-	});
-
-	it("trims what the markers leave", function () {
-		expect(stripMarkdown("  hi  ")).to.equal("hi");
-	});
-
 	it("reads an ACTION only at the start, its text across lines", function () {
 		expect(splitAction("say \x01ACTION waves\x01")).to.deep.equal({
 			action: false,

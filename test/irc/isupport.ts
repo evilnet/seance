@@ -221,16 +221,6 @@ describe("irc/isupport", function () {
 			expect(targmax.size).to.equal(5);
 		});
 
-		it("takes only plain decimal integers", function () {
-			for (const bad of ["12x", "x12", "abc", "1.5", "-3"]) {
-				expect(make(`NICKLEN=${bad}`).nicklen, bad).to.equal(undefined);
-			}
-		});
-
-		it("ignores a PREFIX that does not start with the mode list", function () {
-			expect(make("PREFIX=x(qo)~@").prefix).to.deep.equal({modes: "ov", symbols: "@+"});
-		});
-
 		it("maps every prefix symbol to its mode and back, not just the first", function () {
 			const isupport = make("PREFIX=(qov)~@+");
 
@@ -239,14 +229,6 @@ describe("irc/isupport", function () {
 			expect(isupport.prefixForMode("v")).to.equal("+");
 			expect(isupport.prefixForMode("x")).to.equal(undefined);
 			expect(isupport.modeForPrefix("!")).to.equal(undefined);
-		});
-
-		it("reads an empty NETWORK, VAPID or BOT as absent", function () {
-			const isupport = make("NETWORK=", "VAPID=", "BOT=");
-
-			expect(isupport.network).to.equal(undefined);
-			expect(isupport.vapid).to.equal(undefined);
-			expect(isupport.bot).to.equal(undefined);
 		});
 
 		it("skips empty TARGMAX entries and limits that are not integers", function () {

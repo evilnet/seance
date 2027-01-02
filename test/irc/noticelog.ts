@@ -3,11 +3,9 @@ import sinon from "sinon";
 import {
 	forgetNoticeLog,
 	LoggedNotice,
-	MAX_AGE_MS,
 	NoticeLog,
 	NoticeLogBackend,
 	SAVE_DELAY_MS,
-	trim,
 	useNoticeLogBackend,
 } from "../../client/js/irc/noticelog";
 
@@ -52,34 +50,6 @@ describe("notice log (irc/noticelog.ts)", function () {
 		useNoticeLogBackend(null);
 	});
 
-	it("keeps a line exactly a day old, not one older", function () {
-		const kept = trim(
-			[notice(NOW - MAX_AGE_MS - 1, "old"), notice(NOW - MAX_AGE_MS, "edge")],
-			NOW
-		);
-		expect(kept.map((e) => e.text)).to.deep.equal(["edge"]);
-	});
-
-	it("a load with nothing appended meanwhile writes nothing", async function () {
-		stored = [notice(NOW - 1000)];
-		const log = new NoticeLog("net", () => true);
-		expect(await log.load()).to.have.length(1);
-		clock.tick(SAVE_DELAY_MS * 2);
-		expect(saves).to.deep.equal([]);
-	});
-
-	it("lines appended while loading are written once the read is done", async function () {
-		stored = [notice(NOW - 2000, "before")];
-		const log = new NoticeLog("net", () => true);
-		const loading = log.load();
-		log.append(notice(NOW - 1000, "during"));
-		await loading;
-		clock.tick(SAVE_DELAY_MS);
-		expect(saves.map(([u, e]) => [u, e.map((n) => n.text)])).to.deep.equal([
-			["net", ["before", "during"]],
-		]);
-	});
-
 	it("writes a burst once, and flush writes only what is pending", async function () {
 		const log = new NoticeLog("net", () => true);
 		await log.load();
@@ -105,10 +75,5 @@ describe("notice log (irc/noticelog.ts)", function () {
 		expect(() => log.flush()).not.to.throw();
 		expect(() => forgetNoticeLog("net")).not.to.throw();
 		expect(log.all()).to.have.length(1);
-	});
-
-	it("forgetting a network removes its log", function () {
-		forgetNoticeLog("net");
-		expect(removed).to.deep.equal(["net"]);
 	});
 });

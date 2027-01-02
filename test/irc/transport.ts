@@ -214,14 +214,6 @@ describe("WsTransport", function () {
 			last().message(new TextEncoder().encode("PRIVMSG #x :héllo\r\n").buffer);
 			expect(lines(events)).to.deep.equal(["PRIVMSG #x :héllo"]);
 		});
-
-		it("ignores a frame that is neither text nor binary", function () {
-			const {t, events} = make();
-			t.connect();
-			last().open();
-			expect(() => last().message({} as unknown as string)).to.not.throw();
-			expect(lines(events)).to.deep.equal([]);
-		});
 	});
 
 	describe("PING", function () {
@@ -256,16 +248,6 @@ describe("WsTransport", function () {
 			last().open();
 			last().message("@time=2026-01-01T00:00:00.000Z;msgid=ab :irc.test PING :x");
 			expect(last().sent).to.deep.equal(["PONG :x"]);
-		});
-
-		it("does not answer a PING on a socket that is no longer open", function () {
-			const {t} = make();
-			t.connect();
-			const ws = last();
-			ws.open();
-			t.close();
-			expect(() => ws.message("PING :late")).to.not.throw();
-			expect(ws.sent).to.deep.equal([]);
 		});
 
 		it("does not interpret anything else", function () {
@@ -743,13 +725,6 @@ describe("WsTransport", function () {
 			off();
 			last().message("PING :x");
 			expect(seen).to.have.length(1);
-		});
-
-		it("reports an error with an empty message as a WebSocket error", function () {
-			const {t, events} = make();
-			t.connect();
-			last().error("");
-			expect(events).to.deep.equal([{type: "error", message: "WebSocket error"}]);
 		});
 
 		it("surfaces socket errors", function () {

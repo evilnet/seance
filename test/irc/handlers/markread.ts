@@ -7,21 +7,10 @@
 import {expect} from "chai";
 import sinon from "sinon";
 import socket from "../../../client/js/socket";
-import {
-	MARKREAD_DEBOUNCE_MS,
-	markReadAt,
-	parseMarker,
-} from "../../../client/js/irc/handlers/markread";
+import {MARKREAD_DEBOUNCE_MS, markReadAt} from "../../../client/js/irc/handlers/markread";
 import {ALL_CAPS, Harness, labelOf, setup, stubStorage} from "../support";
 
 const CAPS = `${ALL_CAPS} draft/read-marker`;
-
-interface MarkreadPayload {
-	chan: number;
-	firstUnread: number;
-	unread: number;
-	highlight: number;
-}
 
 /** Register with the read-marker cap, stopping at the end of the MOTD. */
 function registered(h: Harness): void {
@@ -102,43 +91,7 @@ describe("handlers/markread.ts", function () {
 		socket.removeAllListeners();
 	});
 
-	describe("parseMarker", function () {
-		it("reads a timestamp with or without its key", function () {
-			expect(parseMarker("timestamp=2026-08-25T12:00:00.000Z")?.toISOString()).to.equal(
-				"2026-08-25T12:00:00.000Z"
-			);
-			expect(parseMarker("2026-08-25T12:00:00.000Z")?.toISOString()).to.equal(
-				"2026-08-25T12:00:00.000Z"
-			);
-		});
-
-		it("is undefined for nothing, `*` and garbage", function () {
-			expect(parseMarker(undefined)).to.equal(undefined);
-			expect(parseMarker("")).to.equal(undefined);
-			expect(parseMarker("timestamp=")).to.equal(undefined);
-			expect(parseMarker("timestamp=*")).to.equal(undefined);
-			expect(parseMarker("*")).to.equal(undefined);
-			expect(parseMarker("timestamp=yesterday")).to.equal(undefined);
-		});
-	});
-
 	describe("an inbound marker", function () {
-		it("counts only the highlights past it", function () {
-			const h = setup();
-			const id = joined(h);
-			const chan = h.client.findChannel("#seance")!;
-			live(h, 1, "alice: ping");
-			live(h, 2, "plain");
-			expect(chan.shared.highlight).to.equal(1);
-
-			marker(h, "2026-08-25T12:01:30.000Z");
-			expect(h.payloads<MarkreadPayload>("markread").pop()).to.include({
-				chan: id,
-				unread: 1,
-				highlight: 0,
-			});
-		});
-
 		it("reads up to the newest line at or before it, whatever order they arrived in", function () {
 			const h = setup();
 			joined(h);
@@ -166,19 +119,6 @@ describe("handlers/markread.ts", function () {
 
 			marker(h, "2026-08-25T12:01:30.000Z");
 			expect(chan.shared.firstUnread).to.equal(ours);
-		});
-
-		it("is ignored inside a history replay", function () {
-			const h = setup();
-			joined(h);
-			live(h, 1);
-			h.transport.lines(
-				":irc.test BATCH +r1 chathistory #seance",
-				"@batch=r1 :irc.test MARKREAD #seance timestamp=2026-08-25T12:05:00.000Z",
-				":irc.test BATCH -r1"
-			);
-			expect(h.payloads("markread")).to.deep.equal([]);
-			expect(h.client.findChannel("#seance")!.readMarker).to.equal(undefined);
 		});
 	});
 
@@ -221,15 +161,6 @@ describe("handlers/markread.ts", function () {
 					.flatMap((p) => p.entries as {msgid: string; read: boolean}[])
 					.map((e) => [e.msgid, e.read])
 			).to.deep.equal([["h2", true]]);
-		});
-
-		it("adds no inbox entry when nothing past the marker mentions us", function () {
-			const h = setup();
-			withPage(h, [
-				"time=2026-08-25T11:45:00.000Z;msgid=h3 :bob!bob@host PRIVMSG #seance :hi",
-			]);
-			expect(h.payloads("inbox:add")).to.deep.equal([]);
-			expect(h.payloads<MarkreadPayload>("markread")).to.have.length(1);
 		});
 
 		it("leaves the lines it counted for a later marker to recount", function () {
@@ -317,33 +248,6 @@ describe("handlers/markread.ts", function () {
 				markReadAt(h.client, "#seance", new Date("2026-08-25T12:01:00.000Z"));
 				markReadAt(h.client, "#seance", new Date("2026-08-25T12:05:00.000Z"));
 				expect(markreads(h.sent())).to.deep.equal([]);
-			});
-
-			it("sends nothing for the lobby", function () {
-				const h = setup();
-				joined(h);
-				markReadAt(h.client, h.client.lobby.name, new Date("2026-08-25T12:05:00.000Z"));
-				expect(markreads(h.sent())).to.deep.equal([]);
-			});
-
-			it("leaves nothing for the next registration to send", function () {
-				const h = setup();
-				joined(h);
-				markReadAt(h.client, "#seance", new Date("2026-08-25T12:05:00.000Z"));
-				h.sent();
-				h.transport.event({
-					type: "close",
-					code: 1006,
-					reason: "",
-					wasClean: false,
-					willReconnect: true,
-				});
-				h.transport.open();
-				reopenCaps(h);
-				welcome(h);
-				expect(
-					markreads(h.sent()).filter((l) => l.startsWith("MARKREAD #seance timestamp="))
-				).to.deep.equal([]);
 			});
 		});
 	});

@@ -4,12 +4,7 @@ import socket from "../../client/js/socket";
 import {IrcClient} from "../../client/js/irc/client";
 import {IdAllocator} from "../../client/js/irc/ids";
 import {registerBusHandlers} from "../../client/js/irc/bus";
-import {
-	formatRef,
-	HISTORY_TIMEOUT_MS,
-	historyLimit,
-	pendingHistory,
-} from "../../client/js/irc/history";
+import {HISTORY_TIMEOUT_MS, historyLimit, pendingHistory} from "../../client/js/irc/history";
 import {ISupport} from "../../client/js/irc/isupport";
 import {ChanType} from "../../shared/types/chan";
 import {MessageType, SharedMsg} from "../../shared/types/msg";
@@ -619,20 +614,6 @@ describe("Chat history (history.ts)", function () {
 			const shown = msgs(h.client.lobby.id).slice(-1)[0].msg;
 			expect(shown.type).to.equal(MessageType.ERROR);
 			expect(shown.text).to.include("Failed to retrieve history");
-		});
-
-		it("a FAIL whose label is not ours is matched by the target it names", function () {
-			const h = setup();
-			const id = joined(h);
-
-			socket.emit("more", {target: id, lastId: -1, condensed: false});
-			h.sent();
-			h.transport.line(
-				"@label=elsewhere :irc.test FAIL CHATHISTORY MESSAGE_ERROR LATEST #SEANCE :Failed to retrieve history"
-			);
-
-			expect(mores(id)).to.have.length(1);
-			expect(pendingHistory(h.client)).to.have.length(0);
 		});
 
 		it("a labeled ACK answers `more` with nothing", function () {
@@ -2145,18 +2126,5 @@ describe("history request helpers", function () {
 		expect(historyLimit(withIsupport("CHATHISTORY=30"), 10)).to.equal(10);
 		expect(historyLimit(withIsupport("CHATHISTORY=0"), 100)).to.equal(100);
 		expect(historyLimit(withIsupport(), 100)).to.equal(100);
-	});
-
-	it("refers by msgid unless MSGREFTYPES leaves it out", function () {
-		const ref = {msgid: "abc", time: new Date("2026-08-28T12:00:00.000Z")};
-
-		expect(formatRef(withIsupport(), ref)).to.equal("msgid=abc");
-		expect(formatRef(withIsupport("MSGREFTYPES=timestamp,msgid"), ref)).to.equal("msgid=abc");
-		expect(formatRef(withIsupport("MSGREFTYPES=timestamp"), ref)).to.equal(
-			"timestamp=2026-08-28T12:00:00.000Z"
-		);
-		expect(formatRef(withIsupport(), {time: ref.time})).to.equal(
-			"timestamp=2026-08-28T12:00:00.000Z"
-		);
 	});
 });

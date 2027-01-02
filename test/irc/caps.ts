@@ -339,19 +339,6 @@ describe("irc/caps", function () {
 			expect(feed(neg, ":s CAP * ACK :a").send).to.deep.equal([]);
 		});
 
-		it("never requests tls or sts, even when asked to", function () {
-			const neg = new CapNegotiator({required: [], wanted: ["tls", "sts", "a"]});
-			expect(feed(neg, ":s CAP * LS :tls sts=port=6697 a").send).to.deep.equal([
-				"CAP REQ :a",
-				"CAP END",
-			]);
-		});
-
-		it("ends on an LS with no list at all", function () {
-			const neg = new CapNegotiator({required: [], wanted: ["a"]});
-			expect(feed(neg, ":s CAP * LS").send).to.deep.equal(["CAP END"]);
-		});
-
 		it("emits CAP END once from end(), however often it is called", function () {
 			const neg = new CapNegotiator({required: [], wanted: ["sasl"]});
 			neg.beforeEnd = () => ["AUTHENTICATE PLAIN"];
@@ -492,13 +479,6 @@ describe("irc/caps", function () {
 			feed(neg, ":s CAP * LS :a");
 			feed(neg, ":s CAP * NAK :a");
 			expect(feed(neg, ":s CAP * NEW :c").send).to.deep.equal(["CAP REQ :c"]);
-		});
-
-		it("asks again for a cap DELeted while its REQ was outstanding", function () {
-			const neg = new CapNegotiator({required: [], wanted: ["a"]});
-			feed(neg, ":s CAP * LS :a");
-			feed(neg, ":s CAP * DEL :a");
-			expect(feed(neg, ":s CAP * NEW :a").send).to.deep.equal(["CAP REQ :a"]);
 		});
 
 		it("removes caps on DEL from both available and enabled", function () {

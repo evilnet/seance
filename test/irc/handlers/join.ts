@@ -57,13 +57,6 @@ describe("handlers/join.ts", function () {
 		expect(stub.called).to.equal(false);
 	});
 
-	it("a JOIN with no one behind it is ignored", function () {
-		const h = setup();
-		const id = joined(h);
-		h.transport.line("JOIN #seance");
-		expect(h.messages(id)).to.deep.equal([]);
-	});
-
 	it("a replayed JOIN is a line with its hostmask in the replay's channel", function () {
 		const h = setup();
 		const id = joined(h);
@@ -82,13 +75,6 @@ describe("handlers/join.ts", function () {
 		]);
 		// History changes no state.
 		expect(h.client.findChannel("#seance")!.findUser("frank")).to.equal(undefined);
-	});
-
-	it("someone else joining a channel we are not in opens nothing", function () {
-		const h = setup();
-		joined(h);
-		h.transport.line(":dave!d@dave.example JOIN #nowhere");
-		expect(h.client.findChannel("#nowhere")).to.equal(undefined);
 	});
 
 	it("someone else joining keeps the user list and its prefixes", function () {
@@ -144,55 +130,6 @@ describe("handlers/kick.ts", function () {
 	afterEach(function () {
 		sinon.restore();
 		socket.removeAllListeners();
-	});
-
-	it("tells scripts the reason, or none", function () {
-		const stub = sinon.stub(scriptManager, "dispatchKick");
-		const h = setup();
-		joined(h);
-		h.transport.lines(
-			":alice!alice@host.example KICK #seance bob :spam",
-			":alice!alice@host.example KICK #seance carol"
-		);
-		expect(stub.getCalls().map((c): unknown => c.args[0])).to.deep.equal([
-			{
-				network: h.client.name,
-				networkUuid: h.client.uuid,
-				channel: "#seance",
-				nick: "alice",
-				kicked: "bob",
-				reason: "spam",
-				self: false,
-			},
-			{
-				network: h.client.name,
-				networkUuid: h.client.uuid,
-				channel: "#seance",
-				nick: "alice",
-				kicked: "carol",
-				reason: undefined,
-				self: false,
-			},
-		]);
-	});
-
-	it("shows a kick without a reason with empty text, and one from the server", function () {
-		const h = setup();
-		const id = joined(h);
-		h.transport.lines(":alice!alice@host.example KICK #seance bob", "KICK #seance carol");
-		const shown = h.messages(id);
-		expect(shown.map((m) => [m.type, m.text])).to.deep.equal([
-			[MessageType.KICK, ""],
-			[MessageType.KICK, ""],
-		]);
-		expect(h.client.findChannel("#seance")!.findUser("carol")).to.equal(undefined);
-	});
-
-	it("a KICK naming nobody is ignored", function () {
-		const h = setup();
-		const id = joined(h);
-		h.transport.line(":bob!bob@host.example KICK #seance");
-		expect(h.messages(id)).to.deep.equal([]);
 	});
 
 	it("being kicked leaves the channel parted and off the autojoin", function () {

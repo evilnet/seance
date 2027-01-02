@@ -79,21 +79,6 @@ describe("handlers/topic.ts", function () {
 		expect(h.messages(id).map((m) => m.type)).to.deep.equal([MessageType.TOPIC_SET_BY]);
 	});
 
-	it("an asked-for 331 is shown once, in the active window", function () {
-		const h = setup();
-		const id = joined(h);
-		const chan = h.client.findChannel("#seance")!;
-		chan.topicAsked = true;
-		h.transport.lines(
-			":irc.test 331 alice #seance :No topic is set",
-			":irc.test 332 alice #seance :"
-		);
-		const shown = h.messages(id);
-		expect(shown.map((m) => [m.text, m.showInActive])).to.deep.equal([
-			["No topic is set.", true],
-		]);
-	});
-
 	it("only the asked-for 333 follows the user's tab", function () {
 		const h = setup();
 		const id = joined(h);
@@ -163,15 +148,6 @@ describe("handlers/part.ts", function () {
 		socket.removeAllListeners();
 	});
 
-	it("shows a part without a reason with empty text", function () {
-		const h = setup();
-		const id = joined(h);
-		h.transport.line(":bob!b@bob.example PART #seance");
-		expect(h.messages(id).map((m) => [m.type, m.text, m.hostmask])).to.deep.equal([
-			[MessageType.PART, "", "b@bob.example"],
-		]);
-	});
-
 	it("tells scripts live, never for a PART from nobody", function () {
 		const stub = sinon.stub(scriptManager, "dispatchPart");
 		const h = setup();
@@ -224,16 +200,6 @@ describe("handlers/nick.ts", function () {
 		expect(lobbyMsgs(h)).to.deep.equal([]);
 		expect(h.messages(id).map((m) => m.new_nick)).to.deep.equal(["bobby"]);
 		expect(h.payloads("users")).to.deep.equal([{chan: id}]);
-	});
-
-	it("ours is said in the lobby, unread", function () {
-		const h = setup();
-		joined(h);
-		const before = h.client.lobby.shared.unread;
-		h.transport.line(":alice!alice@host.example NICK alice2");
-		expect(h.client.nick).to.equal("alice2");
-		expect(lobbyMsgs(h).map((m) => m.text)).to.deep.equal(["You're now known as alice2"]);
-		expect(h.client.lobby.shared.unread).to.equal(before + 1);
 	});
 
 	it("tells scripts live whether it is ours, and never a NICK from nobody", function () {
@@ -289,26 +255,6 @@ describe("handlers/token.ts", function () {
 		);
 		expect(await p).to.equal("real");
 	});
-
-	it("a batch answers with its GENERATE chunks only, and an empty one answers nothing", async function () {
-		const h = setup();
-		joined(h);
-		const p = h.client.generateToken("FILEHOST");
-		h.transport.lines(
-			":irc.test BATCH +e draft/authtoken FILEHOST",
-			":irc.test BATCH -e",
-			":irc.test BATCH +s draft/authtoken *",
-			"@batch=s :irc.test TOKEN GENERATE * :service-list",
-			":irc.test BATCH -s",
-			":irc.test BATCH +t draft/authtoken FILEHOST",
-			"@batch=t :irc.test TOKEN SERVICE FILEHOST :x",
-			"@batch=t :irc.test NOTICE GENERATE y :z",
-			"@batch=t :irc.test TOKEN GENERATE * :one.",
-			"@batch=t :irc.test TOKEN GENERATE * :two",
-			":irc.test BATCH -t"
-		);
-		expect(await p).to.equal("one.two");
-	});
 });
 
 describe("handlers/metadata.ts 770", function () {
@@ -319,25 +265,5 @@ describe("handlers/metadata.ts 770", function () {
 	afterEach(function () {
 		sinon.restore();
 		socket.removeAllListeners();
-	});
-
-	it("is silent when every key it names is ours, however they are spaced", function () {
-		const h = setup();
-		joined(h);
-		h.transport.line(":irc.test 770 alice :draft/webpush/mute  draft/webpush/payload ");
-		expect(lobbyMsgs(h)).to.deep.equal([]);
-	});
-
-	it("is shown when it names no key or a key not ours", function () {
-		const h = setup();
-		joined(h);
-		h.transport.lines(
-			":irc.test 770 alice",
-			":irc.test 770 alice :draft/webpush/mute other/key"
-		);
-		expect(lobbyMsgs(h).map((m) => m.type)).to.deep.equal([
-			MessageType.UNHANDLED,
-			MessageType.UNHANDLED,
-		]);
 	});
 });

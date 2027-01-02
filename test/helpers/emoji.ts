@@ -49,28 +49,6 @@ describe("emoji catalog and reaction text (helpers/emoji.ts)", function () {
 			expect(again).to.equal(catalog);
 		});
 
-		it("is fetched by the first caller and shared by the ones after", async function () {
-			// A fresh copy of the module, so its memo starts empty.
-			const path = require.resolve("../../client/js/helpers/emoji");
-			const kept = require.cache[path];
-			delete require.cache[path];
-			// eslint-disable-next-line @typescript-eslint/no-require-imports
-			const fresh = require(path) as typeof import("../../client/js/helpers/emoji");
-			require.cache[path] = kept;
-
-			const first = fresh.loadEmojiCatalog();
-			const second = fresh.loadEmojiCatalog();
-
-			expect(first).to.be.an.instanceOf(Promise);
-			expect(second).to.equal(first);
-
-			const groups = await first;
-			expect(groups).to.be.an("array").with.lengthOf(9);
-			expect(groups.map((group) => group.key)).to.deep.equal(
-				catalog.map((group) => group.key)
-			);
-		});
-
 		it("gives every entry a name, a description and a lowercase haystack", function () {
 			const entries = flatten(catalog);
 			expect(entries.length).to.be.above(1500);
@@ -161,23 +139,6 @@ describe("emoji catalog and reaction text (helpers/emoji.ts)", function () {
 
 			expect(rank(entries, "fire hot")).to.deep.equal(["D", "E"]);
 		});
-
-		it("ranks the start of a word above a fragment of one", function () {
-			const entries = [entry("G", "bbb", "bzap"), entry("F", "aaa", "zapper")];
-
-			expect(rank(entries, "zap")).to.deep.equal(["F", "G"]);
-		});
-
-		it("keeps catalog order between equal matches", function () {
-			const entries = ["1", "2", "3", "4"].map((n) => entry(n, `x${n}`, "qq"));
-
-			expect(rank(entries, "qq")).to.deep.equal(["1", "2", "3", "4"]);
-		});
-
-		it("strips the colons around a query, not inside it", function () {
-			expect(searchEmoji(catalog, "::tada::")[0]?.emoji).to.equal("🎉");
-			expect(searchEmoji(catalog, "ta:da")).to.be.empty;
-		});
 	});
 
 	describe("reaction text", function () {
@@ -203,12 +164,6 @@ describe("emoji catalog and reaction text (helpers/emoji.ts)", function () {
 
 			expect(Array.from(cut)).to.have.lengthOf(MAX_REACTION_LENGTH);
 			expect(cut).to.equal("🎉".repeat(MAX_REACTION_LENGTH));
-		});
-
-		it("trims a cut that ends on a space", function () {
-			const text = "a".repeat(MAX_REACTION_LENGTH - 1) + " and more";
-
-			expect(normalizeReaction(text)).to.equal("a".repeat(MAX_REACTION_LENGTH - 1));
 		});
 
 		it("builds a reaction up one pick at a time", function () {

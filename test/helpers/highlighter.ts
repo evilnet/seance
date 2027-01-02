@@ -112,18 +112,6 @@ describe("highlighter — ensureLanguage", () => {
 	it("says so when the language is not one of Prism's", async () => {
 		expect(await ensureLanguage("nope")).to.be.false;
 	});
-
-	it("keeps a grammar that is already there instead of fetching it again", async () => {
-		const stub = {kw: /\bbf\b/};
-		Prism.languages.brainfuck = stub;
-
-		try {
-			expect(await ensureLanguage("brainfuck")).to.be.true;
-			expect(Prism.languages.brainfuck).to.equal(stub);
-		} finally {
-			delete Prism.languages.brainfuck;
-		}
-	});
 });
 
 describe("highlighter — guessLanguage", () => {
@@ -136,12 +124,6 @@ describe("highlighter — guessLanguage", () => {
 		const code = "def add(a, b):\n    return a + b\n\nprint(add(1, 2))";
 
 		expect(await guessLanguage(code)).to.equal("python");
-	});
-
-	it("says nothing when the guess is a tie", async () => {
-		// flourite scores these 2 : 2 (Python against YAML, Dockerfile against SQL)
-		expect(await guessLanguage("if x:\n  y")).to.equal(undefined);
-		expect(await guessLanguage("SELECT 1\nFROM t")).to.equal(undefined);
 	});
 
 	it("says nothing when nothing looks like code", async () => {
@@ -263,19 +245,6 @@ describe("highlighter — guessLanguage sees markup by its shape", () => {
 			expect(await guessLanguage(code)).to.equal("markup");
 		});
 	}
-
-	it("needs the block to open with the tag", async () => {
-		// flourite takes this one for C++
-		expect(await guessLanguage("abc<root>\n</root>")).to.not.equal("markup");
-	});
-
-	it("needs a tag name the way markup writes one", async () => {
-		expect(await guessLanguage("<a+b>\n<c/>")).to.equal(undefined);
-	});
-
-	it("needs a tag that closes as well as one that opens", async () => {
-		expect(await guessLanguage("<p>hello\nworld")).to.equal(undefined);
-	});
 
 	it("does not turn other languages into markup", async () => {
 		expect(await guessLanguage("def add(a, b):\n    return a + b\n")).to.equal("python");

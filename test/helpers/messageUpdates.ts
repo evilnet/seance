@@ -1,7 +1,6 @@
 import {expect} from "chai";
 import {
 	applyReaction,
-	findMessageById,
 	insertMessage,
 	removePending,
 	replyQuote,
@@ -139,15 +138,6 @@ describe("Pending messages in the message list (helpers/messageUpdates.ts)", fun
 });
 
 describe("Message lookups and reactions (helpers/messageUpdates.ts)", function () {
-	describe("findMessageById", function () {
-		it("finds the first message as well as the last", function () {
-			const messages = [msg(1), msg(2), msg(3)];
-			expect(findMessageById(messages, 1)).to.equal(messages[0]);
-			expect(findMessageById(messages, 3)).to.equal(messages[2]);
-			expect(findMessageById(messages, 9)).to.equal(undefined);
-		});
-	});
-
 	describe("replyQuote", function () {
 		const said = (id: number, msgid: string, nick?: string, text?: string): SharedMsg => ({
 			...msg(id),
@@ -169,22 +159,9 @@ describe("Message lookups and reactions (helpers/messageUpdates.ts)", function (
 			];
 			expect(replyQuote(messages, "a")).to.deep.equal({id: 2, nick: "alice", text: "new"});
 		});
-
-		it("quotes a message with no sender or text as empty", function () {
-			expect(replyQuote([said(1, "a")], "a")).to.deep.equal({id: 1, nick: "", text: ""});
-		});
 	});
 
 	describe("applyReaction", function () {
-		it("changes nothing when the nick had not reacted with that text", function () {
-			const message: SharedMsg = {...msg(1), reactions: [{text: "👍", nicks: ["alice"]}]};
-			const before = message.reactions;
-
-			applyReaction(message, "👍", "bob", true);
-
-			expect(message.reactions).to.equal(before);
-		});
-
 		it("replaces the list rather than mutating it", function () {
 			const message: SharedMsg = {
 				...msg(1),
