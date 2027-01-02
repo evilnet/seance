@@ -250,8 +250,8 @@
 }
 </style>
 
-<script lang="ts">
-import {computed, defineComponent, onMounted, onUnmounted, ref, watch} from "vue";
+<script setup lang="ts">
+import {computed, onMounted, onUnmounted, ref, watch} from "vue";
 import eventbus from "../js/eventbus";
 import {useStore} from "../js/store";
 import {dismissInstallGuide, promptInstall} from "../js/pwa";
@@ -267,98 +267,77 @@ import {useI18n} from "../js/i18n";
  * button and the manual steps stay as the fallback. "Don't show this again"
  * is honoured on any way out — Done, the close button, Escape, the backdrop.
  */
-export default defineComponent({
-	name: "InstallGuide",
-	components: {InstallGuideArt},
-	setup() {
-		const store = useStore();
-		const {t, locale} = useI18n();
-		const index = ref(0);
-		const dontShowAgain = ref(false);
 
-		const appName = computed(() => store.state.branding.appName);
-		const target = detectInstallTarget(currentEnvironment());
+const store = useStore();
+const {t, locale} = useI18n();
+const index = ref(0);
+const dontShowAgain = ref(false);
 
-		// The steps' words come from the core resolver: rebuilt on a
-		// language change through `locale`.
-		const steps = computed(() => {
-			void locale.value;
-			return installSteps(target, appName.value, {
-				canPrompt: store.state.installPromptAvailable,
-			});
-		});
-		const closeLabel = computed(() => t("install.close"));
-		const step = computed(() => steps.value[index.value]);
-		const last = computed(() => index.value >= steps.value.length - 1);
+const appName = computed(() => store.state.branding.appName);
+const target = detectInstallTarget(currentEnvironment());
 
-		const next = () => {
-			if (!last.value) {
-				index.value++;
-			}
-		};
+// The steps' words come from the core resolver: rebuilt on a
+// language change through `locale`.
+const steps = computed(() => {
+	void locale.value;
+	return installSteps(target, appName.value, {
+		canPrompt: store.state.installPromptAvailable,
+	});
+});
+const closeLabel = computed(() => t("install.close"));
+const step = computed(() => steps.value[index.value]);
+const last = computed(() => index.value >= steps.value.length - 1);
 
-		const back = () => {
-			if (index.value > 0) {
-				index.value--;
-			}
-		};
+const next = () => {
+	if (!last.value) {
+		index.value++;
+	}
+};
 
-		const close = () => {
-			if (dontShowAgain.value) {
-				dismissInstallGuide();
-			}
+const back = () => {
+	if (index.value > 0) {
+		index.value--;
+	}
+};
 
-			store.commit("installGuideOpen", false);
-		};
+const close = () => {
+	if (dontShowAgain.value) {
+		dismissInstallGuide();
+	}
 
-		const install = () => {
-			// Accepting fires `appinstalled`, which closes the guide for good
-			// (pwa.ts); a dismissal leaves the manual steps to read.
-			void promptInstall();
-		};
+	store.commit("installGuideOpen", false);
+};
 
-		watch(
-			() => store.state.installGuideOpen,
-			(open) => {
-				if (open) {
-					index.value = 0;
-					dontShowAgain.value = false;
-				}
-			}
-		);
+const install = () => {
+	// Accepting fires `appinstalled`, which closes the guide for good
+	// (pwa.ts); a dismissal leaves the manual steps to read.
+	void promptInstall();
+};
 
-		// An escape layer of its own: Escape closes the guide alone, not the
-		// Settings page it was opened from (keybinds.ts) or anything else
-		// listening for the press with no overlay up.
-		const onEscape = (layer: string | null) => {
-			if (layer === "install-guide" && store.state.installGuideOpen) {
-				close();
-			}
-		};
+watch(
+	() => store.state.installGuideOpen,
+	(open) => {
+		if (open) {
+			index.value = 0;
+			dontShowAgain.value = false;
+		}
+	}
+);
 
-		onMounted(() => {
-			eventbus.on("escapekey", onEscape);
-		});
+// An escape layer of its own: Escape closes the guide alone, not the
+// Settings page it was opened from (keybinds.ts) or anything else
+// listening for the press with no overlay up.
+const onEscape = (layer: string | null) => {
+	if (layer === "install-guide" && store.state.installGuideOpen) {
+		close();
+	}
+};
 
-		onUnmounted(() => {
-			eventbus.off("escapekey", onEscape);
-		});
+onMounted(() => {
+	eventbus.on("escapekey", onEscape);
+});
 
-		return {
-			t,
-			closeLabel,
-			store,
-			appName,
-			steps,
-			step,
-			index,
-			last,
-			dontShowAgain,
-			next,
-			back,
-			close,
-			install,
-		};
-	},
+onUnmounted(() => {
+	eventbus.off("escapekey", onEscape);
 });
 </script>

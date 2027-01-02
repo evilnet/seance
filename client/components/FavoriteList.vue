@@ -81,8 +81,8 @@
 }
 </style>
 
-<script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+<script setup lang="ts">
+import {computed, PropType} from "vue";
 import type Sortable from "sortablejs";
 import Draggable from "./Draggable.vue";
 import Channel from "./Channel.vue";
@@ -101,111 +101,95 @@ import {
 } from "../js/favorites";
 import {clashingNames, foldedName, type FavoriteRow} from "../js/helpers/sidebarOrder";
 
-export default defineComponent({
-	name: "FavoriteList",
-	components: {
-		Draggable,
-		Channel,
-		FavoritePlaceholder,
-	},
-	props: {
-		/** helpers/sidebarOrder.ts `favoriteRows`, as NetworkList.vue draws them. */
-		rows: {
-			type: Array as PropType<FavoriteRow[]>,
-			required: true,
-		},
-	},
-	setup(props) {
-		const store = useStore();
-		const {t} = useI18n();
-		const title = computed(() => t("sidebar.favorites"));
-		const collapsed = favoritesCollapsed;
-		const collapseLabel = computed(() =>
-			collapsed.value ? t("lobby.expand") : t("lobby.collapse")
-		);
-
-		const networkName = (row: FavoriteRow) =>
-			row.kind === "dormant" ? saved.displayName(row.saved) : row.network.name;
-
-		// Rows by key, which names one favorite across networks (a name alone
-		// does not); a name two rows share carries its network's.
-		const items = computed(() => {
-			const clashes = clashingNames(props.rows);
-
-			return props.rows.map((row) => ({
-				key: favoriteKey(row.favorite.network, row.favorite.name),
-				row,
-				tag: clashes.has(foldedName(row)) ? networkName(row) : "",
-			}));
-		});
-
-		const live = computed(() =>
-			props.rows.flatMap((row) => (row.kind === "live" ? [row.channel] : []))
-		);
-		// A muted conversation's count stays out of the sum, as its
-		// highlight stays out of the sidebar's red.
-		const unread = computed(() =>
-			live.value.reduce((sum, chan) => sum + (chan.muted ? 0 : chan.unread), 0)
-		);
-		const highlight = computed(() => live.value.some((c) => !c.muted && c.highlight > 0));
-		const unreadCount = computed(() => roundBadgeNumber(unread.value));
-
-		const toggle = () => setFavoritesCollapsed(!collapsed.value);
-
-		/** The favorite row drawn beside `el` (`next` or previous). */
-		const drawnSibling = (el: Element, next: boolean): HTMLElement | null => {
-			let at = next ? el.nextElementSibling : el.previousElementSibling;
-
-			while (at && !(at instanceof HTMLElement && at.dataset.item)) {
-				at = next ? at.nextElementSibling : at.previousElementSibling;
-			}
-
-			return at as HTMLElement | null;
-		};
-
-		// Placed by its neighbours as drawn: the stored list can hold
-		// favorites the block does not draw (a network neither on this page
-		// nor saved), which keep their places.
-		const onSort = (e: Sortable.SortableEvent) => {
-			if (e.oldIndex === undefined || e.oldIndex === e.newIndex) {
-				return;
-			}
-
-			const keys = favorites.value.map((f) => favoriteKey(f.network, f.name));
-			const from = keys.indexOf(e.item.dataset.item ?? "");
-			const before = drawnSibling(e.item, true);
-			const after = drawnSibling(e.item, false);
-
-			if (from === -1) {
-				return;
-			}
-
-			// Just before the row now under it, or just after the one above.
-			const neighbour = before ?? after;
-			const at = neighbour ? keys.indexOf(neighbour.dataset.item ?? "") : -1;
-
-			if (at === -1) {
-				return;
-			}
-
-			// `at` counted with the moved one still in its old place.
-			const to = before ? (at > from ? at - 1 : at) : at > from ? at : at + 1;
-			moveFavorite(from, to);
-		};
-
-		return {
-			store,
-			title,
-			collapsed,
-			collapseLabel,
-			items,
-			unread,
-			highlight,
-			unreadCount,
-			toggle,
-			onSort,
-			...useSidebarDrag(),
-		};
+const props = defineProps({
+	/** helpers/sidebarOrder.ts `favoriteRows`, as NetworkList.vue draws them. */
+	rows: {
+		type: Array as PropType<FavoriteRow[]>,
+		required: true,
 	},
 });
+
+const store = useStore();
+const {t} = useI18n();
+const title = computed(() => t("sidebar.favorites"));
+const collapsed = favoritesCollapsed;
+const collapseLabel = computed(() => (collapsed.value ? t("lobby.expand") : t("lobby.collapse")));
+
+const networkName = (row: FavoriteRow) =>
+	row.kind === "dormant" ? saved.displayName(row.saved) : row.network.name;
+
+// Rows by key, which names one favorite across networks (a name alone
+// does not); a name two rows share carries its network's.
+const items = computed(() => {
+	const clashes = clashingNames(props.rows);
+
+	return props.rows.map((row) => ({
+		key: favoriteKey(row.favorite.network, row.favorite.name),
+		row,
+		tag: clashes.has(foldedName(row)) ? networkName(row) : "",
+	}));
+});
+
+const live = computed(() =>
+	props.rows.flatMap((row) => (row.kind === "live" ? [row.channel] : []))
+);
+// A muted conversation's count stays out of the sum, as its
+// highlight stays out of the sidebar's red.
+const unread = computed(() =>
+	live.value.reduce((sum, chan) => sum + (chan.muted ? 0 : chan.unread), 0)
+);
+const highlight = computed(() => live.value.some((c) => !c.muted && c.highlight > 0));
+const unreadCount = computed(() => roundBadgeNumber(unread.value));
+
+const toggle = () => setFavoritesCollapsed(!collapsed.value);
+
+/** The favorite row drawn beside `el` (`next` or previous). */
+const drawnSibling = (el: Element, next: boolean): HTMLElement | null => {
+	let at = next ? el.nextElementSibling : el.previousElementSibling;
+
+	while (at && !(at instanceof HTMLElement && at.dataset.item)) {
+		at = next ? at.nextElementSibling : at.previousElementSibling;
+	}
+
+	return at as HTMLElement | null;
+};
+
+// Placed by its neighbours as drawn: the stored list can hold
+// favorites the block does not draw (a network neither on this page
+// nor saved), which keep their places.
+const onSort = (e: Sortable.SortableEvent) => {
+	if (e.oldIndex === undefined || e.oldIndex === e.newIndex) {
+		return;
+	}
+
+	const keys = favorites.value.map((f) => favoriteKey(f.network, f.name));
+	const from = keys.indexOf(e.item.dataset.item ?? "");
+	const before = drawnSibling(e.item, true);
+	const after = drawnSibling(e.item, false);
+
+	if (from === -1) {
+		return;
+	}
+
+	// Just before the row now under it, or just after the one above.
+	const neighbour = before ?? after;
+	const at = neighbour ? keys.indexOf(neighbour.dataset.item ?? "") : -1;
+
+	if (at === -1) {
+		return;
+	}
+
+	// `at` counted with the moved one still in its old place.
+	const to = before ? (at > from ? at - 1 : at) : at > from ? at : at + 1;
+	moveFavorite(from, to);
+};
+
+const {
+	onDraggableChoose,
+	onDraggableUnchoose,
+	onDraggableTouchStart,
+	onDraggableTouchMove,
+	onDraggableTouchEnd,
+	LONG_TOUCH_DURATION,
+} = useSidebarDrag();
 </script>

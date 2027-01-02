@@ -909,17 +909,7 @@ import RevealPassword from "./RevealPassword.vue";
 import {beginProviderSignIn, providerAccount, providerSignInFor} from "../js/signIn";
 import type {CreateNetworkOptions} from "../js/irc/manager";
 import SidebarToggle from "./SidebarToggle.vue";
-import {
-	computed,
-	defineComponent,
-	nextTick,
-	onMounted,
-	onUnmounted,
-	PropType,
-	reactive,
-	ref,
-	watch,
-} from "vue";
+import {computed, nextTick, onMounted, onUnmounted, PropType, reactive, ref, watch} from "vue";
 import {
 	defaultPort,
 	displayName,
@@ -963,506 +953,446 @@ export type NetworkFormDefaults = SavedNetwork & {
 
 /** What the status button asks for; `connect` saves the form first. */
 export type ConnectionAction = "connect" | "disconnect";
+</script>
 
-export default defineComponent({
-	name: "NetworkForm",
-	components: {
-		RevealPassword,
-		SidebarToggle,
+<script setup lang="ts">
+const props = defineProps({
+	handleSubmit: {
+		type: Function as PropType<(network: SavedNetwork) => void>,
+		required: true,
 	},
-	props: {
-		handleSubmit: {
-			type: Function as PropType<(network: SavedNetwork) => void>,
-			required: true,
-		},
-		defaults: {
-			type: Object as PropType<NetworkFormDefaults>,
-			required: true,
-		},
-		disabled: Boolean,
-		embedded: Boolean,
-		/** Live connection state; shows the status row when given. */
-		status: {
-			type: Object as PropType<SharedNetworkStatus | null>,
-			default: null,
-		},
-		/** Connect / cancel / disconnect from the status row. */
-		handleAction: {
-			type: Function as PropType<(action: ConnectionAction, network: SavedNetwork) => void>,
-			required: false,
-		},
+	defaults: {
+		type: Object as PropType<NetworkFormDefaults>,
+		required: true,
 	},
-	setup(props) {
-		const {t} = useI18n();
-		// The deploy's sign-in provider (passkeys), offered only while the
-		// form points at the deploy's own server (host, port and TLS): its
-		// tokens go to no other endpoint. Who is
-		// signed in with it on this device is read once, since signing in
-		// leaves the page.
-		const oauthOffered = computed(() =>
-			providerSignInFor({
-				host: props.defaults.host,
-				port: Number(props.defaults.port) || undefined,
-				tls: props.defaults.tls,
-			})
-		);
-		const oauthAccount = providerAccount();
-
-		// A network moved off the deploy's server (or saved before that
-		// rule) loses the choice, so saving it does not keep a login that
-		// can never be used there.
-		watch(
-			oauthOffered,
-			(offered) => {
-				if (!offered && props.defaults.sasl === "oauthbearer") {
-					// The form edits its defaults throughout (v-model).
-					props.defaults.sasl = "";
-				}
-			},
-			{immediate: true}
-		);
-		const oauthBusy = ref(false);
-		const onOAuthSignIn = async () => {
-			oauthBusy.value = true;
-
-			try {
-				await beginProviderSignIn({
-					...(props.defaults as unknown as CreateNetworkOptions),
-					sasl: "oauthbearer",
-				});
-			} catch (e) {
-				oauthBusy.value = false;
-			}
-		};
-		// Labels bound to attributes: computeds, so a locale change re-renders.
-		const ariaEditLabel = computed(() => t("form.ariaEdit"));
-		const namePlaceholder = computed(() => t("form.namePlaceholder"));
-		const serverAddressLabel = computed(() => t("form.serverAddress"));
-		const serverPortLabel = computed(() => t("form.serverPort"));
-		const channelsPlaceholder = computed(() => t("form.channelsPlaceholder"));
-		// The catalog's text breaks its lines by hand, for a tooltip that
-		// never wrapped; tooltips wrap now (style.css), so the breaks go.
-		const commandsHelp = computed(() => t("form.commandsHelp").replace(/\s*\n\s*/g, " "));
-		const passwordPlaceholder = computed(() => t("form.passwordPlaceholder"));
-		const pushHelp = computed(() => t("form.pushHelp"));
-		const serverPasswordHelp = computed(() => t("form.serverPasswordHelp"));
-		// The form opened on a configured one: blank keeps it (saved-networks fromForm).
-		const serverPasswordWasSet = !!props.defaults.hasServerPassword;
-		// A blank password keeps the current one only for the same account
-		// (saved-networks fromForm): another account needs its own.
-		const accountOf = () => (props.defaults.saslAccount ?? "").trim();
-		const accountWas = ref(accountOf());
-		const accountChanged = computed(() => accountOf() !== accountWas.value);
-		const browserNotificationsHelp = computed(() => t("form.browserNotificationsHelp"));
-		const store = useStore();
-		const commandsInput = ref<HTMLTextAreaElement | null>(null);
-		const commandsText = ref((props.defaults.commands ?? []).join("\n"));
-
-		// --- Services support: the package and the bots by role, shown once
-		// this network is connected and opered (nothing to set up before).
-		const liveNetwork = computed(() =>
-			props.defaults.uuid ? store.getters.findNetwork(props.defaults.uuid) : undefined
-		);
-		// The network's presence mode (the lobby dot's four, client/js/dnd.ts).
-		// Until the select is touched it shows the live mode, which the dot
-		// may have changed since this form was filled, and the field is not
-		// posted, so saving the form keeps what is stored. Same as global is
-		// no key at all, hence presenceModeOf; a pick is posted as is, and
-		// "global" clears the key.
-		const presenceTouched = ref(false);
-		const presenceMode = computed<NetworkMode>({
-			get: () =>
-				presenceTouched.value
-					? presenceModeOf(props.defaults)
-					: liveNetwork.value?.presence?.mode ?? presenceModeOf(props.defaults),
-			set(mode) {
-				presenceTouched.value = true;
-				props.defaults.presenceMode = mode as SavedNetwork["presenceMode"];
-			},
-		});
-		// What each presence mode means, under the select (the dot menu's
-		// words); Same as global names what the global mode is now.
-		const presenceHint = computed(() => {
-			switch (presenceMode.value) {
-				case "global":
-					return dnd.state.mode.value === "online"
-						? t("form.presenceHintGlobalOnline")
-						: dnd.state.mode.value === "away"
-						? t("form.presenceHintGlobalAway")
-						: t("form.presenceHintGlobalAuto");
-				case "online":
-					return t("form.presenceHintOnline");
-				case "auto":
-					return t("form.presenceHintAuto");
-				case "away":
-					return t("form.presenceHintAway");
-				default:
-					return t("form.presenceHintDnd");
-			}
-		});
-		const serviceRoleFields = computed((): ServiceRoleField[] => [
-			{
-				id: "oper",
-				label: t("form.servicesOper"),
-				placeholder: t("form.servicesOperPlaceholder"),
-			},
-			{
-				id: "account",
-				label: t("form.servicesAccount"),
-				placeholder: t("form.servicesAccountPlaceholder"),
-			},
-			{
-				id: "channel",
-				label: t("form.servicesChannel"),
-				placeholder: t("form.servicesChannelPlaceholder"),
-			},
-			{
-				id: "report",
-				label: t("form.servicesReport"),
-				placeholder: t("form.servicesReportPlaceholder"),
-			},
-			{
-				id: "snoop",
-				label: t("form.servicesSnoop"),
-				placeholder: t("form.servicesSnoopPlaceholder"),
-			},
-		]);
-		// Another network (or a fresh copy of this one) is a fresh form.
-		watch(
-			() => props.defaults,
-			() => {
-				presenceTouched.value = false;
-			}
-		);
-		const showServices = computed(
-			() => !!props.defaults.uuid && !!props.status?.connected && isOperOn(liveNetwork.value)
-		);
-		const servicesPackage = ref<string>(props.defaults.services?.package ?? "");
-		const serviceBots = reactive<ServicesConfig["bots"]>({
-			...blankBots(),
-			...(props.defaults.services?.bots ?? {}),
-		});
-		const servicesName = computed(
-			() =>
-				servicesProfileById(servicesPackage.value)?.name ??
-				t("form.servicesPackageFallback")
-		);
-		const checkText = ref("");
-		const checkOk = ref(false);
-		const checkPending = ref(false);
-		let checkTimer: ReturnType<typeof setTimeout> | undefined;
-		let checkSeq = 0;
-
-		const servicesValue = (): ServicesConfig | undefined => {
-			const profile = servicesProfileById(servicesPackage.value);
-			return profile ? {package: profile.id, bots: {...serviceBots}} : undefined;
-		};
-
-		/** Picking a package fills the empty fields with its usual names, never a typed one. */
-		const onServicesPackage = () => {
-			const profile = servicesProfileById(servicesPackage.value);
-
-			if (!profile) {
-				return;
-			}
-
-			for (const role of SERVICE_ROLES) {
-				if (serviceBots[role].trim() === "") {
-					serviceBots[role] = profile.defaults[role];
-				}
-			}
-		};
-
-		/** WHOIS the bots and say in plain words which are there. */
-		const runCheck = async () => {
-			const services = servicesValue();
-			const uuid = props.defaults.uuid;
-
-			if (!services || !uuid || !showServices.value) {
-				checkText.value = "";
-				checkOk.value = false;
-				return;
-			}
-
-			const seq = ++checkSeq;
-			checkPending.value = true;
-			checkText.value = t("form.servicesChecking");
-			const reply = await servicesCheck(uuid, services);
-
-			if (seq !== checkSeq) {
-				return; // the fields moved on
-			}
-
-			checkPending.value = false;
-			checkText.value = describeServiceCheck(reply, servicesName.value);
-			checkOk.value =
-				!reply.failure && reply.results.length > 0 && reply.results.every((r) => r.online);
-		};
-
-		const scheduleCheck = () => {
-			clearTimeout(checkTimer);
-			checkSeq++;
-			checkPending.value = false;
-
-			if (!servicesPackage.value || !showServices.value) {
-				checkText.value = "";
-				checkOk.value = false;
-				return;
-			}
-
-			checkTimer = setTimeout(() => void runCheck(), CHECK_DELAY_MS);
-		};
-
-		watch([servicesPackage, () => ({...serviceBots}), showServices], scheduleCheck, {
-			deep: true,
-		});
-
-		// Another network's entry: its own setting, not the last one's.
-		watch(
-			() => props.defaults.uuid,
-			() => {
-				// The last network's verdict is not this one's, and its check
-				// still out lands nowhere: check this one afresh. With the same
-				// services on both (the usual X3 names) no field changes, so
-				// the field watcher would not.
-				checkText.value = "";
-				checkOk.value = false;
-				servicesPackage.value = props.defaults.services?.package ?? "";
-				Object.assign(serviceBots, blankBots(), props.defaults.services?.bots ?? {});
-				scheduleCheck();
-			}
-		);
-
-		onUnmounted(() => {
-			clearTimeout(checkTimer);
-			checkSeq++;
-		});
-
-		// This device's push situation for the network being edited (reactive
-		// over webpush's servers/subscriptions): `stale` — a subscription is
-		// stored, but not for the key this server announces — offers Renew.
-		const pushInfo = computed(() => webpush.networkPushInfo(props.defaults.uuid ?? ""));
-
-		const renewPush = () => {
-			if (props.defaults.uuid) {
-				webpush.renew(props.defaults.uuid);
-			}
-		};
-
-		/** The toggle itself is the user gesture: ask for the Notification
-		 * permission the first time a network's browser notifications are
-		 * switched on (only while the decision is still open). */
-		const onNotifyToggle = () => {
-			if (props.defaults.notifyEnabled && nativeAlertsAvailable()) {
-				void askNativeAlertPermission();
-				return;
-			}
-
-			if (
-				props.defaults.notifyEnabled &&
-				typeof Notification !== "undefined" &&
-				Notification.permission === "default"
-			) {
-				void Notification.requestPermission().catch(() => undefined);
-			}
-		};
-
-		const resizeCommandsInput = () => {
-			if (!commandsInput.value) {
-				return;
-			}
-
-			// Reset height first so it can down size
-			commandsInput.value.style.height = "";
-
-			// 2 pixels to account for the border
-			commandsInput.value.style.height = `${Math.ceil(
-				commandsInput.value.scrollHeight + 2
-			)}px`;
-		};
-
-		watch(
-			() => props.defaults.commands,
-			(commands) => {
-				commandsText.value = (commands ?? []).join("\n");
-				void nextTick(() => {
-					resizeCommandsInput();
-				});
-			}
-		);
-
-		onMounted(() => {
-			resizeCommandsInput();
-		});
-
-		// Keep the port on the suggested ones (saved-networks defaultPort, as
-		// the connect screen does) while the TLS box is toggled.
-		watch(
-			() => props.defaults.tls,
-			(isSecureChecked) => {
-				const transport = props.defaults.transport;
-
-				if (isSuggestedPort(props.defaults.port, !isSecureChecked, transport)) {
-					props.defaults.port = defaultPort(isSecureChecked, transport);
-				}
-			}
-		);
-
-		// IRC over TCP: only the app shell can open a raw socket.
-		const canUseTcp = isShell();
-		const connection = computed({
-			get: () => (props.defaults.transport === "tcp" ? "tcp" : "websocket"),
-			set(value: string) {
-				const tcp = value === "tcp";
-				const tls = props.defaults.tls;
-
-				if (isSuggestedPort(props.defaults.port, tls, tcp ? "websocket" : "tcp")) {
-					props.defaults.port = defaultPort(tls, tcp ? "tcp" : "websocket");
-				}
-
-				props.defaults.transport = tcp ? "tcp" : "websocket";
-			},
-		});
-
-		// Applied with the rest of the form, on Save (saved-networks fromForm).
-		const forgetCertificate = (fp: string) => {
-			props.defaults.trustedCertificates = (props.defaults.trustedCertificates ?? []).filter(
-				(other) => other !== fp
-			);
-		};
-
-		const formData = (): SavedNetwork => {
-			const data: SavedNetwork = {
-				...props.defaults,
-				commands: parseCommands(commandsText.value),
-				// The key is always sent: absent would mean "keep", and
-				// undefined means None. A form without the section (not opered
-				// right now) hands back what was stored.
-				services: showServices.value ? servicesValue() : props.defaults.services,
-			};
-			delete (data as NetworkFormDefaults).connected;
-
-			// The provider's sign-in names the account, not the form: without
-			// it the token's account goes unchecked at connect (client.ts
-			// forThisAccount), and a network switched from PLAIN would keep
-			// the old account and refuse every token.
-			if (data.sasl === "oauthbearer") {
-				data.saslAccount = oauthAccount;
-			}
-
-			if (!presenceTouched.value) {
-				delete data.presenceMode;
-			}
-
-			return data;
-		};
-
-		const onSubmit = () => {
-			props.handleSubmit(formData());
-		};
-
-		const statusText = computed(() => {
-			const s = props.status;
-
-			if (!s) {
-				return "";
-			}
-
-			if (s.connected) {
-				return s.secure ? t("form.connectedTls") : t("form.connectedInsecure");
-			}
-
-			return s.connecting ? t("form.connecting") : t("form.disconnected");
-		});
-
-		const statusClass = computed(() =>
-			props.status?.connected
-				? "is-connected"
-				: props.status?.connecting
-				? "is-connecting"
-				: "is-disconnected"
-		);
-
-		const actionLabel = computed(() =>
-			props.status?.connected
-				? t("form.actionDisconnect")
-				: props.status?.connecting
-				? t("form.actionCancel")
-				: t("form.actionConnect")
-		);
-
-		const formEl = ref<HTMLFormElement | null>(null);
-
-		const onAction = () => {
-			const busy = !!(props.status?.connected || props.status?.connecting);
-
-			// Connect saves the form first (NetworkEdit), so it needs what Save
-			// needs: a password for an account that changed.
-			if (!busy && formEl.value && !formEl.value.reportValidity()) {
-				return;
-			}
-
-			props.handleAction?.(busy ? "disconnect" : "connect", formData());
-
-			if (!busy) {
-				// Saved in place: blank now keeps this account's password.
-				accountWas.value = accountOf();
-			}
-		};
-
-		const appName = computed(() => store.state.branding.appName);
-
-		return {
-			appName,
-			formatFingerprint,
-			forgetCertificate,
-			dragRegion: macDragRegion(),
-			t,
-			ariaEditLabel,
-			namePlaceholder,
-			serverAddressLabel,
-			serverPortLabel,
-			channelsPlaceholder,
-			commandsHelp,
-			passwordPlaceholder,
-			pushHelp,
-			serverPasswordHelp,
-			serverPasswordWasSet,
-			accountChanged,
-			browserNotificationsHelp,
-			presenceMode,
-			presenceHint,
-			pushInfo,
-			desktopShell: isDesktopShell(),
-			canUseTcp,
-			connection,
-			renewPush,
-			onNotifyToggle,
-			SERVICES_PROFILES,
-			serviceRoleFields,
-			showServices,
-			servicesPackage,
-			serviceBots,
-			servicesName,
-			onServicesPackage,
-			checkText,
-			checkOk,
-			checkPending,
-			commandsInput,
-			commandsText,
-			resizeCommandsInput,
-			displayName,
-			onSubmit,
-			statusText,
-			statusClass,
-			actionLabel,
-			onAction,
-			formEl,
-			oauthOffered,
-			oauthAccount,
-			oauthBusy,
-			onOAuthSignIn,
-		};
+	disabled: Boolean,
+	embedded: Boolean,
+	/** Live connection state; shows the status row when given. */
+	status: {
+		type: Object as PropType<SharedNetworkStatus | null>,
+		default: null,
+	},
+	/** Connect / cancel / disconnect from the status row. */
+	handleAction: {
+		type: Function as PropType<(action: ConnectionAction, network: SavedNetwork) => void>,
+		required: false,
 	},
 });
+
+const {t} = useI18n();
+// The deploy's sign-in provider (passkeys), offered only while the
+// form points at the deploy's own server (host, port and TLS): its
+// tokens go to no other endpoint. Who is
+// signed in with it on this device is read once, since signing in
+// leaves the page.
+const oauthOffered = computed(() =>
+	providerSignInFor({
+		host: props.defaults.host,
+		port: Number(props.defaults.port) || undefined,
+		tls: props.defaults.tls,
+	})
+);
+const oauthAccount = providerAccount();
+
+// A network moved off the deploy's server (or saved before that
+// rule) loses the choice, so saving it does not keep a login that
+// can never be used there.
+watch(
+	oauthOffered,
+	(offered) => {
+		if (!offered && props.defaults.sasl === "oauthbearer") {
+			// The form edits its defaults throughout (v-model).
+			props.defaults.sasl = "";
+		}
+	},
+	{immediate: true}
+);
+const oauthBusy = ref(false);
+const onOAuthSignIn = async () => {
+	oauthBusy.value = true;
+
+	try {
+		await beginProviderSignIn({
+			...(props.defaults as unknown as CreateNetworkOptions),
+			sasl: "oauthbearer",
+		});
+	} catch (e) {
+		oauthBusy.value = false;
+	}
+};
+// Labels bound to attributes: computeds, so a locale change re-renders.
+const ariaEditLabel = computed(() => t("form.ariaEdit"));
+const namePlaceholder = computed(() => t("form.namePlaceholder"));
+const serverAddressLabel = computed(() => t("form.serverAddress"));
+const serverPortLabel = computed(() => t("form.serverPort"));
+const channelsPlaceholder = computed(() => t("form.channelsPlaceholder"));
+// The catalog's text breaks its lines by hand, for a tooltip that
+// never wrapped; tooltips wrap now (style.css), so the breaks go.
+const commandsHelp = computed(() => t("form.commandsHelp").replace(/\s*\n\s*/g, " "));
+const passwordPlaceholder = computed(() => t("form.passwordPlaceholder"));
+const pushHelp = computed(() => t("form.pushHelp"));
+const serverPasswordHelp = computed(() => t("form.serverPasswordHelp"));
+// The form opened on a configured one: blank keeps it (saved-networks fromForm).
+const serverPasswordWasSet = !!props.defaults.hasServerPassword;
+// A blank password keeps the current one only for the same account
+// (saved-networks fromForm): another account needs its own.
+const accountOf = () => (props.defaults.saslAccount ?? "").trim();
+const accountWas = ref(accountOf());
+const accountChanged = computed(() => accountOf() !== accountWas.value);
+const browserNotificationsHelp = computed(() => t("form.browserNotificationsHelp"));
+const store = useStore();
+const commandsInput = ref<HTMLTextAreaElement | null>(null);
+const commandsText = ref((props.defaults.commands ?? []).join("\n"));
+
+// --- Services support: the package and the bots by role, shown once
+// this network is connected and opered (nothing to set up before).
+const liveNetwork = computed(() =>
+	props.defaults.uuid ? store.getters.findNetwork(props.defaults.uuid) : undefined
+);
+// The network's presence mode (the lobby dot's four, client/js/dnd.ts).
+// Until the select is touched it shows the live mode, which the dot
+// may have changed since this form was filled, and the field is not
+// posted, so saving the form keeps what is stored. Same as global is
+// no key at all, hence presenceModeOf; a pick is posted as is, and
+// "global" clears the key.
+const presenceTouched = ref(false);
+const presenceMode = computed<NetworkMode>({
+	get: () =>
+		presenceTouched.value
+			? presenceModeOf(props.defaults)
+			: liveNetwork.value?.presence?.mode ?? presenceModeOf(props.defaults),
+	set(mode) {
+		presenceTouched.value = true;
+		props.defaults.presenceMode = mode as SavedNetwork["presenceMode"];
+	},
+});
+// What each presence mode means, under the select (the dot menu's
+// words); Same as global names what the global mode is now.
+const presenceHint = computed(() => {
+	switch (presenceMode.value) {
+		case "global":
+			return dnd.state.mode.value === "online"
+				? t("form.presenceHintGlobalOnline")
+				: dnd.state.mode.value === "away"
+				? t("form.presenceHintGlobalAway")
+				: t("form.presenceHintGlobalAuto");
+		case "online":
+			return t("form.presenceHintOnline");
+		case "auto":
+			return t("form.presenceHintAuto");
+		case "away":
+			return t("form.presenceHintAway");
+		default:
+			return t("form.presenceHintDnd");
+	}
+});
+const serviceRoleFields = computed((): ServiceRoleField[] => [
+	{
+		id: "oper",
+		label: t("form.servicesOper"),
+		placeholder: t("form.servicesOperPlaceholder"),
+	},
+	{
+		id: "account",
+		label: t("form.servicesAccount"),
+		placeholder: t("form.servicesAccountPlaceholder"),
+	},
+	{
+		id: "channel",
+		label: t("form.servicesChannel"),
+		placeholder: t("form.servicesChannelPlaceholder"),
+	},
+	{
+		id: "report",
+		label: t("form.servicesReport"),
+		placeholder: t("form.servicesReportPlaceholder"),
+	},
+	{
+		id: "snoop",
+		label: t("form.servicesSnoop"),
+		placeholder: t("form.servicesSnoopPlaceholder"),
+	},
+]);
+// Another network (or a fresh copy of this one) is a fresh form.
+watch(
+	() => props.defaults,
+	() => {
+		presenceTouched.value = false;
+	}
+);
+const showServices = computed(
+	() => !!props.defaults.uuid && !!props.status?.connected && isOperOn(liveNetwork.value)
+);
+const servicesPackage = ref<string>(props.defaults.services?.package ?? "");
+const serviceBots = reactive<ServicesConfig["bots"]>({
+	...blankBots(),
+	...(props.defaults.services?.bots ?? {}),
+});
+const servicesName = computed(
+	() => servicesProfileById(servicesPackage.value)?.name ?? t("form.servicesPackageFallback")
+);
+const checkText = ref("");
+const checkOk = ref(false);
+const checkPending = ref(false);
+let checkTimer: ReturnType<typeof setTimeout> | undefined;
+let checkSeq = 0;
+
+const servicesValue = (): ServicesConfig | undefined => {
+	const profile = servicesProfileById(servicesPackage.value);
+	return profile ? {package: profile.id, bots: {...serviceBots}} : undefined;
+};
+
+/** Picking a package fills the empty fields with its usual names, never a typed one. */
+const onServicesPackage = () => {
+	const profile = servicesProfileById(servicesPackage.value);
+
+	if (!profile) {
+		return;
+	}
+
+	for (const role of SERVICE_ROLES) {
+		if (serviceBots[role].trim() === "") {
+			serviceBots[role] = profile.defaults[role];
+		}
+	}
+};
+
+/** WHOIS the bots and say in plain words which are there. */
+const runCheck = async () => {
+	const services = servicesValue();
+	const uuid = props.defaults.uuid;
+
+	if (!services || !uuid || !showServices.value) {
+		checkText.value = "";
+		checkOk.value = false;
+		return;
+	}
+
+	const seq = ++checkSeq;
+	checkPending.value = true;
+	checkText.value = t("form.servicesChecking");
+	const reply = await servicesCheck(uuid, services);
+
+	if (seq !== checkSeq) {
+		return; // the fields moved on
+	}
+
+	checkPending.value = false;
+	checkText.value = describeServiceCheck(reply, servicesName.value);
+	checkOk.value =
+		!reply.failure && reply.results.length > 0 && reply.results.every((r) => r.online);
+};
+
+const scheduleCheck = () => {
+	clearTimeout(checkTimer);
+	checkSeq++;
+	checkPending.value = false;
+
+	if (!servicesPackage.value || !showServices.value) {
+		checkText.value = "";
+		checkOk.value = false;
+		return;
+	}
+
+	checkTimer = setTimeout(() => void runCheck(), CHECK_DELAY_MS);
+};
+
+watch([servicesPackage, () => ({...serviceBots}), showServices], scheduleCheck, {
+	deep: true,
+});
+
+// Another network's entry: its own setting, not the last one's.
+watch(
+	() => props.defaults.uuid,
+	() => {
+		// The last network's verdict is not this one's, and its check
+		// still out lands nowhere: check this one afresh. With the same
+		// services on both (the usual X3 names) no field changes, so
+		// the field watcher would not.
+		checkText.value = "";
+		checkOk.value = false;
+		servicesPackage.value = props.defaults.services?.package ?? "";
+		Object.assign(serviceBots, blankBots(), props.defaults.services?.bots ?? {});
+		scheduleCheck();
+	}
+);
+
+onUnmounted(() => {
+	clearTimeout(checkTimer);
+	checkSeq++;
+});
+
+// This device's push situation for the network being edited (reactive
+// over webpush's servers/subscriptions): `stale` — a subscription is
+// stored, but not for the key this server announces — offers Renew.
+const pushInfo = computed(() => webpush.networkPushInfo(props.defaults.uuid ?? ""));
+
+const renewPush = () => {
+	if (props.defaults.uuid) {
+		webpush.renew(props.defaults.uuid);
+	}
+};
+
+/** The toggle itself is the user gesture: ask for the Notification
+ * permission the first time a network's browser notifications are
+ * switched on (only while the decision is still open). */
+const onNotifyToggle = () => {
+	if (props.defaults.notifyEnabled && nativeAlertsAvailable()) {
+		void askNativeAlertPermission();
+		return;
+	}
+
+	if (
+		props.defaults.notifyEnabled &&
+		typeof Notification !== "undefined" &&
+		Notification.permission === "default"
+	) {
+		void Notification.requestPermission().catch(() => undefined);
+	}
+};
+
+const resizeCommandsInput = () => {
+	if (!commandsInput.value) {
+		return;
+	}
+
+	// Reset height first so it can down size
+	commandsInput.value.style.height = "";
+
+	// 2 pixels to account for the border
+	commandsInput.value.style.height = `${Math.ceil(commandsInput.value.scrollHeight + 2)}px`;
+};
+
+watch(
+	() => props.defaults.commands,
+	(commands) => {
+		commandsText.value = (commands ?? []).join("\n");
+		void nextTick(() => {
+			resizeCommandsInput();
+		});
+	}
+);
+
+onMounted(() => {
+	resizeCommandsInput();
+});
+
+// Keep the port on the suggested ones (saved-networks defaultPort, as
+// the connect screen does) while the TLS box is toggled.
+watch(
+	() => props.defaults.tls,
+	(isSecureChecked) => {
+		const transport = props.defaults.transport;
+
+		if (isSuggestedPort(props.defaults.port, !isSecureChecked, transport)) {
+			props.defaults.port = defaultPort(isSecureChecked, transport);
+		}
+	}
+);
+
+// IRC over TCP: only the app shell can open a raw socket.
+const canUseTcp = isShell();
+const connection = computed({
+	get: () => (props.defaults.transport === "tcp" ? "tcp" : "websocket"),
+	set(value: string) {
+		const tcp = value === "tcp";
+		const tls = props.defaults.tls;
+
+		if (isSuggestedPort(props.defaults.port, tls, tcp ? "websocket" : "tcp")) {
+			props.defaults.port = defaultPort(tls, tcp ? "tcp" : "websocket");
+		}
+
+		props.defaults.transport = tcp ? "tcp" : "websocket";
+	},
+});
+
+// Applied with the rest of the form, on Save (saved-networks fromForm).
+const forgetCertificate = (fp: string) => {
+	props.defaults.trustedCertificates = (props.defaults.trustedCertificates ?? []).filter(
+		(other) => other !== fp
+	);
+};
+
+const formData = (): SavedNetwork => {
+	const data: SavedNetwork = {
+		...props.defaults,
+		commands: parseCommands(commandsText.value),
+		// The key is always sent: absent would mean "keep", and
+		// undefined means None. A form without the section (not opered
+		// right now) hands back what was stored.
+		services: showServices.value ? servicesValue() : props.defaults.services,
+	};
+	delete (data as NetworkFormDefaults).connected;
+
+	// The provider's sign-in names the account, not the form: without
+	// it the token's account goes unchecked at connect (client.ts
+	// forThisAccount), and a network switched from PLAIN would keep
+	// the old account and refuse every token.
+	if (data.sasl === "oauthbearer") {
+		data.saslAccount = oauthAccount;
+	}
+
+	if (!presenceTouched.value) {
+		delete data.presenceMode;
+	}
+
+	return data;
+};
+
+const onSubmit = () => {
+	props.handleSubmit(formData());
+};
+
+const statusText = computed(() => {
+	const s = props.status;
+
+	if (!s) {
+		return "";
+	}
+
+	if (s.connected) {
+		return s.secure ? t("form.connectedTls") : t("form.connectedInsecure");
+	}
+
+	return s.connecting ? t("form.connecting") : t("form.disconnected");
+});
+
+const statusClass = computed(() =>
+	props.status?.connected
+		? "is-connected"
+		: props.status?.connecting
+		? "is-connecting"
+		: "is-disconnected"
+);
+
+const actionLabel = computed(() =>
+	props.status?.connected
+		? t("form.actionDisconnect")
+		: props.status?.connecting
+		? t("form.actionCancel")
+		: t("form.actionConnect")
+);
+
+const formEl = ref<HTMLFormElement | null>(null);
+
+const onAction = () => {
+	const busy = !!(props.status?.connected || props.status?.connecting);
+
+	// Connect saves the form first (NetworkEdit), so it needs what Save
+	// needs: a password for an account that changed.
+	if (!busy && formEl.value && !formEl.value.reportValidity()) {
+		return;
+	}
+
+	props.handleAction?.(busy ? "disconnect" : "connect", formData());
+
+	if (!busy) {
+		// Saved in place: blank now keeps this account's password.
+		accountWas.value = accountOf();
+	}
+};
+
+const appName = computed(() => store.state.branding.appName);
+const dragRegion = macDragRegion();
+const desktopShell = isDesktopShell();
 </script>

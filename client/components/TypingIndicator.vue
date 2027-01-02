@@ -4,8 +4,8 @@
 	</div>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+<script setup lang="ts">
+import {computed, PropType} from "vue";
 import type {ClientChan} from "../js/types";
 import {useI18n} from "../js/i18n";
 import {typingSummary} from "../js/helpers/typingState";
@@ -19,21 +19,13 @@ import {typingSummary} from "../js/helpers/typingState";
 // the new message fills the space and the view does not move again.
 // Expired entries are dropped by the shared sweep in helpers/typingExpiry.ts,
 // so whatever is in `channel.typing` here is live.
-export default defineComponent({
-	name: "TypingIndicator",
-	props: {
-		channel: {type: Object as PropType<ClientChan>, required: true},
-	},
-	setup(props) {
-		const {t, tCount} = useI18n();
-
-		const visible = computed(
-			() => props.channel.typing.length > 0 || props.channel.typingReserved
-		);
-
-		const summary = computed(() => typingSummary(props.channel.typing, t, tCount));
-
-		return {visible, summary};
-	},
+const props = defineProps({
+	channel: {type: Object as PropType<ClientChan>, required: true},
 });
+
+const {t, tCount} = useI18n();
+
+const visible = computed(() => props.channel.typing.length > 0 || props.channel.typingReserved);
+
+const summary = computed(() => typingSummary(props.channel.typing, t, tCount));
 </script>

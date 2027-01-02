@@ -200,7 +200,7 @@
 </template>
 
 <script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+import {computed, PropType} from "vue";
 import type {ClientNetwork} from "../../js/types";
 import type {SourceId, SourceState, UserModel} from "../../js/irc/investigate";
 import {formatDuration, sinceTime} from "../../js/helpers/operFormat";
@@ -219,7 +219,9 @@ export type FactSide = {
 	model: UserModel;
 	sources: Partial<Record<SourceId, SourceState>>;
 };
+</script>
 
+<script setup lang="ts">
 /**
  * The user card's facts (irc/investigate.ts `UserModel`): a property
  * panel, two facts a row, the long ones across both. Given two users
@@ -227,63 +229,47 @@ export type FactSide = {
  * side under the card head's two nicks, a row whose values match is
  * marked, and Differences leaves those rows out.
  */
-export default defineComponent({
-	name: "InvestigateFacts",
-	components: {ParsedMessage},
-	props: {
-		sides: {type: Array as PropType<FactSide[]>, required: true},
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-		/** Compare's Differences: the rows whose values match are left out. */
-		differences: {type: Boolean, default: false},
-	},
-	/** `sent`: a chip's Check or Who went to that window (operMenu.ts). */
-	emits: {sent: (chan: number) => typeof chan === "number"},
-	setup(props, {emit}) {
-		const store = useStore();
-		const now = useNow();
-		const {t, tCount} = useI18n();
-		const pair = computed(() => props.sides.length > 1);
-		const place = (s: FactSide) =>
-			commaList([s.model.user.country, s.model.user.city].filter((p): p is string => !!p));
-		/** `asking…` while any of these sources is still out, else a dash. */
-		const pending = (s: FactSide, ...ids: SourceId[]) =>
-			ids.some((id) => s.sources[id] === "asking") ? t("oper.investigate.user.asking") : "—";
-		/** Compare's "Bans near" tag: the live ones, else the services' count. */
-		const bansNearTag = (s: FactSide) =>
-			s.model.liveBans.length
-				? tCount("oper.investigate.user.liveBanCount", s.model.liveBans.length)
-				: tCount("oper.investigate.user.serviceBanCount", s.model.serviceBans.length);
-		// "only #chan": a user in one channel, the channel's element inside the sentence.
-		const onlyParts = computed(() =>
-			frameSegments(t("oper.investigate.user.onlyChannel", {channel: KEEP}), ["channel"])
-		);
-
-		/** Both users have this fact, and it is the same (helpers/operCompare.ts). */
-		const sameAs = (key: ComparedKey) => {
-			const [a, b] = props.sides;
-			return !!a && !!b && sameFact(a.model, b.model, key);
-		};
-
-		const openMenu = (event: MouseEvent, kind: "ip" | "host" | "mask", value: string) => {
-			const chan = operChanFor(props.network, store.state.activeChannel);
-			openOperTargetMenu(event, props.network, chan, kind, value, (to) => emit("sent", to));
-		};
-
-		return {
-			t,
-			bansNearTag,
-			onlyParts,
-			separator: computed(() => t("oper.list.separator")),
-			pair,
-			longVersion: computed(() => (props.sides[0]?.model.user.version ?? "").length > 24),
-			place,
-			pending,
-			sameAs,
-			openMenu,
-			absolute: (ms: number) => formatDateTime(ms),
-			since: (ms: number) => sinceTime(ms, now.value),
-			duration: formatDuration,
-		};
-	},
+const props = defineProps({
+	sides: {type: Array as PropType<FactSide[]>, required: true},
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+	/** Compare's Differences: the rows whose values match are left out. */
+	differences: {type: Boolean, default: false},
 });
+/** `sent`: a chip's Check or Who went to that window (operMenu.ts). */
+const emit = defineEmits({sent: (chan: number) => typeof chan === "number"});
+
+const store = useStore();
+const now = useNow();
+const {t, tCount} = useI18n();
+const pair = computed(() => props.sides.length > 1);
+const place = (s: FactSide) =>
+	commaList([s.model.user.country, s.model.user.city].filter((p): p is string => !!p));
+/** `asking…` while any of these sources is still out, else a dash. */
+const pending = (s: FactSide, ...ids: SourceId[]) =>
+	ids.some((id) => s.sources[id] === "asking") ? t("oper.investigate.user.asking") : "—";
+/** Compare's "Bans near" tag: the live ones, else the services' count. */
+const bansNearTag = (s: FactSide) =>
+	s.model.liveBans.length
+		? tCount("oper.investigate.user.liveBanCount", s.model.liveBans.length)
+		: tCount("oper.investigate.user.serviceBanCount", s.model.serviceBans.length);
+// "only #chan": a user in one channel, the channel's element inside the sentence.
+const onlyParts = computed(() =>
+	frameSegments(t("oper.investigate.user.onlyChannel", {channel: KEEP}), ["channel"])
+);
+
+/** Both users have this fact, and it is the same (helpers/operCompare.ts). */
+const sameAs = (key: ComparedKey) => {
+	const [a, b] = props.sides;
+	return !!a && !!b && sameFact(a.model, b.model, key);
+};
+
+const openMenu = (event: MouseEvent, kind: "ip" | "host" | "mask", value: string) => {
+	const chan = operChanFor(props.network, store.state.activeChannel);
+	openOperTargetMenu(event, props.network, chan, kind, value, (to) => emit("sent", to));
+};
+const separator = computed(() => t("oper.list.separator"));
+const longVersion = computed(() => (props.sides[0]?.model.user.version ?? "").length > 24);
+const absolute = (ms: number) => formatDateTime(ms);
+const since = (ms: number) => sinceTime(ms, now.value);
+const duration = formatDuration;
 </script>

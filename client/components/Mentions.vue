@@ -505,7 +505,7 @@ import {clearHighlight, paintHighlight, rangesIn} from "../js/helpers/paintHighl
 import {trapTab} from "../js/helpers/trapTab";
 import {placeUnder} from "../js/helpers/headerPopover";
 import {mentionSpans, parseKeywordList} from "../js/highlight";
-import {computed, defineComponent, nextTick, ref, onMounted, onUnmounted, watch} from "vue";
+import {computed, nextTick, ref, onMounted, onUnmounted, watch} from "vue";
 import {useStore} from "../js/store";
 import {useI18n} from "../js/i18n";
 import type {InboxEntry} from "../../shared/types/mention";
@@ -542,365 +542,313 @@ type GroupWithContext = {
 	hidden: number;
 	hiddenUnread: number;
 };
+</script>
 
-export default defineComponent({
-	name: "Mentions",
-	components: {
-		Username,
-		ParsedMessage,
-	},
-	setup() {
-		const store = useStore();
-		const {t, tCount, locale} = useI18n();
-		const isOpen = ref(false);
-		/** Conversations showing every row, until the pane closes. */
-		const expanded = ref(new Set<string>());
-		/** Moves the focus for a keyboard: left alone, a finger's raises none. */
-		let keyboard = false;
+<script setup lang="ts">
+const store = useStore();
+const {t, tCount, locale} = useI18n();
+const isOpen = ref(false);
+/** Conversations showing every row, until the pane closes. */
+const expanded = ref(new Set<string>());
+/** Moves the focus for a keyboard: left alone, a finger's raises none. */
+let keyboard = false;
 
-		const rowsOf = (key: string, query: boolean, entries: MentionWithContext[]) => {
-			// Newest first, as the groups are: the latest mention is on top
-			// whether the group shows its first rows or all of them.
-			const newest = [...entries].reverse();
-			const shown = query
-				? newest.slice(0, 1)
-				: expanded.value.has(key)
-				? newest
-				: newest.slice(0, ROWS_PER_GROUP);
-			const behind = query ? [] : newest.slice(shown.length);
-			return {
-				shown,
-				unread: entries.filter((e) => !e.read).length,
-				hidden: behind.length,
-				hiddenUnread: behind.filter((e) => !e.read).length,
-			};
-		};
+const rowsOf = (key: string, query: boolean, entries: MentionWithContext[]) => {
+	// Newest first, as the groups are: the latest mention is on top
+	// whether the group shows its first rows or all of them.
+	const newest = [...entries].reverse();
+	const shown = query
+		? newest.slice(0, 1)
+		: expanded.value.has(key)
+		? newest
+		: newest.slice(0, ROWS_PER_GROUP);
+	const behind = query ? [] : newest.slice(shown.length);
+	return {
+		shown,
+		unread: entries.filter((e) => !e.read).length,
+		hidden: behind.length,
+		hiddenUnread: behind.filter((e) => !e.read).length,
+	};
+};
 
-		const groups = computed((): GroupWithContext[] => {
-			// locale.value is read so a language change redoes the
-			// Intl-formatted times (Intl itself is not reactive).
-			void locale.value;
-			const several = store.state.networks.length > 1;
+const groups = computed((): GroupWithContext[] => {
+	// locale.value is read so a language change redoes the
+	// Intl-formatted times (Intl itself is not reactive).
+	void locale.value;
+	const several = store.state.networks.length > 1;
 
-			return groupByConversation(store.getters.visibleMentions).map((group) => {
-				const conversation = store.getters.findConversation(group.network, group.target);
-				const target = conversation?.channel.name ?? group.target;
-				const networkName =
-					several || !conversation ? conversation?.network.name ?? "" : "";
-				const query = conversation
-					? conversation.channel.type === ChanType.QUERY
-					: !!group.entries[0]?.query;
-				const entries = group.entries.map((entry) => ({
-					...entry,
-					key: entryKey(entry),
-					fullTime: formatDateTime(new Date(entry.time)),
-				}));
-				const unread = query ? conversation?.channel.unread ?? 0 : 0;
-				const network = store.getters.findNetwork(group.network);
-				let missing = "";
+	return groupByConversation(store.getters.visibleMentions).map((group) => {
+		const conversation = store.getters.findConversation(group.network, group.target);
+		const target = conversation?.channel.name ?? group.target;
+		const networkName = several || !conversation ? conversation?.network.name ?? "" : "";
+		const query = conversation
+			? conversation.channel.type === ChanType.QUERY
+			: !!group.entries[0]?.query;
+		const entries = group.entries.map((entry) => ({
+			...entry,
+			key: entryKey(entry),
+			fullTime: formatDateTime(new Date(entry.time)),
+		}));
+		const unread = query ? conversation?.channel.unread ?? 0 : 0;
+		const network = store.getters.findNetwork(group.network);
+		let missing = "";
 
-				if (!conversation) {
-					const on = several && network ? network.name : "";
-					missing = !network
-						? t("mentions.missingNetwork")
-						: !network.status.connected
-						? query
-							? t("mentions.notConnected")
-							: t("mentions.notConnectedIn", {target})
-						: query
-						? on
-							? t("mentions.missingQueryOn", {target, network: on})
-							: t("mentions.missingQuery", {target})
-						: on
-						? t("mentions.missingChannelOn", {target, network: on})
-						: t("mentions.missingChannel", {target});
-				}
-
-				return {
-					key: group.key,
-					target,
-					networkName,
-					network: network ?? undefined,
-					label: networkName
-						? t("mentions.targetOn", {target, network: networkName})
-						: target,
-					conversation,
-					missing,
-					query,
-					unreadLabel:
-						unread > 1 ? tCount("mentions.unread", unread, {count: unread}) : "",
-					entries,
-					...rowsOf(group.key, query, entries),
-				};
-			});
-		});
-
-		const total = computed(() => store.getters.mentionCount);
-		const totalText = computed(() => formatNumber(total.value));
-		const totalLabel = computed(() =>
-			tCount("mentions.unread", total.value, {count: total.value})
-		);
-
-		const messageTime = (time: string) => {
-			void locale.value;
-			return recentTime(time, store.state.settings);
-		};
-
-		// Under the @ button, measured against the container the pane is
-		// placed in; the phone layout's rule ignores both.
-		const popup = ref<HTMLElement | null>(null);
-		const placement = ref<Record<string, string>>({});
-
-		const place = () => {
-			placement.value = placeUnder(
-				document.querySelector("#chat button.mentions"),
-				popup.value
-			);
-		};
-
-		/** Focus, for a keyboard, what `next` names once the list has changed, or the pane. */
-		const refocus = (next?: () => HTMLElement | null | undefined) => {
-			void nextTick(() => {
-				if (keyboard) {
-					(next?.() ?? popup.value)?.focus();
-				}
-			});
-		};
-
-		// Where a keyboard's focus goes when the pane closes.
-		let returnFocus: HTMLElement | null = null;
-
-		watch(isOpen, (open) => {
-			window.removeEventListener("resize", place);
-
-			if (open) {
-				returnFocus = keyboard ? (document.activeElement as HTMLElement) : null;
-				window.addEventListener("resize", place);
-				void nextTick(place);
-				refocus();
-				return;
-			}
-
-			undoableMentions.value = [];
-			expanded.value = new Set();
-
-			// Before the pane goes: only if focus has not gone elsewhere already.
-			const active = document.activeElement;
-
-			if (active === document.body || popup.value?.contains(active)) {
-				void nextTick(() => returnFocus?.focus());
-			}
-		});
-
-		const paintMentions = () => {
-			if (!isOpen.value) {
-				clearHighlight("mention");
-				return;
-			}
-
-			const keywords = parseKeywordList(store.state.settings.highlights);
-			const sections = popup.value?.querySelectorAll(".mentions-group") ?? [];
-
-			paintHighlight(
-				"mention",
-				groups.value.flatMap(({network}, i) =>
-					rangesIn(sections[i].querySelectorAll(".content"), (text) =>
-						mentionSpans(text, network?.nick ?? "", keywords)
-					)
-				)
-			);
-
-			// The row it was on is gone, by a dismiss or from elsewhere: the keys
-			// answer on the pane, so the focus stays in it.
-			if (keyboard && document.activeElement === document.body) {
-				popup.value?.focus();
-			}
-		};
-
-		// Not `groups` while closed: it would be worked out for nobody.
-		watch(() => isOpen.value && groups.value, paintMentions, {flush: "post"});
-
-		const rows = () => [
-			...(popup.value?.querySelectorAll<HTMLElement>(".mentions-entry") ?? []),
-		];
-
-		const dismissGroup = (group: GroupWithContext) => {
-			dismissMentions(group.entries);
-		};
-
-		const dismissRow = (event: Event, group: GroupWithContext, message: MentionWithContext) => {
-			// A held key would go on down the list, with no Undo for a single row.
-			if ((event as KeyboardEvent).repeat) {
-				return;
-			}
-
-			const list = rows();
-			const at = list.indexOf(
-				(event.currentTarget as HTMLElement).closest(".mentions-entry") as HTMLElement
-			);
-			const next = list[at + 1] ?? list[at - 1];
-			dismissMentions(group.query ? group.entries : [message]);
-			refocus(() => next);
-		};
-
-		// It opens at the mention (MessageList.vue's jump): the one clicked, or
-		// the header's oldest unread. That mention dims; the conversation is not
-		// read until the list reaches its bottom, so the others stay as they are.
-		// A group without a conversation says why in its head.
-		const openGroup = (
-			group: GroupWithContext,
-			entry = group.entries.find((e) => !e.read) ?? group.entries[0]
-		) => {
-			if (!group.conversation) {
-				return;
-			}
-
-			const channel = group.conversation.channel;
-			setReadHold(channel, true);
-
-			if (entry) {
-				markMentionOpened(entry);
-			}
-
-			store.commit("jumpTarget", {
-				chanId: channel.id,
-				...(entry?.msgid ? {msgid: entry.msgid} : {}),
-			});
-			isOpen.value = false;
-			switchToChannel(channel);
-		};
-
-		const showAll = (group: GroupWithContext) => {
-			const section = (document.activeElement as HTMLElement | null)?.closest(
-				".mentions-group"
-			);
-			const before = group.shown.length;
-			expanded.value = new Set([...expanded.value, group.key]);
-			// The button is gone: on to the first row it brought, under those shown before.
-			refocus(() => section?.querySelectorAll<HTMLElement>(".mentions-entry")[before]);
-		};
-
-		// A click on the row opens the conversation; one on a link, a nick
-		// or a channel in the text, or a selection being made, does not.
-		const openFromRow = (
-			event: MouseEvent,
-			group: GroupWithContext,
-			entry: MentionWithContext
-		) => {
-			const target = event.target as HTMLElement | null;
-
-			if (target?.closest("a, button, .user, .inline-channel")) {
-				return;
-			}
-
-			if (window.getSelection()?.toString()) {
-				return;
-			}
-
-			openGroup(group, entry);
-		};
-
-		// What is shown: a muted conversation's entries stay out of it.
-		const dismissAllMentions = () => {
-			dismissAll(store.getters.visibleMentions);
-			refocus(() => popup.value?.querySelector<HTMLElement>(".mentions-undo button"));
-		};
-
-		const undoDismiss = () => {
-			undoDismissAll();
-			refocus(() => rows()[0]);
-		};
-
-		// A key here is a keyboard, however the pane was opened. A held Enter
-		// presses once: each press moves the focus to what the next would press.
-		const onPaneKey = (event: KeyboardEvent) => {
-			keyboard = true;
-
-			if (event.key === "Enter" && event.repeat) {
-				event.preventDefault();
-				event.stopPropagation();
-			}
-		};
-
-		const onTab = (event: KeyboardEvent) => trapTab(event, popup.value as HTMLElement);
-
-		const moveFocus = (event: KeyboardEvent, by: 1 | -1) => {
-			const list = rows();
-			const row = (event.target as HTMLElement).closest<HTMLElement>(".mentions-entry");
-			const at = row ? list.indexOf(row) : -1;
-			list[at < 0 && by < 0 ? list.length - 1 : at + by]?.focus();
-		};
-
-		// Alt+M comes with no event, and is a keyboard whatever last touched the
-		// screen; a press of the @ button is whatever pressed it.
-		const togglePopup = (press?: unknown) => {
-			keyboard = !press || !isTouchInput();
-			isOpen.value = !isOpen.value;
-		};
-
-		const closePopup = () => {
-			isOpen.value = false;
-		};
-
-		// A press on a control beside the pane closes it and does what the control
-		// says, or the header's buttons would each need a second press. The @ button
-		// is the exception: it toggles, so it would only open the pane again.
-		const closeFromOutside = (event: MouseEvent) => {
-			returnFocus = null; // the press decides where the focus goes
-			closePopup();
-			void nextTick(() => {
-				document
-					.elementFromPoint(event.clientX, event.clientY)
-					?.closest<HTMLElement>("button:not(.mentions)")
-					?.click();
-			});
-		};
-
-		const onEscape = (layer: string | null) => {
-			if (layer === "mentions") {
-				closePopup();
-			}
-		};
-
-		onMounted(() => {
-			eventbus.on("mentions:toggle", togglePopup);
-			eventbus.on("escapekey", onEscape);
-		});
-
-		onUnmounted(() => {
-			window.removeEventListener("resize", place);
-			clearHighlight("mention");
-			eventbus.off("mentions:toggle", togglePopup);
-			eventbus.off("escapekey", onEscape);
-		});
+		if (!conversation) {
+			const on = several && network ? network.name : "";
+			missing = !network
+				? t("mentions.missingNetwork")
+				: !network.status.connected
+				? query
+					? t("mentions.notConnected")
+					: t("mentions.notConnectedIn", {target})
+				: query
+				? on
+					? t("mentions.missingQueryOn", {target, network: on})
+					: t("mentions.missingQuery", {target})
+				: on
+				? t("mentions.missingChannelOn", {target, network: on})
+				: t("mentions.missingChannel", {target});
+		}
 
 		return {
-			tCount,
-			formatNumber,
-			isOpen,
-			popup,
-			placement,
-			groups,
-			cleanIrcMessage,
-			total,
-			totalText,
-			totalLabel,
-			t,
-			undoableMentions,
-			messageTime,
-			dismissGroup,
-			dismissRow,
-			dismissAllMentions,
-			undoDismiss,
-			onPaneKey,
-			onTab,
-			moveFocus,
-			openGroup,
-			openFromRow,
-			showAll,
-			closePopup,
-			closeFromOutside,
+			key: group.key,
+			target,
+			networkName,
+			network: network ?? undefined,
+			label: networkName ? t("mentions.targetOn", {target, network: networkName}) : target,
+			conversation,
+			missing,
+			query,
+			unreadLabel: unread > 1 ? tCount("mentions.unread", unread, {count: unread}) : "",
+			entries,
+			...rowsOf(group.key, query, entries),
 		};
-	},
+	});
+});
+
+const total = computed(() => store.getters.mentionCount);
+const totalText = computed(() => formatNumber(total.value));
+const totalLabel = computed(() => tCount("mentions.unread", total.value, {count: total.value}));
+
+const messageTime = (time: string) => {
+	void locale.value;
+	return recentTime(time, store.state.settings);
+};
+
+// Under the @ button, measured against the container the pane is
+// placed in; the phone layout's rule ignores both.
+const popup = ref<HTMLElement | null>(null);
+const placement = ref<Record<string, string>>({});
+
+const place = () => {
+	placement.value = placeUnder(document.querySelector("#chat button.mentions"), popup.value);
+};
+
+/** Focus, for a keyboard, what `next` names once the list has changed, or the pane. */
+const refocus = (next?: () => HTMLElement | null | undefined) => {
+	void nextTick(() => {
+		if (keyboard) {
+			(next?.() ?? popup.value)?.focus();
+		}
+	});
+};
+
+// Where a keyboard's focus goes when the pane closes.
+let returnFocus: HTMLElement | null = null;
+
+watch(isOpen, (open) => {
+	window.removeEventListener("resize", place);
+
+	if (open) {
+		returnFocus = keyboard ? (document.activeElement as HTMLElement) : null;
+		window.addEventListener("resize", place);
+		void nextTick(place);
+		refocus();
+		return;
+	}
+
+	undoableMentions.value = [];
+	expanded.value = new Set();
+
+	// Before the pane goes: only if focus has not gone elsewhere already.
+	const active = document.activeElement;
+
+	if (active === document.body || popup.value?.contains(active)) {
+		void nextTick(() => returnFocus?.focus());
+	}
+});
+
+const paintMentions = () => {
+	if (!isOpen.value) {
+		clearHighlight("mention");
+		return;
+	}
+
+	const keywords = parseKeywordList(store.state.settings.highlights);
+	const sections = popup.value?.querySelectorAll(".mentions-group") ?? [];
+
+	paintHighlight(
+		"mention",
+		groups.value.flatMap(({network}, i) =>
+			rangesIn(sections[i].querySelectorAll(".content"), (text) =>
+				mentionSpans(text, network?.nick ?? "", keywords)
+			)
+		)
+	);
+
+	// The row it was on is gone, by a dismiss or from elsewhere: the keys
+	// answer on the pane, so the focus stays in it.
+	if (keyboard && document.activeElement === document.body) {
+		popup.value?.focus();
+	}
+};
+
+// Not `groups` while closed: it would be worked out for nobody.
+watch(() => isOpen.value && groups.value, paintMentions, {flush: "post"});
+
+const rows = () => [...(popup.value?.querySelectorAll<HTMLElement>(".mentions-entry") ?? [])];
+
+const dismissGroup = (group: GroupWithContext) => {
+	dismissMentions(group.entries);
+};
+
+const dismissRow = (event: Event, group: GroupWithContext, message: MentionWithContext) => {
+	// A held key would go on down the list, with no Undo for a single row.
+	if ((event as KeyboardEvent).repeat) {
+		return;
+	}
+
+	const list = rows();
+	const at = list.indexOf(
+		(event.currentTarget as HTMLElement).closest(".mentions-entry") as HTMLElement
+	);
+	const next = list[at + 1] ?? list[at - 1];
+	dismissMentions(group.query ? group.entries : [message]);
+	refocus(() => next);
+};
+
+// It opens at the mention (MessageList.vue's jump): the one clicked, or
+// the header's oldest unread. That mention dims; the conversation is not
+// read until the list reaches its bottom, so the others stay as they are.
+// A group without a conversation says why in its head.
+const openGroup = (
+	group: GroupWithContext,
+	entry = group.entries.find((e) => !e.read) ?? group.entries[0]
+) => {
+	if (!group.conversation) {
+		return;
+	}
+
+	const channel = group.conversation.channel;
+	setReadHold(channel, true);
+
+	if (entry) {
+		markMentionOpened(entry);
+	}
+
+	store.commit("jumpTarget", {
+		chanId: channel.id,
+		...(entry?.msgid ? {msgid: entry.msgid} : {}),
+	});
+	isOpen.value = false;
+	switchToChannel(channel);
+};
+
+const showAll = (group: GroupWithContext) => {
+	const section = (document.activeElement as HTMLElement | null)?.closest(".mentions-group");
+	const before = group.shown.length;
+	expanded.value = new Set([...expanded.value, group.key]);
+	// The button is gone: on to the first row it brought, under those shown before.
+	refocus(() => section?.querySelectorAll<HTMLElement>(".mentions-entry")[before]);
+};
+
+// A click on the row opens the conversation; one on a link, a nick
+// or a channel in the text, or a selection being made, does not.
+const openFromRow = (event: MouseEvent, group: GroupWithContext, entry: MentionWithContext) => {
+	const target = event.target as HTMLElement | null;
+
+	if (target?.closest("a, button, .user, .inline-channel")) {
+		return;
+	}
+
+	if (window.getSelection()?.toString()) {
+		return;
+	}
+
+	openGroup(group, entry);
+};
+
+// What is shown: a muted conversation's entries stay out of it.
+const dismissAllMentions = () => {
+	dismissAll(store.getters.visibleMentions);
+	refocus(() => popup.value?.querySelector<HTMLElement>(".mentions-undo button"));
+};
+
+const undoDismiss = () => {
+	undoDismissAll();
+	refocus(() => rows()[0]);
+};
+
+// A key here is a keyboard, however the pane was opened. A held Enter
+// presses once: each press moves the focus to what the next would press.
+const onPaneKey = (event: KeyboardEvent) => {
+	keyboard = true;
+
+	if (event.key === "Enter" && event.repeat) {
+		event.preventDefault();
+		event.stopPropagation();
+	}
+};
+
+const onTab = (event: KeyboardEvent) => trapTab(event, popup.value as HTMLElement);
+
+const moveFocus = (event: KeyboardEvent, by: 1 | -1) => {
+	const list = rows();
+	const row = (event.target as HTMLElement).closest<HTMLElement>(".mentions-entry");
+	const at = row ? list.indexOf(row) : -1;
+	list[at < 0 && by < 0 ? list.length - 1 : at + by]?.focus();
+};
+
+// Alt+M comes with no event, and is a keyboard whatever last touched the
+// screen; a press of the @ button is whatever pressed it.
+const togglePopup = (press?: unknown) => {
+	keyboard = !press || !isTouchInput();
+	isOpen.value = !isOpen.value;
+};
+
+const closePopup = () => {
+	isOpen.value = false;
+};
+
+// A press on a control beside the pane closes it and does what the control
+// says, or the header's buttons would each need a second press. The @ button
+// is the exception: it toggles, so it would only open the pane again.
+const closeFromOutside = (event: MouseEvent) => {
+	returnFocus = null; // the press decides where the focus goes
+	closePopup();
+	void nextTick(() => {
+		document
+			.elementFromPoint(event.clientX, event.clientY)
+			?.closest<HTMLElement>("button:not(.mentions)")
+			?.click();
+	});
+};
+
+const onEscape = (layer: string | null) => {
+	if (layer === "mentions") {
+		closePopup();
+	}
+};
+
+onMounted(() => {
+	eventbus.on("mentions:toggle", togglePopup);
+	eventbus.on("escapekey", onEscape);
+});
+
+onUnmounted(() => {
+	window.removeEventListener("resize", place);
+	clearHighlight("mention");
+	eventbus.off("mentions:toggle", togglePopup);
+	eventbus.off("escapekey", onEscape);
 });
 </script>

@@ -75,8 +75,8 @@ html[data-reduce-motion] :is(.topic-fold-enter-active, .topic-fold-leave-active)
 }
 </style>
 
-<script lang="ts">
-import {computed, defineComponent, onMounted, onUnmounted, PropType, ref, watch} from "vue";
+<script setup lang="ts">
+import {computed, onMounted, onUnmounted, PropType, ref, watch} from "vue";
 import eventbus from "../js/eventbus";
 import {canSetTopic, openTopicDialog} from "../js/helpers/topicMenu";
 import {useI18n} from "../js/i18n";
@@ -89,86 +89,77 @@ import ParsedMessage from "./ParsedMessage.vue";
  * helpers/topicMenu.ts). Another tap, a tap anywhere else, Escape or another
  * channel puts it away. Edit topic opens TopicDialog.vue.
  */
-export default defineComponent({
-	name: "TopicPanel",
-	components: {ParsedMessage},
-	props: {
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-		channel: {type: Object as PropType<ClientChan>, required: true},
-	},
-	setup(props) {
-		const {t} = useI18n();
-		const panel = ref<HTMLElement | null>(null);
-		/** The channel it is open for: Show topic may name one still being opened. */
-		const openFor = ref<number | null>(null);
-		const shown = computed(() => openFor.value === props.channel.id && !!props.channel.topic);
-		const canEdit = computed(() => canSetTopic(props.network, props.channel));
-
-		const close = () => {
-			openFor.value = null;
-		};
-
-		const show = (channel: number) => {
-			openFor.value = channel;
-		};
-
-		const toggle = () => {
-			openFor.value = shown.value ? null : props.channel.id;
-		};
-
-		const edit = () => {
-			close();
-			openTopicDialog(props.network, props.channel);
-		};
-
-		// A channel or a nick named in it opens its menu, which takes over.
-		const onRead = (event: MouseEvent) => {
-			if ((event.target as HTMLElement).closest(".inline-channel, .user")) {
-				close();
-			}
-		};
-
-		// The header's own name and topic close it with their click (toggle).
-		const onPointerDown = (event: PointerEvent) => {
-			const target = event.target as HTMLElement;
-
-			if (
-				shown.value &&
-				!panel.value?.contains(target) &&
-				!target.closest?.("#chat .header-names")
-			) {
-				close();
-			}
-		};
-
-		const onEscape = (layer: string | null) => {
-			if (layer === "topic-panel") {
-				close();
-			}
-		};
-
-		watch(
-			() => props.channel.id,
-			(id) => {
-				if (openFor.value !== id) {
-					close();
-				}
-			}
-		);
-
-		onMounted(() => {
-			document.addEventListener("pointerdown", onPointerDown, true);
-			eventbus.on("topic:show", show);
-			eventbus.on("escapekey", onEscape);
-		});
-
-		onUnmounted(() => {
-			document.removeEventListener("pointerdown", onPointerDown, true);
-			eventbus.off("topic:show", show);
-			eventbus.off("escapekey", onEscape);
-		});
-
-		return {t, panel, shown, canEdit, toggle, edit, onRead};
-	},
+const props = defineProps({
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+	channel: {type: Object as PropType<ClientChan>, required: true},
 });
+
+const {t} = useI18n();
+const panel = ref<HTMLElement | null>(null);
+/** The channel it is open for: Show topic may name one still being opened. */
+const openFor = ref<number | null>(null);
+const shown = computed(() => openFor.value === props.channel.id && !!props.channel.topic);
+const canEdit = computed(() => canSetTopic(props.network, props.channel));
+
+const close = () => {
+	openFor.value = null;
+};
+
+const show = (channel: number) => {
+	openFor.value = channel;
+};
+
+const toggle = () => {
+	openFor.value = shown.value ? null : props.channel.id;
+};
+
+const edit = () => {
+	close();
+	openTopicDialog(props.network, props.channel);
+};
+
+// A channel or a nick named in it opens its menu, which takes over.
+const onRead = (event: MouseEvent) => {
+	if ((event.target as HTMLElement).closest(".inline-channel, .user")) {
+		close();
+	}
+};
+
+// The header's own name and topic close it with their click (toggle).
+const onPointerDown = (event: PointerEvent) => {
+	const target = event.target as HTMLElement;
+
+	if (shown.value && !panel.value?.contains(target) && !target.closest?.("#chat .header-names")) {
+		close();
+	}
+};
+
+const onEscape = (layer: string | null) => {
+	if (layer === "topic-panel") {
+		close();
+	}
+};
+
+watch(
+	() => props.channel.id,
+	(id) => {
+		if (openFor.value !== id) {
+			close();
+		}
+	}
+);
+
+onMounted(() => {
+	document.addEventListener("pointerdown", onPointerDown, true);
+	eventbus.on("topic:show", show);
+	eventbus.on("escapekey", onEscape);
+});
+
+onUnmounted(() => {
+	document.removeEventListener("pointerdown", onPointerDown, true);
+	eventbus.off("topic:show", show);
+	eventbus.off("escapekey", onEscape);
+});
+
+defineExpose({toggle});
 </script>

@@ -11,7 +11,7 @@
 </template>
 
 <script lang="ts">
-import {defineComponent, ref, PropType, watch, onBeforeUnmount} from "vue";
+import {ref, PropType, watch, onBeforeUnmount} from "vue";
 import Sortable from "sortablejs";
 
 const Props = {
@@ -76,45 +76,39 @@ const Props = {
 		required: false,
 	},
 };
+</script>
 
-export default defineComponent({
-	name: "Draggable",
-	props: Props,
-	emits: ["change", "choose", "unchoose"],
-	setup(props, {emit}) {
-		const containerRef = ref<HTMLElement | null>(null);
-		const sortable = ref<Sortable | null>(null);
+<script setup lang="ts">
+const props = defineProps(Props);
+const emit = defineEmits(["change", "choose", "unchoose"]);
 
-		watch(containerRef, (newDraggable) => {
-			if (newDraggable) {
-				sortable.value = new Sortable(newDraggable, {
-					...props,
+const containerRef = ref<HTMLElement | null>(null);
+const sortable = ref<Sortable | null>(null);
 
-					onChoose(event) {
-						emit("choose", event);
-					},
+watch(containerRef, (newDraggable) => {
+	if (newDraggable) {
+		sortable.value = new Sortable(newDraggable, {
+			...props,
 
-					onUnchoose(event) {
-						emit("unchoose", event);
-					},
+			onChoose(event) {
+				emit("choose", event);
+			},
 
-					onEnd(event) {
-						emit("change", event);
-					},
-				});
-			}
+			onUnchoose(event) {
+				emit("unchoose", event);
+			},
+
+			onEnd(event) {
+				emit("change", event);
+			},
 		});
+	}
+});
 
-		onBeforeUnmount(() => {
-			if (sortable.value) {
-				sortable.value.destroy();
-				containerRef.value = null;
-			}
-		});
-
-		return {
-			containerRef,
-		};
-	},
+onBeforeUnmount(() => {
+	if (sortable.value) {
+		sortable.value.destroy();
+		containerRef.value = null;
+	}
 });
 </script>

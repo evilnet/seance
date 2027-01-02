@@ -84,65 +84,54 @@
 }
 </style>
 
-<script lang="ts">
+<script setup lang="ts">
 // Settings → Privacy: whose avatars load (avatars/policy.ts), and the people
 // whose avatar always does.
-import {computed, defineComponent} from "vue";
+import {computed} from "vue";
 import {normalizeAvatarLoad} from "../../js/avatars/policy";
 import {splitPersonKey, trustedPeople, untrustPerson} from "../../js/avatars/prefs";
 import {useI18n} from "../../js/i18n";
 import {useStore} from "../../js/store";
 import OptionPicture from "./OptionPicture.vue";
 
-export default defineComponent({
-	name: "AvatarLoad",
-	components: {OptionPicture},
-	setup() {
-		const store = useStore();
-		const {t} = useI18n();
+const store = useStore();
+const {t} = useI18n();
 
-		const avatarLoad = computed(() => normalizeAvatarLoad(store.state.settings.avatarLoad));
+const avatarLoad = computed(() => normalizeAvatarLoad(store.state.settings.avatarLoad));
 
-		const networkName = (uuid: string) =>
-			store.getters.findNetwork(uuid)?.name ?? uuid.slice(0, 8);
+const networkName = (uuid: string) => store.getters.findNetwork(uuid)?.name ?? uuid.slice(0, 8);
 
-		// The people whose avatar always loads: account at the host it was on.
-		const trustedAvatarPeople = computed(() =>
-			trustedPeople().map((key) => {
-				const {network, account, host} = splitPersonKey(key);
-				const name = network ? networkName(network) : "";
-				return {
-					key,
-					account,
-					where: name
-						? t("settings.appearance.avatarsPersonWhere", {network: name, host})
-						: host,
-				};
-			})
-		);
+// The people whose avatar always loads: account at the host it was on.
+const trustedAvatarPeople = computed(() =>
+	trustedPeople().map((key) => {
+		const {network, account, host} = splitPersonKey(key);
+		const name = network ? networkName(network) : "";
+		return {
+			key,
+			account,
+			where: name ? t("settings.appearance.avatarsPersonWhere", {network: name, host}) : host,
+		};
+	})
+);
 
-		const choices = computed(() => [
-			{
-				value: "trusted",
-				label: t("settings.appearance.avatarsTrustedShort"),
-				recommended: true,
-				hint: t("settings.appearance.avatarsTrustedHint"),
-			},
-			{
-				value: "any",
-				recommended: false,
-				label: t("settings.appearance.avatarsAny"),
-				hint: t("settings.appearance.avatarsAnyHint"),
-			},
-			{
-				value: "none",
-				recommended: false,
-				label: t("settings.appearance.avatarsNone"),
-				hint: t("settings.appearance.avatarsNoneHint"),
-			},
-		]);
-
-		return {t, avatarLoad, trustedAvatarPeople, untrustPerson, choices};
+const choices = computed(() => [
+	{
+		value: "trusted",
+		label: t("settings.appearance.avatarsTrustedShort"),
+		recommended: true,
+		hint: t("settings.appearance.avatarsTrustedHint"),
 	},
-});
+	{
+		value: "any",
+		recommended: false,
+		label: t("settings.appearance.avatarsAny"),
+		hint: t("settings.appearance.avatarsAnyHint"),
+	},
+	{
+		value: "none",
+		recommended: false,
+		label: t("settings.appearance.avatarsNone"),
+		hint: t("settings.appearance.avatarsNoneHint"),
+	},
+]);
 </script>

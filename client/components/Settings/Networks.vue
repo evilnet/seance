@@ -233,8 +233,8 @@
 }
 </style>
 
-<script lang="ts">
-import {computed, defineComponent} from "vue";
+<script setup lang="ts">
+import {computed} from "vue";
 import {brandingFeatures} from "../../js/branding";
 import AccountSettings from "./Account.vue";
 import Avatar from "../Avatar.vue";
@@ -248,90 +248,66 @@ import socket from "../../js/socket";
 import {useI18n} from "../../js/i18n";
 import {useStore} from "../../js/store";
 
-export default defineComponent({
-	name: "NetworkSettings",
-	components: {
-		AccountSettings,
-		Avatar,
-	},
-	setup() {
-		const store = useStore();
-		const {t} = useI18n();
-		// A sign-in deploy that keeps its network as it set it shows the
-		// Account page instead of the list (`features.editNetworks`).
-		const editable = brandingFeatures(store.state.branding).editNetworks;
-		const networks = useSavedNetworks();
-		const live = (uuid: string) => store.getters.findNetwork(uuid);
-		const canAddNetwork = computed(
-			() =>
-				brandingFeatures(store.state.branding).multiNetwork ||
-				(store.state.networks.length === 0 && networks.value.length === 0)
-		);
-		const isConnecting = (uuid: string) => !!live(uuid)?.status.connecting;
+const store = useStore();
+const {t} = useI18n();
+// A sign-in deploy that keeps its network as it set it shows the
+// Account page instead of the list (`features.editNetworks`).
+const editable = brandingFeatures(store.state.branding).editNetworks;
+const networks = useSavedNetworks();
+const live = (uuid: string) => store.getters.findNetwork(uuid);
+const canAddNetwork = computed(
+	() =>
+		brandingFeatures(store.state.branding).multiNetwork ||
+		(store.state.networks.length === 0 && networks.value.length === 0)
+);
+const isConnecting = (uuid: string) => !!live(uuid)?.status.connecting;
 
-		const statusLabel = (uuid: string) => {
-			const status = live(uuid)?.status;
-			return status?.connected
-				? t("settings.networks.connected")
-				: status?.connecting
-				? t("settings.networks.connecting")
-				: t("settings.networks.disconnected");
-		};
+const statusLabel = (uuid: string) => {
+	const status = live(uuid)?.status;
+	return status?.connected
+		? t("settings.networks.connected")
+		: status?.connecting
+		? t("settings.networks.connecting")
+		: t("settings.networks.disconnected");
+};
 
-		const statusClass = (uuid: string) =>
-			live(uuid)?.status.connected
-				? "is-connected"
-				: live(uuid)?.status.connecting
-				? "is-connecting"
-				: "is-disconnected";
+const statusClass = (uuid: string) =>
+	live(uuid)?.status.connected
+		? "is-connected"
+		: live(uuid)?.status.connecting
+		? "is-connecting"
+		: "is-disconnected";
 
-		const connectLabel = (uuid: string) =>
-			live(uuid)?.status.connecting
-				? t("settings.networks.connecting")
-				: t("settings.networks.connect");
+const connectLabel = (uuid: string) =>
+	live(uuid)?.status.connecting
+		? t("settings.networks.connecting")
+		: t("settings.networks.connect");
 
-		const connect = (network: SavedNetwork) => {
-			const current = live(network.uuid);
+const connect = (network: SavedNetwork) => {
+	const current = live(network.uuid);
 
-			if (!current) {
-				connectSaved(network.uuid);
-				return;
-			}
+	if (!current) {
+		connectSaved(network.uuid);
+		return;
+	}
 
-			if (current.status.connected) {
-				switchToChannel(current.channels[0]);
-				return;
-			}
+	if (current.status.connected) {
+		switchToChannel(current.channels[0]);
+		return;
+	}
 
-			if (!current.status.connecting) {
-				socket.emit("input", {target: current.channels[0].id, text: "/server"});
-			}
-		};
+	if (!current.status.connecting) {
+		socket.emit("input", {target: current.channels[0].id, text: "/server"});
+	}
+};
 
-		/** You: the first connected network's nick and avatar. */
-		const me = computed(() => {
-			const network = store.state.networks.find((n) => n.status.connected);
-			return network ? {uuid: network.uuid, nick: network.nick} : null;
-		});
-
-		/** This device's sync home: its row carries a mark; the switch is on its details (NetworkEdit.vue). */
-		const syncHome = computed(() => syncState.value.home);
-
-		return {
-			syncHome,
-			editable,
-			live,
-			networks,
-			canAddNetwork,
-			isConnecting,
-			displayName: saved.displayName,
-			statusLabel,
-			statusClass,
-			connectLabel,
-			connect,
-			me,
-			t,
-		};
-	},
+/** You: the first connected network's nick and avatar. */
+const me = computed(() => {
+	const network = store.state.networks.find((n) => n.status.connected);
+	return network ? {uuid: network.uuid, nick: network.nick} : null;
 });
+
+/** This device's sync home: its row carries a mark; the switch is on its details (NetworkEdit.vue). */
+const syncHome = computed(() => syncState.value.home);
+const displayName = saved.displayName;
 </script>

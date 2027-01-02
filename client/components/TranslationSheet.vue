@@ -346,16 +346,7 @@
 </template>
 
 <script lang="ts">
-import {
-	computed,
-	defineComponent,
-	nextTick,
-	onBeforeUnmount,
-	onMounted,
-	PropType,
-	ref,
-	watch,
-} from "vue";
+import {computed, nextTick, onBeforeUnmount, onMounted, PropType, ref, watch} from "vue";
 import {hasVirtualKeyboard} from "../js/helpers/device";
 import {isImeComposing} from "../js/helpers/ime";
 import friendlysize from "../js/helpers/friendlysize";
@@ -406,567 +397,517 @@ interface Row {
 
 /** Case and accents folded, for the search. */
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+</script>
 
-export default defineComponent({
-	name: "TranslationSheet",
-	props: {
-		/** The translate button the popover hangs off. */
-		anchor: {type: Object as PropType<HTMLElement | null>, default: null},
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-		channel: {type: Object as PropType<ClientChan>, required: true},
-		/** The channel's send target now; null when it has none. */
-		target: {type: String as PropType<string | null>, default: null},
-		/** "They read" when the sheet opens: the target, or a likely one. */
-		initialTo: {type: String, default: ""},
-		/** "I write" when the sheet opens; null is detection. */
-		initialFrom: {type: String as PropType<string | null>, default: null},
-		/** A draft is there, so "This message only" is on offer. */
-		onceOffered: {type: Boolean, default: false},
-		/** "This message only" is set when the sheet opens: from a writing offer. */
-		onceFirst: {type: Boolean, default: false},
-		/**
-		 * The language list is open from the start: the composer's chip,
-		 * which is about the language to write in. The channel menu opens
-		 * the sheet on its switches, the list one tap away.
-		 */
-		listFirst: {type: Boolean, default: true},
-	},
-	emits: ["pick", "off", "reset", "close"],
-	setup(props, {emit}) {
-		const {t} = useI18n();
-		const store = useStore();
-		const root = ref<HTMLDivElement | null>(null);
-		const search = ref<HTMLInputElement | null>(null);
-		// Modal, as the panel it replaces was: Tab comes round inside it.
-		const onTab = (event: KeyboardEvent) => {
-			if (root.value) {
-				trapTab(event, root.value);
-			}
-		};
-		const name = (code: string) => languageName(code, readingLanguage());
+<script setup lang="ts">
+const props = defineProps({
+	/** The translate button the popover hangs off. */
+	anchor: {type: Object as PropType<HTMLElement | null>, default: null},
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+	channel: {type: Object as PropType<ClientChan>, required: true},
+	/** The channel's send target now; null when it has none. */
+	target: {type: String as PropType<string | null>, default: null},
+	/** "They read" when the sheet opens: the target, or a likely one. */
+	initialTo: {type: String, default: ""},
+	/** "I write" when the sheet opens; null is detection. */
+	initialFrom: {type: String as PropType<string | null>, default: null},
+	/** A draft is there, so "This message only" is on offer. */
+	onceOffered: {type: Boolean, default: false},
+	/** "This message only" is set when the sheet opens: from a writing offer. */
+	onceFirst: {type: Boolean, default: false},
+	/**
+	 * The language list is open from the start: the composer's chip,
+	 * which is about the language to write in. The channel menu opens
+	 * the sheet on its switches, the list one tap away.
+	 */
+	listFirst: {type: Boolean, default: true},
+});
+const emit = defineEmits(["pick", "off", "reset", "close"]);
 
-		const side = ref<"from" | "to">("to");
-		const from = ref<string | null>(props.initialFrom);
-		const to = ref<string>(props.initialTo);
-		const query = ref("");
-		const once = ref(props.onceFirst);
-		// With no target set, `initialTo` is only a suggestion (the last
-		// pick, a language the channel speaks): highlighted in the list, one
-		// tap away, but "They read" says "Choose…" until something is picked
-		// -- a sheet that opened on "They read German" looked switched on.
-		const picked = ref(false);
-		// A pick made here shows over the target that is set: a blocked
-		// tap or swap keeps the sheet up, and "They read" must name what
-		// the hint below and Enter are about.
-		const shownTo = computed(() => (picked.value ? to.value : props.target ?? ""));
+const {t} = useI18n();
+const store = useStore();
+const root = ref<HTMLDivElement | null>(null);
+const search = ref<HTMLInputElement | null>(null);
+// Modal, as the panel it replaces was: Tab comes round inside it.
+const onTab = (event: KeyboardEvent) => {
+	if (root.value) {
+		trapTab(event, root.value);
+	}
+};
+const name = (code: string) => languageName(code, readingLanguage());
 
-		const listOpen = ref(props.listFirst);
-		const moreOpen = ref(false);
-		const offByUser = computed(() => translationOffByUser());
-		const state = computed(() => channelTranslation(props.network, props.channel));
-		const reading = computed(() => !state.value.exclude);
-		const readBlocked = computed(() => currentTranslationBlock() !== null);
-		const toggleReading = (event: Event) =>
-			setReading(props.network, props.channel, (event.target as HTMLInputElement).checked);
+const side = ref<"from" | "to">("to");
+const from = ref<string | null>(props.initialFrom);
+const to = ref<string>(props.initialTo);
+const query = ref("");
+const once = ref(props.onceFirst);
+// With no target set, `initialTo` is only a suggestion (the last
+// pick, a language the channel speaks): highlighted in the list, one
+// tap away, but "They read" says "Choose…" until something is picked
+// -- a sheet that opened on "They read German" looked switched on.
+const picked = ref(false);
+// A pick made here shows over the target that is set: a blocked
+// tap or swap keeps the sheet up, and "They read" must name what
+// the hint below and Enter are about.
+const shownTo = computed(() => (picked.value ? to.value : props.target ?? ""));
 
-		const current = computed(() => (side.value === "from" ? from.value : props.target));
-		const sideLabel = computed(() =>
-			side.value === "from" ? t("translate.sheet.iWrite") : t("translate.sheet.writeIn")
-		);
+const listOpen = ref(props.listFirst);
+const moreOpen = ref(false);
+const offByUser = computed(() => translationOffByUser());
+const state = computed(() => channelTranslation(props.network, props.channel));
+const reading = computed(() => !state.value.exclude);
+const readBlocked = computed(() => currentTranslationBlock() !== null);
+const toggleReading = (event: Event) =>
+	setReading(props.network, props.channel, (event.target as HTMLInputElement).checked);
 
-		// Named in the interface's language and sorted by it (the panel's
-		// rule), with each language's own name beside it for the reader
-		// looking for "Português".
-		const languages = computed(() =>
-			[...SUPPORTED_LANGUAGES].sort((a, b) => collator().compare(name(a), name(b)))
-		);
+const current = computed(() => (side.value === "from" ? from.value : props.target));
+const sideLabel = computed(() =>
+	side.value === "from" ? t("translate.sheet.iWrite") : t("translate.sheet.writeIn")
+);
 
-		const recent = computed(() =>
-			recentLanguages(props.channel.messages, store.state.translations)
-				.slice(0, RECENT_CHIPS)
-				.map((c) => c.code)
-		);
+// Named in the interface's language and sorted by it (the panel's
+// rule), with each language's own name beside it for the reader
+// looking for "Português".
+const languages = computed(() =>
+	[...SUPPORTED_LANGUAGES].sort((a, b) => collator().compare(name(a), name(b)))
+);
 
-		// Each target through the router's own rule (reader.ts `pairVerdict`)
-		// from the language the user writes: a pair nothing here can serve
-		// says so on its row instead of failing on the first send. Under
-		// Detect a draft goes from the reading language unless the detector
-		// is sure of another (outgoing.ts `writeSource`), so that is the
-		// pair each row is judged by.
-		const writes = computed(() => from.value ?? readingLanguage());
-		const verdicts = computed(() => {
-			const out = new Map<string, RouteVerdict>();
+const recent = computed(() =>
+	recentLanguages(props.channel.messages, store.state.translations)
+		.slice(0, RECENT_CHIPS)
+		.map((c) => c.code)
+);
 
-			for (const code of SUPPORTED_LANGUAGES) {
-				out.set(code, pairVerdict(writes.value, code));
-			}
+// Each target through the router's own rule (reader.ts `pairVerdict`)
+// from the language the user writes: a pair nothing here can serve
+// says so on its row instead of failing on the first send. Under
+// Detect a draft goes from the reading language unless the detector
+// is sure of another (outgoing.ts `writeSource`), so that is the
+// pair each row is judged by.
+const writes = computed(() => from.value ?? readingLanguage());
+const verdicts = computed(() => {
+	const out = new Map<string, RouteVerdict>();
 
-			return out;
-		});
+	for (const code of SUPPORTED_LANGUAGES) {
+		out.set(code, pairVerdict(writes.value, code));
+	}
 
-		const rows = computed<Row[]>(() => {
-			const wanted = fold(query.value.trim());
+	return out;
+});
 
-			return languages.value
-				.filter(
-					(code) =>
-						!wanted ||
-						fold(name(code)).includes(wanted) ||
-						fold(languageEndonym(code)).includes(wanted) ||
-						code === wanted
-				)
-				.map((code) => {
-					const label = name(code);
-					const endonym = languageEndonym(code);
-					const row: Row = {
-						code,
-						name: label,
-						endonym: fold(endonym) === fold(label) ? "" : endonym,
-						status: "",
-						why: "",
-						selected: code === current.value,
-						pending: false,
-						blocked: false,
-					};
+const rows = computed<Row[]>(() => {
+	const wanted = fold(query.value.trim());
 
-					if (side.value === "from") {
-						return row;
-					}
-
-					const verdict = verdicts.value.get(code);
-
-					row.pending = code === to.value && code !== props.target;
-
-					if (!verdict?.route) {
-						row.blocked = true;
-						row.status = "";
-						row.why = verdict ? translateWhyText(verdict.why, liveLlmName()) : "";
-						return row;
-					}
-
-					const size = downloadBytes(verdict.route, store.state.translation.models);
-
-					if (code === writes.value) {
-						row.status = t("translate.sheet.corrects");
-					} else if (size > 0) {
-						row.status = t("translate.sheet.download", {size: friendlysize(size)});
-					}
-
-					return row;
-				});
-		});
-
-		const usable = computed(() => rows.value.filter((row) => !row.blocked));
-		const unusable = computed(() => rows.value.filter((row) => row.blocked));
-
-		// The tapped "They read" language that cannot run: the reason, as
-		// the retranslate dialog gives it.
-		const blockedVerdict = computed(() => {
-			if (side.value !== "to" || !to.value) {
-				return null;
-			}
-
-			const verdict = verdicts.value.get(to.value);
-
-			return verdict && !verdict.route ? verdict : null;
-		});
-		const blockedLead = computed(() => {
-			const verdict = blockedVerdict.value;
-
-			if (!verdict) {
-				return "";
-			}
-
-			if (verdict.polish) {
-				return t("translate.picker.sameLanguageNeedsGpu");
-			}
-
-			// Judged from the reading language under Detect (`writes`), and
-			// named so.
-			return t("translate.pair.unavailable", {from: name(writes.value), to: name(to.value)});
-		});
-		const blockedWhy = computed(() => {
-			const verdict = blockedVerdict.value;
-
-			return verdict ? translateWhyText(verdict.why, liveLlmName()) : "";
-		});
-
-		const close = () => emit("close");
-
-		const apply = () => {
-			// Under Detect the row that reads "Corrects spelling" is the
-			// cleanup pass it says: the user's language into itself.
-			const named = from.value ?? (to.value === writes.value ? to.value : null);
-
-			emit("pick", to.value, named, once.value && props.onceOffered);
-			close();
-		};
-
-		// A pick in "I write" names the source and moves on to the target;
-		// one in "They read" is the choice, applied at once -- unless
-		// nothing here can serve it, where it stays up with its reason.
-		const choose = (code: string | null) => {
-			query.value = "";
+	return languages.value
+		.filter(
+			(code) =>
+				!wanted ||
+				fold(name(code)).includes(wanted) ||
+				fold(languageEndonym(code)).includes(wanted) ||
+				code === wanted
+		)
+		.map((code) => {
+			const label = name(code);
+			const endonym = languageEndonym(code);
+			const row: Row = {
+				code,
+				name: label,
+				endonym: fold(endonym) === fold(label) ? "" : endonym,
+				status: "",
+				why: "",
+				selected: code === current.value,
+				pending: false,
+				blocked: false,
+			};
 
 			if (side.value === "from") {
-				from.value = code;
-				side.value = "to";
-				return;
+				return row;
 			}
 
-			if (!code) {
-				return;
+			const verdict = verdicts.value.get(code);
+
+			row.pending = code === to.value && code !== props.target;
+
+			if (!verdict?.route) {
+				row.blocked = true;
+				row.status = "";
+				row.why = verdict ? translateWhyText(verdict.why, liveLlmName()) : "";
+				return row;
 			}
 
-			to.value = code;
-			picked.value = true;
+			const size = downloadBytes(verdict.route, store.state.translation.models);
 
-			if (verdicts.value.get(code)?.route) {
-				apply();
-			}
-		};
-
-		const chooseFirst = () => {
-			const first = rows.value[0];
-
-			if (query.value.trim()) {
-				if (first) {
-					choose(first.code);
-				}
-			} else if (side.value === "to" && to.value) {
-				// The highlighted "They read" language, as it opened.
-				choose(to.value);
-			}
-		};
-
-		// The Return that commits an IME candidate is the composition's.
-		const onSearchEnter = (event: KeyboardEvent) => {
-			if (!isImeComposing(event)) {
-				chooseFirst();
-			}
-		};
-
-		const swap = () => {
-			if (!from.value || !shownTo.value) {
-				return;
+			if (code === writes.value) {
+				row.status = t("translate.sheet.corrects");
+			} else if (size > 0) {
+				row.status = t("translate.sheet.download", {size: friendlysize(size)});
 			}
 
-			const was = from.value;
-			from.value = shownTo.value;
-			to.value = was;
-			picked.value = true;
-			side.value = "to";
+			return row;
+		});
+});
 
-			if (verdicts.value.get(to.value)?.route) {
-				apply();
-			}
-		};
+const usable = computed(() => rows.value.filter((row) => !row.blocked));
+const unusable = computed(() => rows.value.filter((row) => row.blocked));
 
-		// Off: the send target goes (ChatInput.vue drops a strip made for
-		// it). With none set it is already off, and the sheet just closes.
-		const turnOff = () => {
-			if (props.target) {
-				emit("off");
-			}
+// The tapped "They read" language that cannot run: the reason, as
+// the retranslate dialog gives it.
+const blockedVerdict = computed(() => {
+	if (side.value !== "to" || !to.value) {
+		return null;
+	}
 
+	const verdict = verdicts.value.get(to.value);
+
+	return verdict && !verdict.route ? verdict : null;
+});
+const blockedLead = computed(() => {
+	const verdict = blockedVerdict.value;
+
+	if (!verdict) {
+		return "";
+	}
+
+	if (verdict.polish) {
+		return t("translate.picker.sameLanguageNeedsGpu");
+	}
+
+	// Judged from the reading language under Detect (`writes`), and
+	// named so.
+	return t("translate.pair.unavailable", {from: name(writes.value), to: name(to.value)});
+});
+const blockedWhy = computed(() => {
+	const verdict = blockedVerdict.value;
+
+	return verdict ? translateWhyText(verdict.why, liveLlmName()) : "";
+});
+
+const close = () => emit("close");
+
+const apply = () => {
+	// Under Detect the row that reads "Corrects spelling" is the
+	// cleanup pass it says: the user's language into itself.
+	const named = from.value ?? (to.value === writes.value ? to.value : null);
+
+	emit("pick", to.value, named, once.value && props.onceOffered);
+	close();
+};
+
+// A pick in "I write" names the source and moves on to the target;
+// one in "They read" is the choice, applied at once -- unless
+// nothing here can serve it, where it stays up with its reason.
+const choose = (code: string | null) => {
+	query.value = "";
+
+	if (side.value === "from") {
+		from.value = code;
+		side.value = "to";
+		return;
+	}
+
+	if (!code) {
+		return;
+	}
+
+	to.value = code;
+	picked.value = true;
+
+	if (verdicts.value.get(code)?.route) {
+		apply();
+	}
+};
+
+const chooseFirst = () => {
+	const first = rows.value[0];
+
+	if (query.value.trim()) {
+		if (first) {
+			choose(first.code);
+		}
+	} else if (side.value === "to" && to.value) {
+		// The highlighted "They read" language, as it opened.
+		choose(to.value);
+	}
+};
+
+// The Return that commits an IME candidate is the composition's.
+const onSearchEnter = (event: KeyboardEvent) => {
+	if (!isImeComposing(event)) {
+		chooseFirst();
+	}
+};
+
+const swap = () => {
+	if (!from.value || !shownTo.value) {
+		return;
+	}
+
+	const was = from.value;
+	from.value = shownTo.value;
+	to.value = was;
+	picked.value = true;
+	side.value = "to";
+
+	if (verdicts.value.get(to.value)?.route) {
+		apply();
+	}
+};
+
+// Off: the send target goes (ChatInput.vue drops a strip made for
+// it). With none set it is already off, and the sheet just closes.
+const turnOff = () => {
+	if (props.target) {
+		emit("off");
+	}
+
+	close();
+};
+
+// The language button (Write in) and "I write" (More) open the list
+// on their side; the same button again closes it.
+const openList = (which: "from" | "to") => {
+	if (listOpen.value && side.value === which) {
+		listOpen.value = false;
+		return;
+	}
+
+	side.value = which;
+	listOpen.value = true;
+	void nextTick(() => {
+		if (!hasVirtualKeyboard()) {
+			search.value?.focus({preventScroll: true});
+		}
+
+		root.value
+			?.querySelector(".language-sheet-row[aria-current='true'], .pending")
+			?.scrollIntoView({block: "nearest"});
+	});
+};
+
+const onMoreToggle = (event: Event) => {
+	moreOpen.value = (event.target as HTMLDetailsElement).open;
+};
+
+// Turning translation on is the whole setup: the sheet closes, and
+// what is on screen is read (translate/reader.ts `resumeReading`).
+const enable = () => {
+	void store.dispatch("settings/update", {
+		name: "translationEnabled",
+		value: true,
+		sync: true,
+	});
+	close();
+};
+
+// "Reset choices for this conversation" (reader.ts
+// `resetChannelChoices`, through ChatInput.vue, which drops the
+// composer's strip with the target). The sheet stays up, showing
+// the defaults it is back to.
+const reset = () => {
+	emit("reset");
+	from.value = null;
+	to.value = "";
+	picked.value = false;
+	once.value = false;
+};
+
+const formality = computed(() => state.value.formality);
+const formalities = computed((): {value: Formality; label: string}[] => [
+	{value: "auto", label: t("translate.formality.autoShort")},
+	{value: "formal", label: t("translate.formality.formal")},
+	{value: "casual", label: t("translate.formality.casual")},
+]);
+const setFormality = (value: Formality) =>
+	setChannelOptions(props.network, props.channel, {formality: value});
+
+// The limited languages are the selected GPU model's (routes.default.ts).
+const limited = (code: string | null) =>
+	isLimitedLanguage(
+		code,
+		llmChoice(
+			translateService().catalog,
+			store.state.settings.translateLlmModel,
+			store.state.translation.capability,
+			normalizeDeviceChoice(store.state.settings.translateLlmDevice)
+		).id
+	);
+
+// Nothing here can translate at all: the banner's reason (router.ts
+// `translationBlock`), and the reading switch cannot be turned on.
+const unavailableWhy = computed(() => {
+	const block = currentTranslationBlock();
+
+	return block ? translateWhyText(block, liveLlmName()) : "";
+});
+// The engine's own message: a verbatim value, never translated.
+const pausedWhy = computed(() => store.state.translation.paused?.message ?? "");
+
+// A segmented radiogroup is one Tab stop (the checked radio, a roving
+// tabindex) and the arrow keys move the choice, as the radiogroup
+// pattern has it; a disabled choice is stepped over. Write in's
+// language segment opens the list rather than choosing, so the arrows
+// only move the focus there.
+const onRadioKey = (event: KeyboardEvent) => {
+	const step =
+		event.key === "ArrowRight" || event.key === "ArrowDown"
+			? 1
+			: event.key === "ArrowLeft" || event.key === "ArrowUp"
+			? -1
+			: 0;
+
+	if (step === 0) {
+		return;
+	}
+
+	const group = event.currentTarget as HTMLElement;
+	const radios = Array.from(group.querySelectorAll<HTMLButtonElement>('[role="radio"]')).filter(
+		(radio) => !radio.disabled
+	);
+	const at = radios.indexOf(document.activeElement as HTMLButtonElement);
+
+	if (radios.length < 2 || at < 0) {
+		return;
+	}
+
+	event.preventDefault();
+	// The visual order follows the direction: under RTL the next
+	// choice is to the left.
+	const rtl = getComputedStyle(group).direction === "rtl";
+	const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
+	const delta = rtl && horizontal ? -step : step;
+	const next = radios[(at + delta + radios.length) % radios.length];
+
+	next.focus();
+
+	if (next.getAttribute("name") === "translateFormality") {
+		next.click();
+	}
+};
+
+// A new side starts from the top of the whole list.
+watch(side, () => {
+	query.value = "";
+});
+
+const narrowQuery =
+	typeof window !== "undefined" && typeof window.matchMedia === "function"
+		? window.matchMedia(NARROW)
+		: null;
+const narrow = ref(narrowQuery ? narrowQuery.matches : false);
+const onNarrow = (event: MediaQueryListEvent) => {
+	narrow.value = event.matches;
+};
+
+// A touch-primary device, or a window as narrow as the phone layout:
+// the same markup becomes a sheet along the chat pane's bottom edge.
+const phone = computed(() => hasVirtualKeyboard() || narrow.value);
+const style = ref<Record<string, string>>({});
+
+const reposition = () => {
+	const el = root.value;
+	const anchor = props.anchor;
+
+	if (!el) {
+		return;
+	}
+
+	if (phone.value) {
+		// Docked to the chat pane, not the screen: on a tablet the
+		// sidebar beside the chat stays clear of it.
+		const pane = document.getElementById("chat")?.getBoundingClientRect();
+		style.value = pane
+			? {
+					left: `${Math.round(Math.max(0, pane.left))}px`,
+					right: `${Math.round(Math.max(0, window.innerWidth - pane.right))}px`,
+			  }
+			: {};
+		return;
+	}
+
+	if (!anchor) {
+		return;
+	}
+
+	// Over the button, which sits at the bottom of the screen; under
+	// it only where there is more room there.
+	const rect = anchor.getBoundingClientRect();
+	const vh = window.innerHeight;
+	const vw = window.innerWidth;
+	const width = el.offsetWidth;
+	const above = rect.top - GAP - EDGE;
+	const below = vh - rect.bottom - GAP - EDGE;
+	const flip = above >= below;
+	// Its inline end at the button's: the button is at the
+	// composer's end, so the sheet opens back over the composer.
+	const rtl = getComputedStyle(el).direction === "rtl";
+	const left = Math.min(
+		Math.max(rtl ? rect.left : rect.right - width, EDGE),
+		Math.max(EDGE, vw - width - EDGE)
+	);
+
+	style.value = {
+		left: `${Math.round(left)}px`,
+		maxHeight: `min(32rem, ${Math.round(Math.max(flip ? above : below, 0))}px)`,
+		...(flip
+			? {bottom: `${Math.round(vh - rect.top + GAP)}px`}
+			: {top: `${Math.round(rect.bottom + GAP)}px`}),
+	};
+};
+
+// The sidebar opening (a swipe, the menu button) is somewhere else to
+// be: the sheet would otherwise stay over it.
+watch(
+	() => store.state.sidebarOpen,
+	(open) => {
+		if (open) {
 			close();
-		};
+		}
+	}
+);
 
-		// The language button (Write in) and "I write" (More) open the list
-		// on their side; the same button again closes it.
-		const openList = (which: "from" | "to") => {
-			if (listOpen.value && side.value === which) {
-				listOpen.value = false;
-				return;
-			}
+// Outside the sheet closes it; the button it hangs off is left to
+// its own click, which toggles it.
+const onDocumentMouseDown = (event: MouseEvent) => {
+	const target = event.target as Node;
 
-			side.value = which;
-			listOpen.value = true;
-			void nextTick(() => {
-				if (!hasVirtualKeyboard()) {
-					search.value?.focus({preventScroll: true});
-				}
+	if (root.value && !root.value.contains(target) && !props.anchor?.contains(target)) {
+		close();
+	}
+};
 
-				root.value
-					?.querySelector(".language-sheet-row[aria-current='true'], .pending")
-					?.scrollIntoView({block: "nearest"});
-			});
-		};
+onMounted(() => {
+	// Capture: the Mac app's window-drag script (Tauri's drag region,
+	// helpers/shell.ts macDragRegion) stops a press on the header from
+	// bubbling, and that press must still close the picker.
+	document.addEventListener("mousedown", onDocumentMouseDown, true);
+	window.addEventListener("resize", reposition);
+	narrowQuery?.addEventListener("change", onNarrow);
 
-		const onMoreToggle = (event: Event) => {
-			moreOpen.value = (event.target as HTMLDetailsElement).open;
-		};
+	void nextTick(() => {
+		reposition();
 
-		// Turning translation on is the whole setup: the sheet closes, and
-		// what is on screen is read (translate/reader.ts `resumeReading`).
-		const enable = () => {
-			void store.dispatch("settings/update", {
-				name: "translationEnabled",
-				value: true,
-				sync: true,
-			});
-			close();
-		};
+		// The search takes the keyboard on a desktop, when the list is
+		// open. Never on a touch screen: the keyboard would come up
+		// over the list unasked.
+		if (hasVirtualKeyboard() || !search.value) {
+			root.value?.focus({preventScroll: true});
+		} else {
+			search.value.focus({preventScroll: true});
+		}
 
-		// "Reset choices for this conversation" (reader.ts
-		// `resetChannelChoices`, through ChatInput.vue, which drops the
-		// composer's strip with the target). The sheet stays up, showing
-		// the defaults it is back to.
-		const reset = () => {
-			emit("reset");
-			from.value = null;
-			to.value = "";
-			picked.value = false;
-			once.value = false;
-		};
+		root.value
+			?.querySelector(".language-sheet-row[aria-current='true'], .pending")
+			?.scrollIntoView({block: "nearest"});
+	});
+});
 
-		const formality = computed(() => state.value.formality);
-		const formalities = computed((): {value: Formality; label: string}[] => [
-			{value: "auto", label: t("translate.formality.autoShort")},
-			{value: "formal", label: t("translate.formality.formal")},
-			{value: "casual", label: t("translate.formality.casual")},
-		]);
-		const setFormality = (value: Formality) =>
-			setChannelOptions(props.network, props.channel, {formality: value});
+onBeforeUnmount(() => {
+	document.removeEventListener("mousedown", onDocumentMouseDown, true);
+	window.removeEventListener("resize", reposition);
+	narrowQuery?.removeEventListener("change", onNarrow);
 
-		// The limited languages are the selected GPU model's (routes.default.ts).
-		const limited = (code: string | null) =>
-			isLimitedLanguage(
-				code,
-				llmChoice(
-					translateService().catalog,
-					store.state.settings.translateLlmModel,
-					store.state.translation.capability,
-					normalizeDeviceChoice(store.state.settings.translateLlmDevice)
-				).id
-			);
-
-		// Nothing here can translate at all: the banner's reason (router.ts
-		// `translationBlock`), and the reading switch cannot be turned on.
-		const unavailableWhy = computed(() => {
-			const block = currentTranslationBlock();
-
-			return block ? translateWhyText(block, liveLlmName()) : "";
-		});
-		// The engine's own message: a verbatim value, never translated.
-		const pausedWhy = computed(() => store.state.translation.paused?.message ?? "");
-
-		// A segmented radiogroup is one Tab stop (the checked radio, a roving
-		// tabindex) and the arrow keys move the choice, as the radiogroup
-		// pattern has it; a disabled choice is stepped over. Write in's
-		// language segment opens the list rather than choosing, so the arrows
-		// only move the focus there.
-		const onRadioKey = (event: KeyboardEvent) => {
-			const step =
-				event.key === "ArrowRight" || event.key === "ArrowDown"
-					? 1
-					: event.key === "ArrowLeft" || event.key === "ArrowUp"
-					? -1
-					: 0;
-
-			if (step === 0) {
-				return;
-			}
-
-			const group = event.currentTarget as HTMLElement;
-			const radios = Array.from(
-				group.querySelectorAll<HTMLButtonElement>('[role="radio"]')
-			).filter((radio) => !radio.disabled);
-			const at = radios.indexOf(document.activeElement as HTMLButtonElement);
-
-			if (radios.length < 2 || at < 0) {
-				return;
-			}
-
-			event.preventDefault();
-			// The visual order follows the direction: under RTL the next
-			// choice is to the left.
-			const rtl = getComputedStyle(group).direction === "rtl";
-			const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
-			const delta = rtl && horizontal ? -step : step;
-			const next = radios[(at + delta + radios.length) % radios.length];
-
-			next.focus();
-
-			if (next.getAttribute("name") === "translateFormality") {
-				next.click();
-			}
-		};
-
-		// A new side starts from the top of the whole list.
-		watch(side, () => {
-			query.value = "";
-		});
-
-		const narrowQuery =
-			typeof window !== "undefined" && typeof window.matchMedia === "function"
-				? window.matchMedia(NARROW)
-				: null;
-		const narrow = ref(narrowQuery ? narrowQuery.matches : false);
-		const onNarrow = (event: MediaQueryListEvent) => {
-			narrow.value = event.matches;
-		};
-
-		// A touch-primary device, or a window as narrow as the phone layout:
-		// the same markup becomes a sheet along the chat pane's bottom edge.
-		const phone = computed(() => hasVirtualKeyboard() || narrow.value);
-		const style = ref<Record<string, string>>({});
-
-		const reposition = () => {
-			const el = root.value;
-			const anchor = props.anchor;
-
-			if (!el) {
-				return;
-			}
-
-			if (phone.value) {
-				// Docked to the chat pane, not the screen: on a tablet the
-				// sidebar beside the chat stays clear of it.
-				const pane = document.getElementById("chat")?.getBoundingClientRect();
-				style.value = pane
-					? {
-							left: `${Math.round(Math.max(0, pane.left))}px`,
-							right: `${Math.round(Math.max(0, window.innerWidth - pane.right))}px`,
-					  }
-					: {};
-				return;
-			}
-
-			if (!anchor) {
-				return;
-			}
-
-			// Over the button, which sits at the bottom of the screen; under
-			// it only where there is more room there.
-			const rect = anchor.getBoundingClientRect();
-			const vh = window.innerHeight;
-			const vw = window.innerWidth;
-			const width = el.offsetWidth;
-			const above = rect.top - GAP - EDGE;
-			const below = vh - rect.bottom - GAP - EDGE;
-			const flip = above >= below;
-			// Its inline end at the button's: the button is at the
-			// composer's end, so the sheet opens back over the composer.
-			const rtl = getComputedStyle(el).direction === "rtl";
-			const left = Math.min(
-				Math.max(rtl ? rect.left : rect.right - width, EDGE),
-				Math.max(EDGE, vw - width - EDGE)
-			);
-
-			style.value = {
-				left: `${Math.round(left)}px`,
-				maxHeight: `min(32rem, ${Math.round(Math.max(flip ? above : below, 0))}px)`,
-				...(flip
-					? {bottom: `${Math.round(vh - rect.top + GAP)}px`}
-					: {top: `${Math.round(rect.bottom + GAP)}px`}),
-			};
-		};
-
-		// The sidebar opening (a swipe, the menu button) is somewhere else to
-		// be: the sheet would otherwise stay over it.
-		watch(
-			() => store.state.sidebarOpen,
-			(open) => {
-				if (open) {
-					close();
-				}
-			}
-		);
-
-		// Outside the sheet closes it; the button it hangs off is left to
-		// its own click, which toggles it.
-		const onDocumentMouseDown = (event: MouseEvent) => {
-			const target = event.target as Node;
-
-			if (root.value && !root.value.contains(target) && !props.anchor?.contains(target)) {
-				close();
-			}
-		};
-
-		onMounted(() => {
-			// Capture: the Mac app's window-drag script (Tauri's drag region,
-			// helpers/shell.ts macDragRegion) stops a press on the header from
-			// bubbling, and that press must still close the picker.
-			document.addEventListener("mousedown", onDocumentMouseDown, true);
-			window.addEventListener("resize", reposition);
-			narrowQuery?.addEventListener("change", onNarrow);
-
-			void nextTick(() => {
-				reposition();
-
-				// The search takes the keyboard on a desktop, when the list is
-				// open. Never on a touch screen: the keyboard would come up
-				// over the list unasked.
-				if (hasVirtualKeyboard() || !search.value) {
-					root.value?.focus({preventScroll: true});
-				} else {
-					search.value.focus({preventScroll: true});
-				}
-
-				root.value
-					?.querySelector(".language-sheet-row[aria-current='true'], .pending")
-					?.scrollIntoView({block: "nearest"});
-			});
-		});
-
-		onBeforeUnmount(() => {
-			document.removeEventListener("mousedown", onDocumentMouseDown, true);
-			window.removeEventListener("resize", reposition);
-			narrowQuery?.removeEventListener("change", onNarrow);
-
-			if (root.value?.contains(document.activeElement)) {
-				props.anchor?.focus();
-			}
-		});
-
-		return {
-			onTab,
-			t,
-			root,
-			search,
-			name,
-			side,
-			from,
-			to,
-			shownTo,
-			query,
-			once,
-			reading,
-			readBlocked,
-			readingLanguage,
-			toggleReading,
-			current,
-			sideLabel,
-			recent,
-			rows,
-			usable,
-			unusable,
-			blockedLead,
-			blockedWhy,
-			phone,
-			style,
-			close,
-			choose,
-			chooseFirst,
-			onSearchEnter,
-			swap,
-			turnOff,
-			listOpen,
-			openList,
-			moreOpen,
-			onMoreToggle,
-			offByUser,
-			enable,
-			reset,
-			formality,
-			formalities,
-			setFormality,
-			limited,
-			unavailableWhy,
-			pausedWhy,
-			onRadioKey,
-		};
-	},
+	if (root.value?.contains(document.activeElement)) {
+		props.anchor?.focus();
+	}
 });
 </script>

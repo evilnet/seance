@@ -353,7 +353,7 @@ button.ban-row-main:focus-visible {
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, onMounted, onUnmounted, ref, watch} from "vue";
+import {computed, onMounted, onUnmounted, ref, watch} from "vue";
 import {useRoute} from "vue-router";
 import PageHeader from "../PageHeader.vue";
 
@@ -388,363 +388,321 @@ interface Notice {
 	text: string;
 	undo?: string[];
 }
+</script>
 
+<script setup lang="ts">
 /**
  * A channel's bans: searched, filtered and sorted on the device, added,
  * edited and removed here, kept current from the channel's MODE lines
  * (irc/banList.ts). docs/resources/client-features.md § Channel bans.
  */
-export default defineComponent({
-	name: "BanList",
-	components: {PageHeader},
-	setup() {
-		const store = useStore();
-		const route = useRoute();
-		const {t, tCount} = useI18n();
 
-		const queryField = ref<HTMLInputElement>();
-		const query = ref("");
-		const filter = ref<Filter>("all");
-		const sort = ref<BanSort>("newest");
-		const now = ref(Date.now());
-		const pending = ref(new Set<string>());
-		const notice = ref<Notice | null>(null);
-		let clock: ReturnType<typeof setInterval> | undefined;
-		let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+const store = useStore();
+const route = useRoute();
+const {t, tCount} = useI18n();
 
-		const channel = computed(() => String(route.params.channel ?? ""));
-		const network = computed(() => store.getters.findNetwork(String(route.params.uuid)));
-		const connected = computed(() => network.value?.status.connected ?? false);
-		const list = computed<SharedBanList>(
-			() =>
-				(network.value &&
-					store.state.banLists[banListKey(network.value.uuid, channel.value)]) ?? {
-					channel: channel.value,
-					status: "idle",
-					rows: [],
-					at: 0,
-					note: "",
-				}
-		);
-		const canEdit = computed(
-			() => !!network.value && connected.value && canSetBans(network.value, channel.value)
-		);
-		const nearLimit = computed(
-			() => !!list.value.limit && list.value.rows.length >= list.value.limit * 0.9
-		);
+const queryField = ref<HTMLInputElement>();
+const query = ref("");
+const filter = ref<Filter>("all");
+const sort = ref<BanSort>("newest");
+const now = ref(Date.now());
+const pending = ref(new Set<string>());
+const notice = ref<Notice | null>(null);
+let clock: ReturnType<typeof setInterval> | undefined;
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
-		const meaningOf = (row: BanEntry) =>
-			network.value
-				? clientForNetwork(network.value.uuid)?.profile.describeBan?.(row.mask)
-				: undefined;
-		const labelOf = (row: BanEntry) => meaningOf(row)?.label ?? "";
-		const kindOf = (row: BanEntry): Filter =>
-			meaningOf(row)?.kind ?? (isExtendedBan(row.mask) ? "other" : "address");
-		const isMine = (row: BanEntry) =>
-			banSetter(row.by).toLowerCase() === network.value?.nick.toLowerCase();
-		const inFilter = (row: BanEntry, f: Filter) =>
-			f === "all" || (f === "mine" ? isMine(row) : kindOf(row) === f);
+const channel = computed(() => String(route.params.channel ?? ""));
+const network = computed(() => store.getters.findNetwork(String(route.params.uuid)));
+const connected = computed(() => network.value?.status.connected ?? false);
+const list = computed<SharedBanList>(
+	() =>
+		(network.value && store.state.banLists[banListKey(network.value.uuid, channel.value)]) ?? {
+			channel: channel.value,
+			status: "idle",
+			rows: [],
+			at: 0,
+			note: "",
+		}
+);
+const canEdit = computed(
+	() => !!network.value && connected.value && canSetBans(network.value, channel.value)
+);
+const nearLimit = computed(
+	() => !!list.value.limit && list.value.rows.length >= list.value.limit * 0.9
+);
 
-		const counts = computed(() => {
-			const out = {} as Record<Filter, number>;
+const meaningOf = (row: BanEntry) =>
+	network.value
+		? clientForNetwork(network.value.uuid)?.profile.describeBan?.(row.mask)
+		: undefined;
+const labelOf = (row: BanEntry) => meaningOf(row)?.label ?? "";
+const kindOf = (row: BanEntry): Filter =>
+	meaningOf(row)?.kind ?? (isExtendedBan(row.mask) ? "other" : "address");
+const isMine = (row: BanEntry) =>
+	banSetter(row.by).toLowerCase() === network.value?.nick.toLowerCase();
+const inFilter = (row: BanEntry, f: Filter) =>
+	f === "all" || (f === "mine" ? isMine(row) : kindOf(row) === f);
 
-			for (const f of FILTERS) {
-				out[f] = list.value.rows.filter((row) => inFilter(row, f)).length;
-			}
+const counts = computed(() => {
+	const out = {} as Record<Filter, number>;
 
-			return out;
+	for (const f of FILTERS) {
+		out[f] = list.value.rows.filter((row) => inFilter(row, f)).length;
+	}
+
+	return out;
+});
+/** Only the views that have something in them; All is always there. */
+const filters = computed(() => FILTERS.filter((f) => f === "all" || counts.value[f] > 0));
+
+const shownRows = computed(() =>
+	sortBans(
+		list.value.rows.filter(
+			(row) => inFilter(row, filter.value) && banAnswersQuery(row, query.value)
+		),
+		sort.value
+	)
+);
+
+const updatedLabel = computed(() => {
+	void now.value; // redrawn by the clock
+	return formatRelativeTime(list.value.at);
+});
+const setText = (row: BanEntry) => {
+	void now.value;
+	return banSetText(row);
+};
+const fullTime = (row: BanEntry) => (row.at ? formatDateTime(row.at) : undefined);
+
+const ask = () => {
+	if (network.value && connected.value) {
+		socket.emit("channel:bans:ask", {
+			network: network.value.uuid,
+			channel: channel.value,
 		});
-		/** Only the views that have something in them; All is always there. */
-		const filters = computed(() => FILTERS.filter((f) => f === "all" || counts.value[f] > 0));
+	}
+};
 
-		const shownRows = computed(() =>
-			sortBans(
-				list.value.rows.filter(
-					(row) => inFilter(row, filter.value) && banAnswersQuery(row, query.value)
-				),
-				sort.value
-			)
-		);
+const askIfStale = () => {
+	const l = list.value;
 
-		const updatedLabel = computed(() => {
-			void now.value; // redrawn by the clock
-			return formatRelativeTime(list.value.at);
-		});
-		const setText = (row: BanEntry) => {
-			void now.value;
-			return banSetText(row);
-		};
-		const fullTime = (row: BanEntry) => (row.at ? formatDateTime(row.at) : undefined);
+	if (l.status === "idle" || l.status === "error" || Date.now() - l.at > BANS_STALE_AFTER_MS) {
+		ask();
+	}
+};
 
-		const ask = () => {
-			if (network.value && connected.value) {
-				socket.emit("channel:bans:ask", {
-					network: network.value.uuid,
-					channel: channel.value,
-				});
-			}
-		};
+/** Our modes in a channel not opened yet are not in: the same ask the chat makes. */
+const loadUsers = () => {
+	const lower = channel.value.toLowerCase();
+	const chan = network.value?.channels.find(
+		(c) => c.type === ChanType.CHANNEL && c.name.toLowerCase() === lower
+	);
 
-		const askIfStale = () => {
-			const l = list.value;
+	if (chan?.usersOutdated) {
+		chan.usersOutdated = false;
+		socket.emit("names", {target: chan.id});
+	}
+};
 
-			if (
-				l.status === "idle" ||
-				l.status === "error" ||
-				Date.now() - l.at > BANS_STALE_AFTER_MS
-			) {
-				ask();
-			}
-		};
+const say = (next: Notice) => {
+	notice.value = next;
+	clearTimeout(noticeTimer);
+	noticeTimer = setTimeout(() => {
+		notice.value = null;
+	}, UNDO_MS);
+};
 
-		/** Our modes in a channel not opened yet are not in: the same ask the chat makes. */
-		const loadUsers = () => {
-			const lower = channel.value.toLowerCase();
-			const chan = network.value?.channels.find(
-				(c) => c.type === ChanType.CHANNEL && c.name.toLowerCase() === lower
-			);
+const unban = async (rows: BanEntry[]) => {
+	const net = network.value;
 
-			if (chan?.usersOutdated) {
-				chan.usersOutdated = false;
-				socket.emit("names", {target: chan.id});
-			}
-		};
+	if (!net) {
+		return;
+	}
 
-		const say = (next: Notice) => {
-			notice.value = next;
-			clearTimeout(noticeTimer);
-			noticeTimer = setTimeout(() => {
-				notice.value = null;
-			}, UNDO_MS);
-		};
+	const masks = rows.map((row) => row.mask);
+	pending.value = new Set([...pending.value, ...masks]);
+	const reply = await changeChannelBans(net.uuid, {
+		channel: channel.value,
+		remove: masks,
+		add: [],
+	});
+	const left = new Set(pending.value);
+	masks.forEach((mask) => left.delete(mask));
+	pending.value = left;
 
-		const unban = async (rows: BanEntry[]) => {
-			const net = network.value;
-
-			if (!net) {
-				return;
-			}
-
-			const masks = rows.map((row) => row.mask);
-			pending.value = new Set([...pending.value, ...masks]);
-			const reply = await changeChannelBans(net.uuid, {
-				channel: channel.value,
-				remove: masks,
-				add: [],
+	switch (reply.outcome) {
+		case "ok":
+			say({
+				text:
+					masks.length === 1
+						? t("bans.removedOne", {mask: masks[0]})
+						: tCount("bans.removedMany", masks.length),
+				undo: masks,
 			});
-			const left = new Set(pending.value);
-			masks.forEach((mask) => left.delete(mask));
-			pending.value = left;
+			break;
+		case "unchanged":
+			// The list was out of date: someone took it off first.
+			say({text: t("bans.alreadyGone")});
+			ask();
+			break;
+		case "refused":
+			say({text: reply.text ?? t("bans.alreadyGone")});
+			break;
+		case "timeout":
+			say({text: t("ban.silent")});
+			break;
+		default:
+			say({text: t("ban.notConnected")});
+	}
+};
 
-			switch (reply.outcome) {
-				case "ok":
-					say({
-						text:
-							masks.length === 1
-								? t("bans.removedOne", {mask: masks[0]})
-								: tCount("bans.removedMany", masks.length),
-						undo: masks,
-					});
-					break;
-				case "unchanged":
-					// The list was out of date: someone took it off first.
-					say({text: t("bans.alreadyGone")});
-					ask();
-					break;
-				case "refused":
-					say({text: reply.text ?? t("bans.alreadyGone")});
-					break;
-				case "timeout":
-					say({text: t("ban.silent")});
-					break;
-				default:
-					say({text: t("ban.notConnected")});
+const undo = async (masks: string[]) => {
+	const net = network.value;
+
+	if (!net) {
+		return;
+	}
+
+	notice.value = null;
+	const reply = await changeChannelBans(net.uuid, {
+		channel: channel.value,
+		remove: [],
+		add: masks,
+	});
+
+	if (reply.outcome === "refused") {
+		say({text: reply.text ?? t("ban.unchanged")});
+	} else if (reply.outcome !== "ok") {
+		say({text: t("ban.unchanged")});
+	}
+};
+
+const unbanShown = () => {
+	const rows = shownRows.value;
+
+	eventbus.emit(
+		"confirm-dialog",
+		{
+			title: tCount("bans.unbanAll", rows.length),
+			text: tCount("bans.unbanAllText", rows.length, {channel: channel.value}),
+			button: tCount("bans.unbanAll", rows.length),
+		},
+		(confirmed: boolean) => {
+			if (confirmed) {
+				void unban(rows);
 			}
-		};
+		}
+	);
+};
 
-		const undo = async (masks: string[]) => {
-			const net = network.value;
+const add = () => {
+	if (network.value) {
+		openBanDialog({network: network.value.uuid, channel: channel.value});
+	}
+};
 
-			if (!net) {
-				return;
-			}
+const edit = (row: BanEntry) => {
+	if (network.value) {
+		openBanDialog({network: network.value.uuid, channel: channel.value, edit: row});
+	}
+};
 
-			notice.value = null;
-			const reply = await changeChannelBans(net.uuid, {
-				channel: channel.value,
-				remove: [],
-				add: masks,
-			});
+const openRowMenu = (event: MouseEvent, row: BanEntry) => {
+	const items: ContextMenuItem[] = [
+		{label: row.mask, type: "item", class: "oper-target"},
+		{type: "divider"},
+	];
 
-			if (reply.outcome === "refused") {
-				say({text: reply.text ?? t("ban.unchanged")});
-			} else if (reply.outcome !== "ok") {
-				say({text: t("ban.unchanged")});
-			}
-		};
-
-		const unbanShown = () => {
-			const rows = shownRows.value;
-
-			eventbus.emit(
-				"confirm-dialog",
-				{
-					title: tCount("bans.unbanAll", rows.length),
-					text: tCount("bans.unbanAllText", rows.length, {channel: channel.value}),
-					button: tCount("bans.unbanAll", rows.length),
-				},
-				(confirmed: boolean) => {
-					if (confirmed) {
-						void unban(rows);
-					}
-				}
-			);
-		};
-
-		const add = () => {
-			if (network.value) {
-				openBanDialog({network: network.value.uuid, channel: channel.value});
-			}
-		};
-
-		const edit = (row: BanEntry) => {
-			if (network.value) {
-				openBanDialog({network: network.value.uuid, channel: channel.value, edit: row});
-			}
-		};
-
-		const openRowMenu = (event: MouseEvent, row: BanEntry) => {
-			const items: ContextMenuItem[] = [
-				{label: row.mask, type: "item", class: "oper-target"},
-				{type: "divider"},
-			];
-
-			if (canEdit.value) {
-				items.push(
-					{
-						label: t("bans.edit"),
-						type: "item",
-						class: "edit",
-						action: () => edit(row),
-					},
-					{
-						label: t("bans.unban"),
-						type: "item",
-						class: "action-unban",
-						action: () => void unban([row]),
-					}
-				);
-			}
-
-			items.push({
-				label: t("oper.menu.copy"),
+	if (canEdit.value) {
+		items.push(
+			{
+				label: t("bans.edit"),
 				type: "item",
-				class: "oper-copy",
-				action: () => void navigator.clipboard?.writeText(row.mask).catch(() => undefined),
-			});
-			eventbus.emit("contextmenu:items", {event, items});
-		};
-
-		const filterLabel = (f: Filter) => {
-			switch (f) {
-				case "mine":
-					return t("bans.filter.mine");
-				case "address":
-					return t("bans.filter.address");
-				case "account":
-					return t("bans.filter.account");
-				case "other":
-					return t("bans.filter.other");
-				default:
-					return t("bans.filter.all");
+				class: "edit",
+				action: () => edit(row),
+			},
+			{
+				label: t("bans.unban"),
+				type: "item",
+				class: "action-unban",
+				action: () => void unban([row]),
 			}
-		};
+		);
+	}
 
-		const clearQuery = () => {
-			query.value = "";
-			queryField.value?.focus();
-		};
+	items.push({
+		label: t("oper.menu.copy"),
+		type: "item",
+		class: "oper-copy",
+		action: () => void navigator.clipboard?.writeText(row.mask).catch(() => undefined),
+	});
+	eventbus.emit("contextmenu:items", {event, items});
+};
 
-		const close = () => {
-			leavePage();
-		};
+const filterLabel = (f: Filter) => {
+	switch (f) {
+		case "mine":
+			return t("bans.filter.mine");
+		case "address":
+			return t("bans.filter.address");
+		case "account":
+			return t("bans.filter.account");
+		case "other":
+			return t("bans.filter.other");
+		default:
+			return t("bans.filter.all");
+	}
+};
 
-		// The view emptied (its last ban went): back to everything.
-		watch(filters, (views) => {
-			if (!views.includes(filter.value)) {
-				filter.value = "all";
-			}
-		});
+const clearQuery = () => {
+	query.value = "";
+	queryField.value?.focus();
+};
 
-		// Bans may have changed while the connection was down.
-		watch(connected, (up) => {
-			if (up) {
-				ask();
-				loadUsers();
-			}
-		});
+const close = () => {
+	leavePage();
+};
 
-		watch(network, (net) => {
-			if (!net) {
-				leavePage();
-			}
-		});
+// The view emptied (its last ban went): back to everything.
+watch(filters, (views) => {
+	if (!views.includes(filter.value)) {
+		filter.value = "all";
+	}
+});
 
-		watch(channel, () => {
-			askIfStale();
-			loadUsers();
-		});
+// Bans may have changed while the connection was down.
+watch(connected, (up) => {
+	if (up) {
+		ask();
+		loadUsers();
+	}
+});
 
-		onMounted(() => {
-			askIfStale();
-			loadUsers();
-			clock = setInterval(() => {
-				now.value = Date.now();
-			}, 30_000);
+watch(network, (net) => {
+	if (!net) {
+		leavePage();
+	}
+});
 
-			if (window.matchMedia("(hover: hover)").matches) {
-				queryField.value?.focus();
-			}
-		});
+watch(channel, () => {
+	askIfStale();
+	loadUsers();
+});
 
-		onUnmounted(() => {
-			clearInterval(clock);
-			clearTimeout(noticeTimer);
-		});
+onMounted(() => {
+	askIfStale();
+	loadUsers();
+	clock = setInterval(() => {
+		now.value = Date.now();
+	}, 30_000);
 
-		return {
-			t,
-			tCount,
-			channel,
-			network,
-			connected,
-			list,
-			canEdit,
-			nearLimit,
-			query,
-			queryField,
-			filter,
-			filters,
-			counts,
-			sort,
-			shownRows,
-			updatedLabel,
-			pending,
-			notice,
-			labelOf,
-			setText,
-			fullTime,
-			filterLabel,
-			ask,
-			add,
-			edit,
-			unban,
-			unbanShown,
-			undo,
-			openRowMenu,
-			clearQuery,
-			close,
-		};
-	},
+	if (window.matchMedia("(hover: hover)").matches) {
+		queryField.value?.focus();
+	}
+});
+
+onUnmounted(() => {
+	clearInterval(clock);
+	clearTimeout(noticeTimer);
 });
 </script>

@@ -119,16 +119,7 @@
 </template>
 
 <script lang="ts">
-import {
-	computed,
-	defineComponent,
-	nextTick,
-	onMounted,
-	onUnmounted,
-	PropType,
-	ref,
-	watch,
-} from "vue";
+import {computed, nextTick, onMounted, onUnmounted, PropType, ref, watch} from "vue";
 import type {ClientChan, ClientNetwork} from "../js/types";
 import {useStore, type OutgoingTranslation} from "../js/store";
 import {useI18n} from "../js/i18n";
@@ -161,253 +152,227 @@ export interface PanelInsert {
 		entry: OutgoingTranslation;
 	} | null;
 }
+</script>
 
-export default defineComponent({
-	name: "TranslatePanel",
-	props: {
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-		channel: {type: Object as PropType<ClientChan>, required: true},
-		/** The language to translate into. */
-		to: {type: String, required: true},
-		/** The language the user writes in, when they named one; else detected. */
-		from: {type: String as PropType<string | null>, default: null},
-	},
-	emits: {
-		close: () => true,
-		choose: (_anchor: HTMLElement | null | undefined) => true,
-		insert: (_value: PanelInsert) => true,
-	},
-	setup(props, {emit}) {
-		const store = useStore();
-		const {t} = useI18n();
-		const field = ref<HTMLTextAreaElement>();
-		const languageButton = ref<HTMLButtonElement>();
-		const text = ref("");
-		// The run's verdict for the text it was asked about: "plain" when
-		// nothing needs translating (already in the target, or no route).
-		const plainFor = ref<string | null>(null);
-		let timer: ReturnType<typeof setTimeout> | null = null;
+<script setup lang="ts">
+const props = defineProps({
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+	channel: {type: Object as PropType<ClientChan>, required: true},
+	/** The language to translate into. */
+	to: {type: String, required: true},
+	/** The language the user writes in, when they named one; else detected. */
+	from: {type: String as PropType<string | null>, default: null},
+});
+const emit = defineEmits({
+	close: () => true,
+	choose: (_anchor: HTMLElement | null | undefined) => true,
+	insert: (_value: PanelInsert) => true,
+});
 
-		const reading = computed(() => readingLanguage());
-		const readerName = (code: string) => languageName(code, reading.value);
-		const toName = computed(() => readerName(props.to));
-		const typed = computed(() => text.value.trim());
-		// What is asked for: the prose of a `/me`, which Insert puts back
-		// behind its `/me `; a command is no prose, and goes as typed.
-		const gate = computed(() => draftGate(typed.value, false));
+const store = useStore();
+const {t} = useI18n();
+const field = ref<HTMLTextAreaElement>();
+const languageButton = ref<HTMLButtonElement>();
+const text = ref("");
+// The run's verdict for the text it was asked about: "plain" when
+// nothing needs translating (already in the target, or no route).
+const plainFor = ref<string | null>(null);
+let timer: ReturnType<typeof setTimeout> | null = null;
 
-		// The writer's entry, while it is for what the panel holds now.
-		const entry = computed(() => {
-			const value = store.state.outgoingTranslations[props.channel.id];
+const reading = computed(() => readingLanguage());
+const readerName = (code: string) => languageName(code, reading.value);
+const toName = computed(() => readerName(props.to));
+const typed = computed(() => text.value.trim());
+// What is asked for: the prose of a `/me`, which Insert puts back
+// behind its `/me `; a command is no prose, and goes as typed.
+const gate = computed(() => draftGate(typed.value, false));
 
-			return value && value.draft === gate.value.text && value.to === props.to ? value : null;
-		});
+// The writer's entry, while it is for what the panel holds now.
+const entry = computed(() => {
+	const value = store.state.outgoingTranslations[props.channel.id];
 
-		const state = computed<"empty" | "pending" | "done" | "failed" | "asTyped">(() => {
-			if (typed.value === "") {
-				return "empty";
-			}
+	return value && value.draft === gate.value.text && value.to === props.to ? value : null;
+});
 
-			if (plainFor.value === typed.value && !entry.value) {
-				return "asTyped";
-			}
+const state = computed<"empty" | "pending" | "done" | "failed" | "asTyped">(() => {
+	if (typed.value === "") {
+		return "empty";
+	}
 
-			if (!entry.value) {
-				return "pending";
-			}
+	if (plainFor.value === typed.value && !entry.value) {
+		return "asTyped";
+	}
 
-			return entry.value.status;
-		});
+	if (!entry.value) {
+		return "pending";
+	}
 
-		// Insert waits for a finished translation of exactly what is typed:
-		// never half of one, never one of an older text, and never before
-		// its read-back has settled, which the posted line shows as its
-		// translation (writer.ts `recordSentReadBack`); closing the panel
-		// would otherwise cut it off.
-		const insertable = computed(
-			() =>
-				state.value === "asTyped" ||
-				(state.value === "done" && entry.value?.check.status !== "pending")
+	return entry.value.status;
+});
+
+// Insert waits for a finished translation of exactly what is typed:
+// never half of one, never one of an older text, and never before
+// its read-back has settled, which the posted line shows as its
+// translation (writer.ts `recordSentReadBack`); closing the panel
+// would otherwise cut it off.
+const insertable = computed(
+	() =>
+		state.value === "asTyped" ||
+		(state.value === "done" && entry.value?.check.status !== "pending")
+);
+
+const pendingLabel = computed(() => {
+	const value = entry.value;
+
+	if (value?.model && !value.text) {
+		const view = store.state.translation.models.find(
+			(v) =>
+				v.ref.id === value.model &&
+				(!value.device || v.device === value.device) &&
+				v.status === "downloading"
 		);
 
-		const pendingLabel = computed(() => {
-			const value = entry.value;
+		if (view) {
+			return loadNoteText(loadNote(view));
+		}
+	}
 
-			if (value?.model && !value.text) {
-				const view = store.state.translation.models.find(
-					(v) =>
-						v.ref.id === value.model &&
-						(!value.device || v.device === value.device) &&
-						v.status === "downloading"
-				);
+	return t("translate.strip.translating");
+});
 
-				if (view) {
-					return loadNoteText(loadNote(view));
-				}
-			}
+// The route, for someone wondering why a translation reads as it does.
+const routeTitle = computed(() => {
+	const value = entry.value;
 
-			return t("translate.strip.translating");
-		});
+	if (!value || !value.model) {
+		return undefined;
+	}
 
-		// The route, for someone wondering why a translation reads as it does.
-		const routeTitle = computed(() => {
-			const value = entry.value;
+	const vars = {
+		from: value.requestFrom ? readerName(value.requestFrom) : t("translate.strip.sourceAuto"),
+		to: readerName(value.to),
+		model: value.model,
+	};
 
-			if (!value || !value.model) {
-				return undefined;
-			}
+	if (value.engine === "apple") {
+		return t("translate.strip.routeSystem", vars);
+	}
 
-			const vars = {
-				from: value.requestFrom
-					? readerName(value.requestFrom)
-					: t("translate.strip.sourceAuto"),
-				to: readerName(value.to),
-				model: value.model,
-			};
+	return value.device === "gpu"
+		? t("translate.strip.routeGpu", vars)
+		: t("translate.strip.routeCpu", vars);
+});
 
-			if (value.engine === "apple") {
-				return t("translate.strip.routeSystem", vars);
-			}
+const reason = computed(() => {
+	const error = entry.value?.error;
 
-			return value.device === "gpu"
-				? t("translate.strip.routeGpu", vars)
-				: t("translate.strip.routeCpu", vars);
-		});
+	if (!error) {
+		return "";
+	}
 
-		const reason = computed(() => {
-			const error = entry.value?.error;
+	const shown = translateErrorText(error, () => {
+		const verdict = pairVerdict(props.from, props.to);
 
-			if (!error) {
-				return "";
-			}
+		return verdict && !verdict.route ? translateWhyText(verdict.why, liveLlmName()) : "";
+	})
+		.replace(/\s+/g, " ")
+		.trim();
 
-			const shown = translateErrorText(error, () => {
-				const verdict = pairVerdict(props.from, props.to);
+	return shown.length > REASON_MAX ? `${shown.slice(0, REASON_MAX - 1)}…` : shown;
+});
 
-				return verdict && !verdict.route
-					? translateWhyText(verdict.why, liveLlmName())
-					: "";
-			})
-				.replace(/\s+/g, " ")
-				.trim();
+const clearTimer = () => {
+	if (timer !== null) {
+		clearTimeout(timer);
+		timer = null;
+	}
+};
 
-			return shown.length > REASON_MAX ? `${shown.slice(0, REASON_MAX - 1)}…` : shown;
-		});
+const run = () => {
+	clearTimer();
+	const asked = typed.value;
 
-		const clearTimer = () => {
-			if (timer !== null) {
-				clearTimeout(timer);
-				timer = null;
-			}
-		};
+	if (asked === "") {
+		cancelOutgoing(props.channel);
+		return;
+	}
 
-		const run = () => {
-			clearTimer();
-			const asked = typed.value;
+	if (gate.value.kind === "command") {
+		cancelOutgoing(props.channel);
+		plainFor.value = asked;
+		return;
+	}
 
-			if (asked === "") {
-				cancelOutgoing(props.channel);
-				return;
-			}
+	plainFor.value = null;
+	void translateOutgoing(props.network, props.channel, gate.value.text, {
+		to: props.to,
+		from: props.from,
+		// Typed already in the panel's language: inserted as typed,
+		// not corrected (a pick of the user's own language still is).
+		asTarget: true,
+	}).then((verdict) => {
+		if (verdict === "plain" && typed.value === asked) {
+			plainFor.value = asked;
+		}
+	});
+};
 
-			if (gate.value.kind === "command") {
-				cancelOutgoing(props.channel);
-				plainFor.value = asked;
-				return;
-			}
+const schedule = () => {
+	clearTimer();
+	timer = setTimeout(run, PANEL_PAUSE_MS);
+};
 
-			plainFor.value = null;
-			void translateOutgoing(props.network, props.channel, gate.value.text, {
-				to: props.to,
-				from: props.from,
-				// Typed already in the panel's language: inserted as typed,
-				// not corrected (a pick of the user's own language still is).
-				asTarget: true,
-			}).then((verdict) => {
-				if (verdict === "plain" && typed.value === asked) {
-					plainFor.value = asked;
-				}
-			});
-		};
+const insert = () => {
+	if (!insertable.value) {
+		return;
+	}
 
-		const schedule = () => {
-			clearTimer();
-			timer = setTimeout(run, PANEL_PAUSE_MS);
-		};
+	const value = entry.value;
 
-		const insert = () => {
-			if (!insertable.value) {
-				return;
-			}
+	emit(
+		"insert",
+		value && state.value === "done"
+			? {
+					line: value.text,
+					translated: {
+						typed: typed.value,
+						to: value.to,
+						from: value.from,
+						entry: {...value, check: {...value.check}},
+					},
+			  }
+			: {line: typed.value, translated: null}
+	);
+};
 
-			const value = entry.value;
+// Return inserts once the translation is there; before that it waits,
+// as the button does. Shift+Return is a new line in the panel.
+const onEnter = (event: KeyboardEvent) => {
+	// The Return that ends an IME composition is the composition's.
+	if (isImeComposing(event)) {
+		return;
+	}
 
-			emit(
-				"insert",
-				value && state.value === "done"
-					? {
-							line: value.text,
-							translated: {
-								typed: typed.value,
-								to: value.to,
-								from: value.from,
-								entry: {...value, check: {...value.check}},
-							},
-					  }
-					: {line: typed.value, translated: null}
-			);
-		};
+	event.preventDefault();
+	insert();
+};
 
-		// Return inserts once the translation is there; before that it waits,
-		// as the button does. Shift+Return is a new line in the panel.
-		const onEnter = (event: KeyboardEvent) => {
-			// The Return that ends an IME composition is the composition's.
-			if (isImeComposing(event)) {
-				return;
-			}
+// Another language picked while text is typed: translated into it now.
+watch(
+	() => [props.to, props.from] as const,
+	() => {
+		if (typed.value !== "") {
+			run();
+		}
+	}
+);
 
-			event.preventDefault();
-			insert();
-		};
+onMounted(() => {
+	void nextTick(() => field.value?.focus());
+});
 
-		// Another language picked while text is typed: translated into it now.
-		watch(
-			() => [props.to, props.from] as const,
-			() => {
-				if (typed.value !== "") {
-					run();
-				}
-			}
-		);
-
-		onMounted(() => {
-			void nextTick(() => field.value?.focus());
-		});
-
-		onUnmounted(() => {
-			clearTimer();
-			cancelOutgoing(props.channel);
-		});
-
-		return {
-			t,
-			field,
-			languageButton,
-			text,
-			reading,
-			readerName,
-			toName,
-			entry,
-			state,
-			insertable,
-			pendingLabel,
-			routeTitle,
-			reason,
-			run,
-			schedule,
-			insert,
-			onEnter,
-		};
-	},
+onUnmounted(() => {
+	clearTimer();
+	cancelOutgoing(props.channel);
 });
 </script>

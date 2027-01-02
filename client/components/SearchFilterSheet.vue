@@ -239,7 +239,7 @@
 
 <script lang="ts">
 import dayjs from "dayjs";
-import {defineComponent, onMounted, onUnmounted, PropType, ref} from "vue";
+import {onMounted, onUnmounted, PropType, ref} from "vue";
 import eventbus from "../js/eventbus";
 import {trapTab} from "../js/helpers/trapTab";
 import {ALL_CHANNELS, type SearchFilters, type SearchHas} from "../js/searchQuery";
@@ -260,181 +260,151 @@ function parseWords(text: string): string[] {
 		.map((match) => match[1] ?? match[2].replace(/^-/, ""))
 		.filter(Boolean);
 }
+</script>
 
-export default defineComponent({
-	name: "SearchFilterSheet",
-	props: {
-		filters: {type: Object as PropType<SearchFilters>, required: true},
-		/** What `in` means when the query does not say. */
-		scopeDefault: {type: String, required: true},
-		conversations: {type: Array as PropType<string[]>, required: true},
-		suggestions: {type: Array as PropType<string[]>, required: true},
-	},
-	emits: ["apply", "close"],
-	setup(props, {emit}) {
-		const {t} = useI18n();
-		const dateLabel = (id: DateChoice) => {
-			switch (id) {
-				case "any":
-					return t("search.filters.dateAny");
-				case "week":
-					return t("search.filters.dateWeek");
-				case "month":
-					return t("search.filters.dateMonth");
-				default:
-					return t("search.filters.dateRange");
-			}
-		};
-		const sheet = ref<HTMLFormElement>();
-		const rangeError = ref(false);
-		const scope = ref(props.filters.in ?? props.scopeDefault);
-		const from = ref(props.filters.from ?? "");
-		const account = ref(props.filters.account ?? "");
-		const after = ref(props.filters.after ?? "");
-		// The form's last day is included; `before:` stops at the start of its day.
-		const before = ref(
-			props.filters.before
-				? dayjs(props.filters.before).subtract(1, "day").format("YYYY-MM-DD")
-				: ""
-		);
-		const has = ref<SearchHas[]>([...props.filters.has]);
-		const without = ref(
-			props.filters.without.map((w) => (/\s/.test(w) ? `"${w}"` : w)).join(" ")
-		);
-
-		const initialChoice = (): DateChoice => {
-			if (before.value) {
-				return "range";
-			}
-
-			if (!after.value) {
-				return "any";
-			}
-
-			if (after.value === daysAgo(7)) {
-				return "week";
-			}
-
-			return after.value === daysAgo(30) ? "month" : "range";
-		};
-
-		const dateChoice = ref<DateChoice>(initialChoice());
-
-		const chooseDate = (choice: DateChoice) => {
-			dateChoice.value = choice;
-
-			if (choice === "range") {
-				return;
-			}
-
-			before.value = "";
-			after.value = choice === "any" ? "" : daysAgo(choice === "week" ? 7 : 30);
-		};
-
-		const toggleHas = (kind: SearchHas) => {
-			has.value = has.value.includes(kind)
-				? has.value.filter((k) => k !== kind)
-				: [...has.value, kind];
-		};
-
-		const clearAll = () => {
-			scope.value = props.scopeDefault;
-			from.value = "";
-			account.value = "";
-			has.value = [];
-			without.value = "";
-			chooseDate("any");
-		};
-
-		const close = () => emit("close");
-
-		const apply = () => {
-			if (after.value && before.value && after.value > before.value) {
-				rangeError.value = true;
-				return;
-			}
-
-			const next: SearchFilters = {
-				words: props.filters.words,
-				without: parseWords(without.value),
-				has: has.value,
-			};
-
-			if (scope.value !== props.scopeDefault) {
-				next.in = scope.value;
-			}
-
-			if (from.value) {
-				next.from = from.value;
-			}
-
-			if (account.value) {
-				next.account = account.value;
-			}
-
-			if (after.value) {
-				next.after = after.value;
-			}
-
-			if (before.value) {
-				next.before = dayjs(before.value).add(1, "day").format("YYYY-MM-DD");
-			}
-
-			emit("apply", next);
-		};
-
-		const onEscape = (layer: string | null) => {
-			if (layer === "search-filters") {
-				close();
-			}
-		};
-
-		const onTab = (event: KeyboardEvent) => {
-			if (sheet.value) {
-				trapTab(event, sheet.value);
-			}
-		};
-
-		// Back where it was when the sheet closes, unless that has gone (a removed chip).
-		const opener = document.activeElement as HTMLElement | null;
-
-		onMounted(() => {
-			eventbus.on("escapekey", onEscape);
-			sheet.value?.focus();
-		});
-
-		onUnmounted(() => {
-			eventbus.off("escapekey", onEscape);
-
-			if (opener?.isConnected) {
-				opener.focus({preventScroll: true});
-			}
-		});
-
-		return {
-			t,
-			dateLabel,
-			hasLabel: searchHasLabel,
-			ALL_CHANNELS,
-			DATE_OPTIONS,
-			HAS_OPTIONS,
-			account,
-			after,
-			apply,
-			before,
-			chooseDate,
-			clearAll,
-			close,
-			dateChoice,
-			from,
-			has,
-			onTab,
-			rangeError,
-			scope,
-			sheet,
-			toggleHas,
-			without,
-		};
-	},
+<script setup lang="ts">
+const props = defineProps({
+	filters: {type: Object as PropType<SearchFilters>, required: true},
+	/** What `in` means when the query does not say. */
+	scopeDefault: {type: String, required: true},
+	conversations: {type: Array as PropType<string[]>, required: true},
+	suggestions: {type: Array as PropType<string[]>, required: true},
 });
+const emit = defineEmits(["apply", "close"]);
+
+const {t} = useI18n();
+const dateLabel = (id: DateChoice) => {
+	switch (id) {
+		case "any":
+			return t("search.filters.dateAny");
+		case "week":
+			return t("search.filters.dateWeek");
+		case "month":
+			return t("search.filters.dateMonth");
+		default:
+			return t("search.filters.dateRange");
+	}
+};
+const sheet = ref<HTMLFormElement>();
+const rangeError = ref(false);
+const scope = ref(props.filters.in ?? props.scopeDefault);
+const from = ref(props.filters.from ?? "");
+const account = ref(props.filters.account ?? "");
+const after = ref(props.filters.after ?? "");
+// The form's last day is included; `before:` stops at the start of its day.
+const before = ref(
+	props.filters.before ? dayjs(props.filters.before).subtract(1, "day").format("YYYY-MM-DD") : ""
+);
+const has = ref<SearchHas[]>([...props.filters.has]);
+const without = ref(props.filters.without.map((w) => (/\s/.test(w) ? `"${w}"` : w)).join(" "));
+
+const initialChoice = (): DateChoice => {
+	if (before.value) {
+		return "range";
+	}
+
+	if (!after.value) {
+		return "any";
+	}
+
+	if (after.value === daysAgo(7)) {
+		return "week";
+	}
+
+	return after.value === daysAgo(30) ? "month" : "range";
+};
+
+const dateChoice = ref<DateChoice>(initialChoice());
+
+const chooseDate = (choice: DateChoice) => {
+	dateChoice.value = choice;
+
+	if (choice === "range") {
+		return;
+	}
+
+	before.value = "";
+	after.value = choice === "any" ? "" : daysAgo(choice === "week" ? 7 : 30);
+};
+
+const toggleHas = (kind: SearchHas) => {
+	has.value = has.value.includes(kind)
+		? has.value.filter((k) => k !== kind)
+		: [...has.value, kind];
+};
+
+const clearAll = () => {
+	scope.value = props.scopeDefault;
+	from.value = "";
+	account.value = "";
+	has.value = [];
+	without.value = "";
+	chooseDate("any");
+};
+
+const close = () => emit("close");
+
+const apply = () => {
+	if (after.value && before.value && after.value > before.value) {
+		rangeError.value = true;
+		return;
+	}
+
+	const next: SearchFilters = {
+		words: props.filters.words,
+		without: parseWords(without.value),
+		has: has.value,
+	};
+
+	if (scope.value !== props.scopeDefault) {
+		next.in = scope.value;
+	}
+
+	if (from.value) {
+		next.from = from.value;
+	}
+
+	if (account.value) {
+		next.account = account.value;
+	}
+
+	if (after.value) {
+		next.after = after.value;
+	}
+
+	if (before.value) {
+		next.before = dayjs(before.value).add(1, "day").format("YYYY-MM-DD");
+	}
+
+	emit("apply", next);
+};
+
+const onEscape = (layer: string | null) => {
+	if (layer === "search-filters") {
+		close();
+	}
+};
+
+const onTab = (event: KeyboardEvent) => {
+	if (sheet.value) {
+		trapTab(event, sheet.value);
+	}
+};
+
+// Back where it was when the sheet closes, unless that has gone (a removed chip).
+const opener = document.activeElement as HTMLElement | null;
+
+onMounted(() => {
+	eventbus.on("escapekey", onEscape);
+	sheet.value?.focus();
+});
+
+onUnmounted(() => {
+	eventbus.off("escapekey", onEscape);
+
+	if (opener?.isConnected) {
+		opener.focus({preventScroll: true});
+	}
+});
+const hasLabel = searchHasLabel;
 </script>

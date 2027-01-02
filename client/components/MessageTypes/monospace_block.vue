@@ -10,46 +10,35 @@
 	</span>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+<script setup lang="ts">
+import {computed, PropType} from "vue";
 import {ClientNetwork, ClientMessage} from "../../js/types";
 import ParsedMessage from "../ParsedMessage.vue";
 
-export default defineComponent({
-	name: "MessageTypeMonospaceBlock",
-	components: {
-		ParsedMessage,
+const props = defineProps({
+	network: {
+		type: Object as PropType<ClientNetwork>,
+		required: true,
 	},
-	props: {
-		network: {
-			type: Object as PropType<ClientNetwork>,
-			required: true,
-		},
-		message: {
-			type: Object as PropType<ClientMessage>,
-			required: true,
-		},
+	message: {
+		type: Object as PropType<ClientMessage>,
+		required: true,
 	},
-	setup(props) {
-		const cleanText = computed(() => {
-			let lines = props.message.text!.split("\n");
+});
 
-			// If all non-empty lines of the MOTD start with a hyphen (which is common
-			// across MOTDs), remove all the leading hyphens.
-			if (lines.every((line) => line === "" || line[0] === "-")) {
-				lines = lines.map((line) => line.substring(2));
-			}
+const cleanText = computed(() => {
+	let lines = props.message.text!.split("\n");
 
-			// Remove empty lines around the MOTD (but not within it)
-			return lines
-				.map((line) => line.replace(/\s*$/, ""))
-				.join("\n")
-				.replace(/^[\r\n]+|[\r\n]+$/g, "");
-		});
+	// If all non-empty lines of the MOTD start with a hyphen (which is common
+	// across MOTDs), remove all the leading hyphens.
+	if (lines.every((line) => line === "" || line[0] === "-")) {
+		lines = lines.map((line) => line.substring(2));
+	}
 
-		return {
-			cleanText,
-		};
-	},
+	// Remove empty lines around the MOTD (but not within it)
+	return lines
+		.map((line) => line.replace(/\s*$/, ""))
+		.join("\n")
+		.replace(/^[\r\n]+|[\r\n]+$/g, "");
 });
 </script>

@@ -34,8 +34,8 @@
 	</span>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+<script setup lang="ts">
+import {computed, PropType} from "vue";
 import type {SnoticeInfo} from "../../../shared/types/oper";
 import type {ClientNetwork} from "../../js/types";
 import {fieldType, splitTemplate} from "../../js/irc/profiles/fields";
@@ -56,47 +56,34 @@ import Username from "../Username.vue";
  * actions, an expiry as a relative time. The original text is the tooltip
  * (and what shows when the kind has no template).
  */
-export default defineComponent({
-	name: "SnoticeText",
-	components: {ParsedMessage, Username},
-	props: {
-		info: {type: Object as PropType<SnoticeInfo>, required: true},
-		text: {type: String, required: true},
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-	},
-	setup(props) {
-		const store = useStore();
-		const now = useNow();
-		const {t, locale} = useI18n();
-
-		const parts = computed(() => {
-			void locale.value; // the template is translated: follow the language
-			const kind = findNoticeKind(props.info.kind, props.network.oper?.profile);
-			const template = kind ? kindTemplate(kind, props.info.fields) : undefined;
-			return template ? splitTemplate(template, props.info.fields) : undefined;
-		});
-
-		const typeOf = (field: string) => fieldType(field);
-		const isChip = (field: string) => ["ip", "host", "mask"].includes(fieldType(field));
-
-		const openMenu = (event: MouseEvent, field: string, value: string) => {
-			const type = fieldType(field) as "ip" | "host" | "mask";
-			const chan = operChanFor(props.network, store.state.activeChannel);
-			openOperTargetMenu(event, props.network, chan, type, value);
-		};
-
-		/** An `expires` field is Unix seconds. */
-		const ms = (value: string) => Number(value) * 1000;
-
-		return {
-			t,
-			parts,
-			typeOf,
-			isChip,
-			openMenu,
-			absolute: (value: string) => formatDateTime(new Date(ms(value))),
-			expiry: (value: string) => formatExpiry(ms(value), now.value),
-		};
-	},
+const props = defineProps({
+	info: {type: Object as PropType<SnoticeInfo>, required: true},
+	text: {type: String, required: true},
+	network: {type: Object as PropType<ClientNetwork>, required: true},
 });
+
+const store = useStore();
+const now = useNow();
+const {t, locale} = useI18n();
+
+const parts = computed(() => {
+	void locale.value; // the template is translated: follow the language
+	const kind = findNoticeKind(props.info.kind, props.network.oper?.profile);
+	const template = kind ? kindTemplate(kind, props.info.fields) : undefined;
+	return template ? splitTemplate(template, props.info.fields) : undefined;
+});
+
+const typeOf = (field: string) => fieldType(field);
+const isChip = (field: string) => ["ip", "host", "mask"].includes(fieldType(field));
+
+const openMenu = (event: MouseEvent, field: string, value: string) => {
+	const type = fieldType(field) as "ip" | "host" | "mask";
+	const chan = operChanFor(props.network, store.state.activeChannel);
+	openOperTargetMenu(event, props.network, chan, type, value);
+};
+
+/** An `expires` field is Unix seconds. */
+const ms = (value: string) => Number(value) * 1000;
+const absolute = (value: string) => formatDateTime(new Date(ms(value)));
+const expiry = (value: string) => formatExpiry(ms(value), now.value);
 </script>

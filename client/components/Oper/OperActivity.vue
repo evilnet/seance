@@ -333,7 +333,7 @@
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, onMounted, onUnmounted, PropType, ref} from "vue";
+import {computed, onMounted, onUnmounted, PropType, ref} from "vue";
 import dayjs from "dayjs";
 import type {ClientNetwork} from "../../js/types";
 import type {LoggedNotice} from "../../js/irc/noticelog";
@@ -361,149 +361,120 @@ import SnoticeText from "./SnoticeText.vue";
 import Username from "../Username.vue";
 
 const VIEW_KEY = "thelounge.oper.activityView";
+</script>
 
+<script setup lang="ts">
 /**
  * The Opers tab (docs/projects/oper-tools.md, "The panel, redrawn"): what
  * the opers have been doing, rolled up from the notice log
  * (helpers/operActivity.ts). Everything closed by default; a row opens on
  * a tap or Enter.
  */
-export default defineComponent({
-	name: "OperActivity",
-	components: {NoticeBadge, SnoticeText, Username},
-	props: {
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-	},
-	setup(props) {
-		const now = useNow();
-		const {t, tCount, locale} = useI18n();
-		const periods = computed((): {id: Period; label: string}[] => [
-			{id: "today", label: t("oper.activity.today")},
-			{id: "24h", label: t("oper.activity.last24h")},
-			{id: "reload", label: t("oper.activity.sinceReload")},
-		]);
-		const missingFrame = computed(() =>
-			frameSegments(t("oper.activity.missingReport", {channel: KEEP}), ["channel"])
-		);
-		const period = ref<Period>("today");
-		const view = ref<"oper" | "kind">(storage.get(VIEW_KEY) === "kind" ? "kind" : "oper");
-		const recent = ref<LoggedNotice[]>([]);
-		const open = ref<Record<string, boolean>>({});
-
-		const setView = (next: "oper" | "kind") => {
-			view.value = next;
-			storage.set(VIEW_KEY, next);
-		};
-
-		const since = computed(() => periodStart(period.value, now.value));
-		// Which nicks are the services bots is the network's setting.
-		const opts = computed<ActivityOptions>(() => ({
-			serviceNicks: serviceNicksOf(props.network.services),
-		}));
-		const byOper = computed(() => rollupByOper(recent.value, since.value, opts.value));
-		const byKind = computed(() => rollupByKind(recent.value, since.value));
-		const rows = computed(() => (view.value === "oper" ? byOper.value : byKind.value));
-		const actorOf = (entry: LoggedNotice) => actorOfEntry(entry, opts.value);
-
-		/** The configured report channel when this client is not in it (its audit lines are what the tab counts). */
-		const missingReport = computed(() => {
-			const report = props.network.services?.bots.report ?? "";
-			const joined = props.network.channels.some(
-				(c) =>
-					c.type === ChanType.CHANNEL &&
-					c.state === ChanState.JOINED &&
-					c.name.toLowerCase() === report.toLowerCase()
-			);
-
-			return report && !joined ? report : "";
-		});
-
-		const join = (channel: string) => {
-			const lobby = props.network.channels[0];
-
-			if (lobby) {
-				socket.emit("input", {target: lobby.id, text: `/join ${channel}`});
-			}
-		};
-
-		const isOpen = (key: string) => open.value[key] === true;
-
-		const toggle = (event: MouseEvent, key: string) => {
-			// A tap on the nick inside the row is the nick's (its menu), not the fold's.
-			if ((event.target as HTMLElement | null)?.closest(".user")) {
-				return;
-			}
-
-			open.value = {...open.value, [key]: !isOpen(key)};
-		};
-
-		const onNotices = (data: {network: string; entries: LoggedNotice[]}) => {
-			if (data.network === props.network.uuid) {
-				// The snoop channel's lines are the cards' source, not oper actions:
-				// not in the rollups, not in the footer's count.
-				recent.value = data.entries.filter(isCounted);
-			}
-		};
-
-		onMounted(() => {
-			socket.on("oper:notices", onNotices);
-			socket.emit("oper:notices:get", {network: props.network.uuid});
-		});
-
-		onUnmounted(() => {
-			socket.off("oper:notices", onNotices);
-		});
-
-		// The app's language and its 12/24-hour setting, like every other
-		// time in the app (dayjs's "HH:mm" was always 24-hour).
-		const clock = (ms: number) => formatTime(ms, false);
-		const seconds = (ms: number) => formatTime(ms, true);
-		const span = (g: KindGroup) =>
-			clock(g.first) === clock(g.last)
-				? clock(g.last)
-				: `${clock(g.first)} – ${clock(g.last)}`;
-		const keptSince = computed(() => {
-			const first = recent.value[0]?.time;
-
-			if (first === undefined) {
-				return "";
-			}
-
-			return dayjs(first).isSame(dayjs(now.value), "day")
-				? clock(first)
-				: new Intl.DateTimeFormat(locale.value, {
-						day: "numeric",
-						month: "long",
-						hour: "2-digit",
-						minute: "2-digit",
-						hourCycle: "h23",
-				  }).format(first);
-		});
-
-		return {
-			t,
-			tCount,
-			periods,
-			missingFrame,
-			period,
-			view,
-			setView,
-			recent,
-			rows,
-			byOper,
-			byKind,
-			isOpen,
-			toggle,
-			actorOf,
-			countLabel,
-			missingReport,
-			join,
-			clock,
-			seconds,
-			span,
-			keptSince,
-			absolute: (ms: number) => formatDateTime(new Date(ms)),
-		};
-	},
+const props = defineProps({
+	network: {type: Object as PropType<ClientNetwork>, required: true},
 });
+
+const now = useNow();
+const {t, tCount, locale} = useI18n();
+const periods = computed((): {id: Period; label: string}[] => [
+	{id: "today", label: t("oper.activity.today")},
+	{id: "24h", label: t("oper.activity.last24h")},
+	{id: "reload", label: t("oper.activity.sinceReload")},
+]);
+const missingFrame = computed(() =>
+	frameSegments(t("oper.activity.missingReport", {channel: KEEP}), ["channel"])
+);
+const period = ref<Period>("today");
+const view = ref<"oper" | "kind">(storage.get(VIEW_KEY) === "kind" ? "kind" : "oper");
+const recent = ref<LoggedNotice[]>([]);
+const open = ref<Record<string, boolean>>({});
+
+const setView = (next: "oper" | "kind") => {
+	view.value = next;
+	storage.set(VIEW_KEY, next);
+};
+
+const since = computed(() => periodStart(period.value, now.value));
+// Which nicks are the services bots is the network's setting.
+const opts = computed<ActivityOptions>(() => ({
+	serviceNicks: serviceNicksOf(props.network.services),
+}));
+const byOper = computed(() => rollupByOper(recent.value, since.value, opts.value));
+const byKind = computed(() => rollupByKind(recent.value, since.value));
+const rows = computed(() => (view.value === "oper" ? byOper.value : byKind.value));
+const actorOf = (entry: LoggedNotice) => actorOfEntry(entry, opts.value);
+
+/** The configured report channel when this client is not in it (its audit lines are what the tab counts). */
+const missingReport = computed(() => {
+	const report = props.network.services?.bots.report ?? "";
+	const joined = props.network.channels.some(
+		(c) =>
+			c.type === ChanType.CHANNEL &&
+			c.state === ChanState.JOINED &&
+			c.name.toLowerCase() === report.toLowerCase()
+	);
+
+	return report && !joined ? report : "";
+});
+
+const join = (channel: string) => {
+	const lobby = props.network.channels[0];
+
+	if (lobby) {
+		socket.emit("input", {target: lobby.id, text: `/join ${channel}`});
+	}
+};
+
+const isOpen = (key: string) => open.value[key] === true;
+
+const toggle = (event: MouseEvent, key: string) => {
+	// A tap on the nick inside the row is the nick's (its menu), not the fold's.
+	if ((event.target as HTMLElement | null)?.closest(".user")) {
+		return;
+	}
+
+	open.value = {...open.value, [key]: !isOpen(key)};
+};
+
+const onNotices = (data: {network: string; entries: LoggedNotice[]}) => {
+	if (data.network === props.network.uuid) {
+		// The snoop channel's lines are the cards' source, not oper actions:
+		// not in the rollups, not in the footer's count.
+		recent.value = data.entries.filter(isCounted);
+	}
+};
+
+onMounted(() => {
+	socket.on("oper:notices", onNotices);
+	socket.emit("oper:notices:get", {network: props.network.uuid});
+});
+
+onUnmounted(() => {
+	socket.off("oper:notices", onNotices);
+});
+
+// The app's language and its 12/24-hour setting, like every other
+// time in the app (dayjs's "HH:mm" was always 24-hour).
+const clock = (ms: number) => formatTime(ms, false);
+const seconds = (ms: number) => formatTime(ms, true);
+const span = (g: KindGroup) =>
+	clock(g.first) === clock(g.last) ? clock(g.last) : `${clock(g.first)} – ${clock(g.last)}`;
+const keptSince = computed(() => {
+	const first = recent.value[0]?.time;
+
+	if (first === undefined) {
+		return "";
+	}
+
+	return dayjs(first).isSame(dayjs(now.value), "day")
+		? clock(first)
+		: new Intl.DateTimeFormat(locale.value, {
+				day: "numeric",
+				month: "long",
+				hour: "2-digit",
+				minute: "2-digit",
+				hourCycle: "h23",
+		  }).format(first);
+});
+const absolute = (ms: number) => formatDateTime(new Date(ms));
 </script>

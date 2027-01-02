@@ -120,11 +120,11 @@
 }
 </style>
 
-<script lang="ts">
+<script setup lang="ts">
 // Crop a chosen picture to a square avatar (avatars/image.ts): drag or the
 // arrow keys to move it, the slider, the wheel or +/- to zoom. Hands the
 // encoded blob to its parent, which uploads it.
-import {defineComponent, onMounted, onUnmounted, PropType, ref, watch} from "vue";
+import {onMounted, onUnmounted, PropType, ref, watch} from "vue";
 import eventbus from "../../js/eventbus";
 import {useI18n} from "../../js/i18n";
 import {
@@ -139,185 +139,163 @@ import {
 	type Crop,
 } from "../../js/avatars/image";
 
-export default defineComponent({
-	name: "AvatarCrop",
-	props: {
-		file: {type: Object as PropType<File>, required: true},
-		/** Replaces "Crop your avatar" (a channel's avatar). */
-		title: {type: String, default: ""},
-	},
-	emits: ["done", "cancel"],
-	setup(props, {emit}) {
-		const {t} = useI18n();
-		const stage = ref<HTMLCanvasElement>();
-		const zoom = ref(1);
-		const ready = ref(false);
-		const busy = ref(false);
-		const problem = ref("");
-		let bitmap: ImageBitmap | null = null;
-		let crop: Crop = {cx: 0, cy: 0, zoom: 1};
-		let drag: {x: number; y: number; id: number} | null = null;
-
-		const width = () => bitmap?.width ?? 0;
-		const height = () => bitmap?.height ?? 0;
-
-		const redraw = () => {
-			const canvas = stage.value;
-
-			if (!canvas || !bitmap) {
-				return;
-			}
-
-			const px = Math.round(canvas.clientWidth * (window.devicePixelRatio || 1)) || 256;
-
-			if (canvas.width !== px) {
-				canvas.width = px;
-				canvas.height = px;
-			}
-
-			drawCrop(canvas, bitmap, width(), height(), crop);
-		};
-
-		const move = (next: Partial<Crop>) => {
-			crop = clampCrop(width(), height(), {...crop, ...next});
-			zoom.value = crop.zoom;
-			redraw();
-		};
-
-		/** Source pixels per CSS pixel of the stage. */
-		const scale = () =>
-			cropSide(width(), height(), crop.zoom) / (stage.value?.clientWidth || 256);
-
-		onMounted(async () => {
-			const why = sourceProblem(props.file);
-
-			if (why) {
-				problem.value = why === "tooLarge" ? t("avatar.tooLarge") : t("avatar.notImage");
-				return;
-			}
-
-			try {
-				bitmap = await createImageBitmap(props.file);
-			} catch {
-				problem.value = t("avatar.notImage");
-				return;
-			}
-
-			if (Math.min(bitmap.width, bitmap.height) < AVATAR_MIN_SOURCE) {
-				problem.value = t("avatar.tooSmall", {size: String(AVATAR_MIN_SOURCE)});
-				return;
-			}
-
-			crop = initialCrop(bitmap.width, bitmap.height);
-			ready.value = true;
-			redraw();
-			stage.value?.focus();
-		});
-
-		watch(zoom, (value) => {
-			if (ready.value && value !== crop.zoom) {
-				move({zoom: value});
-			}
-		});
-
-		const onPointerDown = (event: PointerEvent) => {
-			if (!ready.value) {
-				return;
-			}
-
-			drag = {x: event.clientX, y: event.clientY, id: event.pointerId};
-			(event.target as HTMLElement).setPointerCapture(event.pointerId);
-		};
-
-		const onPointerMove = (event: PointerEvent) => {
-			if (!drag || drag.id !== event.pointerId) {
-				return;
-			}
-
-			const s = scale();
-			move({
-				cx: crop.cx - (event.clientX - drag.x) * s,
-				cy: crop.cy - (event.clientY - drag.y) * s,
-			});
-			drag = {...drag, x: event.clientX, y: event.clientY};
-		};
-
-		const onPointerUp = () => {
-			drag = null;
-		};
-
-		const onKey = (event: KeyboardEvent) => {
-			const step = 8 * scale();
-			const moves: Record<string, Partial<Crop>> = {
-				ArrowLeft: {cx: crop.cx - step},
-				ArrowRight: {cx: crop.cx + step},
-				ArrowUp: {cy: crop.cy - step},
-				ArrowDown: {cy: crop.cy + step},
-				"+": {zoom: crop.zoom + 0.1},
-				"=": {zoom: crop.zoom + 0.1},
-				"-": {zoom: crop.zoom - 0.1},
-			};
-			const next = moves[event.key];
-
-			if (next && ready.value) {
-				event.preventDefault();
-				move(next);
-			}
-		};
-
-		const onWheel = (event: WheelEvent) => {
-			if (ready.value) {
-				move({zoom: crop.zoom * (event.deltaY < 0 ? 1.08 : 1 / 1.08)});
-			}
-		};
-
-		const cancel = () => emit("cancel");
-
-		const onEscape = (layer: string | null) => {
-			if (layer === "avatar-crop") {
-				cancel();
-			}
-		};
-
-		eventbus.on("escapekey", onEscape);
-		onUnmounted(() => {
-			bitmap?.close();
-			eventbus.off("escapekey", onEscape);
-		});
-
-		const confirm = async () => {
-			if (!bitmap || busy.value) {
-				return;
-			}
-
-			busy.value = true;
-			const blob = await encodeAvatar(bitmap, width(), height(), crop);
-			busy.value = false;
-
-			if (!blob) {
-				problem.value = t("avatar.encodeFailed");
-				return;
-			}
-
-			emit("done", blob);
-		};
-
-		return {
-			t,
-			stage,
-			zoom,
-			ready,
-			busy,
-			problem,
-			ZOOM_MAX,
-			onPointerDown,
-			onPointerMove,
-			onPointerUp,
-			onKey,
-			onWheel,
-			cancel,
-			confirm,
-		};
-	},
+const props = defineProps({
+	file: {type: Object as PropType<File>, required: true},
+	/** Replaces "Crop your avatar" (a channel's avatar). */
+	title: {type: String, default: ""},
 });
+const emit = defineEmits(["done", "cancel"]);
+
+const {t} = useI18n();
+const stage = ref<HTMLCanvasElement>();
+const zoom = ref(1);
+const ready = ref(false);
+const busy = ref(false);
+const problem = ref("");
+let bitmap: ImageBitmap | null = null;
+let crop: Crop = {cx: 0, cy: 0, zoom: 1};
+let drag: {x: number; y: number; id: number} | null = null;
+
+const width = () => bitmap?.width ?? 0;
+const height = () => bitmap?.height ?? 0;
+
+const redraw = () => {
+	const canvas = stage.value;
+
+	if (!canvas || !bitmap) {
+		return;
+	}
+
+	const px = Math.round(canvas.clientWidth * (window.devicePixelRatio || 1)) || 256;
+
+	if (canvas.width !== px) {
+		canvas.width = px;
+		canvas.height = px;
+	}
+
+	drawCrop(canvas, bitmap, width(), height(), crop);
+};
+
+const move = (next: Partial<Crop>) => {
+	crop = clampCrop(width(), height(), {...crop, ...next});
+	zoom.value = crop.zoom;
+	redraw();
+};
+
+/** Source pixels per CSS pixel of the stage. */
+const scale = () => cropSide(width(), height(), crop.zoom) / (stage.value?.clientWidth || 256);
+
+onMounted(async () => {
+	const why = sourceProblem(props.file);
+
+	if (why) {
+		problem.value = why === "tooLarge" ? t("avatar.tooLarge") : t("avatar.notImage");
+		return;
+	}
+
+	try {
+		bitmap = await createImageBitmap(props.file);
+	} catch {
+		problem.value = t("avatar.notImage");
+		return;
+	}
+
+	if (Math.min(bitmap.width, bitmap.height) < AVATAR_MIN_SOURCE) {
+		problem.value = t("avatar.tooSmall", {size: String(AVATAR_MIN_SOURCE)});
+		return;
+	}
+
+	crop = initialCrop(bitmap.width, bitmap.height);
+	ready.value = true;
+	redraw();
+	stage.value?.focus();
+});
+
+watch(zoom, (value) => {
+	if (ready.value && value !== crop.zoom) {
+		move({zoom: value});
+	}
+});
+
+const onPointerDown = (event: PointerEvent) => {
+	if (!ready.value) {
+		return;
+	}
+
+	drag = {x: event.clientX, y: event.clientY, id: event.pointerId};
+	(event.target as HTMLElement).setPointerCapture(event.pointerId);
+};
+
+const onPointerMove = (event: PointerEvent) => {
+	if (!drag || drag.id !== event.pointerId) {
+		return;
+	}
+
+	const s = scale();
+	move({
+		cx: crop.cx - (event.clientX - drag.x) * s,
+		cy: crop.cy - (event.clientY - drag.y) * s,
+	});
+	drag = {...drag, x: event.clientX, y: event.clientY};
+};
+
+const onPointerUp = () => {
+	drag = null;
+};
+
+const onKey = (event: KeyboardEvent) => {
+	const step = 8 * scale();
+	const moves: Record<string, Partial<Crop>> = {
+		ArrowLeft: {cx: crop.cx - step},
+		ArrowRight: {cx: crop.cx + step},
+		ArrowUp: {cy: crop.cy - step},
+		ArrowDown: {cy: crop.cy + step},
+		"+": {zoom: crop.zoom + 0.1},
+		"=": {zoom: crop.zoom + 0.1},
+		"-": {zoom: crop.zoom - 0.1},
+	};
+	const next = moves[event.key];
+
+	if (next && ready.value) {
+		event.preventDefault();
+		move(next);
+	}
+};
+
+const onWheel = (event: WheelEvent) => {
+	if (ready.value) {
+		move({zoom: crop.zoom * (event.deltaY < 0 ? 1.08 : 1 / 1.08)});
+	}
+};
+
+const cancel = () => emit("cancel");
+
+const onEscape = (layer: string | null) => {
+	if (layer === "avatar-crop") {
+		cancel();
+	}
+};
+
+eventbus.on("escapekey", onEscape);
+onUnmounted(() => {
+	bitmap?.close();
+	eventbus.off("escapekey", onEscape);
+});
+
+const confirm = async () => {
+	if (!bitmap || busy.value) {
+		return;
+	}
+
+	busy.value = true;
+	const blob = await encodeAvatar(bitmap, width(), height(), crop);
+	busy.value = false;
+
+	if (!blob) {
+		problem.value = t("avatar.encodeFailed");
+		return;
+	}
+
+	emit("done", blob);
+};
 </script>

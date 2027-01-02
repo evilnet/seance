@@ -95,8 +95,8 @@ html[data-reduce-motion] #sidebar .dormant-network .dormant-network-row {
 }
 </style>
 
-<script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+<script setup lang="ts">
+import {computed, PropType} from "vue";
 import {useRouter} from "vue-router";
 import * as saved from "../js/irc/saved-networks";
 import type {SavedNetwork} from "../js/irc/saved-networks";
@@ -104,40 +104,34 @@ import {useI18n} from "../js/i18n";
 import {brandingFeatures} from "../js/branding";
 import {connectSaved, needsLogin} from "../js/favoriteActions";
 
-export default defineComponent({
-	name: "DormantNetwork",
-	props: {
-		network: {
-			type: Object as PropType<SavedNetwork>,
-			required: true,
-		},
-	},
-	setup(props) {
-		const router = useRouter();
-		const {t} = useI18n();
-		const name = computed(() => saved.displayName(props.network));
-		const needsPassword = computed(() => needsLogin(props.network));
-		const connectLabel = computed(() => t("sidebar.savedNetworkConnect", {name: name.value}));
-		const stateLabel = computed(() =>
-			needsPassword.value ? t("sidebar.savedNetworkPassword") : t("sidebar.savedNetworkOff")
-		);
-		const editLabel = computed(() =>
-			brandingFeatures().editNetworks ? t("lobby.edit") : t("lobby.account")
-		);
-
-		const connect = () => void connectSaved(props.network.uuid);
-
-		const editNetwork = () => {
-			// A deploy that keeps its network as it set it has no edit form;
-			// the gear opens its Account page instead.
-			void router.push(
-				brandingFeatures().editNetworks
-					? `/settings/networks/${props.network.uuid}`
-					: "/settings/networks"
-			);
-		};
-
-		return {name, connectLabel, stateLabel, editLabel, connect, editNetwork};
+const props = defineProps({
+	network: {
+		type: Object as PropType<SavedNetwork>,
+		required: true,
 	},
 });
+
+const router = useRouter();
+const {t} = useI18n();
+const name = computed(() => saved.displayName(props.network));
+const needsPassword = computed(() => needsLogin(props.network));
+const connectLabel = computed(() => t("sidebar.savedNetworkConnect", {name: name.value}));
+const stateLabel = computed(() =>
+	needsPassword.value ? t("sidebar.savedNetworkPassword") : t("sidebar.savedNetworkOff")
+);
+const editLabel = computed(() =>
+	brandingFeatures().editNetworks ? t("lobby.edit") : t("lobby.account")
+);
+
+const connect = () => void connectSaved(props.network.uuid);
+
+const editNetwork = () => {
+	// A deploy that keeps its network as it set it has no edit form;
+	// the gear opens its Account page instead.
+	void router.push(
+		brandingFeatures().editNetworks
+			? `/settings/networks/${props.network.uuid}`
+			: "/settings/networks"
+	);
+};
 </script>

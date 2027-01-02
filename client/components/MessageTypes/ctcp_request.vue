@@ -11,8 +11,8 @@
 	</span>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+<script setup lang="ts">
+import {computed, PropType} from "vue";
 import {ClientNetwork, ClientMessage} from "../../js/types";
 import ParsedMessage from "../ParsedMessage.vue";
 import Username from "../Username.vue";
@@ -20,35 +20,18 @@ import {useI18n} from "../../js/i18n";
 import {KEEP} from "../../js/i18n/core";
 import I18nFrame from "../I18nFrame.vue";
 
-export default defineComponent({
-	name: "MessageTypeRequestCTCP",
-	components: {
-		ParsedMessage,
-		Username,
-		I18nFrame,
+defineProps({
+	network: {
+		type: Object as PropType<ClientNetwork>,
+		required: true,
 	},
-	props: {
-		network: {
-			type: Object as PropType<ClientNetwork>,
-			required: true,
-		},
-		message: {
-			type: Object as PropType<ClientMessage>,
-			required: true,
-		},
-	},
-	setup() {
-		const {t} = useI18n();
-		const frame = computed(() =>
-			t("system.ctcpRequest", {nick: KEEP, ctcp: KEEP, message: KEEP})
-		);
-		const ctcpTitle = computed(() => t("msg.ctcpTitle"));
-
-		return {
-			frame,
-			t,
-			ctcpTitle,
-		};
+	message: {
+		type: Object as PropType<ClientMessage>,
+		required: true,
 	},
 });
+
+const {t} = useI18n();
+const frame = computed(() => t("system.ctcpRequest", {nick: KEEP, ctcp: KEEP, message: KEEP}));
+const ctcpTitle = computed(() => t("msg.ctcpTitle"));
 </script>

@@ -113,7 +113,7 @@
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, ref, watch} from "vue";
+import {computed, ref, watch} from "vue";
 import {useRoute, useRouter} from "vue-router";
 import {useStore} from "../../js/store";
 import socket from "../../js/socket";
@@ -130,7 +130,9 @@ const TAB_IDS = ["opers", "alerts", "me"];
 
 /** The phase-1 tab ids, so links to them still open (notices → alerts, modes → me). */
 const OLD_TABS: Record<string, string> = {notices: "alerts", modes: "me"};
+</script>
 
+<script setup lang="ts">
 /**
  * The oper panel (docs/projects/oper-tools.md): a modal over the app, like
  * Settings, opened from the shield in the network header. Three tabs, each
@@ -139,91 +141,72 @@ const OLD_TABS: Record<string, string> = {notices: "alerts", modes: "me"};
  * page opened on purpose (`onStandalonePage`), a reload brings it back,
  * and Done is `leavePage()`.
  */
-export default defineComponent({
-	name: "OperPanel",
-	components: {PageHeader, OperActivity, OperAlerts, OperMe},
-	setup() {
-		const store = useStore();
-		const {t} = useI18n();
-		const tabs = computed(() => [
-			{
-				id: "opers",
-				label: t("oper.panel.tab.opers"),
-				title: t("oper.panel.tab.opersTitle"),
-				cls: "oper-opers",
-			},
-			{
-				id: "alerts",
-				label: t("oper.panel.tab.alerts"),
-				title: t("oper.panel.tab.alertsTitle"),
-				cls: "oper-alerts",
-			},
-			{
-				id: "me",
-				label: t("oper.panel.tab.me"),
-				title: t("oper.panel.tab.meTitle"),
-				cls: "oper-me",
-			},
-		]);
-		const notOperFrame = computed(() =>
-			frameSegments(t("oper.panel.notOper", {network: KEEP}), ["network"])
-		);
-		const grantFrame = computed(() =>
-			frameSegments(t("oper.panel.howGranted", {command: KEEP}), ["command"])
-		);
-		const route = useRoute();
-		const router = useRouter();
 
-		const network = computed(() => store.getters.findNetwork(String(route.params.uuid)));
-		const networkName = computed(() => network.value?.name ?? "");
-		const opered = computed(() => isOperOn(network.value));
-		const tab = computed(() => {
-			const wanted = OLD_TABS[String(route.params.tab)] ?? String(route.params.tab);
-			return TAB_IDS.includes(wanted) ? wanted : "opers";
-		});
-
-		// The oper-up queries wait their turn behind fake lag (nobody was
-		// waiting on them); an open panel is someone waiting, so it asks now.
-		watch(
-			() => network.value?.uuid,
-			(uuid) => {
-				if (uuid && opered.value && !network.value?.oper?.privsKnown) {
-					socket.emit("oper:refresh", {network: uuid});
-				}
-			},
-			{immediate: true}
-		);
-
-		// Each tab starts at its top.
-		const body = ref<HTMLElement>();
-
-		watch(tab, () => {
-			if (body.value) {
-				body.value.scrollTop = 0;
-			}
-		});
-
-		const go = (id: string) => {
-			void router.push(`/oper/${String(route.params.uuid)}/${id}`);
-		};
-
-		const close = () => {
-			leavePage();
-		};
-
-		return {
-			body,
-			t,
-			tabs,
-			notOperFrame,
-			grantFrame,
-			network,
-			networkName,
-			opered,
-			tab,
-			go,
-			close,
-		};
+const store = useStore();
+const {t} = useI18n();
+const tabs = computed(() => [
+	{
+		id: "opers",
+		label: t("oper.panel.tab.opers"),
+		title: t("oper.panel.tab.opersTitle"),
+		cls: "oper-opers",
 	},
+	{
+		id: "alerts",
+		label: t("oper.panel.tab.alerts"),
+		title: t("oper.panel.tab.alertsTitle"),
+		cls: "oper-alerts",
+	},
+	{
+		id: "me",
+		label: t("oper.panel.tab.me"),
+		title: t("oper.panel.tab.meTitle"),
+		cls: "oper-me",
+	},
+]);
+const notOperFrame = computed(() =>
+	frameSegments(t("oper.panel.notOper", {network: KEEP}), ["network"])
+);
+const grantFrame = computed(() =>
+	frameSegments(t("oper.panel.howGranted", {command: KEEP}), ["command"])
+);
+const route = useRoute();
+const router = useRouter();
+
+const network = computed(() => store.getters.findNetwork(String(route.params.uuid)));
+const networkName = computed(() => network.value?.name ?? "");
+const opered = computed(() => isOperOn(network.value));
+const tab = computed(() => {
+	const wanted = OLD_TABS[String(route.params.tab)] ?? String(route.params.tab);
+	return TAB_IDS.includes(wanted) ? wanted : "opers";
 });
+
+// The oper-up queries wait their turn behind fake lag (nobody was
+// waiting on them); an open panel is someone waiting, so it asks now.
+watch(
+	() => network.value?.uuid,
+	(uuid) => {
+		if (uuid && opered.value && !network.value?.oper?.privsKnown) {
+			socket.emit("oper:refresh", {network: uuid});
+		}
+	},
+	{immediate: true}
+);
+
+// Each tab starts at its top.
+const body = ref<HTMLElement>();
+
+watch(tab, () => {
+	if (body.value) {
+		body.value.scrollTop = 0;
+	}
+});
+
+const go = (id: string) => {
+	void router.push(`/oper/${String(route.params.uuid)}/${id}`);
+};
+
+const close = () => {
+	leavePage();
+};
 </script>

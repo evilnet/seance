@@ -425,7 +425,7 @@
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+import {computed, PropType} from "vue";
 import type {InstallArt} from "../js/helpers/installGuide";
 import {useI18n} from "../js/i18n";
 
@@ -438,57 +438,49 @@ const PHONE_ART = new Set<InstallArt>([
 	"android-confirm",
 	"home-screen",
 ]);
+</script>
 
+<script setup lang="ts">
 /**
  * The install guide's illustrations: one schematic per step, drawn inline
  * so they follow the theme. The app's own icon stands in wherever the
  * platform would show it (the confirmation, the home screen).
  */
-export default defineComponent({
-	name: "InstallGuideArt",
-	props: {
-		kind: {type: String as PropType<InstallArt>, required: true},
-		appName: {type: String, required: true},
-	},
-	setup(props) {
-		const {t} = useI18n();
-		// Relative, like every asset the page loads: a deploy under a path
-		// keeps working.
-		// The rounded tile, not the square icon the platform masks itself.
-		const icon = "img/logo-tile.png";
-
-		const host = computed(() => {
-			if (typeof location === "undefined" || !location.hostname) {
-				return "irc.example.org";
-			}
-
-			return location.hostname.length > 22
-				? location.hostname.slice(0, 20) + "…"
-				: location.hostname;
-		});
-
-		// Four columns of home-screen icons; the app takes the centre.
-		const homeCells = computed(() => {
-			const cells: Array<{x: number; y: number; app: boolean}> = [];
-			const xs = [114, 138, 162, 186];
-			const ys = [28, 56, 84, 112];
-
-			for (const y of ys) {
-				for (const x of xs) {
-					cells.push({x, y, app: (y === 84 || y === 112) && (x === 138 || x === 162)});
-				}
-			}
-
-			return cells;
-		});
-
-		// A phone drawing is cropped to the phone, so it fills the panel's
-		// height instead of sitting small in the middle of a wide canvas.
-		const viewBox = computed(() =>
-			PHONE_ART.has(props.kind) ? "92 0 136 200" : "0 0 320 200"
-		);
-
-		return {t, icon, host, homeCells, viewBox};
-	},
+const props = defineProps({
+	kind: {type: String as PropType<InstallArt>, required: true},
+	appName: {type: String, required: true},
 });
+
+const {t} = useI18n();
+// Relative, like every asset the page loads: a deploy under a path
+// keeps working.
+// The rounded tile, not the square icon the platform masks itself.
+const icon = "img/logo-tile.png";
+
+const host = computed(() => {
+	if (typeof location === "undefined" || !location.hostname) {
+		return "irc.example.org";
+	}
+
+	return location.hostname.length > 22 ? location.hostname.slice(0, 20) + "…" : location.hostname;
+});
+
+// Four columns of home-screen icons; the app takes the centre.
+const homeCells = computed(() => {
+	const cells: Array<{x: number; y: number; app: boolean}> = [];
+	const xs = [114, 138, 162, 186];
+	const ys = [28, 56, 84, 112];
+
+	for (const y of ys) {
+		for (const x of xs) {
+			cells.push({x, y, app: (y === 84 || y === 112) && (x === 138 || x === 162)});
+		}
+	}
+
+	return cells;
+});
+
+// A phone drawing is cropped to the phone, so it fills the panel's
+// height instead of sitting small in the middle of a wide canvas.
+const viewBox = computed(() => (PHONE_ART.has(props.kind) ? "92 0 136 200" : "0 0 320 200"));
 </script>

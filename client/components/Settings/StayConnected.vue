@@ -29,10 +29,10 @@
 	</div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 // Settings → Notifications, in the Android app: stay connected in the
 // background (helpers/keepAlive.ts), so messages notify while it is closed.
-import {computed, defineComponent, onMounted, onUnmounted, ref} from "vue";
+import {computed, onMounted, onUnmounted, ref} from "vue";
 import {useStore} from "../../js/store";
 import {useI18n} from "../../js/i18n";
 import {
@@ -42,35 +42,28 @@ import {
 	type KeepAliveStatus,
 } from "../../js/helpers/keepAlive";
 
-export default defineComponent({
-	name: "StayConnected",
-	setup() {
-		const store = useStore();
-		const {t} = useI18n();
-		const appName = computed(() => store.state.branding.appName);
-		const keepAliveHelp = computed(() => t("settings.general.keepAliveHelp"));
-		const keepAliveAvailable = isKeepAliveAvailable();
-		const keepAliveStatus = ref<KeepAliveStatus | null>(null);
+const store = useStore();
+const {t} = useI18n();
+const appName = computed(() => store.state.branding.appName);
+const keepAliveHelp = computed(() => t("settings.general.keepAliveHelp"));
+const keepAliveAvailable = isKeepAliveAvailable();
+const keepAliveStatus = ref<KeepAliveStatus | null>(null);
 
-		// The status follows every call the shell answers — the toggle's
-		// enable resolves only once Android's permission prompt is answered,
-		// so the hint below keeps up without polling.
-		let stopKeepAlive: (() => void) | null = null;
+// The status follows every call the shell answers — the toggle's
+// enable resolves only once Android's permission prompt is answered,
+// so the hint below keeps up without polling.
+let stopKeepAlive: (() => void) | null = null;
 
-		onMounted(() => {
-			if (keepAliveAvailable) {
-				stopKeepAlive = onKeepAliveStatus((status) => {
-					keepAliveStatus.value = status;
-				});
-				void fetchKeepAliveStatus();
-			}
+onMounted(() => {
+	if (keepAliveAvailable) {
+		stopKeepAlive = onKeepAliveStatus((status) => {
+			keepAliveStatus.value = status;
 		});
+		void fetchKeepAliveStatus();
+	}
+});
 
-		onUnmounted(() => {
-			stopKeepAlive?.();
-		});
-
-		return {appName, store, t, keepAliveHelp, keepAliveAvailable, keepAliveStatus};
-	},
+onUnmounted(() => {
+	stopKeepAlive?.();
 });
 </script>

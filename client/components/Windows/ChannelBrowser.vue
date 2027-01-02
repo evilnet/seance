@@ -1079,7 +1079,7 @@ html[data-reduce-motion] .browse-skeleton-topic {
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, nextTick, onMounted, onUnmounted, ref, watch} from "vue";
+import {computed, nextTick, onMounted, onUnmounted, ref, watch} from "vue";
 import {useRoute} from "vue-router";
 import PageHeader from "../PageHeader.vue";
 
@@ -1132,468 +1132,424 @@ interface Refusal {
 	/** A bad key (475): the row opens its password field. */
 	needsKey: boolean;
 }
+</script>
 
-export default defineComponent({
-	name: "ChannelBrowser",
-	components: {PageHeader, Avatar},
-	setup() {
-		const store = useStore();
-		const route = useRoute();
-		const {t, tCount} = useI18n();
+<script setup lang="ts">
+const store = useStore();
+const route = useRoute();
+const {t, tCount} = useI18n();
 
-		const queryField = ref<HTMLInputElement>();
-		const keyField = ref<HTMLInputElement>();
-		const query = ref("");
-		const chanKey = ref("");
-		const keyShown = ref(false);
-		const refusal = ref<Refusal | null>(null);
-		/** The channels this window sent a JOIN for, folded: the errors
-		 * naming one are its refusal, shown here, where the user is looking
-		 * (the chat they would land in is under this window). */
-		const asked = new Set<string>();
-		const filter = ref<Filter>("all");
-		const sort = ref<Sort>("people");
-		const shown = ref(PAGE);
-		const now = ref(Date.now());
-		let clock: ReturnType<typeof setInterval> | undefined;
+const queryField = ref<HTMLInputElement>();
+const keyField = ref<HTMLInputElement>();
+const query = ref("");
+const chanKey = ref("");
+const keyShown = ref(false);
+const refusal = ref<Refusal | null>(null);
+/** The channels this window sent a JOIN for, folded: the errors
+ * naming one are its refusal, shown here, where the user is looking
+ * (the chat they would land in is under this window). */
+const asked = new Set<string>();
+const filter = ref<Filter>("all");
+const sort = ref<Sort>("people");
+const shown = ref(PAGE);
+const now = ref(Date.now());
+let clock: ReturnType<typeof setInterval> | undefined;
 
-		const network = computed(() => store.getters.findNetwork(String(route.params.uuid)));
-		const networkName = computed(() => network.value?.name ?? "");
-		const connected = computed(() => network.value?.status.connected ?? false);
-		/** A channel name as the network compares them (`#a[b]` is `#a{b}` under rfc1459). */
-		const fold = (name: string) => casefold(name, network.value?.serverOptions.CASEMAPPING);
-		const list = computed<SharedChannelList>(
-			() => (network.value && store.state.channelLists[network.value.uuid]) ?? EMPTY
-		);
+const network = computed(() => store.getters.findNetwork(String(route.params.uuid)));
+const networkName = computed(() => network.value?.name ?? "");
+const connected = computed(() => network.value?.status.connected ?? false);
+/** A channel name as the network compares them (`#a[b]` is `#a{b}` under rfc1459). */
+const fold = (name: string) => casefold(name, network.value?.serverOptions.CASEMAPPING);
+const list = computed<SharedChannelList>(
+	() => (network.value && store.state.channelLists[network.value.uuid]) ?? EMPTY
+);
 
-		const joinedNames = computed(() => {
-			const names = new Set<string>();
+const joinedNames = computed(() => {
+	const names = new Set<string>();
 
-			for (const chan of network.value?.channels ?? []) {
-				if (chan.type === ChanType.CHANNEL && chan.state === ChanState.JOINED) {
-					names.add(fold(chan.name));
-				}
-			}
+	for (const chan of network.value?.channels ?? []) {
+		if (chan.type === ChanType.CHANNEL && chan.state === ChanState.JOINED) {
+			names.add(fold(chan.name));
+		}
+	}
 
-			return names;
+	return names;
+});
+
+const featuredNames = computed(() => new Set(list.value.featured.map((f) => fold(f.name))));
+
+const byName = computed(() => {
+	const map = new Map<string, Row>();
+
+	for (const r of list.value.rows) {
+		const key = fold(r.name);
+		map.set(key, {
+			name: r.name,
+			users: r.users,
+			topic: r.topic,
+			joined: joinedNames.value.has(key),
+			featured: featuredNames.value.has(key),
+			avatar: r.avatar,
 		});
+	}
 
-		const featuredNames = computed(() => new Set(list.value.featured.map((f) => fold(f.name))));
+	return map;
+});
 
-		const byName = computed(() => {
-			const map = new Map<string, Row>();
+/**
+ * The list carried a channel's avatar and this network shows avatars:
+ * every row and card then leads with one (the channel's initial where
+ * it has none). A server that sends none leaves the browser as it was.
+ */
+const hasAvatars = computed(
+	() =>
+		!!network.value &&
+		avatarsEnabled(network.value.uuid) &&
+		store.state.settings.avatarLoad !== "none" &&
+		list.value.rows.some((r) => !!r.avatar)
+);
 
-			for (const r of list.value.rows) {
-				const key = fold(r.name);
-				map.set(key, {
-					name: r.name,
-					users: r.users,
-					topic: r.topic,
-					joined: joinedNames.value.has(key),
-					featured: featuredNames.value.has(key),
-					avatar: r.avatar,
-				});
-			}
-
-			return map;
-		});
-
-		/**
-		 * The list carried a channel's avatar and this network shows avatars:
-		 * every row and card then leads with one (the channel's initial where
-		 * it has none). A server that sends none leaves the browser as it was.
-		 */
-		const hasAvatars = computed(
-			() =>
-				!!network.value &&
-				avatarsEnabled(network.value.uuid) &&
-				store.state.settings.avatarLoad !== "none" &&
-				list.value.rows.some((r) => !!r.avatar)
-		);
-
-		/** Featured cards: the MOTD's blurb, the list's count and topic when it has them. */
-		const featuredRows = computed(() =>
-			list.value.featured.map((f) => {
-				const row = byName.value.get(fold(f.name));
-				return {
-					name: f.name,
-					blurb: f.blurb,
-					topic: row?.topic ?? "",
-					users: row?.users,
-					avatar: row?.avatar,
-					joined: joinedNames.value.has(fold(f.name)),
-				};
-			})
-		);
-
-		const words = computed(() => query.value.trim().toLowerCase().split(/\s+/).filter(Boolean));
-
-		const shownRows = computed<Row[]>(() => {
-			const rows: Row[] = [];
-
-			for (const row of byName.value.values()) {
-				if (filter.value === "featured" && !row.featured) {
-					continue;
-				}
-
-				if (filter.value === "busy" && row.users < BUSY_USERS) {
-					continue;
-				}
-
-				if (filter.value === "topic" && !row.topic) {
-					continue;
-				}
-
-				if (words.value.length) {
-					const hay = `${row.name} ${row.topic}`.toLowerCase();
-
-					if (!words.value.every((w) => hay.includes(w))) {
-						continue;
-					}
-				}
-
-				rows.push(row);
-			}
-
-			if (sort.value === "name") {
-				rows.sort((a, b) => a.name.localeCompare(b.name));
-			} else {
-				// The list comes sorted by users; a name match goes first.
-				if (words.value.length === 1) {
-					const w = words.value[0];
-					rows.sort(
-						(a, b) =>
-							Number(b.name.toLowerCase().includes(w)) -
-								Number(a.name.toLowerCase().includes(w)) || b.users - a.users
-					);
-				}
-			}
-
-			return rows;
-		});
-
-		const visibleRows = computed(() => shownRows.value.slice(0, shown.value));
-
-		/** The search read as one channel name, prefixed when it lacks one ("" when it cannot be one). */
-		const typedName = computed(() => {
-			const q = query.value.trim();
-			const types = network.value?.serverOptions.CHANTYPES ?? [];
-
-			if (!q || /[\s,]/.test(q)) {
-				return "";
-			}
-
-			return types.includes(q[0]) ? q : (types[0] ?? "#") + q;
-		});
-
-		/** The join-by-name row's channel: a refused join from here, else the typed name the list lacks. */
-		const joinName = computed(() => {
-			if (refusal.value) {
-				return refusal.value.name;
-			}
-
-			const name = typedName.value;
-			return name && !byName.value.has(fold(name)) ? name : "";
-		});
-
-		// From the network's own deadline: a return to a network whose wait
-		// is over, or to another network's, counts from what the server said.
-		const waitLeft = computed(() =>
-			Math.max(0, Math.ceil((list.value.delayedUntil - now.value) / 1000))
-		);
-
-		const waiting = computed(() => list.value.status === "delayed" && waitLeft.value > 0);
-
-		const canRefresh = computed(
-			() =>
-				connected.value &&
-				list.value.status !== "loading" &&
-				(list.value.status !== "delayed" || waitLeft.value === 0) &&
-				now.value - list.value.at >= REFRESH_AFTER_MS
-		);
-		const refreshTitle = computed(() =>
-			list.value.at && now.value - list.value.at < REFRESH_AFTER_MS
-				? t("browse.refreshSoon")
-				: t("browse.refresh")
-		);
-		const updatedLabel = computed(() => {
-			void now.value; // redrawn by the clock
-			return formatRelativeTime(list.value.at);
-		});
-
-		const ask = () => {
-			if (!network.value || !connected.value) {
-				return;
-			}
-
-			socket.emit("channel:list:ask", {network: network.value.uuid});
-		};
-
-		/** Ask on opening when there is nothing, or what there is has aged. */
-		const askIfStale = () => {
-			const l = list.value;
-
-			if (
-				connected.value &&
-				(l.status === "idle" ||
-					(l.status === "done" && Date.now() - l.at > STALE_AFTER_MS) ||
-					(l.status === "delayed" && Date.now() >= l.delayedUntil))
-			) {
-				ask();
-			}
-		};
-
-		// The wait is over with the window still open: the list is what it was
-		// opened for, so ask again rather than leave a button to press.
-		watch(waiting, (is, was) => {
-			if (was && !is && list.value.status === "delayed") {
-				ask();
-			}
-		});
-
-		const open = (name: string, withKey = "") => {
-			const net = network.value;
-
-			if (!net) {
-				return;
-			}
-
-			const existing = channelByName(net, name);
-
-			if (existing?.type === ChanType.CHANNEL && existing.state === ChanState.JOINED) {
-				switchToChannel(existing);
-				return;
-			}
-
-			asked.add(fold(name));
-			socket.emit("input", {
-				target: net.channels[0].id,
-				text: withKey ? `/join ${name} ${withKey}` : `/join ${name}`,
-			});
-		};
-
-		const focusKey = () => {
-			void nextTick(() => keyField.value?.focus());
-		};
-
-		const showKey = () => {
-			keyShown.value = true;
-			focusKey();
-		};
-
-		const joinByName = () => {
-			const name = joinName.value;
-
-			if (!name) {
-				return;
-			}
-
-			if (refusal.value) {
-				refusal.value = {...refusal.value, text: ""};
-			}
-
-			open(name, keyShown.value ? chanKey.value.trim() : "");
-		};
-
-		/** What the server said to a JOIN this window sent: the join-by-name row shows it. */
-		const refusalText = (code: string, name: string, reason: string) => {
-			switch (code) {
-				case "bad_channel_key":
-					return t("error.badChannelKey", {channel: name});
-				case "banned_from_channel":
-					return t("error.bannedFromChannel", {channel: name});
-				case "channel_is_full":
-					return t("error.channelIsFull", {channel: name});
-				case "invite_only_channel":
-					return t("error.inviteOnlyChannel", {channel: name});
-				default:
-					return reason || code;
-			}
-		};
-
-		const onMsg = ({msg, chan}: {msg: SharedMsg; chan: number}) => {
-			if (msg.type !== MessageType.ERROR || !msg.channel || !asked.has(fold(msg.channel))) {
-				return;
-			}
-
-			if (store.getters.findChannel(chan)?.network.uuid !== network.value?.uuid) {
-				return;
-			}
-
-			asked.delete(fold(msg.channel));
-			const needsKey = msg.error === "bad_channel_key";
-			refusal.value = {
-				name: msg.channel,
-				text: refusalText(msg.error ?? "", msg.channel, msg.reason ?? ""),
-				needsKey,
-			};
-
-			if (needsKey) {
-				chanKey.value = "";
-				showKey();
-			}
-		};
-
-		/** The search names a channel the list lacks and nothing else matches:
-		 * its join row is the whole answer, not "0 channels" under it. */
-		const onlyByName = computed(
-			() =>
-				connected.value &&
-				!!query.value &&
-				!!joinName.value &&
-				list.value.status === "done" &&
-				!shownRows.value.length
-		);
-
-		const filterLabel = (f: Filter) => {
-			switch (f) {
-				case "featured":
-					return t("browse.filter.featured");
-				case "busy":
-					return t("browse.filter.busy", {count: BUSY_USERS});
-				case "topic":
-					return t("browse.filter.topic");
-				default:
-					return t("browse.filter.all");
-			}
-		};
-
-		/** Enter in the search: the typed channel, when that is unambiguous (the list's row by that name, or the name when nothing else matches). */
-		const submitQuery = () => {
-			const name = typedName.value;
-
-			if (!name) {
-				return;
-			}
-
-			const row = byName.value.get(fold(name));
-
-			if (row) {
-				open(row.name);
-			} else if (!shownRows.value.length) {
-				open(name, keyShown.value && joinName.value === name ? chanKey.value.trim() : "");
-			}
-		};
-		const clearQuery = () => {
-			query.value = "";
-			queryField.value?.focus();
-		};
-		const showMore = () => {
-			shown.value += PAGE;
-		};
-		const close = () => {
-			leavePage();
-		};
-
-		watch([query, filter, sort], () => {
-			shown.value = PAGE;
-		});
-
-		// Typing moves on from a refusal; another channel in the row starts without a key.
-		watch(query, () => {
-			refusal.value = null;
-		});
-
-		watch(
-			() => fold(joinName.value),
-			() => {
-				chanKey.value = "";
-				// A refusal for a bad key brings its field along.
-				keyShown.value = refusal.value?.needsKey ?? false;
-			}
-		);
-
-		watch(connected, (up) => {
-			if (up) {
-				askIfStale();
-			}
-		});
-
-		watch(network, (net) => {
-			if (!net) {
-				leavePage();
-			}
-		});
-
-		// From one network's browser straight to another's (its Browse
-		// channels line in the sidebar): the window stays mounted, so the
-		// ask on opening has to be made again for the network now shown.
-		watch(
-			() => network.value?.uuid,
-			(uuid, was) => {
-				if (uuid && was && uuid !== was) {
-					// What was typed or refused there is not this network's:
-					// a key sent on would go to the wrong server.
-					query.value = "";
-					chanKey.value = "";
-					keyShown.value = false;
-					refusal.value = null;
-					asked.clear();
-					shown.value = PAGE;
-					askIfStale();
-				}
-			}
-		);
-
-		onMounted(() => {
-			socket.on("msg", onMsg);
-			askIfStale();
-			clock = setInterval(() => {
-				now.value = Date.now();
-			}, 1000);
-
-			if (window.matchMedia("(hover: hover)").matches) {
-				queryField.value?.focus();
-			}
-		});
-
-		onUnmounted(() => {
-			socket.off("msg", onMsg);
-
-			if (clock) {
-				clearInterval(clock);
-			}
-		});
-
+/** Featured cards: the MOTD's blurb, the list's count and topic when it has them. */
+const featuredRows = computed(() =>
+	list.value.featured.map((f) => {
+		const row = byName.value.get(fold(f.name));
 		return {
-			FILTERS,
-			t,
-			tCount,
-			network,
-			networkName,
-			connected,
-			list,
-			query,
-			queryField,
-			keyField,
-			chanKey,
-			keyShown,
-			refusal,
-			joinName,
-			joinedNames,
-			fold,
-			filter,
-			sort,
-			featuredRows,
-			hasAvatars,
-			shownRows,
-			visibleRows,
-			waitLeft,
-			waiting,
-			canRefresh,
-			refreshTitle,
-			updatedLabel,
-			ask,
-			open,
-			showKey,
-			joinByName,
-			onlyByName,
-			filterLabel,
-			submitQuery,
-			clearQuery,
-			showMore,
-			close,
+			name: f.name,
+			blurb: f.blurb,
+			topic: row?.topic ?? "",
+			users: row?.users,
+			avatar: row?.avatar,
+			joined: joinedNames.value.has(fold(f.name)),
 		};
-	},
+	})
+);
+
+const words = computed(() => query.value.trim().toLowerCase().split(/\s+/).filter(Boolean));
+
+const shownRows = computed<Row[]>(() => {
+	const rows: Row[] = [];
+
+	for (const row of byName.value.values()) {
+		if (filter.value === "featured" && !row.featured) {
+			continue;
+		}
+
+		if (filter.value === "busy" && row.users < BUSY_USERS) {
+			continue;
+		}
+
+		if (filter.value === "topic" && !row.topic) {
+			continue;
+		}
+
+		if (words.value.length) {
+			const hay = `${row.name} ${row.topic}`.toLowerCase();
+
+			if (!words.value.every((w) => hay.includes(w))) {
+				continue;
+			}
+		}
+
+		rows.push(row);
+	}
+
+	if (sort.value === "name") {
+		rows.sort((a, b) => a.name.localeCompare(b.name));
+	} else {
+		// The list comes sorted by users; a name match goes first.
+		if (words.value.length === 1) {
+			const w = words.value[0];
+			rows.sort(
+				(a, b) =>
+					Number(b.name.toLowerCase().includes(w)) -
+						Number(a.name.toLowerCase().includes(w)) || b.users - a.users
+			);
+		}
+	}
+
+	return rows;
+});
+
+const visibleRows = computed(() => shownRows.value.slice(0, shown.value));
+
+/** The search read as one channel name, prefixed when it lacks one ("" when it cannot be one). */
+const typedName = computed(() => {
+	const q = query.value.trim();
+	const types = network.value?.serverOptions.CHANTYPES ?? [];
+
+	if (!q || /[\s,]/.test(q)) {
+		return "";
+	}
+
+	return types.includes(q[0]) ? q : (types[0] ?? "#") + q;
+});
+
+/** The join-by-name row's channel: a refused join from here, else the typed name the list lacks. */
+const joinName = computed(() => {
+	if (refusal.value) {
+		return refusal.value.name;
+	}
+
+	const name = typedName.value;
+	return name && !byName.value.has(fold(name)) ? name : "";
+});
+
+// From the network's own deadline: a return to a network whose wait
+// is over, or to another network's, counts from what the server said.
+const waitLeft = computed(() =>
+	Math.max(0, Math.ceil((list.value.delayedUntil - now.value) / 1000))
+);
+
+const waiting = computed(() => list.value.status === "delayed" && waitLeft.value > 0);
+
+const canRefresh = computed(
+	() =>
+		connected.value &&
+		list.value.status !== "loading" &&
+		(list.value.status !== "delayed" || waitLeft.value === 0) &&
+		now.value - list.value.at >= REFRESH_AFTER_MS
+);
+const refreshTitle = computed(() =>
+	list.value.at && now.value - list.value.at < REFRESH_AFTER_MS
+		? t("browse.refreshSoon")
+		: t("browse.refresh")
+);
+const updatedLabel = computed(() => {
+	void now.value; // redrawn by the clock
+	return formatRelativeTime(list.value.at);
+});
+
+const ask = () => {
+	if (!network.value || !connected.value) {
+		return;
+	}
+
+	socket.emit("channel:list:ask", {network: network.value.uuid});
+};
+
+/** Ask on opening when there is nothing, or what there is has aged. */
+const askIfStale = () => {
+	const l = list.value;
+
+	if (
+		connected.value &&
+		(l.status === "idle" ||
+			(l.status === "done" && Date.now() - l.at > STALE_AFTER_MS) ||
+			(l.status === "delayed" && Date.now() >= l.delayedUntil))
+	) {
+		ask();
+	}
+};
+
+// The wait is over with the window still open: the list is what it was
+// opened for, so ask again rather than leave a button to press.
+watch(waiting, (is, was) => {
+	if (was && !is && list.value.status === "delayed") {
+		ask();
+	}
+});
+
+const open = (name: string, withKey = "") => {
+	const net = network.value;
+
+	if (!net) {
+		return;
+	}
+
+	const existing = channelByName(net, name);
+
+	if (existing?.type === ChanType.CHANNEL && existing.state === ChanState.JOINED) {
+		switchToChannel(existing);
+		return;
+	}
+
+	asked.add(fold(name));
+	socket.emit("input", {
+		target: net.channels[0].id,
+		text: withKey ? `/join ${name} ${withKey}` : `/join ${name}`,
+	});
+};
+
+const focusKey = () => {
+	void nextTick(() => keyField.value?.focus());
+};
+
+const showKey = () => {
+	keyShown.value = true;
+	focusKey();
+};
+
+const joinByName = () => {
+	const name = joinName.value;
+
+	if (!name) {
+		return;
+	}
+
+	if (refusal.value) {
+		refusal.value = {...refusal.value, text: ""};
+	}
+
+	open(name, keyShown.value ? chanKey.value.trim() : "");
+};
+
+/** What the server said to a JOIN this window sent: the join-by-name row shows it. */
+const refusalText = (code: string, name: string, reason: string) => {
+	switch (code) {
+		case "bad_channel_key":
+			return t("error.badChannelKey", {channel: name});
+		case "banned_from_channel":
+			return t("error.bannedFromChannel", {channel: name});
+		case "channel_is_full":
+			return t("error.channelIsFull", {channel: name});
+		case "invite_only_channel":
+			return t("error.inviteOnlyChannel", {channel: name});
+		default:
+			return reason || code;
+	}
+};
+
+const onMsg = ({msg, chan}: {msg: SharedMsg; chan: number}) => {
+	if (msg.type !== MessageType.ERROR || !msg.channel || !asked.has(fold(msg.channel))) {
+		return;
+	}
+
+	if (store.getters.findChannel(chan)?.network.uuid !== network.value?.uuid) {
+		return;
+	}
+
+	asked.delete(fold(msg.channel));
+	const needsKey = msg.error === "bad_channel_key";
+	refusal.value = {
+		name: msg.channel,
+		text: refusalText(msg.error ?? "", msg.channel, msg.reason ?? ""),
+		needsKey,
+	};
+
+	if (needsKey) {
+		chanKey.value = "";
+		showKey();
+	}
+};
+
+/** The search names a channel the list lacks and nothing else matches:
+ * its join row is the whole answer, not "0 channels" under it. */
+const onlyByName = computed(
+	() =>
+		connected.value &&
+		!!query.value &&
+		!!joinName.value &&
+		list.value.status === "done" &&
+		!shownRows.value.length
+);
+
+const filterLabel = (f: Filter) => {
+	switch (f) {
+		case "featured":
+			return t("browse.filter.featured");
+		case "busy":
+			return t("browse.filter.busy", {count: BUSY_USERS});
+		case "topic":
+			return t("browse.filter.topic");
+		default:
+			return t("browse.filter.all");
+	}
+};
+
+/** Enter in the search: the typed channel, when that is unambiguous (the list's row by that name, or the name when nothing else matches). */
+const submitQuery = () => {
+	const name = typedName.value;
+
+	if (!name) {
+		return;
+	}
+
+	const row = byName.value.get(fold(name));
+
+	if (row) {
+		open(row.name);
+	} else if (!shownRows.value.length) {
+		open(name, keyShown.value && joinName.value === name ? chanKey.value.trim() : "");
+	}
+};
+const clearQuery = () => {
+	query.value = "";
+	queryField.value?.focus();
+};
+const showMore = () => {
+	shown.value += PAGE;
+};
+const close = () => {
+	leavePage();
+};
+
+watch([query, filter, sort], () => {
+	shown.value = PAGE;
+});
+
+// Typing moves on from a refusal; another channel in the row starts without a key.
+watch(query, () => {
+	refusal.value = null;
+});
+
+watch(
+	() => fold(joinName.value),
+	() => {
+		chanKey.value = "";
+		// A refusal for a bad key brings its field along.
+		keyShown.value = refusal.value?.needsKey ?? false;
+	}
+);
+
+watch(connected, (up) => {
+	if (up) {
+		askIfStale();
+	}
+});
+
+watch(network, (net) => {
+	if (!net) {
+		leavePage();
+	}
+});
+
+// From one network's browser straight to another's (its Browse
+// channels line in the sidebar): the window stays mounted, so the
+// ask on opening has to be made again for the network now shown.
+watch(
+	() => network.value?.uuid,
+	(uuid, was) => {
+		if (uuid && was && uuid !== was) {
+			// What was typed or refused there is not this network's:
+			// a key sent on would go to the wrong server.
+			query.value = "";
+			chanKey.value = "";
+			keyShown.value = false;
+			refusal.value = null;
+			asked.clear();
+			shown.value = PAGE;
+			askIfStale();
+		}
+	}
+);
+
+onMounted(() => {
+	socket.on("msg", onMsg);
+	askIfStale();
+	clock = setInterval(() => {
+		now.value = Date.now();
+	}, 1000);
+
+	if (window.matchMedia("(hover: hover)").matches) {
+		queryField.value?.focus();
+	}
+});
+
+onUnmounted(() => {
+	socket.off("msg", onMsg);
+
+	if (clock) {
+		clearInterval(clock);
+	}
 });
 </script>

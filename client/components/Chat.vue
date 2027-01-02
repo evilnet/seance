@@ -155,7 +155,7 @@
 	</div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import {isTouchInput} from "../js/helpers/inputModality";
 import {canSetTopic, openTopicDialog, showTopic} from "../js/helpers/topicMenu";
 import socket from "../js/socket";
@@ -171,16 +171,7 @@ import MessageSearchForm from "./MessageSearchForm.vue";
 import ListInvites from "./Special/ListInvites.vue";
 import ListExcepts from "./Special/ListExcepts.vue";
 import ListIgnored from "./Special/ListIgnored.vue";
-import {
-	defineComponent,
-	PropType,
-	ref,
-	computed,
-	watch,
-	onMounted,
-	onBeforeUnmount,
-	Component,
-} from "vue";
+import {PropType, ref, computed, watch, onMounted, onBeforeUnmount, Component} from "vue";
 import {watchUserlistOverlay} from "../js/userlistOverlay";
 import {macDragRegion} from "../js/helpers/shell";
 import {channelOpened} from "../js/helpers/lastChannel";
@@ -195,290 +186,245 @@ import {channelTranslation, readTopic, readingLanguage, showOriginal} from "../j
 import {topicEntryId} from "../js/translate/topic";
 import {avatarsEnabled} from "../js/avatars/prefs";
 
-export default defineComponent({
-	name: "Chat",
-	components: {
-		ParsedMessage,
-		MessageList,
-		ChatInput,
-		ChatUserList,
-		SidebarToggle,
-		TopicPanel,
-		MessageSearchForm,
-	},
-	props: {
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-		channel: {type: Object as PropType<ClientChan>, required: true},
-		focused: Number,
-		/** Under a dialog page (Settings, Help, …; router.ts chatUnderlay):
-		 * drawn, inert, and not the conversation being read. */
-		covered: {type: Boolean, default: false},
-	},
-	setup(props) {
-		// The nick column makes room for the avatars (style.css .avatars-on).
-		const avatarsOn = computed(() => avatarsEnabled(props.network.uuid));
-		const store = useStore();
-		const {t, tCount} = useI18n();
-
-		const messageList = ref<typeof MessageList>();
-		const topicPanel = ref<InstanceType<typeof TopicPanel>>();
-
-		const pastStatus = computed(() => {
-			if (props.channel.pastOpening) {
-				return t("chat.past.loading");
-			}
-
-			if (!props.channel.past) {
-				return "";
-			}
-
-			return props.channel.past.failed ? t("chat.past.loadFailed") : t("chat.past.viewing");
-		});
-		// The button goes with the view: the focus goes where the reader types.
-		const leavePast = () => {
-			closePast(props.channel);
-			eventbus.emit("input:focus");
-		};
-
-		const plainTopic = computed(() => {
-			const topic = props.channel.topic;
-
-			if (!topic) {
-				return "";
-			}
-
-			return toPlainText(layout(topic, {markdown: store.state.settings.markdown}));
-		});
-
-		// Screen-reader frame around the conversation name in the header;
-		// {type} is the app's internal kind ("channel", "query", "lobby",
-		// "special") and is inserted as-is.
-		const openTitle = computed(() => t("chat.currentlyOpen", {type: props.channel.type}));
-
-		// The topic, read like the channel's lines (reader.ts `readTopic`,
-		// topic.ts): a finished translation takes the topic's place in the
-		// header rather than a row of its own, and the flipper before it
-		// swaps the two. The tooltip carries whichever is not shown.
-		const topicTranslation = computed(() => {
-			const entry = store.state.translations[topicEntryId(props.channel.id)];
-
-			return entry && entry.status === "done" && entry.text ? entry : undefined;
-		});
-		const topicShown = computed(() =>
-			topicTranslation.value && !topicTranslation.value.hidden
-				? topicTranslation.value.text
-				: props.channel.topic
-		);
-		const topicTitle = computed(() => {
-			const entry = topicTranslation.value;
-
-			if (!entry || entry.hidden) {
-				return entry
-					? toPlainText(layout(entry.text, {markdown: store.state.settings.markdown}))
-					: plainTopic.value;
-			}
-
-			return plainTopic.value;
-		});
-		const topicFlipLabel = computed(() =>
-			topicTranslation.value?.hidden
-				? t("translate.topic.showTranslation")
-				: t("translate.topic.showOriginal")
-		);
-
-		const flipTopic = () => {
-			const entry = topicTranslation.value;
-
-			if (entry) {
-				showOriginal(topicEntryId(props.channel.id), !entry.hidden);
-			}
-		};
-
-		watch(
-			() => [
-				props.channel.id,
-				props.channel.topic,
-				channelTranslation(props.network, props.channel).exclude,
-				readingLanguage(),
-			],
-			() => void readTopic(props.network, props.channel),
-			{immediate: true}
-		);
-		const contextMenuLabel = computed(() => t("chat.contextMenu"));
-		const toggleUserlistLabel = computed(() => t("chat.toggleUserlist"));
-		const jumpToRecentLabel = computed(() => t("chat.jumpToRecent"));
-
-		const connectingLabel = computed(() =>
-			props.network.name
-				? t("chat.connectingTo", {network: props.network.name})
-				: t("chat.connecting")
-		);
-
-		// A conversation whose network is down is faded (like a pending
-		// message) until it registers again; the lobby reads as usual, it is
-		// where the connection reports.
-		const isDisconnected = computed(
-			() =>
-				!props.network.status.connected &&
-				(props.channel.type === ChanType.CHANNEL || props.channel.type === ChanType.QUERY)
-		);
-
-		const specialComponent = computed(() => {
-			switch (props.channel.special) {
-				case SpecialChanType.INVITELIST:
-					return ListInvites as Component;
-				case SpecialChanType.EXCEPTLIST:
-					return ListExcepts as Component;
-				case SpecialChanType.IGNORELIST:
-					return ListIgnored as Component;
-			}
-
-			return undefined;
-		});
-
-		const channelChanged = () => {
-			// Triggered when active channel is set or changed
-			socket.emit("open", props.channel.id);
-
-			// Where the user is, for the next page load to come back to
-			// (helpers/lastChannel.ts); the lobby and special windows do
-			// not count, and this calls off a restore the user got ahead of.
-			channelOpened(props.network.uuid, props.channel.name, props.channel.type);
-
-			// A conversation is where reactions happen: the emoji catalog
-			// chunk is fetched now, at idle, so the picker never waits for it
-			// (helpers/emoji.ts). Not from the lobby — nothing there reacts.
-			if (props.channel.type !== ChanType.LOBBY) {
-				prefetchEmojiCatalog();
-			}
-
-			if (props.channel.usersOutdated) {
-				props.channel.usersOutdated = false;
-
-				socket.emit("names", {
-					target: props.channel.id,
-				});
-			}
-		};
-
-		const hideUserVisibleError = () => {
-			store.commit("currentUserVisibleError", null);
-		};
-
-		const editTopic = () => {
-			if (props.channel.type === ChanType.CHANNEL) {
-				if (canSetTopic(props.network, props.channel)) {
-					openTopicDialog(props.network, props.channel);
-				} else {
-					showTopic(props.channel);
-				}
-			}
-		};
-
-		// A finger has no tooltip to read a cut-off topic by, so a tap slides
-		// all of it down, and another puts it back. A mouse has one, and selects text with its clicks.
-		const tapTopic = (event: MouseEvent) => {
-			if (
-				isTouchInput() &&
-				props.channel.type === ChanType.CHANNEL &&
-				props.channel.topic &&
-				!(event.target as HTMLElement).closest("a, [role='button'], .inline-channel, .user")
-			) {
-				topicPanel.value?.toggle();
-			}
-		};
-
-		const openContextMenu = (event: any) => {
-			eventbus.emit("contextmenu:channel", {
-				event: event,
-				channel: props.channel,
-				network: props.network,
-			});
-		};
-
-		// Unread mentions on every network: the @ button's badge.
-		const mentionCount = computed(() => store.getters.mentionCount);
-		const mentionBadge = computed(() =>
-			mentionCount.value > 99
-				? t("chat.mentionsBadgeOver", {count: 99})
-				: formatNumber(mentionCount.value)
-		);
-		const mentionsLabel = computed(() =>
-			mentionCount.value
-				? tCount("chat.mentionsUnread", mentionCount.value, {count: mentionCount.value})
-				: t("chat.mentions")
-		);
-
-		const openMentions = (event: any) => {
-			eventbus.emit("mentions:toggle", {
-				event: event,
-			});
-		};
-
-		watch(
-			() => props.channel,
-			() => {
-				channelChanged();
-			}
-		);
-
-		// The dialog over it closed: the user has this conversation again.
-		watch(
-			() => props.covered,
-			(covered) => {
-				if (!covered) {
-					channelChanged();
-				}
-			}
-		);
-
-		const chatPane = ref<HTMLElement | null>(null);
-		let stopUserlistOverlay: (() => void) | null = null;
-
-		onBeforeUnmount(() => {
-			stopUserlistOverlay?.();
-		});
-
-		onMounted(() => {
-			if (chatPane.value) {
-				stopUserlistOverlay = watchUserlistOverlay(chatPane.value);
-			}
-
-			channelChanged();
-		});
-
-		return {
-			avatarsOn,
-			chatPane,
-			dragRegion: macDragRegion(),
-			leavePast,
-			pastStatus,
-			store,
-			t,
-			messageList,
-			plainTopic,
-			openTitle,
-			topicTranslation,
-			topicShown,
-			topicTitle,
-			topicFlipLabel,
-			flipTopic,
-			mentionsLabel,
-			contextMenuLabel,
-			toggleUserlistLabel,
-			jumpToRecentLabel,
-			connectingLabel,
-			isDisconnected,
-			specialComponent,
-			hideUserVisibleError,
-			editTopic,
-			tapTopic,
-			topicPanel,
-			openContextMenu,
-			openMentions,
-			mentionCount,
-			mentionBadge,
-		};
-	},
+const props = defineProps({
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+	channel: {type: Object as PropType<ClientChan>, required: true},
+	focused: Number,
+	/** Under a dialog page (Settings, Help, …; router.ts chatUnderlay):
+	 * drawn, inert, and not the conversation being read. */
+	covered: {type: Boolean, default: false},
 });
+
+// The nick column makes room for the avatars (style.css .avatars-on).
+const avatarsOn = computed(() => avatarsEnabled(props.network.uuid));
+const store = useStore();
+const {t, tCount} = useI18n();
+
+const messageList = ref<InstanceType<typeof MessageList>>();
+const topicPanel = ref<InstanceType<typeof TopicPanel>>();
+
+const pastStatus = computed(() => {
+	if (props.channel.pastOpening) {
+		return t("chat.past.loading");
+	}
+
+	if (!props.channel.past) {
+		return "";
+	}
+
+	return props.channel.past.failed ? t("chat.past.loadFailed") : t("chat.past.viewing");
+});
+// The button goes with the view: the focus goes where the reader types.
+const leavePast = () => {
+	closePast(props.channel);
+	eventbus.emit("input:focus");
+};
+
+const plainTopic = computed(() => {
+	const topic = props.channel.topic;
+
+	if (!topic) {
+		return "";
+	}
+
+	return toPlainText(layout(topic, {markdown: store.state.settings.markdown}));
+});
+
+// Screen-reader frame around the conversation name in the header;
+// {type} is the app's internal kind ("channel", "query", "lobby",
+// "special") and is inserted as-is.
+const openTitle = computed(() => t("chat.currentlyOpen", {type: props.channel.type}));
+
+// The topic, read like the channel's lines (reader.ts `readTopic`,
+// topic.ts): a finished translation takes the topic's place in the
+// header rather than a row of its own, and the flipper before it
+// swaps the two. The tooltip carries whichever is not shown.
+const topicTranslation = computed(() => {
+	const entry = store.state.translations[topicEntryId(props.channel.id)];
+
+	return entry && entry.status === "done" && entry.text ? entry : undefined;
+});
+const topicShown = computed(() =>
+	topicTranslation.value && !topicTranslation.value.hidden
+		? topicTranslation.value.text
+		: props.channel.topic
+);
+const topicTitle = computed(() => {
+	const entry = topicTranslation.value;
+
+	if (!entry || entry.hidden) {
+		return entry
+			? toPlainText(layout(entry.text, {markdown: store.state.settings.markdown}))
+			: plainTopic.value;
+	}
+
+	return plainTopic.value;
+});
+const topicFlipLabel = computed(() =>
+	topicTranslation.value?.hidden
+		? t("translate.topic.showTranslation")
+		: t("translate.topic.showOriginal")
+);
+
+const flipTopic = () => {
+	const entry = topicTranslation.value;
+
+	if (entry) {
+		showOriginal(topicEntryId(props.channel.id), !entry.hidden);
+	}
+};
+
+watch(
+	() => [
+		props.channel.id,
+		props.channel.topic,
+		channelTranslation(props.network, props.channel).exclude,
+		readingLanguage(),
+	],
+	() => void readTopic(props.network, props.channel),
+	{immediate: true}
+);
+const contextMenuLabel = computed(() => t("chat.contextMenu"));
+const toggleUserlistLabel = computed(() => t("chat.toggleUserlist"));
+const jumpToRecentLabel = computed(() => t("chat.jumpToRecent"));
+
+const connectingLabel = computed(() =>
+	props.network.name
+		? t("chat.connectingTo", {network: props.network.name})
+		: t("chat.connecting")
+);
+
+// A conversation whose network is down is faded (like a pending
+// message) until it registers again; the lobby reads as usual, it is
+// where the connection reports.
+const isDisconnected = computed(
+	() =>
+		!props.network.status.connected &&
+		(props.channel.type === ChanType.CHANNEL || props.channel.type === ChanType.QUERY)
+);
+
+const specialComponent = computed(() => {
+	switch (props.channel.special) {
+		case SpecialChanType.INVITELIST:
+			return ListInvites as Component;
+		case SpecialChanType.EXCEPTLIST:
+			return ListExcepts as Component;
+		case SpecialChanType.IGNORELIST:
+			return ListIgnored as Component;
+	}
+
+	return undefined;
+});
+
+const channelChanged = () => {
+	// Triggered when active channel is set or changed
+	socket.emit("open", props.channel.id);
+
+	// Where the user is, for the next page load to come back to
+	// (helpers/lastChannel.ts); the lobby and special windows do
+	// not count, and this calls off a restore the user got ahead of.
+	channelOpened(props.network.uuid, props.channel.name, props.channel.type);
+
+	// A conversation is where reactions happen: the emoji catalog
+	// chunk is fetched now, at idle, so the picker never waits for it
+	// (helpers/emoji.ts). Not from the lobby — nothing there reacts.
+	if (props.channel.type !== ChanType.LOBBY) {
+		prefetchEmojiCatalog();
+	}
+
+	if (props.channel.usersOutdated) {
+		props.channel.usersOutdated = false;
+
+		socket.emit("names", {
+			target: props.channel.id,
+		});
+	}
+};
+
+const hideUserVisibleError = () => {
+	store.commit("currentUserVisibleError", null);
+};
+
+const editTopic = () => {
+	if (props.channel.type === ChanType.CHANNEL) {
+		if (canSetTopic(props.network, props.channel)) {
+			openTopicDialog(props.network, props.channel);
+		} else {
+			showTopic(props.channel);
+		}
+	}
+};
+
+// A finger has no tooltip to read a cut-off topic by, so a tap slides
+// all of it down, and another puts it back. A mouse has one, and selects text with its clicks.
+const tapTopic = (event: MouseEvent) => {
+	if (
+		isTouchInput() &&
+		props.channel.type === ChanType.CHANNEL &&
+		props.channel.topic &&
+		!(event.target as HTMLElement).closest("a, [role='button'], .inline-channel, .user")
+	) {
+		topicPanel.value?.toggle();
+	}
+};
+
+const openContextMenu = (event: any) => {
+	eventbus.emit("contextmenu:channel", {
+		event: event,
+		channel: props.channel,
+		network: props.network,
+	});
+};
+
+// Unread mentions on every network: the @ button's badge.
+const mentionCount = computed(() => store.getters.mentionCount);
+const mentionBadge = computed(() =>
+	mentionCount.value > 99
+		? t("chat.mentionsBadgeOver", {count: 99})
+		: formatNumber(mentionCount.value)
+);
+const mentionsLabel = computed(() =>
+	mentionCount.value
+		? tCount("chat.mentionsUnread", mentionCount.value, {count: mentionCount.value})
+		: t("chat.mentions")
+);
+
+const openMentions = (event: any) => {
+	eventbus.emit("mentions:toggle", {
+		event: event,
+	});
+};
+
+watch(
+	() => props.channel,
+	() => {
+		channelChanged();
+	}
+);
+
+// The dialog over it closed: the user has this conversation again.
+watch(
+	() => props.covered,
+	(covered) => {
+		if (!covered) {
+			channelChanged();
+		}
+	}
+);
+
+const chatPane = ref<HTMLElement | null>(null);
+let stopUserlistOverlay: (() => void) | null = null;
+
+onBeforeUnmount(() => {
+	stopUserlistOverlay?.();
+});
+
+onMounted(() => {
+	if (chatPane.value) {
+		stopUserlistOverlay = watchUserlistOverlay(chatPane.value);
+	}
+
+	channelChanged();
+});
+const dragRegion = macDragRegion();
 </script>

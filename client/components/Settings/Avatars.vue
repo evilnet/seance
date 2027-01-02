@@ -23,41 +23,33 @@
 }
 </style>
 
-<script lang="ts">
+<script setup lang="ts">
 // Your own avatar on each connected network (AvatarSettings.vue), a page
 // under Settings → Account (its tab stays lit). The network open in the
 // chat comes first; `?network=<uuid>` puts that one first instead (the user
 // card's and the Account page's "Change your avatar"). Whose avatars load is
 // on the Privacy page (AvatarLoad.vue).
-import {computed, defineComponent} from "vue";
+import {computed} from "vue";
 import {useRoute} from "vue-router";
 import {useI18n} from "../../js/i18n";
 import {useStore} from "../../js/store";
 import AvatarSettings from "./AvatarSettings.vue";
 
-export default defineComponent({
-	name: "AvatarsSettings",
-	components: {AvatarSettings},
-	setup() {
-		const store = useStore();
-		const route = useRoute();
-		const {t} = useI18n();
+const store = useStore();
+const route = useRoute();
+const {t} = useI18n();
 
-		const networks = computed(() => {
-			const first =
-				(typeof route.query.network === "string" ? route.query.network : undefined) ??
-				store.state.activeChannel?.network.uuid;
-			const list = [...store.state.networks];
-			const index = list.findIndex((n) => n.uuid === first);
+const networks = computed(() => {
+	const first =
+		(typeof route.query.network === "string" ? route.query.network : undefined) ??
+		store.state.activeChannel?.network.uuid;
+	const list = [...store.state.networks];
+	const index = list.findIndex((n) => n.uuid === first);
 
-			if (index > 0) {
-				list.unshift(...list.splice(index, 1));
-			}
+	if (index > 0) {
+		list.unshift(...list.splice(index, 1));
+	}
 
-			return list;
-		});
-
-		return {t, networks};
-	},
+	return list;
 });
 </script>

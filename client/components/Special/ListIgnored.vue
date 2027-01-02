@@ -15,29 +15,18 @@
 	</table>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import ParsedMessage from "../ParsedMessage.vue";
 import {formatDateTime} from "../../js/i18n/dates";
-import {defineComponent, PropType} from "vue";
+import {PropType} from "vue";
 import type {ClientNetwork, ClientChan} from "../../js/types";
 import {useI18n} from "../../js/i18n";
 
-export default defineComponent({
-	name: "ListIgnored",
-	components: {
-		ParsedMessage,
-	},
-	props: {
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-		channel: {type: Object as PropType<ClientChan>, required: true},
-	},
-	setup() {
-		const {t} = useI18n();
-
-		return {
-			t,
-			fullTime: formatDateTime,
-		};
-	},
+defineProps({
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+	channel: {type: Object as PropType<ClientChan>, required: true},
 });
+
+const {t} = useI18n();
+const fullTime = formatDateTime;
 </script>

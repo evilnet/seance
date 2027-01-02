@@ -19,9 +19,9 @@
 	</table>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import {formatDateTime} from "../../js/i18n/dates";
-import {defineComponent, PropType} from "vue";
+import {PropType} from "vue";
 import type {ClientNetwork, ClientChan} from "../../js/types";
 import {useI18n} from "../../js/i18n";
 
@@ -30,24 +30,15 @@ import {useI18n} from "../../js/i18n";
  * (hence the `banned_*` field names and `ban-list` styling); only the
  * headers differ from `ListBans.vue`.
  */
-export default defineComponent({
-	name: "ListExcepts",
-	props: {
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-		channel: {type: Object as PropType<ClientChan>, required: true},
-	},
-	setup() {
-		const {t} = useI18n();
-
-		// A row the server gave no time: nothing, not the time now
-		const fullTime = (date: number | Date | undefined) => {
-			return date ? formatDateTime(date) : undefined;
-		};
-
-		return {
-			t,
-			fullTime,
-		};
-	},
+defineProps({
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+	channel: {type: Object as PropType<ClientChan>, required: true},
 });
+
+const {t} = useI18n();
+
+// A row the server gave no time: nothing, not the time now
+const fullTime = (date: number | Date | undefined) => {
+	return date ? formatDateTime(date) : undefined;
+};
 </script>

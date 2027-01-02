@@ -19,27 +19,17 @@
 	</table>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import {formatDateTime} from "../../js/i18n/dates";
-import {defineComponent, PropType} from "vue";
+import {PropType} from "vue";
 import type {ClientNetwork, ClientChan} from "../../js/types";
 import {useI18n} from "../../js/i18n";
 
-export default defineComponent({
-	name: "ListInvites",
-	props: {
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-		channel: {type: Object as PropType<ClientChan>, required: true},
-	},
-	setup() {
-		const {t} = useI18n();
-
-		return {
-			t,
-			// A row the server gave no time: nothing, not the time now
-			fullTime: (date: number | Date | undefined) =>
-				date ? formatDateTime(date) : undefined,
-		};
-	},
+defineProps({
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+	channel: {type: Object as PropType<ClientChan>, required: true},
 });
+
+const {t} = useI18n();
+const fullTime = (date: number | Date | undefined) => (date ? formatDateTime(date) : undefined);
 </script>

@@ -34,7 +34,7 @@
 // each entry a chip with its remove button, then a field that adds what is
 // typed on Enter, a comma or leaving it. The stored value stays the same
 // comma-separated string, so whatever reads it is unchanged.
-import {computed, defineComponent, ref} from "vue";
+import {computed, ref} from "vue";
 import {useStore} from "../../js/store";
 import {useI18n} from "../../js/i18n";
 
@@ -53,61 +53,57 @@ export function splitWords(value: string): string[] {
 
 	return [...seen];
 }
+</script>
 
-export default defineComponent({
-	name: "WordChips",
-	props: {
-		/** The settings key the list is stored under. */
-		name: {type: String, required: true},
-		inputId: {type: String, required: true},
-		label: {type: String, required: true},
-	},
-	setup(props) {
-		const store = useStore();
-		const {t} = useI18n();
-		const draft = ref("");
-
-		const stored = computed(() => {
-			const value = (store.state.settings as unknown as Record<string, unknown>)[props.name];
-			return typeof value === "string" ? value : "";
-		});
-		const words = computed(() => splitWords(stored.value));
-
-		const save = (list: string[]) =>
-			void store.dispatch("settings/update", {
-				name: props.name,
-				value: list.join(", "),
-				sync: true,
-			});
-
-		const commit = () => {
-			const added = splitWords(draft.value);
-			draft.value = "";
-
-			if (added.length === 0) {
-				return;
-			}
-
-			save(splitWords([...words.value, ...added].join(",")));
-		};
-
-		const remove = (word: string) => save(words.value.filter((w) => w !== word));
-
-		const onKeydown = (event: KeyboardEvent) => {
-			// Enter that confirms an input method's composition is not an add.
-			if (event.isComposing) {
-				return;
-			}
-
-			if (event.key === "Enter" || event.key === ",") {
-				event.preventDefault();
-				commit();
-			} else if (event.key === "Backspace" && draft.value === "" && words.value.length) {
-				remove(words.value[words.value.length - 1]);
-			}
-		};
-
-		return {t, draft, words, commit, remove, onKeydown};
-	},
+<script setup lang="ts">
+const props = defineProps({
+	/** The settings key the list is stored under. */
+	name: {type: String, required: true},
+	inputId: {type: String, required: true},
+	label: {type: String, required: true},
 });
+
+const store = useStore();
+const {t} = useI18n();
+const draft = ref("");
+
+const stored = computed(() => {
+	const value = (store.state.settings as unknown as Record<string, unknown>)[props.name];
+	return typeof value === "string" ? value : "";
+});
+const words = computed(() => splitWords(stored.value));
+
+const save = (list: string[]) =>
+	void store.dispatch("settings/update", {
+		name: props.name,
+		value: list.join(", "),
+		sync: true,
+	});
+
+const commit = () => {
+	const added = splitWords(draft.value);
+	draft.value = "";
+
+	if (added.length === 0) {
+		return;
+	}
+
+	save(splitWords([...words.value, ...added].join(",")));
+};
+
+const remove = (word: string) => save(words.value.filter((w) => w !== word));
+
+const onKeydown = (event: KeyboardEvent) => {
+	// Enter that confirms an input method's composition is not an add.
+	if (event.isComposing) {
+		return;
+	}
+
+	if (event.key === "Enter" || event.key === ",") {
+		event.preventDefault();
+		commit();
+	} else if (event.key === "Backspace" && draft.value === "" && words.value.length) {
+		remove(words.value[words.value.length - 1]);
+	}
+};
 </script>

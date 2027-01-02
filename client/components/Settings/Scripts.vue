@@ -238,7 +238,7 @@
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, ref, watch} from "vue";
+import {computed, ref, watch} from "vue";
 import {useRoute} from "vue-router";
 import {useStore} from "../../js/store";
 import {navigate} from "../../js/router";
@@ -265,166 +265,141 @@ import {
 
 /** Past this many scripts the list grows a search field. */
 const SEARCH_FROM = 6;
+</script>
 
-export default defineComponent({
-	name: "ScriptSettings",
-	components: {
-		I18nFrame,
-	},
-	setup() {
-		const store = useStore();
-		const {t} = useI18n();
-		const route = useRoute();
-		const scripts = ref<Script[]>(loadScripts().sort(compareScripts));
-		const aliases = ref<string[]>(aliasNames());
+<script setup lang="ts">
+const store = useStore();
+const {t} = useI18n();
+const route = useRoute();
+const scripts = ref<Script[]>(loadScripts().sort(compareScripts));
+const aliases = ref<string[]>(aliasNames());
 
-		// The editor and the aliases save straight to storage: read both
-		// again as they close (Done, ✕, Escape, Delete).
-		watch(
-			() => route.name,
-			(name) => {
-				if (name === "Tools") {
-					scripts.value = loadScripts().sort(compareScripts);
-					aliases.value = aliasNames();
-				}
-			}
-		);
+// The editor and the aliases save straight to storage: read both
+// again as they close (Done, ✕, Escape, Delete).
+watch(
+	() => route.name,
+	(name) => {
+		if (name === "Tools") {
+			scripts.value = loadScripts().sort(compareScripts);
+			aliases.value = aliasNames();
+		}
+	}
+);
 
-		// The row's second line: the aliases by name, as they are typed.
-		const aliasSummary = computed(() =>
-			aliases.value.length > 0
-				? aliases.value.map((name) => `/${name}`).join(" ")
-				: t("settings.aliases.empty")
-		);
-		const query = ref("");
-		const importError = ref("");
-		const importInput = ref<HTMLInputElement>();
+// The row's second line: the aliases by name, as they are typed.
+const aliasSummary = computed(() =>
+	aliases.value.length > 0
+		? aliases.value.map((name) => `/${name}`).join(" ")
+		: t("settings.aliases.empty")
+);
+const query = ref("");
+const importError = ref("");
+const importInput = ref<HTMLInputElement>();
 
-		const visible = computed(() => {
-			const q = query.value.trim().toLowerCase();
-			return q
-				? scripts.value.filter((script) =>
-						[script.name, script.description ?? "", script.code]
-							.join("\n")
-							.toLowerCase()
-							.includes(q)
-				  )
-				: scripts.value;
-		});
-
-		// The rows show only while Lua is on (the library is gone while off).
-		const stateLabel = (script: Script): string | undefined =>
-			script.lastError
-				? t("settings.scripts.stateError")
-				: script.enabled
-				? t("settings.scripts.stateRunning")
-				: t("settings.scripts.stateOff");
-
-		// A new script opens in the editor: that is where it gets written.
-		const create = (script: Script) => {
-			// A refusal from an earlier try (too many scripts, say) may no longer hold.
-			importError.value = "";
-
-			try {
-				saveScript(script);
-			} catch (err) {
-				if (!(err instanceof ScriptStorageError)) {
-					throw err;
-				}
-
-				importError.value = err.message;
-				return;
-			}
-
-			void scriptManager.reload();
-			void navigate("ScriptEdit", {id: script.id});
-		};
-
-		const addNew = () => {
-			const name = uniqueScriptName(scripts.value, "my_script");
-			create({
-				id: newScriptId(),
-				name,
-				code: `-- ${name}\n`,
-				enabled: true,
-				createdAt: Date.now(),
-			});
-		};
-
-		const addTemplate = (kind: "responder" | "slap") => {
-			create(scriptTemplate(kind, scripts.value));
-		};
-
-		const toggle = (script: Script, event: Event) => {
-			script.enabled = (event.target as HTMLInputElement).checked;
-
-			try {
-				saveScript(script);
-			} catch (err) {
-				if (!(err instanceof ScriptStorageError)) {
-					throw err;
-				}
-
-				script.enabled = !script.enabled;
-				importError.value = err.message;
-				return;
-			}
-
-			void scriptManager.reload();
-		};
-
-		const pickImport = () => importInput.value?.click();
-
-		const onImportChosen = async (event: Event) => {
-			const input = event.target as HTMLInputElement;
-			const file = input.files?.[0];
-			input.value = "";
-			importError.value = "";
-
-			if (!file) {
-				return;
-			}
-
-			// Characters are at most four bytes: refuse before reading a huge file.
-			const code = file.size > MAX_CODE_LENGTH * 4 ? undefined : await file.text();
-
-			if (code === undefined || code.length > MAX_CODE_LENGTH) {
-				importError.value = t("settings.scripts.importTooLong", {
-					file: file.name,
-					max: formatNumber(MAX_CODE_LENGTH),
-				});
-				return;
-			}
-
-			// Off until it is switched on, as a restored backup's are: a file
-			// may well be someone else's, and a script reads every message.
-			create({
-				id: newScriptId(),
-				name: uniqueScriptName(scripts.value, importedScriptName(file.name)),
-				code,
-				enabled: false,
-				createdAt: Date.now(),
-			});
-		};
-
-		return {
-			store,
-			aliasSummary,
-			scripts,
-			query,
-			visible,
-			importError,
-			importInput,
-			SEARCH_FROM,
-			stateLabel,
-			t,
-			KEEP,
-			addNew,
-			addTemplate,
-			toggle,
-			pickImport,
-			onImportChosen,
-		};
-	},
+const visible = computed(() => {
+	const q = query.value.trim().toLowerCase();
+	return q
+		? scripts.value.filter((script) =>
+				[script.name, script.description ?? "", script.code]
+					.join("\n")
+					.toLowerCase()
+					.includes(q)
+		  )
+		: scripts.value;
 });
+
+// The rows show only while Lua is on (the library is gone while off).
+const stateLabel = (script: Script): string | undefined =>
+	script.lastError
+		? t("settings.scripts.stateError")
+		: script.enabled
+		? t("settings.scripts.stateRunning")
+		: t("settings.scripts.stateOff");
+
+// A new script opens in the editor: that is where it gets written.
+const create = (script: Script) => {
+	// A refusal from an earlier try (too many scripts, say) may no longer hold.
+	importError.value = "";
+
+	try {
+		saveScript(script);
+	} catch (err) {
+		if (!(err instanceof ScriptStorageError)) {
+			throw err;
+		}
+
+		importError.value = err.message;
+		return;
+	}
+
+	void scriptManager.reload();
+	void navigate("ScriptEdit", {id: script.id});
+};
+
+const addNew = () => {
+	const name = uniqueScriptName(scripts.value, "my_script");
+	create({
+		id: newScriptId(),
+		name,
+		code: `-- ${name}\n`,
+		enabled: true,
+		createdAt: Date.now(),
+	});
+};
+
+const addTemplate = (kind: "responder" | "slap") => {
+	create(scriptTemplate(kind, scripts.value));
+};
+
+const toggle = (script: Script, event: Event) => {
+	script.enabled = (event.target as HTMLInputElement).checked;
+
+	try {
+		saveScript(script);
+	} catch (err) {
+		if (!(err instanceof ScriptStorageError)) {
+			throw err;
+		}
+
+		script.enabled = !script.enabled;
+		importError.value = err.message;
+		return;
+	}
+
+	void scriptManager.reload();
+};
+
+const pickImport = () => importInput.value?.click();
+
+const onImportChosen = async (event: Event) => {
+	const input = event.target as HTMLInputElement;
+	const file = input.files?.[0];
+	input.value = "";
+	importError.value = "";
+
+	if (!file) {
+		return;
+	}
+
+	// Characters are at most four bytes: refuse before reading a huge file.
+	const code = file.size > MAX_CODE_LENGTH * 4 ? undefined : await file.text();
+
+	if (code === undefined || code.length > MAX_CODE_LENGTH) {
+		importError.value = t("settings.scripts.importTooLong", {
+			file: file.name,
+			max: formatNumber(MAX_CODE_LENGTH),
+		});
+		return;
+	}
+
+	// Off until it is switched on, as a restored backup's are: a file
+	// may well be someone else's, and a script reads every message.
+	create({
+		id: newScriptId(),
+		name: uniqueScriptName(scripts.value, importedScriptName(file.name)),
+		code,
+		enabled: false,
+		createdAt: Date.now(),
+	});
+};
 </script>
