@@ -336,7 +336,11 @@ export default async function run(page) {
 		`(window.__seanceTranslateFake?.requests ?? []).some((r) => r.to === "es" && r.text.includes("station"))`,
 		{label: "the Spanish preview is asked for", timeout: 10000}
 	);
-	await openFromChip(page);
+	// Not page.click: each line of the preview moves the button up.
+	await page.evaluate(`document.querySelector("#form .translate-panel-language").click()`);
+	await page.waitFor(`!!document.querySelector("${SHEET} .language-sheet-list")`, {
+		label: "the language button opens the list mid-translation",
+	});
 	await pickLanguage(page, "fr");
 	await page.waitFor(
 		`(document.querySelector(".translate-panel-translation")?.textContent ?? "").includes("[French]")`,
