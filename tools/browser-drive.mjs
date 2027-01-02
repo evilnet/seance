@@ -419,7 +419,28 @@ async function waitFor(expression, {timeout = defaultTimeout, label} = {}) {
 
 const count = (selector) => evaluate(`document.querySelectorAll(${jsString(selector)}).length`);
 
-async function pointAt(selector, index) {
+/**
+ * Where to press `selector`, once nothing covers it: the loading screen and a
+ * closing dialog outlive what shows beneath them by a frame or more. One still
+ * covered after a second is pressed all the same.
+ */
+async function pointAt(selector, index = 0) {
+	for (let i = 0; i < 20; i++) {
+		const covered = await evaluate(`(() => {
+			const el = document.querySelectorAll(${jsString(selector)})[${Number(index)}];
+			if (!el) return false;
+			const r = el.getClientRects()[0] ?? el.getBoundingClientRect();
+			const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+			return !!top && !el.contains(top) && !top.contains(el);
+		})()`);
+
+		if (!covered) {
+			break;
+		}
+
+		await sleep(50);
+	}
+
 	let r = await rect(selector, index);
 
 	if (!r || (r.width === 0 && r.height === 0)) {
@@ -606,6 +627,7 @@ const page = {
 	goto,
 	waitFor,
 	rect,
+	pointAt,
 	count,
 	click,
 	hover,
