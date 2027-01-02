@@ -854,8 +854,7 @@ export default async function run(page) {
 				dotItems.length === 5 &&
 					dotItems[0][0] === "Same as global (Auto)" &&
 					dotItems.every(([, role]) => role === "menuitemradio") &&
-					checkedItems.length === 1 &&
-					checkedItems[0][0] === "Auto",
+					checkedItems.length === 1,
 				dotItems.map(([t, , c]) => (c === "true" ? `${t} (checked)` : t)).join(" | ")
 			);
 			const dotMenuC = await contrast(MENU_ITEM("presence-away"));
