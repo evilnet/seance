@@ -62,7 +62,7 @@
 			class="msg-action msg-action-translate"
 			:aria-label="translateLabel"
 			:title="translateBlocked || translateLabel"
-			:aria-haspopup="translateBlocked ? undefined : 'menu'"
+			:aria-haspopup="doneEntry ? 'menu' : undefined"
 			:disabled="!!translateBlocked && !explainOnTap"
 			:aria-disabled="translateBlocked && explainOnTap ? 'true' : undefined"
 			:aria-describedby="translateBlocked ? translateWhyId : undefined"
@@ -100,7 +100,9 @@
 		<SourceLanguagePicker
 			v-if="sourcePickerOpen"
 			:anchor="translateButton"
-			:candidates="channelLanguages"
+			:nick="message.from?.nick"
+			:selected="doneEntry?.from"
+			:candidates="[...(doneEntry?.candidates ?? []), ...channelLanguages]"
 			:to="readingLanguage()"
 			@pick="translateFrom"
 			@close="sourcePickerOpen = false"
@@ -117,7 +119,7 @@ import eventbus from "../js/eventbus";
 import socket from "../js/socket";
 import {writeClipboard} from "../js/clipboard";
 import {codeBlocksOf, layout} from "../js/helpers/ircmessageparser/layout";
-import {useStore} from "../js/store";
+import {type TranslationEntry, useStore} from "../js/store";
 import {isEditable, startEdit, startReply} from "../js/helpers/compose";
 import {myReactions} from "../js/helpers/messageUpdates";
 import {loadEmojiCatalog} from "../js/helpers/emoji";
@@ -136,7 +138,6 @@ import {matchFormatting} from "../../shared/irc";
 import {ChanType} from "../../shared/types/chan";
 import {MessageType} from "../../shared/types/msg";
 import type {ClientChan, ClientMessage, ClientNetwork} from "../js/types";
-import {languageName} from "../js/translate/languages";
 import {recentLanguages} from "../js/translate/recent";
 import ReactionPicker from "./ReactionPicker.vue";
 import SourceLanguagePicker from "./SourceLanguagePicker.vue";
@@ -306,7 +307,7 @@ const canEdit = computed(() => !props.channel.past && isEditable(props.message))
 const canDelete = computed(() => !!props.message.self || props.channel.type === ChanType.CHANNEL);
 
 // A translated line, shown or swapped back to its original: the
-// action opens the translation's own menu (copy, retranslate, swap).
+// action opens the translation's own menu.
 const doneEntry = computed(() => {
 	const entry = store.state.translations[props.message.id];
 
@@ -362,10 +363,8 @@ const reply = () => {
 	emit("done");
 };
 
-// Nothing has placed this line, so the dialog opens on what the
-// channel has been written in lately (recent.ts) rather than on
-// whatever sorts first; with nothing yet it opens on the list, as the
-// chip's picker does for a line with no source.
+// What the channel has been written in lately (recent.ts): the picker's
+// likely languages, after the line's own.
 const channelLanguages = computed(() =>
 	recentLanguages(props.channel.messages, store.state.translations).map((c) => c.code)
 );
@@ -374,110 +373,74 @@ const translateFrom = (from?: string) =>
 	retranslate(props.network, props.channel, props.message, from);
 
 /**
- * The action's menu. An untranslated line: translate now, with its
- * language left to the detector, or name that language first. A
- * translated one: swap it with the original (what a tap on the text
- * does, Message.vue onFlipClick), copy, retranslate, or retranslate from the
- * detector's runners-up or a picked language. A keyboard activation gives the menu no pointer to open at,
- * so it is anchored under the button, as the chip's is.
+ * A translated line's menu: swap it with the original (what a tap on the
+ * text does, Message.vue onFlipClick), copy it, or say its language was
+ * wrong. A keyboard activation gives the menu no pointer to open at, so it
+ * is anchored under the button.
  */
-const openMenu = (mouseEvent: MouseEvent) => {
-	const target = mouseEvent.currentTarget as HTMLElement | null;
-	const rect = target?.getBoundingClientRect();
-	const event = rect
-		? new MouseEvent("click", {
-				clientX: rect.left,
-				clientY: rect.bottom,
-				bubbles: false,
-		  })
-		: mouseEvent;
-
-	const done = doneEntry.value;
-	const nameOf = (code: string) => languageName(code, readingLanguage());
-	const pick = {
-		label: done
-			? t("translate.menu.retranslateFromPicker")
-			: t("translate.menu.translateFromPicker"),
-		type: "item",
-		class: done ? "translate-retry-pick" : "translate-from-pick",
-		action() {
-			sourcePickerOpen.value = true;
-		},
-	};
-
-	// At the foot, quietly: which model translated the line, or
-	// tried to (a failed one). Where someone doubting a translation
-	// already looks; nowhere else on screen.
-	const by = translatedByText(store.state.translations[props.message.id]?.model);
-	const foot = by
-		? [{type: "divider" as const}, {type: "note" as const, label: by, class: "translate-by"}]
-		: [];
+const openMenu = (mouseEvent: MouseEvent, done: TranslationEntry) => {
+	const rect = (mouseEvent.currentTarget as HTMLElement | null)?.getBoundingClientRect();
+	const by = translatedByText(done.model);
 
 	eventbus.emit("contextmenu:items", {
-		event,
-		items: done
-			? [
-					{
-						label: done.hidden
-							? t("translate.action.showTranslation")
-							: t("translate.menu.showOriginal"),
-						type: "item",
-						class: "translate-flip",
-						action: () => showOriginal(props.message.id, !done.hidden),
-					},
-					{
-						label: t("translate.menu.copy"),
-						type: "item",
-						class: "translate-copy",
-						// Nowhere to report a refused clipboard: silent.
-						action() {
-							void writeClipboard(done.text);
-						},
-					},
-					{
-						label: t("translate.menu.retranslate"),
-						type: "item",
-						class: "translate-retry",
-						action: () => translateFrom(),
-					},
-					// The detector's runners-up, the line's own source left out.
-					...(done.candidates ?? [])
-						.filter((code) => code !== done.from)
-						.map((code) => ({
-							label: t("translate.menu.retranslateFrom", {
-								language: nameOf(code),
-							}),
-							type: "item",
-							class: "translate-retry-from",
-							action: () => translateFrom(code),
-						})),
-					pick,
-					...foot,
-			  ]
-			: [
-					{
-						label: t("translate.menu.translateNow"),
-						type: "item",
-						class: "translate-now",
-						action: () => translateFrom(),
-					},
-					pick,
-					...foot,
-			  ],
+		event: rect
+			? new MouseEvent("click", {clientX: rect.left, clientY: rect.bottom, bubbles: false})
+			: mouseEvent,
+		items: [
+			{
+				label: done.hidden
+					? t("translate.action.showTranslation")
+					: t("translate.menu.showOriginal"),
+				type: "item",
+				class: "translate-flip",
+				action: () => showOriginal(props.message.id, !done.hidden),
+			},
+			{
+				label: t("translate.menu.copy"),
+				type: "item",
+				class: "translate-copy",
+				// Nowhere to report a refused clipboard: silent.
+				action() {
+					void writeClipboard(done.text);
+				},
+			},
+			{
+				label: t("translate.menu.wrongLanguage"),
+				type: "item",
+				class: "translate-retry-pick",
+				action() {
+					sourcePickerOpen.value = true;
+				},
+			},
+			// At the foot, quietly: which model translated the line.
+			...(by
+				? [
+						{type: "divider" as const},
+						{type: "note" as const, label: by, class: "translate-by"},
+				  ]
+				: []),
+		],
 	});
 };
 
 const translate = (event: MouseEvent) => {
+	const entry = store.state.translations[props.message.id];
+
 	// Blocked under a finger: the tooltip that says why never shows
 	// there, so the tap opens the channel's translation panel, whose
 	// notice gives the reason and the way to Settings.
 	if (translateBlocked.value) {
 		store.commit("translationSheetFor", props.channel.id);
 		emit("done");
-		return;
+	} else if (doneEntry.value) {
+		openMenu(event, doneEntry.value);
+	} else if (entry?.status === "failed") {
+		// Tried and came back with nothing: most often the wrong language.
+		sourcePickerOpen.value = true;
+	} else {
+		translateFrom();
+		emit("done");
 	}
-
-	openMenu(event);
 };
 
 const edit = () => {

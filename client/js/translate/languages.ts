@@ -248,3 +248,7 @@ export function browserLanguage(navigatorLanguage: string | undefined): string {
 
 	return isSupported(primary) ? primary : "en";
 }
+
+/** Case and accents folded, for a language search. */
+export const fold = (text: string) =>
+	text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();

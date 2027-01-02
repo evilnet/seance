@@ -1,132 +1,146 @@
 <template>
-	<!-- Teleported to <body>: the scrollback clips its overflow, and the
-	     phone's layout is a sheet along the bottom edge of the screen. -->
+	<!-- "Wrong language…": one tap on a language retranslates the line from
+	     it and teaches the reader what this person writes in (reader.ts
+	     `retranslate`). The translation sheet's parts (`.language-sheet`):
+	     a popover at its anchor, a sheet on a phone. -->
 	<Teleport to="body">
 		<div
 			ref="root"
-			class="source-language-picker"
-			:class="{'source-language-picker--sheet': phone, flipped: flipped && !phone}"
+			class="language-sheet source-language-picker"
+			:class="{'language-sheet--phone': phone}"
 			:style="style"
 			role="dialog"
 			tabindex="-1"
-			:aria-label="t('translate.picker.dialog')"
-			@keydown.esc.stop.prevent="$emit('close')"
+			aria-labelledby="source-language-picker-title"
+			@keydown.esc.stop.prevent="close"
 		>
-			<label class="source-language-picker-field">
-				<span class="source-language-picker-label">{{ t("translate.picker.label") }}</span>
-				<select
-					ref="select"
-					v-model="choice"
-					name="translateFrom"
-					class="input source-language-picker-control"
+			<div class="language-sheet-head">
+				<span id="source-language-picker-title" class="language-sheet-title">{{
+					nick ? t("translate.picker.who", {nick}) : t("translate.picker.dialog")
+				}}</span>
+				<button
+					type="button"
+					class="language-sheet-close"
+					:aria-label="t('translate.sheet.close')"
+					:title="t('translate.sheet.close')"
+					@click="close"
 				>
-					<option v-for="code in languages" :key="code" :value="code">
-						{{ name(code) }}
-					</option>
-				</select>
-			</label>
-			<!-- Live: the reason appears and changes as the select does. The
-			     lead and the reason are two whole sentences. -->
-			<div :id="hintId" class="source-language-picker-hint" aria-live="polite">
-				<template v-if="blockedLead">
-					<p class="source-language-picker-blocked">{{ blockedLead }}</p>
-					<p class="source-language-picker-why">{{ blockedWhy }}</p>
-				</template>
+					✕
+				</button>
 			</div>
-			<div class="source-language-picker-actions">
-				<button
-					type="button"
-					class="btn btn-sm source-language-picker-cancel"
-					@click="$emit('close')"
-				>
-					{{ t("translate.picker.cancel") }}
-				</button>
-				<button
-					type="button"
-					class="btn btn-sm source-language-picker-confirm"
-					:disabled="!!blockedLead"
-					:aria-describedby="blockedLead ? hintId : undefined"
-					@click="confirm"
-				>
-					{{ t("translate.picker.confirm") }}
-				</button>
+			<input
+				ref="search"
+				v-model="query"
+				type="search"
+				name="translateFromSearch"
+				class="input language-sheet-search"
+				autocomplete="off"
+				:placeholder="t('translate.sheet.search')"
+				:aria-label="t('translate.sheet.search')"
+				@keydown.enter.prevent="rows[0] && pick(rows[0])"
+			/>
+			<ul class="language-sheet-list">
+				<li v-for="code in rows" :key="code">
+					<button
+						type="button"
+						class="language-sheet-row"
+						:class="{blocked: blocked(code)}"
+						:aria-current="code === selected ? 'true' : undefined"
+						:data-code="code"
+						@click="pick(code)"
+					>
+						<span class="language-sheet-name">{{ name(code) }}</span>
+						<span
+							v-if="code === selected"
+							class="language-sheet-check"
+							aria-hidden="true"
+							>✓</span
+						>
+					</button>
+				</li>
+				<li v-if="!rows.length" class="language-sheet-empty">
+					{{ t("translate.sheet.noMatch", {query: query.trim()}) }}
+				</li>
+			</ul>
+			<!-- Live: why the language last tapped cannot run here, else what
+			     a tap does. -->
+			<div class="language-sheet-hint" aria-live="polite">
+				<template v-if="refused">
+					<p class="language-sheet-blocked">{{ refusedLead }}</p>
+					<p>{{ refusedWhy }}</p>
+				</template>
+				<p v-else-if="nick">{{ t("translate.picker.note", {nick}) }}</p>
 			</div>
 		</div>
 	</Teleport>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import {computed, nextTick, onBeforeUnmount, onMounted, PropType, ref} from "vue";
 import {hasVirtualKeyboard} from "../js/helpers/device";
 import {useI18n} from "../js/i18n";
 import {collator} from "../js/i18n/collation";
-import {SUPPORTED_LANGUAGES, languageName} from "../js/translate/languages";
+import {SUPPORTED_LANGUAGES, fold, languageName} from "../js/translate/languages";
 import {liveLlmName, pairVerdict, readingLanguage} from "../js/translate/reader";
 import {translateWhyText} from "../js/helpers/translateWhy";
 import {besideAnchor, EDGE, GAP, useSheetPopover} from "../js/hooks/use-popover";
 
-let pickers = 0;
-</script>
-
-<script setup lang="ts">
 const props = defineProps({
-	/** The chip the popover hangs off; positioning follows it as you scroll. */
+	/** The button the popover hangs off; positioning follows it as you scroll. */
 	anchor: {type: Object as PropType<HTMLElement | null>, default: null},
-	/** The line's current source ("" when the engine detected it). */
+	/** Who wrote the line; empty for the user's own. */
+	nick: {type: String, default: ""},
+	/** The line's current source ("" when it has none). */
 	selected: {type: String, default: ""},
-	/** The detector's runners-up, for the preselection when there is no source. */
+	/** The likely languages, listed first. */
 	candidates: {type: Array as PropType<string[]>, default: () => []},
-	/**
-	 * The language the line is translated into, so the dialog can say
-	 * when the picked source has no engine here. Empty: not checked.
-	 */
-	to: {type: String, default: ""},
+	/** The language the line is translated into. */
+	to: {type: String, required: true},
 });
 const emit = defineEmits(["pick", "close"]);
 
 const {t} = useI18n();
 const root = ref<HTMLDivElement | null>(null);
-const select = ref<HTMLSelectElement | null>(null);
+const search = ref<HTMLInputElement | null>(null);
+const query = ref("");
+// Named in the interface's language and sorted by it, the likely ones first.
 const name = (code: string) => languageName(code, readingLanguage());
-// Every language, named in the language the interface is in -- not in
-// itself: a reader who set the app to English is looking for "French",
-// not "Français" (TranslationPanel.vue names them the same way).
-// Names and order both follow the active locale (i18n/collation.ts).
-const languages = computed(() =>
-	[...SUPPORTED_LANGUAGES].sort((a, b) => collator().compare(name(a), name(b)))
-);
-const choice = ref(props.selected || props.candidates[0] || languages.value[0]);
+const rows = computed(() => {
+	const wanted = fold(query.value.trim());
+	const sorted = [...SUPPORTED_LANGUAGES].sort((a, b) => collator().compare(name(a), name(b)));
 
-// The pair the confirm would ask for, through the router's own rule
-// (reader.ts `pairVerdict`): a pair nothing here can serve -- both
-// engines switched off, say -- is offered disabled with its reason,
-// never left to fail later.
-const verdict = computed(() => (props.to ? pairVerdict(choice.value, props.to) : null));
-
-const hintId = `source-language-picker-hint-${++pickers}`;
-const blockedLead = computed(() => {
-	const v = verdict.value;
-
-	if (!v || v.route) {
-		return "";
-	}
-
-	if (v.polish) {
-		return t("translate.picker.sameLanguageNeedsGpu");
-	}
-
-	return t("translate.pair.unavailable", {from: name(choice.value), to: name(props.to)});
+	return [...new Set([...props.candidates, ...sorted])].filter(
+		(code) => fold(name(code)).includes(wanted) || code === wanted
+	);
 });
-const blockedWhy = computed(() => {
-	const v = verdict.value;
 
-	return v && !v.route ? translateWhyText(v.why, liveLlmName()) : "";
+// A pair nothing here can serve (reader.ts `pairVerdict`) stays up with
+// its reason instead of failing a moment later.
+const blocked = (code: string) => !pairVerdict(code, props.to).route;
+const refused = ref("");
+const refusedLead = computed(() =>
+	pairVerdict(refused.value, props.to).polish
+		? t("translate.picker.sameLanguageNeedsGpu")
+		: t("translate.pair.unavailable", {from: name(refused.value), to: name(props.to)})
+);
+const refusedWhy = computed(() => {
+	const why = pairVerdict(refused.value, props.to).why;
+
+	return why ? translateWhyText(why, liveLlmName()) : "";
 });
 
 const close = () => emit("close");
-const flipped = ref(false);
+const pick = (code: string) => {
+	if (blocked(code)) {
+		refused.value = code;
+		return;
+	}
 
-// Under the chip or, with no room, over it. Scrolled past the message it
+	emit("pick", code);
+	close();
+};
+
+// Under the button or, with no room, over it. Scrolled past the message it
 // belongs to, it closes rather than float over an unrelated part of the
 // conversation (ReactionPicker.vue's rule).
 const {phone, style, reposition} = useSheetPopover(
@@ -141,45 +155,26 @@ const {phone, style, reposition} = useSheetPopover(
 		}
 
 		const below = vh - rect.bottom - GAP - EDGE;
-		flipped.value = below < el.offsetHeight && rect.top - GAP - EDGE > below;
-		return besideAnchor(rect, el, rect.left, flipped.value);
+
+		return besideAnchor(
+			rect,
+			el,
+			rect.left,
+			below < el.offsetHeight && rect.top - GAP - EDGE > below
+		);
 	}
 );
 
-const confirm = () => {
-	emit("pick", choice.value);
-	close();
-};
-
-// Mousetrap's "escapekey" never fires for a synthetic KeyboardEvent
-// (it reads the key code), so the listener is our own — the same one
-// TranslationPanel.vue keeps.
-const onKey = (event: KeyboardEvent) => {
-	if (event.key === "Escape") {
-		close();
-	}
-};
-
 onMounted(() => {
-	document.addEventListener("keydown", onKey);
 	window.addEventListener("scroll", reposition, true);
 
-	// Focus on the select with a keyboard, so arrows pick at once.
-	// Never on a touch screen: there, focusing a select opens the
-	// system's wheel or list over the sheet before anyone asked.
+	// The search takes the keyboard on a desktop. Never on a touch
+	// screen: the keyboard would come up over the list unasked.
 	void nextTick(() => {
 		reposition();
-
-		if (hasVirtualKeyboard()) {
-			root.value?.focus({preventScroll: true});
-		} else {
-			select.value?.focus();
-		}
+		(hasVirtualKeyboard() ? root.value : search.value)?.focus({preventScroll: true});
 	});
 });
 
-onBeforeUnmount(() => {
-	document.removeEventListener("keydown", onKey);
-	window.removeEventListener("scroll", reposition, true);
-});
+onBeforeUnmount(() => window.removeEventListener("scroll", reposition, true));
 </script>
