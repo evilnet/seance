@@ -284,7 +284,7 @@
 											t("oper.investigate.card.asking")
 										}}</template>
 										<template v-else-if="model.traceCount.state === 'done'">{{
-											traceMatches(model.traceCount.count)
+											traceMatches(model.traceCount.count!)
 										}}</template>
 										<template v-else>{{
 											t("oper.investigate.card.traceFailed", {bot: operBot})
@@ -827,24 +827,13 @@
 </template>
 
 <script lang="ts">
-import {
-	computed,
-	defineComponent,
-	markRaw,
-	nextTick,
-	onMounted,
-	onUnmounted,
-	ref,
-	shallowRef,
-	watch,
-} from "vue";
+import {computed, markRaw, nextTick, onMounted, onUnmounted, ref, shallowRef, watch} from "vue";
 import eventbus from "../../js/eventbus";
 import {navigate} from "../../js/router";
 import socket from "../../js/socket";
 import {useStore} from "../../js/store";
 import {clientForNetwork} from "../../js/irc/manager";
 import {
-	type ChannelModel,
 	type InvestigatedUser,
 	Investigation,
 	type InvestigationModel,
@@ -889,7 +878,9 @@ interface Card {
 const TOAST_MS = 2500;
 /** Long enough to reach the toast's Show. */
 const RESULTS_TOAST_MS = 8000;
+</script>
 
+<script setup lang="ts">
 /**
  * The investigation cards (docs/projects/oper-tools.md, "The channel
  * card", "The user card"): an overlay over the whole app, opened by the
@@ -900,824 +891,722 @@ const RESULTS_TOAST_MS = 8000;
  * card (irc/investigate.ts), which fills its model as the answers come;
  * every change bumps `tick`, and the component re-reads the model.
  */
-export default defineComponent({
-	name: "InvestigateCard",
-	components: {I18nFrame, InvestigateFacts, InvestigateUser, ParsedMessage, Username},
-	setup() {
-		const store = useStore();
-		const {t, tCount} = useI18n();
-		const now = useNow();
-		const stack = shallowRef<Card[]>([]);
-		const tick = ref(0);
-		const sortBy = ref<"joined" | "nick" | "host">("joined");
-		const showRaw = ref(false);
-		const toast = ref("");
-		/** The window a chip's Check or Who answers in, while the toast offers it. */
-		const resultsIn = ref<number | undefined>();
-		const note = ref("");
-		const editingNote = ref(false);
-		const noteDraft = ref("");
-		const noteField = ref<HTMLTextAreaElement | null>(null);
-		const asking = ref(false);
-		const compareWith = ref("");
-		const compareField = ref<HTMLInputElement | null>(null);
-		let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-		const top = computed(() => stack.value[stack.value.length - 1]);
-		const network = computed(() =>
-			top.value ? store.getters.findNetwork(top.value.request.network) : undefined
-		);
-
-		/** A fresh copy on every tick, so the template re-reads everything. */
-		const model = computed<InvestigationModel | undefined>(() => {
-			void tick.value;
-			return top.value ? {...top.value.investigation.model} : undefined;
-		});
-		const sources = computed(() => {
-			void tick.value;
-			return {...(top.value?.investigation.sources ?? {})};
-		});
-		const notes = computed(() => {
-			void tick.value;
-			return {...(top.value?.investigation.notes ?? {})};
-		});
-		const raw = computed(() => {
-			void tick.value;
-			return [...(top.value?.investigation.raw ?? [])];
-		});
-		const compareModel = computed<UserModel | undefined>(() => {
-			void tick.value;
-			const c = top.value?.compare;
-			return c && c.model.kind === "user" ? {...c.model} : undefined;
-		});
-		const compareSources = computed(() => {
-			void tick.value;
-			return {...(top.value?.compare?.sources ?? {})};
-		});
-		const compareNotes = computed(() => {
-			void tick.value;
-			return {...(top.value?.compare?.notes ?? {})};
-		});
-
-		/** Compare's Differences: only the rows whose values differ. Every
-		 * card and every comparison starts on All. */
-		const differences = ref(false);
-		watch(
-			() => [top.value, top.value?.compare],
-			() => {
-				differences.value = false;
-			}
-		);
-		const initialsOf = (nick: string) =>
-			nick
-				.replace(/[^\p{L}\p{N}]/gu, "")
-				.slice(0, 2)
-				.toLowerCase();
-		/** The two users the Compare head names, in column order. */
-		const comparePeople = computed(() => {
-			const b = compareModel.value;
-			const a = model.value;
-
-			if (!b || a?.kind !== "user") {
-				return [];
-			}
-
-			return [a, b].map((m, i) => {
-				const u = m.user;
-				const status =
-					u.connectedAt === undefined
-						? t("oper.investigate.card.asking")
-						: u.away
-						? t("oper.investigate.card.statusAway", {
-								since: sinceTime(u.connectedAt, now.value),
-						  })
-						: t("oper.investigate.card.statusOnline", {
-								since: sinceTime(u.connectedAt, now.value),
-						  });
-				return {
-					target: m.target,
-					initials: initialsOf(m.target),
-					side: i === 0 ? "oper-cmp-a" : "oper-cmp-b",
-					status,
-				};
-			});
-		});
-		const compareSum = computed(() => {
-			const a = model.value;
-			const b = compareModel.value;
-			return a?.kind === "user" && b
-				? compareSummary(a, b)
-				: {known: 0, same: [], tone: "plain" as const, lead: ""};
-		});
-		const compareSeen = computed<SharedSighting[]>(() => {
-			const a = model.value;
-			const b = compareModel.value;
-			return a?.kind === "user" && b ? mergeSeen(a, b) : [];
-		});
-		const whoseText = (s: SharedSighting) =>
-			s.a && s.b
-				? t("oper.investigate.card.likeBoth")
-				: t("oper.investigate.card.likeOne", {
-						nick: s.a ? model.value?.target ?? "" : compareModel.value?.target ?? "",
-				  });
-
-		/** The user card's header: initials, a nick colour, `ident@host`, online. */
-		const userModel = computed(() => (model.value?.kind === "user" ? model.value : undefined));
-		const initials = computed(() =>
-			(top.value?.request.target ?? "")
-				.replace(/[^\p{L}\p{N}]/gu, "")
-				.slice(0, 2)
-				.toLowerCase()
-		);
-		const avatarColor = computed(() => colorClass(top.value?.request.target ?? ""));
-		const identLine = computed(() => {
-			const u = userModel.value?.user;
-			return u?.host ? `${u.ident ?? "?"}@${u.host}` : "";
-		});
-		/** Online once the server gave a connect time; away when they said so. */
-		const presence = computed(() => {
-			const u = userModel.value?.user;
-
-			if (u?.connectedAt === undefined) {
-				return undefined;
-			}
-
-			return u.away ? "away" : "online";
-		});
-
-		const title = computed(() => {
-			if (!top.value) {
-				return "";
-			}
-
-			const target = top.value.request.target;
-			return top.value.request.kind === "channel"
-				? t("oper.investigate.card.titleChannel", {target})
-				: t("oper.investigate.card.titleUser", {target});
-		});
-		/** The oper service's nick, for "O3 could not count them". */
-		const operBot = computed(() => network.value?.services?.bots.oper.trim() || "O3");
-		// Compare's score, a frame holding its emphasized count, and a
-		// sighting's "from" around its address.
-		const scoreFrame = computed(() =>
-			tCount("oper.investigate.card.compareScore", compareSum.value.known, {same: KEEP})
-		);
-		const fromParts = computed(() =>
-			frameSegments(t("oper.investigate.user.seenFromAddress", {address: KEEP}), ["address"])
-		);
-		const common = computed(() =>
-			model.value?.kind === "channel" ? model.value.commonality : undefined
-		);
-		/** The smallest count among the common facts: "8 of 9 users". */
-		const commonCount = computed(() =>
-			common.value?.facts.length ? Math.min(...common.value.facts.map((f) => f.count)) : 0
-		);
-		const total = () => common.value?.total ?? 0;
-		const lookAlike = computed(() =>
-			tCount("oper.investigate.card.lookAlike", total(), {shared: commonCount.value})
-		);
-		/** A common fact's tooltip: how many of the channel's users share it. */
-		const commonTitle = (shared: number) =>
-			tCount("oper.investigate.card.commonCount", total(), {shared});
-		const traceMatches = (count: number) => tCount("oper.investigate.card.traceMatches", count);
-		const hasLookups = computed(() => !!servicesProfileFor(network.value?.services)?.lookups);
-		const inChannel = computed(() => {
-			const client = top.value && clientForNetwork(top.value.request.network);
-			return client?.findChannel(top.value!.request.target)?.state === ChanState.JOINED;
-		});
-		const showRecent = computed(() => {
-			const m = model.value;
-			return m?.kind === "channel" && (!!network.value?.services || m.recent.length > 0);
-		});
-		// The key the note dialog writes to, fixed when it opens: the key the
-		// note shown came from (no orphan under the nick once the IP lands),
-		// and a label that does not change under the oper's typing.
-		const editingKey = ref("");
-		watch(editingNote, (open) => {
-			if (!open) {
-				editingKey.value = ""; // closed by any way (Escape, a card stacked over it)
-			}
-		});
-		const noteKey = computed(
-			() => editingKey.value || (tick.value, top.value?.investigation.noteSource) || ""
-		);
-
-		const canBan = computed(() => !!network.value && canBanOn(network.value, "gline"));
-		const canKill = computed(
-			() => !!network.value && hasPriv(network.value, "KILL", "LOCAL_KILL")
-		);
-
-		const sortedUsers = computed<InvestigatedUser[]>(() => {
-			const m = model.value;
-
-			if (m?.kind !== "channel") {
-				return [];
-			}
-
-			const users = [...m.users];
-			const by = sortBy.value;
-
-			if (by === "nick") {
-				users.sort((a, b) =>
-					a.nick.localeCompare(b.nick, undefined, {sensitivity: "base"})
-				);
-			} else if (by === "host") {
-				users.sort((a, b) => (a.ip ?? a.host ?? "").localeCompare(b.ip ?? b.host ?? ""));
-			} else {
-				// Newest join first; unknown joins keep the server's order, after.
-				users.sort((a, b) => (b.joinedAt ?? -1) - (a.joinedAt ?? -1));
-			}
-
-			return users;
-		});
-
-		const readNote = () => {
-			note.value = top.value?.investigation.note ?? "";
-		};
-
-		const bump = () => {
-			tick.value++;
-			readNote();
-		};
-
-		const openCard = (request: InvestigateRequest): void => {
-			const client = clientForNetwork(request.network);
-
-			if (!client) {
-				return;
-			}
-
-			const investigation = markRaw(new Investigation(client, request.kind, request.target));
-			investigation.onChange = bump;
-			stack.value = [...stack.value, {request, investigation}];
-			showRaw.value = false;
-			editingNote.value = false;
-			asking.value = false;
-			investigation.start();
-			readNote();
-		};
-
-		/** Every card closed, and its lookups stopped. */
-		const closeAll = () => {
-			for (const card of stack.value) {
-				card.investigation.stop();
-				card.compare?.stop();
-			}
-
-			stack.value = [];
-			editingNote.value = false;
-			asking.value = false;
-		};
-
-		const close = () => {
-			const card = top.value;
-
-			if (!card) {
-				return;
-			}
-
-			card.investigation.stop();
-			card.compare?.stop();
-			stack.value = stack.value.slice(0, -1);
-			editingNote.value = false;
-			asking.value = false;
-			readNote();
-		};
-
-		const refresh = () => {
-			top.value?.investigation.refresh();
-			top.value?.compare?.refresh();
-			bump();
-		};
-
-		const say = (text: string, ms = TOAST_MS) => {
-			toast.value = text;
-			resultsIn.value = undefined;
-			clearTimeout(toastTimer);
-			toastTimer = setTimeout(() => {
-				toast.value = "";
-				resultsIn.value = undefined;
-			}, ms);
-		};
-
-		// A chip's Check or Who answers in chat, behind the card: say where,
-		// and offer to go there (the cards close, as Watch closes them).
-		const sentTo = (chan: number) => {
-			const name = store.getters.findChannel(chan)?.channel.name;
-			say(
-				name
-					? t("oper.investigate.card.sentTo", {channel: name})
-					: t("oper.investigate.card.sentToChat"),
-				RESULTS_TOAST_MS
-			);
-			resultsIn.value = chan;
-		};
-
-		const showResults = () => {
-			const chan = resultsIn.value;
-
-			if (chan === undefined) {
-				return;
-			}
-
-			closeAll();
-			void navigate("RoutedChat", {id: chan});
-		};
-
-		const openUser = (nick: string) => {
-			if (top.value) {
-				openCard({network: top.value.request.network, kind: "user", target: nick});
-			}
-		};
-
-		const lookup = (nick: string) => {
-			top.value?.investigation.lookup(nick);
-		};
-
-		const traceCount = () => {
-			top.value?.investigation.traceCount();
-		};
-
-		const shares = (nick: string, key: FactKey) =>
-			!!common.value?.facts.find((f) => f.key === key)?.nicks.includes(nick);
-		const sharesAll = (nick: string) => !!common.value?.sharingAll.includes(nick);
-		const sharesNone = (nick: string) => !!common.value?.sharingNone.includes(nick);
-
-		const elsewhere = (u: InvestigatedUser) => {
-			const here = top.value?.request.target.toLowerCase();
-			const others = (u.channels ?? [])
-				.map((c) => c.replace(/^[@%+!<~]+/, ""))
-				.filter((c) => c.toLowerCase() !== here);
-			return others.length
-				? t("oper.investigate.card.alsoIn", {channels: commaList(others)})
-				: t("oper.investigate.card.onlyHere");
-		};
-
-		/** `asking…` while any of these sources is still out, else a dash. */
-		const pending = (...ids: SourceId[]) =>
-			ids.some((id) => sources.value[id] === "asking")
-				? t("oper.investigate.card.asking")
-				: "—";
-
-		const lobbyId = () => network.value?.channels[0]?.id;
-
-		const joinAndWatch = () => {
-			const card = top.value;
-			const lobby = lobbyId();
-
-			if (!card || lobby === undefined) {
-				return;
-			}
-
-			const target = card.request.target;
-			const joined = network.value?.channels.find(
-				(c) => c.name.toLowerCase() === target.toLowerCase()
-			);
-
-			// Watch: the channel itself, the cards out of the way. Join & watch:
-			// the join, from the lobby, where a refusal (+i, +k, banned) says so —
-			// a joined channel opens by itself. No JOIN for a channel we are in.
-			// Read before the cards close: inChannel follows the top card.
-			const watching = inChannel.value && joined;
-			closeAll();
-
-			if (watching) {
-				void navigate("RoutedChat", {id: joined.id});
-				return;
-			}
-
-			void navigate("RoutedChat", {id: lobby});
-			socket.emit("input", {target: lobby, text: `/join ${target}`});
-		};
-
-		/** A user's own facts in the channel card's terms, for the alert builder. */
-		const userFacts = (m: UserModel) => {
-			const u = m.user;
-			const out: {key: FactKey; value: string; label: string}[] = [];
-
-			if (u.authed !== undefined) {
-				out.push({
-					key: "authed",
-					value: u.authed ? "yes" : "no",
-					label: u.authed
-						? t("oper.investigate.card.factAuthed")
-						: t("oper.investigate.card.factNotAuthed"),
-				});
-			}
-
-			if (u.realname) {
-				out.push({
-					key: "realname",
-					value: u.realname,
-					label: t("oper.investigate.card.factRealname", {realname: u.realname}),
-				});
-			}
-
-			if (u.ident) {
-				out.push({
-					key: "identShape",
-					value: u.ident,
-					label: t("oper.investigate.card.factIdent", {ident: u.ident}),
-				});
-			}
-
-			if (u.ip) {
-				out.push({key: "ipRange", value: u.ip, label: u.ip});
-			}
-
-			if (u.server) {
-				out.push({
-					key: "server",
-					value: u.server,
-					label: t("oper.investigate.card.factServer", {server: u.server}),
-				});
-			}
-
-			if (u.version) {
-				out.push({
-					key: "version",
-					value: u.version,
-					label: t("oper.investigate.card.factVersion", {version: u.version}),
-				});
-			}
-
-			return out;
-		};
-
-		const alertOnThis = () => {
-			const card = top.value;
-			const m = model.value;
-
-			if (!card || !m) {
-				return;
-			}
-
-			const facts =
-				m.kind === "channel"
-					? (m.commonality?.facts ?? []).map((f) => ({
-							key: f.key,
-							value: f.value,
-							label: f.label,
-					  }))
-					: userFacts(m);
-			// The builder (AlertBuilder.vue) makes rows of the facts; the
-			// criteria in the package's words are for anyone else listening.
-			const payload: AlertBuilderRequest & {criteria: string[]} = {
-				network: card.request.network,
-				facts,
-				criteria: card.investigation.criteria(),
-			};
-
-			if (m.kind === "channel") {
-				payload.channel = m.target;
-			} else {
-				payload.nick = m.target;
-			}
-
-			eventbus.emit("oper:alert-builder", payload);
-		};
-
-		const activeChan = () =>
-			network.value ? operChanFor(network.value, store.state.activeChannel) : 0;
-
-		const banUser = () => {
-			const m = model.value;
-
-			if (!top.value || m?.kind !== "user") {
-				return;
-			}
-
-			openOperAction({
-				network: top.value.request.network,
-				chan: activeChan(),
-				action: "gline",
-				nick: m.user.nick,
-				...(m.user.ip ? {mask: `*@${m.user.ip}`} : {}),
-			});
-		};
-
-		const killUser = () => {
-			const m = model.value;
-
-			if (!top.value || m?.kind !== "user") {
-				return;
-			}
-
-			openOperAction({
-				network: top.value.request.network,
-				chan: activeChan(),
-				action: "kill",
-				nick: m.user.nick,
-			});
-		};
-
-		// A note being written is kept, not lost, when the editor closes any
-		// way but Save or Cancel — Escape, Android's Back, the card closing or
-		// another stacked over it — and comes back when the editor next opens
-		// on the same card, if it was changed. One draft at a time; Cancel
-		// throws it away. Kept by card (network, kind, target), not by note
-		// key: a user card's key moves from the nick to the IP or the account
-		// as the lookups answer, and the note under the new key may differ
-		// from the one the editor opened on — an untouched draft is not kept.
-		let draftFor: string | undefined;
-		let draftFrom = "";
-
-		const cardKey = (request: InvestigateRequest) =>
-			`${request.network} ${request.kind} ${request.target}`;
-
-		const editNote = () => {
-			if (!top.value) {
-				return;
-			}
-
-			const card = cardKey(top.value.request);
-
-			if (draftFor !== card || noteDraft.value === draftFrom) {
-				noteDraft.value = draftFrom = note.value;
-				draftFor = card;
-			}
-
-			editingKey.value = top.value.investigation.noteSource;
-			editingNote.value = true;
-			void nextTick(() => noteField.value?.focus());
-		};
-
-		const saveNote = () => {
-			if (top.value) {
-				setNote(top.value.request.network, noteKey.value, noteDraft.value);
-			}
-
-			draftFor = undefined;
-			editingNote.value = false;
-			editingKey.value = "";
-			readNote();
-		};
-
-		/** The backdrop: closes like Escape, keeping the draft. */
-		const closeNote = () => {
-			editingNote.value = false;
-			editingKey.value = "";
-		};
-
-		const cancelNote = () => {
-			draftFor = undefined;
-			editingNote.value = false;
-			editingKey.value = "";
-		};
-
-		const askCompare = () => {
-			asking.value = true;
-			compareWith.value = "";
-			void nextTick(() => {
-				compareField.value?.focus();
-				// The field sits at the bottom of the card's scrolling body: on a
-				// phone the keyboard would come up over it.
-				compareField.value?.scrollIntoView({block: "nearest"});
-			});
-		};
-
-		const startCompare = () => {
-			const card = top.value;
-			const nick = compareWith.value.trim();
-
-			if (!card || !nick) {
-				return;
-			}
-
-			const client = clientForNetwork(card.request.network);
-
-			if (!client) {
-				return;
-			}
-
-			// Another user: comparing them with themselves tints every row and
-			// reads as a match, and a channel is no user.
-			if (client.namesEqual(nick, card.request.target) || /^[#&]/.test(nick)) {
-				say(
-					/^[#&]/.test(nick)
-						? t("oper.investigate.card.compareNotChannel")
-						: t("oper.investigate.card.compareSelf", {nick: card.request.target})
-				);
-				return;
-			}
-
-			card.compare?.stop();
-			const investigation = markRaw(new Investigation(client, "user", nick));
-			investigation.onChange = bump;
-			card.compare = investigation;
-			asking.value = false;
-			investigation.start();
-			bump();
-		};
-
-		const endCompare = () => {
-			const card = top.value;
-
-			if (card?.compare) {
-				card.compare.stop();
-				delete card.compare;
-				bump();
-			}
-		};
-
-		const openMenu = (event: MouseEvent, kind: "ip" | "host" | "mask", value: string) => {
-			if (network.value) {
-				openOperTargetMenu(event, network.value, activeChan(), kind, value, sentTo);
-			}
-		};
-
-		const onEscape = (layer: string | null) => {
-			if (layer === "oper-investigate") {
-				if (editingNote.value) {
-					editingNote.value = false;
-				} else if (asking.value) {
-					asking.value = false;
-				} else {
-					close();
-				}
-			}
-		};
-
-		const clock = (ms: number) => {
-			const d = new Date(ms);
-			return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(
-				2,
-				"0"
-			)}`;
-		};
-
-		// The card's own Kill… or G-line… went through: what it says about the
-		// user is out of date, so it asks again.
-		const onActed = (data: {network: string; nick?: string}) => {
-			const card = top.value;
-			const client = card && clientForNetwork(card.request.network);
-
-			if (
-				card &&
-				client &&
-				data.nick &&
-				card.request.network === data.network &&
-				card.request.kind === "user" &&
-				client.namesEqual(card.request.target, data.nick)
-			) {
-				refresh();
-			}
-		};
-
-		// Focus goes into the card when one opens (a screen reader reads it,
-		// Tab starts inside it) and back to what opened it when the last one
-		// closes; the note dialog does the same over the card.
-		const dialog = ref<HTMLElement | null>(null);
-		let opener: HTMLElement | null = null;
-		let noteOpener: HTMLElement | null = null;
-
-		const giveBack = (el: HTMLElement | null) => {
-			if (el?.isConnected) {
-				el.focus({preventScroll: true});
-			}
-		};
-
-		watch(
-			() => stack.value.length,
-			(count, before) => {
-				if (
-					count > 0 &&
-					(before ?? 0) === 0 &&
-					document.activeElement instanceof HTMLElement
-				) {
-					opener = document.activeElement;
-				}
-
-				if (count > 0) {
-					void nextTick(() => dialog.value?.focus({preventScroll: true}));
-				} else {
-					giveBack(opener);
-					opener = null;
-				}
-			}
-		);
-
-		watch(editingNote, (open) => {
-			if (open) {
-				noteOpener =
-					document.activeElement instanceof HTMLElement ? document.activeElement : null;
-			} else {
-				const back = noteOpener ?? dialog.value;
-				noteOpener = null;
-				void nextTick(() => giveBack(back));
-			}
-		});
-
-		// The card's network was deleted under it: nothing left to show.
-		watch(
-			() => !!top.value && !network.value,
-			(gone) => {
-				if (gone) {
-					closeAll();
-				}
-			}
-		);
-
-		onMounted(() => {
-			eventbus.on("oper:acted", onActed);
-			eventbus.on("oper:investigate", openCard);
-			eventbus.on("escapekey", onEscape);
-		});
-
-		onUnmounted(() => {
-			eventbus.off("oper:acted", onActed);
-			eventbus.off("oper:investigate", openCard);
-			eventbus.off("escapekey", onEscape);
-			clearTimeout(toastTimer);
-
-			for (const card of stack.value) {
-				card.investigation.stop();
-				card.compare?.stop();
-			}
-		});
-
-		return {
-			t,
-			tCount,
-			lookAlike,
-			commonTitle,
-			traceMatches,
-			fateText,
-			operBot,
-			scoreFrame,
-			fromParts,
-			dialog,
-			stack,
-			top,
-			network,
-			model,
-			sources,
-			notes,
-			raw,
-			compareModel,
-			compareSources,
-			compareNotes,
-			comparePeople,
-			compareSum,
-			compareSeen,
-			differences,
-			whoseText,
-			when: (ms: number) => whenText(ms, now.value),
-			title,
-			initials,
-			avatarColor,
-			identLine,
-			presence,
-			common,
-			commonCount,
-			hasLookups,
-			inChannel,
-			showRecent,
-			sortBy,
-			sortedUsers,
-			showRaw,
-			toast,
-			resultsIn,
-			sentTo,
-			showResults,
-			note,
-			noteKey,
-			editingNote,
-			noteDraft,
-			noteField,
-			asking,
-			compareWith,
-			compareField,
-			canBan,
-			canKill,
-			now,
-			close,
-			refresh,
-			openUser,
-			lookup,
-			traceCount,
-			shares,
-			sharesAll,
-			sharesNone,
-			elsewhere,
-			pending,
-			joinAndWatch,
-			alertOnThis,
-			banUser,
-			killUser,
-			editNote,
-			saveNote,
-			cancelNote,
-			closeNote,
-			askCompare,
-			startCompare,
-			endCompare,
-			openMenu,
-			clock,
-			absolute: (ms: number) => formatDateTime(ms),
-			since: (ms: number) => sinceTime(ms, now.value),
-			duration: (ms: number) => formatDuration(Math.max(0, ms) / 1000),
-		};
-	},
+const store = useStore();
+const {t, tCount} = useI18n();
+const now = useNow();
+const stack = shallowRef<Card[]>([]);
+const tick = ref(0);
+const sortBy = ref<"joined" | "nick" | "host">("joined");
+const showRaw = ref(false);
+const toast = ref("");
+/** The window a chip's Check or Who answers in, while the toast offers it. */
+const resultsIn = ref<number | undefined>();
+const note = ref("");
+const editingNote = ref(false);
+const noteDraft = ref("");
+const noteField = ref<HTMLTextAreaElement | null>(null);
+const asking = ref(false);
+const compareWith = ref("");
+const compareField = ref<HTMLInputElement | null>(null);
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+const top = computed(() => stack.value[stack.value.length - 1]);
+const network = computed(() =>
+	top.value ? store.getters.findNetwork(top.value.request.network) : undefined
+);
+
+/** A fresh copy on every tick, so the template re-reads everything. */
+const model = computed<InvestigationModel | undefined>(() => {
+	void tick.value;
+	return top.value ? {...top.value.investigation.model} : undefined;
 });
+const sources = computed(() => {
+	void tick.value;
+	return {...(top.value?.investigation.sources ?? {})};
+});
+const notes = computed(() => {
+	void tick.value;
+	return {...(top.value?.investigation.notes ?? {})};
+});
+const raw = computed(() => {
+	void tick.value;
+	return [...(top.value?.investigation.raw ?? [])];
+});
+const compareModel = computed<UserModel | undefined>(() => {
+	void tick.value;
+	const c = top.value?.compare;
+	return c && c.model.kind === "user" ? {...c.model} : undefined;
+});
+const compareSources = computed(() => {
+	void tick.value;
+	return {...(top.value?.compare?.sources ?? {})};
+});
+
+/** Compare's Differences: only the rows whose values differ. Every
+ * card and every comparison starts on All. */
+const differences = ref(false);
+watch(
+	() => [top.value, top.value?.compare],
+	() => {
+		differences.value = false;
+	}
+);
+const initialsOf = (nick: string) =>
+	nick
+		.replace(/[^\p{L}\p{N}]/gu, "")
+		.slice(0, 2)
+		.toLowerCase();
+/** The two users the Compare head names, in column order. */
+const comparePeople = computed(() => {
+	const b = compareModel.value;
+	const a = model.value;
+
+	if (!b || a?.kind !== "user") {
+		return [];
+	}
+
+	return [a, b].map((m, i) => {
+		const u = m.user;
+		const status =
+			u.connectedAt === undefined
+				? t("oper.investigate.card.asking")
+				: u.away
+				? t("oper.investigate.card.statusAway", {
+						since: sinceTime(u.connectedAt, now.value),
+				  })
+				: t("oper.investigate.card.statusOnline", {
+						since: sinceTime(u.connectedAt, now.value),
+				  });
+		return {
+			target: m.target,
+			initials: initialsOf(m.target),
+			side: i === 0 ? "oper-cmp-a" : "oper-cmp-b",
+			status,
+		};
+	});
+});
+const compareSum = computed(() => {
+	const a = model.value;
+	const b = compareModel.value;
+	return a?.kind === "user" && b
+		? compareSummary(a, b)
+		: {known: 0, same: [], tone: "plain" as const, lead: ""};
+});
+const compareSeen = computed<SharedSighting[]>(() => {
+	const a = model.value;
+	const b = compareModel.value;
+	return a?.kind === "user" && b ? mergeSeen(a, b) : [];
+});
+const whoseText = (s: SharedSighting) =>
+	s.a && s.b
+		? t("oper.investigate.card.likeBoth")
+		: t("oper.investigate.card.likeOne", {
+				nick: s.a ? model.value?.target ?? "" : compareModel.value?.target ?? "",
+		  });
+
+/** The user card's header: initials, a nick colour, `ident@host`, online. */
+const userModel = computed(() => (model.value?.kind === "user" ? model.value : undefined));
+const initials = computed(() =>
+	(top.value?.request.target ?? "")
+		.replace(/[^\p{L}\p{N}]/gu, "")
+		.slice(0, 2)
+		.toLowerCase()
+);
+const avatarColor = computed(() => colorClass(top.value?.request.target ?? ""));
+const identLine = computed(() => {
+	const u = userModel.value?.user;
+	return u?.host ? `${u.ident ?? "?"}@${u.host}` : "";
+});
+/** Online once the server gave a connect time; away when they said so. */
+const presence = computed(() => {
+	const u = userModel.value?.user;
+
+	if (u?.connectedAt === undefined) {
+		return undefined;
+	}
+
+	return u.away ? "away" : "online";
+});
+
+const title = computed(() => {
+	if (!top.value) {
+		return "";
+	}
+
+	const target = top.value.request.target;
+	return top.value.request.kind === "channel"
+		? t("oper.investigate.card.titleChannel", {target})
+		: t("oper.investigate.card.titleUser", {target});
+});
+/** The oper service's nick, for "O3 could not count them". */
+const operBot = computed(() => network.value?.services?.bots.oper.trim() || "O3");
+// Compare's score, a frame holding its emphasized count, and a
+// sighting's "from" around its address.
+const scoreFrame = computed(() =>
+	tCount("oper.investigate.card.compareScore", compareSum.value.known, {same: KEEP})
+);
+const fromParts = computed(() =>
+	frameSegments(t("oper.investigate.user.seenFromAddress", {address: KEEP}), ["address"])
+);
+const common = computed(() =>
+	model.value?.kind === "channel" ? model.value.commonality : undefined
+);
+/** The smallest count among the common facts: "8 of 9 users". */
+const commonCount = computed(() =>
+	common.value?.facts.length ? Math.min(...common.value.facts.map((f) => f.count)) : 0
+);
+const total = () => common.value?.total ?? 0;
+const lookAlike = computed(() =>
+	tCount("oper.investigate.card.lookAlike", total(), {shared: commonCount.value})
+);
+/** A common fact's tooltip: how many of the channel's users share it. */
+const commonTitle = (shared: number) =>
+	tCount("oper.investigate.card.commonCount", total(), {shared});
+const traceMatches = (count: number) => tCount("oper.investigate.card.traceMatches", count);
+const hasLookups = computed(() => !!servicesProfileFor(network.value?.services)?.lookups);
+const inChannel = computed(() => {
+	const client = top.value && clientForNetwork(top.value.request.network);
+	return client?.findChannel(top.value!.request.target)?.state === ChanState.JOINED;
+});
+const showRecent = computed(() => {
+	const m = model.value;
+	return m?.kind === "channel" && (!!network.value?.services || m.recent.length > 0);
+});
+// The key the note dialog writes to, fixed when it opens: the key the
+// note shown came from (no orphan under the nick once the IP lands),
+// and a label that does not change under the oper's typing.
+const editingKey = ref("");
+watch(editingNote, (open) => {
+	if (!open) {
+		editingKey.value = ""; // closed by any way (Escape, a card stacked over it)
+	}
+});
+const noteKey = computed(
+	() => editingKey.value || (tick.value, top.value?.investigation.noteSource) || ""
+);
+
+const canBan = computed(() => !!network.value && canBanOn(network.value, "gline"));
+const canKill = computed(() => !!network.value && hasPriv(network.value, "KILL", "LOCAL_KILL"));
+
+const sortedUsers = computed<InvestigatedUser[]>(() => {
+	const m = model.value;
+
+	if (m?.kind !== "channel") {
+		return [];
+	}
+
+	const users = [...m.users];
+	const by = sortBy.value;
+
+	if (by === "nick") {
+		users.sort((a, b) => a.nick.localeCompare(b.nick, undefined, {sensitivity: "base"}));
+	} else if (by === "host") {
+		users.sort((a, b) => (a.ip ?? a.host ?? "").localeCompare(b.ip ?? b.host ?? ""));
+	} else {
+		// Newest join first; unknown joins keep the server's order, after.
+		users.sort((a, b) => (b.joinedAt ?? -1) - (a.joinedAt ?? -1));
+	}
+
+	return users;
+});
+
+const readNote = () => {
+	note.value = top.value?.investigation.note ?? "";
+};
+
+const bump = () => {
+	tick.value++;
+	readNote();
+};
+
+const openCard = (request: InvestigateRequest): void => {
+	const client = clientForNetwork(request.network);
+
+	if (!client) {
+		return;
+	}
+
+	const investigation = markRaw(new Investigation(client, request.kind, request.target));
+	investigation.onChange = bump;
+	stack.value = [...stack.value, {request, investigation}];
+	showRaw.value = false;
+	editingNote.value = false;
+	asking.value = false;
+	investigation.start();
+	readNote();
+};
+
+/** Every card closed, and its lookups stopped. */
+const closeAll = () => {
+	for (const card of stack.value) {
+		card.investigation.stop();
+		card.compare?.stop();
+	}
+
+	stack.value = [];
+	editingNote.value = false;
+	asking.value = false;
+};
+
+const close = () => {
+	const card = top.value;
+
+	if (!card) {
+		return;
+	}
+
+	card.investigation.stop();
+	card.compare?.stop();
+	stack.value = stack.value.slice(0, -1);
+	editingNote.value = false;
+	asking.value = false;
+	readNote();
+};
+
+const refresh = () => {
+	top.value?.investigation.refresh();
+	top.value?.compare?.refresh();
+	bump();
+};
+
+const say = (text: string, ms = TOAST_MS) => {
+	toast.value = text;
+	resultsIn.value = undefined;
+	clearTimeout(toastTimer);
+	toastTimer = setTimeout(() => {
+		toast.value = "";
+		resultsIn.value = undefined;
+	}, ms);
+};
+
+// A chip's Check or Who answers in chat, behind the card: say where,
+// and offer to go there (the cards close, as Watch closes them).
+const sentTo = (chan: number) => {
+	const name = store.getters.findChannel(chan)?.channel.name;
+	say(
+		name
+			? t("oper.investigate.card.sentTo", {channel: name})
+			: t("oper.investigate.card.sentToChat"),
+		RESULTS_TOAST_MS
+	);
+	resultsIn.value = chan;
+};
+
+const showResults = () => {
+	const chan = resultsIn.value;
+
+	if (chan === undefined) {
+		return;
+	}
+
+	closeAll();
+	void navigate("RoutedChat", {id: chan});
+};
+
+const openUser = (nick: string) => {
+	if (top.value) {
+		openCard({network: top.value.request.network, kind: "user", target: nick});
+	}
+};
+
+const lookup = (nick: string) => {
+	top.value?.investigation.lookup(nick);
+};
+
+const traceCount = () => {
+	top.value?.investigation.traceCount();
+};
+
+const shares = (nick: string, key: FactKey) =>
+	!!common.value?.facts.find((f) => f.key === key)?.nicks.includes(nick);
+const sharesAll = (nick: string) => !!common.value?.sharingAll.includes(nick);
+const sharesNone = (nick: string) => !!common.value?.sharingNone.includes(nick);
+
+const elsewhere = (u: InvestigatedUser) => {
+	const here = top.value?.request.target.toLowerCase();
+	const others = (u.channels ?? [])
+		.map((c) => c.replace(/^[@%+!<~]+/, ""))
+		.filter((c) => c.toLowerCase() !== here);
+	return others.length
+		? t("oper.investigate.card.alsoIn", {channels: commaList(others)})
+		: t("oper.investigate.card.onlyHere");
+};
+
+/** `asking…` while any of these sources is still out, else a dash. */
+const pending = (...ids: SourceId[]) =>
+	ids.some((id) => sources.value[id] === "asking") ? t("oper.investigate.card.asking") : "—";
+
+const lobbyId = () => network.value?.channels[0]?.id;
+
+const joinAndWatch = () => {
+	const card = top.value;
+	const lobby = lobbyId();
+
+	if (!card || lobby === undefined) {
+		return;
+	}
+
+	const target = card.request.target;
+	const joined = network.value?.channels.find(
+		(c) => c.name.toLowerCase() === target.toLowerCase()
+	);
+
+	// Watch: the channel itself, the cards out of the way. Join & watch:
+	// the join, from the lobby, where a refusal (+i, +k, banned) says so —
+	// a joined channel opens by itself. No JOIN for a channel we are in.
+	// Read before the cards close: inChannel follows the top card.
+	const watching = inChannel.value && joined;
+	closeAll();
+
+	if (watching) {
+		void navigate("RoutedChat", {id: joined.id});
+		return;
+	}
+
+	void navigate("RoutedChat", {id: lobby});
+	socket.emit("input", {target: lobby, text: `/join ${target}`});
+};
+
+/** A user's own facts in the channel card's terms, for the alert builder. */
+const userFacts = (m: UserModel) => {
+	const u = m.user;
+	const out: {key: FactKey; value: string; label: string}[] = [];
+
+	if (u.authed !== undefined) {
+		out.push({
+			key: "authed",
+			value: u.authed ? "yes" : "no",
+			label: u.authed
+				? t("oper.investigate.card.factAuthed")
+				: t("oper.investigate.card.factNotAuthed"),
+		});
+	}
+
+	if (u.realname) {
+		out.push({
+			key: "realname",
+			value: u.realname,
+			label: t("oper.investigate.card.factRealname", {realname: u.realname}),
+		});
+	}
+
+	if (u.ident) {
+		out.push({
+			key: "identShape",
+			value: u.ident,
+			label: t("oper.investigate.card.factIdent", {ident: u.ident}),
+		});
+	}
+
+	if (u.ip) {
+		out.push({key: "ipRange", value: u.ip, label: u.ip});
+	}
+
+	if (u.server) {
+		out.push({
+			key: "server",
+			value: u.server,
+			label: t("oper.investigate.card.factServer", {server: u.server}),
+		});
+	}
+
+	if (u.version) {
+		out.push({
+			key: "version",
+			value: u.version,
+			label: t("oper.investigate.card.factVersion", {version: u.version}),
+		});
+	}
+
+	return out;
+};
+
+const alertOnThis = () => {
+	const card = top.value;
+	const m = model.value;
+
+	if (!card || !m) {
+		return;
+	}
+
+	const facts =
+		m.kind === "channel"
+			? (m.commonality?.facts ?? []).map((f) => ({
+					key: f.key,
+					value: f.value,
+					label: f.label,
+			  }))
+			: userFacts(m);
+	// The builder (AlertBuilder.vue) makes rows of the facts; the
+	// criteria in the package's words are for anyone else listening.
+	const payload: AlertBuilderRequest & {criteria: string[]} = {
+		network: card.request.network,
+		facts,
+		criteria: card.investigation.criteria(),
+	};
+
+	if (m.kind === "channel") {
+		payload.channel = m.target;
+	} else {
+		payload.nick = m.target;
+	}
+
+	eventbus.emit("oper:alert-builder", payload);
+};
+
+const activeChan = () =>
+	network.value ? operChanFor(network.value, store.state.activeChannel) : 0;
+
+const banUser = () => {
+	const m = model.value;
+
+	if (!top.value || m?.kind !== "user") {
+		return;
+	}
+
+	openOperAction({
+		network: top.value.request.network,
+		chan: activeChan(),
+		action: "gline",
+		nick: m.user.nick,
+		...(m.user.ip ? {mask: `*@${m.user.ip}`} : {}),
+	});
+};
+
+const killUser = () => {
+	const m = model.value;
+
+	if (!top.value || m?.kind !== "user") {
+		return;
+	}
+
+	openOperAction({
+		network: top.value.request.network,
+		chan: activeChan(),
+		action: "kill",
+		nick: m.user.nick,
+	});
+};
+
+// A note being written is kept, not lost, when the editor closes any
+// way but Save or Cancel — Escape, Android's Back, the card closing or
+// another stacked over it — and comes back when the editor next opens
+// on the same card, if it was changed. One draft at a time; Cancel
+// throws it away. Kept by card (network, kind, target), not by note
+// key: a user card's key moves from the nick to the IP or the account
+// as the lookups answer, and the note under the new key may differ
+// from the one the editor opened on — an untouched draft is not kept.
+let draftFor: string | undefined;
+let draftFrom = "";
+
+const cardKey = (request: InvestigateRequest) =>
+	`${request.network} ${request.kind} ${request.target}`;
+
+const editNote = () => {
+	if (!top.value) {
+		return;
+	}
+
+	const card = cardKey(top.value.request);
+
+	if (draftFor !== card || noteDraft.value === draftFrom) {
+		noteDraft.value = draftFrom = note.value;
+		draftFor = card;
+	}
+
+	editingKey.value = top.value.investigation.noteSource;
+	editingNote.value = true;
+	void nextTick(() => noteField.value?.focus());
+};
+
+const saveNote = () => {
+	if (top.value) {
+		setNote(top.value.request.network, noteKey.value, noteDraft.value);
+	}
+
+	draftFor = undefined;
+	editingNote.value = false;
+	editingKey.value = "";
+	readNote();
+};
+
+/** The backdrop: closes like Escape, keeping the draft. */
+const closeNote = () => {
+	editingNote.value = false;
+	editingKey.value = "";
+};
+
+const cancelNote = () => {
+	draftFor = undefined;
+	editingNote.value = false;
+	editingKey.value = "";
+};
+
+const askCompare = () => {
+	asking.value = true;
+	compareWith.value = "";
+	void nextTick(() => {
+		compareField.value?.focus();
+		// The field sits at the bottom of the card's scrolling body: on a
+		// phone the keyboard would come up over it.
+		compareField.value?.scrollIntoView({block: "nearest"});
+	});
+};
+
+const startCompare = () => {
+	const card = top.value;
+	const nick = compareWith.value.trim();
+
+	if (!card || !nick) {
+		return;
+	}
+
+	const client = clientForNetwork(card.request.network);
+
+	if (!client) {
+		return;
+	}
+
+	// Another user: comparing them with themselves tints every row and
+	// reads as a match, and a channel is no user.
+	if (client.namesEqual(nick, card.request.target) || /^[#&]/.test(nick)) {
+		say(
+			/^[#&]/.test(nick)
+				? t("oper.investigate.card.compareNotChannel")
+				: t("oper.investigate.card.compareSelf", {nick: card.request.target})
+		);
+		return;
+	}
+
+	card.compare?.stop();
+	const investigation = markRaw(new Investigation(client, "user", nick));
+	investigation.onChange = bump;
+	card.compare = investigation;
+	asking.value = false;
+	investigation.start();
+	bump();
+};
+
+const endCompare = () => {
+	const card = top.value;
+
+	if (card?.compare) {
+		card.compare.stop();
+		delete card.compare;
+		bump();
+	}
+};
+
+const openMenu = (event: MouseEvent, kind: "ip" | "host" | "mask", value: string) => {
+	if (network.value) {
+		openOperTargetMenu(event, network.value, activeChan(), kind, value, sentTo);
+	}
+};
+
+const onEscape = (layer: string | null) => {
+	if (layer === "oper-investigate") {
+		if (editingNote.value) {
+			editingNote.value = false;
+		} else if (asking.value) {
+			asking.value = false;
+		} else {
+			close();
+		}
+	}
+};
+
+const clock = (ms: number) => {
+	const d = new Date(ms);
+	return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+// The card's own Kill… or G-line… went through: what it says about the
+// user is out of date, so it asks again.
+const onActed = (data: {network: string; nick?: string}) => {
+	const card = top.value;
+	const client = card && clientForNetwork(card.request.network);
+
+	if (
+		card &&
+		client &&
+		data.nick &&
+		card.request.network === data.network &&
+		card.request.kind === "user" &&
+		client.namesEqual(card.request.target, data.nick)
+	) {
+		refresh();
+	}
+};
+
+// Focus goes into the card when one opens (a screen reader reads it,
+// Tab starts inside it) and back to what opened it when the last one
+// closes; the note dialog does the same over the card.
+const dialog = ref<HTMLElement | null>(null);
+let opener: HTMLElement | null = null;
+let noteOpener: HTMLElement | null = null;
+
+const giveBack = (el: HTMLElement | null) => {
+	if (el?.isConnected) {
+		el.focus({preventScroll: true});
+	}
+};
+
+watch(
+	() => stack.value.length,
+	(count, before) => {
+		if (count > 0 && (before ?? 0) === 0 && document.activeElement instanceof HTMLElement) {
+			opener = document.activeElement;
+		}
+
+		if (count > 0) {
+			void nextTick(() => dialog.value?.focus({preventScroll: true}));
+		} else {
+			giveBack(opener);
+			opener = null;
+		}
+	}
+);
+
+watch(editingNote, (open) => {
+	if (open) {
+		noteOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+	} else {
+		const back = noteOpener ?? dialog.value;
+		noteOpener = null;
+		void nextTick(() => giveBack(back));
+	}
+});
+
+// The card's network was deleted under it: nothing left to show.
+watch(
+	() => !!top.value && !network.value,
+	(gone) => {
+		if (gone) {
+			closeAll();
+		}
+	}
+);
+
+onMounted(() => {
+	eventbus.on("oper:acted", onActed);
+	eventbus.on("oper:investigate", openCard);
+	eventbus.on("escapekey", onEscape);
+});
+
+onUnmounted(() => {
+	eventbus.off("oper:acted", onActed);
+	eventbus.off("oper:investigate", openCard);
+	eventbus.off("escapekey", onEscape);
+	clearTimeout(toastTimer);
+
+	for (const card of stack.value) {
+		card.investigation.stop();
+		card.compare?.stop();
+	}
+});
+const when = (ms: number) => whenText(ms, now.value);
+const absolute = (ms: number) => formatDateTime(ms);
+const since = (ms: number) => sinceTime(ms, now.value);
+const duration = (ms: number) => formatDuration(Math.max(0, ms) / 1000);
 </script>

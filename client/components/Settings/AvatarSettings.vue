@@ -51,7 +51,6 @@
 					<label v-if="uploadable" class="btn btn-sm avatar-upload-button">
 						{{ t("avatar.upload") }}
 						<input
-							ref="fileInput"
 							type="file"
 							accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
 							class="avatar-file-input"
@@ -458,13 +457,13 @@ html[data-reduce-motion] .avatar-settings-preview {
 }
 </style>
 
-<script lang="ts">
+<script setup lang="ts">
 // Settings: our own avatar on one network (draft/metadata-2 `avatar`):
 // upload a picture to the network's image host, or point at one; the
 // recent ones kept on this device; the switch for avatars on the network.
 // With `channel`, the same for that channel's avatar (ChannelAvatarDialog.vue),
 // which its half-ops and ops (and IRC operators) can change.
-import {computed, defineComponent, nextTick, onBeforeUnmount, onMounted, ref, watch} from "vue";
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from "vue";
 import Avatar from "../Avatar.vue";
 import AvatarCrop from "./AvatarCrop.vue";
 import {useI18n} from "../../js/i18n";
@@ -500,471 +499,410 @@ import {avatarOf} from "../../js/avatars/registry";
 import {avatarLinkProblem, parseAvatarUrl} from "../../js/avatars/url";
 import {filehostHost, viewFor} from "../../js/avatars/view";
 
-export default defineComponent({
-	name: "AvatarSettings",
-	components: {Avatar, AvatarCrop},
-	props: {
-		uuid: {type: String, required: true},
-		/** Replaces "Your avatar" as the heading (the network's name, on the Avatar page). */
-		heading: {type: String, required: false},
-		/** The channel whose avatar this sets, instead of our own. */
-		channel: {type: String, required: false},
-	},
-	/** `busy`: a change is on its way (ChannelAvatarDialog.vue stays open for it). */
-	emits: ["busy"],
-	setup(props, {emit}) {
-		const {t, tCount} = useI18n();
-		const store = useStore();
-		const network = computed(() => store.getters.findNetwork(props.uuid));
-		const networkName = computed(() => network.value?.name ?? "");
-		const nick = computed(() => network.value?.nick ?? "");
-		const connected = computed(() => !!network.value?.status.connected);
-		const enabled = computed(() => avatarsEnabled(props.uuid));
-		const client = () => clientForNetwork(props.uuid);
-		/** Whose avatar: the channel's, or ours (our nick). */
-		const subject = computed(() => props.channel ?? nick.value);
-		const idSuffix = computed(() => props.uuid + (props.channel ? `-${props.channel}` : ""));
-		const headingId = computed(() => `avatar-settings-${idSuffix.value}`);
-		const linkId = computed(() => `avatar-link-${idSuffix.value}`);
-		const headingText = computed(() =>
-			props.channel
-				? t("avatar.channelHeading", {channel: props.channel})
-				: props.heading || t("avatar.heading")
-		);
-
-		// The server takes a channel's avatar from its members who are half-ops
-		// and ops, or global IRC operators. The IRC client knows our modes in
-		// every channel (the store only in one that has been opened); the
-		// store's are read so that this follows a change while the dialog is
-		// up, as is our oper level.
-		const mayChange = computed(() => {
-			if (!props.channel) {
-				return true;
-			}
-
-			const c = client();
-			const net = network.value;
-			void net?.oper?.level;
-			return (
-				(!!net && canSetBans(net, props.channel)) ||
-				(!!c && net?.status.connected === true && canSetChannelAvatar(c, props.channel))
-			);
-		});
-
-		const supported = computed(() => {
-			const c = client();
-			return (
-				connected.value &&
-				// draft/metadata-2, the key not refused on this connection, and
-				// for our own a server that lets a client set keys (soju says
-				// max-keys=0). The refusal is not reactive: read on each open.
-				!!c &&
-				avatarKeySettable(c, props.channel || undefined) &&
-				// re-read when the network's state changes
-				network.value !== undefined
-			);
-		});
-		const editable = computed(() => enabled.value && supported.value && mayChange.value);
-		const uploadable = computed(() => editable.value && canUpload(client()));
-
-		const current = computed(() =>
-			subject.value ? avatarOf(props.uuid, subject.value)?.value ?? "" : ""
-		);
-		const currentHost = computed(() => parseAvatarUrl(current.value)?.host ?? "");
-
-		const recent = ref<RecentAvatar[]>([]);
-		const currentRecent = computed(() => recent.value.find((r) => r.url === current.value));
-		const reload = async () => {
-			recent.value = await recentAvatars(props.uuid, props.channel);
-		};
-
-		// Re-read now and then while open: the probe and the refresh run behind it.
-		const now = ref(Date.now());
-		let tick: number | undefined;
-		onMounted(() => {
-			void reload();
-			tick = window.setInterval(() => (now.value = Date.now()), 30_000);
-		});
-		onBeforeUnmount(() => window.clearInterval(tick));
-		watch(current, () => void reload());
-
-		// Only our own avatar is probed (avatars/actions.ts).
-		const unavailable = computed(
-			() =>
-				!props.channel &&
-				!!current.value &&
-				avatarUnavailable(props.uuid, parseAvatarUrl(current.value)?.href ?? "", now.value)
-		);
-
-		const busy = ref(false);
-		const status = ref("");
-		/** What the status line says: work under way, done, or a failure. */
-		const statusKind = ref<"busy" | "ok" | "error">("busy");
-		const linkOpen = ref(false);
-		const link = ref("");
-		const cropFile = ref<File | null>(null);
-		const fileInput = ref<HTMLInputElement>();
-		const linkInput = ref<HTMLInputElement>();
-		const linkToggle = ref<HTMLButtonElement>();
-
-		watch(busy, (isBusy) => emit("busy", isBusy));
-
-		const setStatus = (kind: "busy" | "ok" | "error", text: string) => {
-			statusKind.value = kind;
-			status.value = text;
-		};
-
-		// The channel as the store has it: its topic's emoji is what the
-		// channel list shows while it has no avatar.
-		const channelEmoji = computed(() => {
-			const net = network.value;
-
-			if (!props.channel || !net) {
-				return "";
-			}
-
-			const chan = net.channels.find((c) =>
-				namesEqual(c.name, props.channel ?? "", net.serverOptions.CASEMAPPING)
-			);
-			return chan ? leadingEmoji(chan.topic) : "";
-		});
-
-		// A channel's picture the reader has not loaded: say where it is and
-		// offer to load it, as the user profile does (UserCard.vue).
-		const view = computed(() =>
-			props.channel ? viewFor(store, {uuid: props.uuid, nick: props.channel}) : null
-		);
-		const veiledHost = computed(() =>
-			view.value?.kind === "veiled" && current.value ? view.value.host : ""
-		);
-		const showOnce = () => {
-			if (view.value?.kind === "veiled") {
-				loadOnce(view.value.href);
-			}
-		};
-
-		const helpText = computed(() =>
-			props.channel
-				? t("avatar.channelHelp", {channel: props.channel})
-				: networkName.value
-				? t("avatar.help", {network: networkName.value})
-				: t("avatar.helpUnnamed")
-		);
-
-		const notEditableText = computed(() => {
-			if (!connected.value) {
-				return props.channel ? t("avatar.channelConnectFirst") : t("avatar.connectFirst");
-			}
-
-			return supported.value ? t("avatar.channelNotOp") : t("avatar.unsupported");
-		});
-
-		const retentionNote = computed(() => {
-			const days = retentionDays();
-
-			if (!uploadable.value || days <= 0) {
-				return "";
-			}
-
-			return props.channel
-				? tCount("avatar.channelRetentionNote", days)
-				: tCount("avatar.retentionNote", days);
-		});
-
-		const linkProblem = computed(() => avatarLinkProblem(link.value));
-
-		const linkNote = computed(() => {
-			switch (linkProblem.value) {
-				case "notHttps":
-					return t("avatar.linkNotHttps");
-				case "tooLong":
-					return t("avatar.linkTooLong");
-				case "svg":
-					return t("avatar.linkSvg");
-				case "invalid":
-					return t("avatar.linkInvalid");
-				default:
-					break;
-			}
-
-			const host = parseAvatarUrl(link.value)?.host;
-			const trusted = host && host === filehostHost(store, props.uuid);
-
-			if (!host || trusted) {
-				return t("avatar.linkRules");
-			}
-
-			return props.channel
-				? t("avatar.channelLinkElsewhere", {host})
-				: t("avatar.linkElsewhere", {host});
-		});
-
-		/** The words for a failed change. */
-		const failureText = (e: unknown): string => {
-			switch (e instanceof AvatarSetError ? e.code : "") {
-				case "timeout":
-					return t("avatar.failedTimeout");
-				case "closed":
-					return t("avatar.failedClosed");
-				case "unavailable":
-					return t("avatar.failedUnavailable");
-				case "unsent":
-					return t("avatar.failedUnsent");
-				case "KEY_NO_PERMISSION":
-					if (props.channel) {
-						return t("avatar.channelFailedPermission", {channel: props.channel});
-					}
-
-					break;
-				default:
-					break;
-			}
-
-			// The server's own description, or the image host's.
-			const reason = e instanceof Error ? e.message : String(e);
-			return props.channel
-				? t("avatar.channelFailed", {reason})
-				: t("avatar.failed", {reason});
-		};
-
-		const run = async (
-			work: () => Promise<unknown>,
-			done: string,
-			first = t("avatar.saving")
-		) => {
-			busy.value = true;
-			setStatus("busy", first);
-
-			try {
-				await work();
-				setStatus("ok", done);
-			} catch (e: unknown) {
-				setStatus("error", failureText(e));
-			} finally {
-				busy.value = false;
-				await reload();
-			}
-		};
-
-		// The network has an image host, but uploading to it takes an account.
-		const uploadNeedsAccount = computed(() => {
-			const c = client();
-			return editable.value && !uploadable.value && !!c?.filehostUrl() && !c.account;
-		});
-
-		// "Use a link": its field takes the caret as it opens, and a stale
-		// status goes with a fresh start.
-		const toggleLink = () => {
-			linkOpen.value = !linkOpen.value;
-			status.value = "";
-		};
-
-		const closeLink = () => {
-			linkOpen.value = false;
-			link.value = "";
-			void nextTick(() => linkToggle.value?.focus());
-		};
-
-		watch(linkOpen, (open) => {
-			if (open) {
-				void nextTick(() => linkInput.value?.focus());
-			}
-		});
-
-		const savedText = () => (props.channel ? t("avatar.channelSaved") : t("avatar.saved"));
-
-		const onFile = (event: Event) => {
-			const input = event.target as HTMLInputElement;
-			const file = input.files?.[0];
-			input.value = "";
-
-			if (file) {
-				status.value = "";
-				linkOpen.value = false;
-				cropFile.value = file;
-			}
-		};
-
-		const onCropped = (blob: Blob) => {
-			cropFile.value = null;
-			const c = client();
-
-			if (!c) {
-				return;
-			}
-
-			void run(
-				async () => {
-					const url = await uploadAvatar(c, blob);
-					setStatus("busy", t("avatar.saving"));
-					await useAvatar(c, url, {uploaded: true, blob, channel: props.channel});
-				},
-				savedText(),
-				t("avatar.uploading")
-			);
-		};
-
-		const saveLink = () => {
-			const c = client();
-			const parsed = parseAvatarUrl(link.value);
-
-			if (!c || !parsed || linkProblem.value) {
-				return;
-			}
-
-			void run(async () => {
-				await useAvatar(c, parsed.href, {uploaded: false, channel: props.channel});
-				linkOpen.value = false;
-				link.value = "";
-			}, savedText()).then(() => {
-				// Saved, the form went: the caret goes back to what opened it,
-				// once that is enabled again. A failure leaves it in the form.
-				if (!linkOpen.value) {
-					void nextTick(() => linkToggle.value?.focus());
-				}
-			});
-		};
-
-		const remove = () => {
-			const c = client();
-
-			if (c && props.channel) {
-				void run(() => setChannelAvatar(c, props.channel!, ""), t("avatar.channelRemoved"));
-			} else if (c) {
-				void run(() => setOwnAvatar(c, ""), t("avatar.removed"));
-			}
-		};
-
-		const useRecent = (rec: RecentAvatar) => {
-			const c = client();
-
-			if (!c || rec.url === current.value) {
-				return;
-			}
-
-			// An upload the host may have deleted by now goes up again.
-			const stale = rec.uploaded && refreshDue(rec, Date.now(), retentionDays());
-			void run(
-				() =>
-					stale && rec.blob && canUpload(c)
-						? reupload(c, rec)
-						: useAvatar(c, rec.url, {
-								uploaded: rec.uploaded,
-								blob: rec.blob,
-								channel: props.channel,
-						  }),
-				savedText()
-			);
-		};
-
-		const reuploadCurrent = () => {
-			const c = client();
-			const rec = currentRecent.value;
-
-			if (c && rec) {
-				void run(() => reupload(c, rec), savedText());
-			}
-		};
-
-		const forget = async (rec: RecentAvatar) => {
-			await forgetRecentAvatar(rec.id);
-			await reload();
-		};
-
-		const toggle = (event: Event) => {
-			const on = (event.target as HTMLInputElement).checked;
-			setAvatarsEnabled(props.uuid, on);
-			const c = client();
-
-			if (c) {
-				applyAvatarsEnabled(c, on);
-			}
-		};
-
-		// The picture of a recent avatar: its kept copy where there is one,
-		// so the strip never fetches anything.
-		const blobUrls = new Map<string, string>();
-		const recentSrc = (rec: RecentAvatar) => {
-			if (!rec.blob) {
-				return rec.url;
-			}
-
-			let url = blobUrls.get(rec.id);
-
-			if (!url) {
-				url = URL.createObjectURL(rec.blob);
-				blobUrls.set(rec.id, url);
-			}
-
-			return url;
-		};
-		onBeforeUnmount(() => {
-			for (const url of blobUrls.values()) {
-				URL.revokeObjectURL(url);
-			}
-		});
-
-		const recentDate = (rec: RecentAvatar) =>
-			rec.url === current.value
-				? t("avatar.current")
-				: new Date(rec.setAt).toLocaleDateString(undefined, {
-						month: "short",
-						day: "numeric",
-				  });
-
-		const recentLabel = (rec: RecentAvatar) =>
-			rec.url === current.value
-				? t("avatar.current")
-				: t("avatar.useRecent", {date: recentDate(rec)});
-
-		return {
-			t,
-			networkName,
-			nick,
-			subject,
-			headingId,
-			linkId,
-			headingText,
-			statusKind,
-			linkInput,
-			linkToggle,
-			channelEmoji,
-			veiledHost,
-			showOnce,
-			uploadNeedsAccount,
-			toggleLink,
-			closeLink,
-			enabled,
-			editable,
-			uploadable,
-			current,
-			currentHost,
-			currentRecent,
-			recent,
-			unavailable,
-			busy,
-			status,
-			linkOpen,
-			link,
-			linkProblem,
-			linkNote,
-			cropFile,
-			fileInput,
-			helpText,
-			notEditableText,
-			retentionNote,
-			onFile,
-			onCropped,
-			saveLink,
-			remove,
-			useRecent,
-			reuploadCurrent,
-			forget,
-			toggle,
-			recentSrc,
-			recentDate,
-			recentLabel,
-		};
-	},
+const props = defineProps({
+	uuid: {type: String, required: true},
+	/** Replaces "Your avatar" as the heading (the network's name, on the Avatar page). */
+	heading: {type: String, required: false},
+	/** The channel whose avatar this sets, instead of our own. */
+	channel: {type: String, required: false},
 });
+/** `busy`: a change is on its way (ChannelAvatarDialog.vue stays open for it). */
+const emit = defineEmits(["busy"]);
+
+const {t, tCount} = useI18n();
+const store = useStore();
+const network = computed(() => store.getters.findNetwork(props.uuid));
+const networkName = computed(() => network.value?.name ?? "");
+const nick = computed(() => network.value?.nick ?? "");
+const connected = computed(() => !!network.value?.status.connected);
+const enabled = computed(() => avatarsEnabled(props.uuid));
+const client = () => clientForNetwork(props.uuid);
+/** Whose avatar: the channel's, or ours (our nick). */
+const subject = computed(() => props.channel ?? nick.value);
+const idSuffix = computed(() => props.uuid + (props.channel ? `-${props.channel}` : ""));
+const headingId = computed(() => `avatar-settings-${idSuffix.value}`);
+const linkId = computed(() => `avatar-link-${idSuffix.value}`);
+const headingText = computed(() =>
+	props.channel
+		? t("avatar.channelHeading", {channel: props.channel})
+		: props.heading || t("avatar.heading")
+);
+
+// The server takes a channel's avatar from its members who are half-ops
+// and ops, or global IRC operators. The IRC client knows our modes in
+// every channel (the store only in one that has been opened); the
+// store's are read so that this follows a change while the dialog is
+// up, as is our oper level.
+const mayChange = computed(() => {
+	if (!props.channel) {
+		return true;
+	}
+
+	const c = client();
+	const net = network.value;
+	void net?.oper?.level;
+	return (
+		(!!net && canSetBans(net, props.channel)) ||
+		(!!c && net?.status.connected === true && canSetChannelAvatar(c, props.channel))
+	);
+});
+
+const supported = computed(() => {
+	const c = client();
+	return (
+		connected.value &&
+		// draft/metadata-2, the key not refused on this connection, and
+		// for our own a server that lets a client set keys (soju says
+		// max-keys=0). The refusal is not reactive: read on each open.
+		!!c &&
+		avatarKeySettable(c, props.channel || undefined) &&
+		// re-read when the network's state changes
+		network.value !== undefined
+	);
+});
+const editable = computed(() => enabled.value && supported.value && mayChange.value);
+const uploadable = computed(() => editable.value && canUpload(client()));
+
+const current = computed(() =>
+	subject.value ? avatarOf(props.uuid, subject.value)?.value ?? "" : ""
+);
+const currentHost = computed(() => parseAvatarUrl(current.value)?.host ?? "");
+
+const recent = ref<RecentAvatar[]>([]);
+const currentRecent = computed(() => recent.value.find((r) => r.url === current.value));
+const reload = async () => {
+	recent.value = await recentAvatars(props.uuid, props.channel);
+};
+
+// Re-read now and then while open: the probe and the refresh run behind it.
+const now = ref(Date.now());
+let tick: number | undefined;
+onMounted(() => {
+	void reload();
+	tick = window.setInterval(() => (now.value = Date.now()), 30_000);
+});
+onBeforeUnmount(() => window.clearInterval(tick));
+watch(current, () => void reload());
+
+// Only our own avatar is probed (avatars/actions.ts).
+const unavailable = computed(
+	() =>
+		!props.channel &&
+		!!current.value &&
+		avatarUnavailable(props.uuid, parseAvatarUrl(current.value)?.href ?? "", now.value)
+);
+
+const busy = ref(false);
+const status = ref("");
+/** What the status line says: work under way, done, or a failure. */
+const statusKind = ref<"busy" | "ok" | "error">("busy");
+const linkOpen = ref(false);
+const link = ref("");
+const cropFile = ref<File | null>(null);
+const linkInput = ref<HTMLInputElement>();
+const linkToggle = ref<HTMLButtonElement>();
+
+watch(busy, (isBusy) => emit("busy", isBusy));
+
+const setStatus = (kind: "busy" | "ok" | "error", text: string) => {
+	statusKind.value = kind;
+	status.value = text;
+};
+
+// The channel as the store has it: its topic's emoji is what the
+// channel list shows while it has no avatar.
+const channelEmoji = computed(() => {
+	const net = network.value;
+
+	if (!props.channel || !net) {
+		return "";
+	}
+
+	const chan = net.channels.find((c) =>
+		namesEqual(c.name, props.channel ?? "", net.serverOptions.CASEMAPPING)
+	);
+	return chan ? leadingEmoji(chan.topic) : "";
+});
+
+// A channel's picture the reader has not loaded: say where it is and
+// offer to load it, as the user profile does (UserCard.vue).
+const view = computed(() =>
+	props.channel ? viewFor(store, {uuid: props.uuid, nick: props.channel}) : null
+);
+const veiledHost = computed(() =>
+	view.value?.kind === "veiled" && current.value ? view.value.host : ""
+);
+const showOnce = () => {
+	if (view.value?.kind === "veiled") {
+		loadOnce(view.value.href);
+	}
+};
+
+const helpText = computed(() =>
+	props.channel
+		? t("avatar.channelHelp", {channel: props.channel})
+		: networkName.value
+		? t("avatar.help", {network: networkName.value})
+		: t("avatar.helpUnnamed")
+);
+
+const notEditableText = computed(() => {
+	if (!connected.value) {
+		return props.channel ? t("avatar.channelConnectFirst") : t("avatar.connectFirst");
+	}
+
+	return supported.value ? t("avatar.channelNotOp") : t("avatar.unsupported");
+});
+
+const retentionNote = computed(() => {
+	const days = retentionDays();
+
+	if (!uploadable.value || days <= 0) {
+		return "";
+	}
+
+	return props.channel
+		? tCount("avatar.channelRetentionNote", days)
+		: tCount("avatar.retentionNote", days);
+});
+
+const linkProblem = computed(() => avatarLinkProblem(link.value));
+
+const linkNote = computed(() => {
+	switch (linkProblem.value) {
+		case "notHttps":
+			return t("avatar.linkNotHttps");
+		case "tooLong":
+			return t("avatar.linkTooLong");
+		case "svg":
+			return t("avatar.linkSvg");
+		case "invalid":
+			return t("avatar.linkInvalid");
+		default:
+			break;
+	}
+
+	const host = parseAvatarUrl(link.value)?.host;
+	const trusted = host && host === filehostHost(store, props.uuid);
+
+	if (!host || trusted) {
+		return t("avatar.linkRules");
+	}
+
+	return props.channel
+		? t("avatar.channelLinkElsewhere", {host})
+		: t("avatar.linkElsewhere", {host});
+});
+
+/** The words for a failed change. */
+const failureText = (e: unknown): string => {
+	switch (e instanceof AvatarSetError ? e.code : "") {
+		case "timeout":
+			return t("avatar.failedTimeout");
+		case "closed":
+			return t("avatar.failedClosed");
+		case "unavailable":
+			return t("avatar.failedUnavailable");
+		case "unsent":
+			return t("avatar.failedUnsent");
+		case "KEY_NO_PERMISSION":
+			if (props.channel) {
+				return t("avatar.channelFailedPermission", {channel: props.channel});
+			}
+
+			break;
+		default:
+			break;
+	}
+
+	// The server's own description, or the image host's.
+	const reason = e instanceof Error ? e.message : String(e);
+	return props.channel ? t("avatar.channelFailed", {reason}) : t("avatar.failed", {reason});
+};
+
+const run = async (work: () => Promise<unknown>, done: string, first = t("avatar.saving")) => {
+	busy.value = true;
+	setStatus("busy", first);
+
+	try {
+		await work();
+		setStatus("ok", done);
+	} catch (e: unknown) {
+		setStatus("error", failureText(e));
+	} finally {
+		busy.value = false;
+		await reload();
+	}
+};
+
+// The network has an image host, but uploading to it takes an account.
+const uploadNeedsAccount = computed(() => {
+	const c = client();
+	return editable.value && !uploadable.value && !!c?.filehostUrl() && !c.account;
+});
+
+// "Use a link": its field takes the caret as it opens, and a stale
+// status goes with a fresh start.
+const toggleLink = () => {
+	linkOpen.value = !linkOpen.value;
+	status.value = "";
+};
+
+const closeLink = () => {
+	linkOpen.value = false;
+	link.value = "";
+	void nextTick(() => linkToggle.value?.focus());
+};
+
+watch(linkOpen, (open) => {
+	if (open) {
+		void nextTick(() => linkInput.value?.focus());
+	}
+});
+
+const savedText = () => (props.channel ? t("avatar.channelSaved") : t("avatar.saved"));
+
+const onFile = (event: Event) => {
+	const input = event.target as HTMLInputElement;
+	const file = input.files?.[0];
+	input.value = "";
+
+	if (file) {
+		status.value = "";
+		linkOpen.value = false;
+		cropFile.value = file;
+	}
+};
+
+const onCropped = (blob: Blob) => {
+	cropFile.value = null;
+	const c = client();
+
+	if (!c) {
+		return;
+	}
+
+	void run(
+		async () => {
+			const url = await uploadAvatar(c, blob);
+			setStatus("busy", t("avatar.saving"));
+			await useAvatar(c, url, {uploaded: true, blob, channel: props.channel});
+		},
+		savedText(),
+		t("avatar.uploading")
+	);
+};
+
+const saveLink = () => {
+	const c = client();
+	const parsed = parseAvatarUrl(link.value);
+
+	if (!c || !parsed || linkProblem.value) {
+		return;
+	}
+
+	void run(async () => {
+		await useAvatar(c, parsed.href, {uploaded: false, channel: props.channel});
+		linkOpen.value = false;
+		link.value = "";
+	}, savedText()).then(() => {
+		// Saved, the form went: the caret goes back to what opened it,
+		// once that is enabled again. A failure leaves it in the form.
+		if (!linkOpen.value) {
+			void nextTick(() => linkToggle.value?.focus());
+		}
+	});
+};
+
+const remove = () => {
+	const c = client();
+
+	if (c && props.channel) {
+		void run(() => setChannelAvatar(c, props.channel!, ""), t("avatar.channelRemoved"));
+	} else if (c) {
+		void run(() => setOwnAvatar(c, ""), t("avatar.removed"));
+	}
+};
+
+const useRecent = (rec: RecentAvatar) => {
+	const c = client();
+
+	if (!c || rec.url === current.value) {
+		return;
+	}
+
+	// An upload the host may have deleted by now goes up again.
+	const stale = rec.uploaded && refreshDue(rec, Date.now(), retentionDays());
+	void run(
+		() =>
+			stale && rec.blob && canUpload(c)
+				? reupload(c, rec)
+				: useAvatar(c, rec.url, {
+						uploaded: rec.uploaded,
+						blob: rec.blob,
+						channel: props.channel,
+				  }),
+		savedText()
+	);
+};
+
+const reuploadCurrent = () => {
+	const c = client();
+	const rec = currentRecent.value;
+
+	if (c && rec) {
+		void run(() => reupload(c, rec), savedText());
+	}
+};
+
+const forget = async (rec: RecentAvatar) => {
+	await forgetRecentAvatar(rec.id);
+	await reload();
+};
+
+const toggle = (event: Event) => {
+	const on = (event.target as HTMLInputElement).checked;
+	setAvatarsEnabled(props.uuid, on);
+	const c = client();
+
+	if (c) {
+		applyAvatarsEnabled(c, on);
+	}
+};
+
+// The picture of a recent avatar: its kept copy where there is one,
+// so the strip never fetches anything.
+const blobUrls = new Map<string, string>();
+const recentSrc = (rec: RecentAvatar) => {
+	if (!rec.blob) {
+		return rec.url;
+	}
+
+	let url = blobUrls.get(rec.id);
+
+	if (!url) {
+		url = URL.createObjectURL(rec.blob);
+		blobUrls.set(rec.id, url);
+	}
+
+	return url;
+};
+onBeforeUnmount(() => {
+	for (const url of blobUrls.values()) {
+		URL.revokeObjectURL(url);
+	}
+});
+
+const recentDate = (rec: RecentAvatar) =>
+	rec.url === current.value
+		? t("avatar.current")
+		: new Date(rec.setAt).toLocaleDateString(undefined, {
+				month: "short",
+				day: "numeric",
+		  });
+
+const recentLabel = (rec: RecentAvatar) =>
+	rec.url === current.value
+		? t("avatar.current")
+		: t("avatar.useRecent", {date: recentDate(rec)});
 </script>

@@ -64,8 +64,8 @@
 	</template>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+<script setup lang="ts">
+import {computed, PropType} from "vue";
 import type {ReportValue} from "../../../shared/types/oper";
 import type {ClientNetwork} from "../../js/types";
 import {formatBytes, formatDuration, formatExpiry, relativeTime} from "../../js/helpers/operFormat";
@@ -79,52 +79,32 @@ import ParsedMessage from "../ParsedMessage.vue";
 import Username from "../Username.vue";
 
 /** One typed value of an oper report (shared/types/oper.ts), or a run of them. */
-export default defineComponent({
-	name: "ReportValue",
-	components: {ParsedMessage, Username},
-	props: {
-		value: {
-			type: [Object, Array] as PropType<ReportValue | ReportValue[] | undefined>,
-			required: false,
-		},
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-		/** Where the chips' actions send their commands; the active window when unset. */
-		chan: {type: Number, required: false},
+const props = defineProps({
+	value: {
+		type: [Object, Array] as PropType<ReportValue | ReportValue[] | undefined>,
+		required: false,
 	},
-	setup(props) {
-		const store = useStore();
-		const now = useNow();
-		const {t, tCount} = useI18n();
-		const values = computed<ReportValue[]>(() =>
-			props.value === undefined
-				? []
-				: Array.isArray(props.value)
-				? props.value
-				: [props.value]
-		);
-		const one = computed(() => values.value[0]);
-
-		const openMenu = (event: MouseEvent, kind: "ip" | "host" | "mask", value: string) => {
-			const chan = props.chan ?? operChanFor(props.network, store.state.activeChannel);
-			openOperTargetMenu(event, props.network, chan, kind, value);
-		};
-
-		return {
-			values,
-			one,
-			now,
-			openMenu,
-			t,
-			tCount,
-			absolute: (ms: number) => formatDateTime(new Date(ms)),
-			relative: (ms: number) => relativeTime(ms, now.value),
-			expiry: (ms: number) => formatExpiry(ms, now.value),
-			duration: formatDuration,
-			bytes: formatBytes,
-			// The app's language writes the digits and the grouping, not the
-			// browser's (toLocaleString() is the browser locale).
-			number: formatNumber,
-		};
-	},
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+	/** Where the chips' actions send their commands; the active window when unset. */
+	chan: {type: Number, required: false},
 });
+
+const store = useStore();
+const now = useNow();
+const {t, tCount} = useI18n();
+const values = computed<ReportValue[]>(() =>
+	props.value === undefined ? [] : Array.isArray(props.value) ? props.value : [props.value]
+);
+const one = computed(() => values.value[0]);
+
+const openMenu = (event: MouseEvent, kind: "ip" | "host" | "mask", value: string) => {
+	const chan = props.chan ?? operChanFor(props.network, store.state.activeChannel);
+	openOperTargetMenu(event, props.network, chan, kind, value);
+};
+const absolute = (ms: number) => formatDateTime(new Date(ms));
+const relative = (ms: number) => relativeTime(ms, now.value);
+const expiry = (ms: number) => formatExpiry(ms, now.value);
+const duration = formatDuration;
+const bytes = formatBytes;
+const number = formatNumber;
 </script>

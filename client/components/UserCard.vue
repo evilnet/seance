@@ -563,7 +563,7 @@ button.user-card-avatar {
 }
 </style>
 
-<script lang="ts">
+<script setup lang="ts">
 // The user profile: a person's avatar at a size you can see, who they are and
 // how they are connected (a quiet WHOIS, `whois:profile:ask`, never printed in
 // the chat), the choices about loading their picture in plain sentences, and
@@ -572,7 +572,7 @@ button.user-card-avatar {
 // `openUserCard`); our own offers "Change your avatar" (the Avatar page under Settings → Account).
 // Its avatar shows by the same rules as everywhere else (avatars/policy.ts):
 // a veiled picture loads only when asked.
-import {computed, defineComponent, inject, nextTick, onMounted, onUnmounted, ref} from "vue";
+import {computed, inject, nextTick, onMounted, onUnmounted, ref} from "vue";
 import {useRouter} from "vue-router";
 import type {WhoisData, WhoisProfileAnswer, WhoisProfileStatus} from "../../shared/types/whois";
 import {
@@ -601,7 +601,7 @@ import {AWAY_STAR} from "../js/irc/presence";
 import {switchToChannel} from "../js/router";
 import socket from "../js/socket";
 import {useStore} from "../js/store";
-import type {ClientChan, ClientNetwork} from "../js/types";
+import type {ClientChan, ClientLinkPreview, ClientNetwork} from "../js/types";
 import {imageViewerKey} from "./App.vue";
 import Avatar from "./Avatar.vue";
 import I18nFrame from "./I18nFrame.vue";
@@ -616,461 +616,415 @@ type CardData = {
 
 type Row = {label: string; value: string; ltr?: boolean; mono?: boolean};
 
-export default defineComponent({
-	name: "UserCard",
-	components: {Avatar, I18nFrame, ParsedMessage},
-	setup() {
-		const store = useStore();
-		const router = useRouter();
-		const {t} = useI18n();
-		const imageViewer = inject(imageViewerKey);
-		const data = ref<CardData | null>(null);
-		const card = ref<HTMLElement | null>(null);
-		const status = ref<WhoisProfileStatus | "loading">("loading");
-		const whois = ref<WhoisData | null>(null);
-		const answeredAt = ref(0);
+const store = useStore();
+const router = useRouter();
+const {t} = useI18n();
+const imageViewer = inject(imageViewerKey);
+const data = ref<CardData | null>(null);
+const card = ref<HTMLElement | null>(null);
+const status = ref<WhoisProfileStatus | "loading">("loading");
+const whois = ref<WhoisData | null>(null);
+const answeredAt = ref(0);
 
-		const casemap = () => data.value?.network.serverOptions.CASEMAPPING;
-		const sameNick = (a: string, b: string) => namesEqual(a, b, casemap());
+const casemap = () => data.value?.network.serverOptions.CASEMAPPING;
+const sameNick = (a: string, b: string) => namesEqual(a, b, casemap());
 
-		const self = computed(
-			() => !!data.value && sameNick(data.value.nick, data.value.network.nick)
-		);
-		// What they set on themselves, from the WHOIS of someone here now;
-		// kept while a Refresh is on its way, so the picture does not blink.
-		const metadata = computed(() => (whois.value?.whowas ? undefined : whois.value?.metadata));
-		// Someone the registry follows on this page is drawn from it, live,
-		// so a picture changed while the card is open shows; anyone else
-		// from the WHOIS.
-		const subject = computed(() => {
-			if (!data.value) {
-				return null;
-			}
+const self = computed(() => !!data.value && sameNick(data.value.nick, data.value.network.nick));
+// What they set on themselves, from the WHOIS of someone here now;
+// kept while a Refresh is on its way, so the picture does not blink.
+const metadata = computed(() => (whois.value?.whowas ? undefined : whois.value?.metadata));
+// Someone the registry follows on this page is drawn from it, live,
+// so a picture changed while the card is open shows; anyone else
+// from the WHOIS.
+const subject = computed(() => {
+	if (!data.value) {
+		return null;
+	}
 
-			const {uuid} = data.value.network;
-			const {nick} = data.value;
+	const {uuid} = data.value.network;
+	const {nick} = data.value;
 
-			return avatarKnown(uuid, nick)
-				? {uuid, nick, self: self.value}
-				: whoisSubject(uuid, nick, whois.value, self.value);
+	return avatarKnown(uuid, nick)
+		? {uuid, nick, self: self.value}
+		: whoisSubject(uuid, nick, whois.value, self.value);
+});
+const view = computed(() =>
+	subject.value ? viewFor(store, subject.value) : ({kind: "none"} as const)
+);
+// The account the avatar is trusted and loaded under (avatars/view.ts:
+// the one it is drawn with in the chat, else the WHOIS one).
+const avatarAccount = computed(() => (subject.value ? accountFor(subject.value) : null));
+const account = computed(
+	() => (whois.value?.whowas ? undefined : whois.value?.account) ?? avatarAccount.value
+);
+const avatarsOn = computed(() => !!data.value && avatarsEnabled(data.value.network.uuid));
+const nickColor = computed(() =>
+	data.value && store.state.settings.coloredNicks ? colorClass(data.value.nick) : ""
+);
+const personTrusted = computed(
+	() =>
+		!!data.value &&
+		!self.value &&
+		view.value.kind === "image" &&
+		!!avatarAccount.value &&
+		isPersonTrusted(data.value.network.uuid, avatarAccount.value, view.value.host)
+);
+
+// Only what is true shows; a missing account says nothing.
+const badges = computed(() => {
+	const w = status.value === "online" ? whois.value : null;
+	const list: {kind: string; text: string}[] = [];
+
+	if (w?.away !== undefined) {
+		list.push({
+			kind: "away",
+			text:
+				w.away === AWAY_STAR
+					? t("profile.awayNoMessage")
+					: t("profile.away", {message: w.away}),
 		});
-		const view = computed(() =>
-			subject.value ? viewFor(store, subject.value) : ({kind: "none"} as const)
-		);
-		// The account the avatar is trusted and loaded under (avatars/view.ts:
-		// the one it is drawn with in the chat, else the WHOIS one).
-		const avatarAccount = computed(() => (subject.value ? accountFor(subject.value) : null));
-		const account = computed(
-			() => (whois.value?.whowas ? undefined : whois.value?.account) ?? avatarAccount.value
-		);
-		const avatarsOn = computed(() => !!data.value && avatarsEnabled(data.value.network.uuid));
-		const nickColor = computed(() =>
-			data.value && store.state.settings.coloredNicks ? colorClass(data.value.nick) : ""
-		);
-		const personTrusted = computed(
-			() =>
-				!!data.value &&
-				!self.value &&
-				view.value.kind === "image" &&
-				!!avatarAccount.value &&
-				isPersonTrusted(data.value.network.uuid, avatarAccount.value, view.value.host)
-		);
+	}
 
-		// Only what is true shows; a missing account says nothing.
-		const badges = computed(() => {
-			const w = status.value === "online" ? whois.value : null;
-			const list: {kind: string; text: string}[] = [];
-
-			if (w?.away !== undefined) {
-				list.push({
-					kind: "away",
-					text:
-						w.away === AWAY_STAR
-							? t("profile.awayNoMessage")
-							: t("profile.away", {message: w.away}),
-				});
-			}
-
-			if (account.value && status.value !== "offline") {
-				list.push({
-					kind: "account",
-					text: t("avatar.cardSignedIn", {account: account.value}),
-				});
-			}
-
-			if (w?.secure) {
-				list.push({kind: "secure", text: t("profile.secure")});
-			}
-
-			if (w?.operator) {
-				list.push({kind: "oper", text: t("profile.oper")});
-			}
-
-			if (w?.bot) {
-				list.push({kind: "bot", text: t("profile.bot")});
-			}
-
-			return list;
+	if (account.value && status.value !== "offline") {
+		list.push({
+			kind: "account",
+			text: t("avatar.cardSignedIn", {account: account.value}),
 		});
+	}
 
-		// The channels the WHOIS lists, the ones we are in first.
-		const channels = computed(() => {
-			const shared: {name: string; prefix: string}[] = [];
-			const others: string[] = [];
-			const network = data.value?.network;
+	if (w?.secure) {
+		list.push({kind: "secure", text: t("profile.secure")});
+	}
 
-			if (!network || status.value !== "online" || !whois.value?.channels) {
-				return {shared, others};
-			}
+	if (w?.operator) {
+		list.push({kind: "oper", text: t("profile.oper")});
+	}
 
-			const text = whois.value.channels;
-			const {CHANTYPES, PREFIX} = network.serverOptions;
+	if (w?.bot) {
+		list.push({kind: "bot", text: t("profile.bot")});
+	}
 
-			for (const {channel: name, start} of findChannels(text, CHANTYPES, PREFIX.symbols)) {
-				if (channelByName(network, name)) {
-					const prefix = text.slice(text.lastIndexOf(" ", start - 1) + 1, start);
-					shared.push({name, prefix});
-				} else {
-					others.push(name);
-				}
-			}
+	return list;
+});
 
-			return {shared, others};
-		});
+// The channels the WHOIS lists, the ones we are in first.
+const channels = computed(() => {
+	const shared: {name: string; prefix: string}[] = [];
+	const others: string[] = [];
+	const network = data.value?.network;
 
-		const about = computed(() => {
-			const m = metadata.value;
-			const list: {label: string; value: string; parsed?: boolean; link?: boolean}[] = [];
+	if (!network || status.value !== "online" || !whois.value?.channels) {
+		return {shared, others};
+	}
 
-			if (m?.displayName) {
-				list.push({label: t("profile.displayName"), value: m.displayName});
-			}
+	const text = whois.value.channels;
+	const {CHANTYPES, PREFIX} = network.serverOptions;
 
-			if (m?.pronouns) {
-				list.push({label: t("profile.pronouns"), value: m.pronouns});
-			}
+	for (const {channel: name, start} of findChannels(text, CHANTYPES, PREFIX.symbols)) {
+		if (channelByName(network, name)) {
+			const prefix = text.slice(text.lastIndexOf(" ", start - 1) + 1, start);
+			shared.push({name, prefix});
+		} else {
+			others.push(name);
+		}
+	}
 
-			if (m?.status) {
-				list.push({label: t("profile.status"), value: m.status, parsed: true});
-			}
+	return {shared, others};
+});
 
-			if (m?.homepage) {
-				list.push({label: t("profile.homepage"), value: m.homepage, link: true});
-			}
+const about = computed(() => {
+	const m = metadata.value;
+	const list: {label: string; value: string; parsed?: boolean; link?: boolean}[] = [];
 
-			return list;
-		});
+	if (m?.displayName) {
+		list.push({label: t("profile.displayName"), value: m.displayName});
+	}
 
-		const rows = computed(() => {
-			const w = whois.value;
-			const list: Row[] = [];
+	if (m?.pronouns) {
+		list.push({label: t("profile.pronouns"), value: m.pronouns});
+	}
 
-			const address = w ? `${w.ident}@${w.hostname}` : data.value?.address;
+	if (m?.status) {
+		list.push({label: t("profile.status"), value: m.status, parsed: true});
+	}
 
-			if (address) {
-				list.push({label: t("profile.address"), value: address, ltr: true});
-			}
+	if (m?.homepage) {
+		list.push({label: t("profile.homepage"), value: m.homepage, link: true});
+	}
 
-			if (!w) {
-				return list;
-			}
+	return list;
+});
 
-			if (w.actual_ip || w.actual_hostname) {
-				// Without reverse DNS the server names the IP as the host too.
-				const real = [...new Set([w.actual_hostname, w.actual_ip].filter(Boolean))].join(
-					" "
-				);
-				list.push({label: t("profile.realAddress"), value: real, ltr: true});
-			}
+const rows = computed(() => {
+	const w = whois.value;
+	const list: Row[] = [];
 
-			if (w.whowas) {
-				// WHOWAS's 312 carries the server and when the nick left it.
-				if (w.server_info) {
-					list.push({label: t("profile.lastSeen"), value: w.server_info});
-				}
+	const address = w ? `${w.ident}@${w.hostname}` : data.value?.address;
 
-				return list;
-			}
+	if (address) {
+		list.push({label: t("profile.address"), value: address, ltr: true});
+	}
 
-			if (w.server) {
-				const info = w.server_info ? ` · ${w.server_info}` : "";
-				list.push({label: t("profile.server"), value: `${w.server}${info}`});
-			}
+	if (!w) {
+		return list;
+	}
 
-			if (w.logonTime) {
-				list.push({label: t("profile.signedOn"), value: formatRelativeTime(w.logonTime)});
-			}
+	if (w.actual_ip || w.actual_hostname) {
+		// Without reverse DNS the server names the IP as the host too.
+		const real = [...new Set([w.actual_hostname, w.actual_ip].filter(Boolean))].join(" ");
+		list.push({label: t("profile.realAddress"), value: real, ltr: true});
+	}
 
-			if (w.idleTime) {
-				list.push({label: t("profile.lastActive"), value: formatRelativeTime(w.idleTime)});
-			}
+	if (w.whowas) {
+		// WHOWAS's 312 carries the server and when the nick left it.
+		if (w.server_info) {
+			list.push({label: t("profile.lastSeen"), value: w.server_info});
+		}
 
-			if (w.certfp) {
-				list.push({label: t("profile.certificate"), value: w.certfp, mono: true});
-			}
+		return list;
+	}
 
-			return list;
-		});
+	if (w.server) {
+		const info = w.server_info ? ` · ${w.server_info}` : "";
+		list.push({label: t("profile.server"), value: `${w.server}${info}`});
+	}
 
-		const lookUp = (fresh = false) => {
-			if (!data.value) {
-				return;
-			}
+	if (w.logonTime) {
+		list.push({label: t("profile.signedOn"), value: formatRelativeTime(w.logonTime)});
+	}
 
-			status.value = "loading";
-			socket.emit("whois:profile:ask", {
-				network: data.value.network.uuid,
-				nick: data.value.nick,
-				fresh,
-			});
-		};
+	if (w.idleTime) {
+		list.push({label: t("profile.lastActive"), value: formatRelativeTime(w.idleTime)});
+	}
 
-		const onProfile = (answer: WhoisProfileAnswer) => {
-			if (
-				!data.value ||
-				answer.network !== data.value.network.uuid ||
-				!sameNick(answer.nick, data.value.nick)
-			) {
-				return;
-			}
+	if (w.certfp) {
+		list.push({label: t("profile.certificate"), value: w.certfp, mono: true});
+	}
 
-			status.value = answer.status;
-			whois.value = answer.whois ?? null;
-			answeredAt.value = answer.status === "unavailable" ? 0 : answer.at;
-		};
+	return list;
+});
 
-		// The nick quit, changed hands or the socket closed: look again.
-		const onStale = (stale: {network: string; nick?: string}) => {
-			if (
-				data.value &&
-				stale.network === data.value.network.uuid &&
-				(stale.nick === undefined || sameNick(stale.nick, data.value.nick))
-			) {
-				whois.value = null;
-				answeredAt.value = 0;
-				lookUp();
-			}
-		};
+const lookUp = (fresh = false) => {
+	if (!data.value) {
+		return;
+	}
 
-		// Focus: into the card as it opens, round inside it on Tab, and back
-		// to what opened it as it closes, unless an action has taken it since.
-		let opener: HTMLElement | null = null;
+	status.value = "loading";
+	socket.emit("whois:profile:ask", {
+		network: data.value.network.uuid,
+		nick: data.value.nick,
+		fresh,
+	});
+};
 
-		const onTab = (event: KeyboardEvent) => {
-			if (card.value) {
-				trapTab(event, card.value);
-			}
-		};
+const onProfile = (answer: WhoisProfileAnswer) => {
+	if (
+		!data.value ||
+		answer.network !== data.value.network.uuid ||
+		!sameNick(answer.nick, data.value.nick)
+	) {
+		return;
+	}
 
-		const close = () => {
-			if (!data.value) {
-				return;
-			}
+	status.value = answer.status;
+	whois.value = answer.whois ?? null;
+	answeredAt.value = answer.status === "unavailable" ? 0 : answer.at;
+};
 
-			data.value = null;
-			const back = opener;
-			opener = null;
-			void nextTick(() => {
-				const now = document.activeElement;
+// The nick quit, changed hands or the socket closed: look again.
+const onStale = (stale: {network: string; nick?: string}) => {
+	if (
+		data.value &&
+		stale.network === data.value.network.uuid &&
+		(stale.nick === undefined || sameNick(stale.nick, data.value.nick))
+	) {
+		whois.value = null;
+		answeredAt.value = 0;
+		lookUp();
+	}
+};
 
-				if ((!now || now === document.body) && back?.isConnected) {
-					back.focus();
-				}
-			});
-		};
+// Focus: into the card as it opens, round inside it on Tab, and back
+// to what opened it as it closes, unless an action has taken it since.
+let opener: HTMLElement | null = null;
 
-		const open = (next: CardData) => {
-			if (!data.value) {
-				const active = document.activeElement;
-				opener = active instanceof HTMLElement && active !== document.body ? active : null;
-			}
+const onTab = (event: KeyboardEvent) => {
+	if (card.value) {
+		trapTab(event, card.value);
+	}
+};
 
-			data.value = next;
-			whois.value = null;
-			answeredAt.value = 0;
-			lookUp();
-			void nextTick(() => card.value?.focus());
-		};
+const close = () => {
+	if (!data.value) {
+		return;
+	}
 
-		const showOnce = () => {
-			if (view.value.kind === "veiled") {
-				loadOnce(view.value.href);
-			}
-		};
+	data.value = null;
+	const back = opener;
+	opener = null;
+	void nextTick(() => {
+		const now = document.activeElement;
 
-		const alwaysPerson = () => {
-			if (data.value && avatarAccount.value && view.value.kind === "veiled") {
-				trustPerson(data.value.network.uuid, avatarAccount.value, view.value.host);
-			}
-		};
+		if ((!now || now === document.body) && back?.isConnected) {
+			back.focus();
+		}
+	});
+};
 
-		const alwaysHost = () => {
-			if (view.value.kind === "veiled") {
-				trustHost(view.value.host);
-			}
-		};
+const open = (next: CardData) => {
+	if (!data.value) {
+		const active = document.activeElement;
+		opener = active instanceof HTMLElement && active !== document.body ? active : null;
+	}
 
-		const stopTrusting = () => {
-			if (data.value && avatarAccount.value && view.value.kind === "image") {
-				untrustPerson(
-					personKey(data.value.network.uuid, avatarAccount.value, view.value.host)
-				);
-			}
-		};
+	data.value = next;
+	whois.value = null;
+	answeredAt.value = 0;
+	lookUp();
+	void nextTick(() => card.value?.focus());
+};
 
-		// The picture in the image viewer, as a link preview would open it:
-		// already loaded here, so the viewer fetches nothing new.
-		const viewAvatar = () => {
-			const viewer = imageViewer?.value;
+const showOnce = () => {
+	if (view.value.kind === "veiled") {
+		loadOnce(view.value.href);
+	}
+};
 
-			if (!viewer || view.value.kind !== "image") {
-				return;
-			}
+const alwaysPerson = () => {
+	if (data.value && avatarAccount.value && view.value.kind === "veiled") {
+		trustPerson(data.value.network.uuid, avatarAccount.value, view.value.host);
+	}
+};
 
-			const picture: ClientLinkPreview = {
-				type: "image",
-				head: "",
-				body: "",
-				thumb: view.value.src,
-				size: -1,
-				link: view.value.href,
-				revealed: true,
-			};
-			close();
-			viewer.channel = null;
-			viewer.link = picture;
-		};
+const alwaysHost = () => {
+	if (view.value.kind === "veiled") {
+		trustHost(view.value.host);
+	}
+};
 
-		const message = () => {
-			if (data.value) {
-				queryUser(data.value.network, data.value.channel, data.value.nick);
-			}
+const stopTrusting = () => {
+	if (data.value && avatarAccount.value && view.value.kind === "image") {
+		untrustPerson(personKey(data.value.network.uuid, avatarAccount.value, view.value.host));
+	}
+};
 
-			close();
-		};
+// The picture in the image viewer, as a link preview would open it:
+// already loaded here, so the viewer fetches nothing new.
+const viewAvatar = () => {
+	const viewer = imageViewer?.value;
 
-		// The nick into the message box of the window the profile was opened from.
-		const mention = () => {
-			const current = data.value;
-			close();
+	if (!viewer || view.value.kind !== "image") {
+		return;
+	}
 
-			if (!current) {
-				return;
-			}
+	const picture: ClientLinkPreview = {
+		type: "image",
+		head: "",
+		body: "",
+		thumb: view.value.src,
+		size: -1,
+		link: view.value.href,
+		revealed: true,
+	};
+	close();
+	viewer.channel = null;
+	viewer.link = picture;
+};
 
-			// At the start, the nick-postfix setting follows it as Tab completion's does.
-			const chan = current.channel;
-			const draft = chan.pendingMessage;
-			const postfix = store.state.settings.nickPostfix || ": ";
-			chan.pendingMessage =
-				draft.trim() === ""
-					? `${current.nick}${postfix}`
-					: `${draft.replace(/\s*$/, " ")}${current.nick} `;
-			switchToChannel(chan);
-			void nextTick(focusInput);
-		};
+const message = () => {
+	if (data.value) {
+		queryUser(data.value.network, data.value.channel, data.value.nick);
+	}
 
-		// The user menu (Ignore, op actions, Whois in the chat …) where the
-		// button is, over the card: dismissing it leaves the card as it was,
-		// and picking an item closes the card too (the item acts elsewhere).
-		let menuOpen = false;
+	close();
+};
 
-		const more = (event: MouseEvent) => {
-			const current = data.value;
+// The nick into the message box of the window the profile was opened from.
+const mention = () => {
+	const current = data.value;
+	close();
 
-			if (!current) {
-				return;
-			}
+	if (!current) {
+		return;
+	}
 
-			menuOpen = true;
+	// At the start, the nick-postfix setting follows it as Tab completion's does.
+	const chan = current.channel;
+	const draft = chan.pendingMessage;
+	const postfix = store.state.settings.nickPostfix || ": ";
+	chan.pendingMessage =
+		draft.trim() === ""
+			? `${current.nick}${postfix}`
+			: `${draft.replace(/\s*$/, " ")}${current.nick} `;
+	switchToChannel(chan);
+	void nextTick(focusInput);
+};
 
-			// ContextMenu finds the user's modes in the channel itself.
-			eventbus.emit("contextmenu:user", {
-				event,
-				user: {nick: current.nick, modes: []},
-				network: current.network,
-				channel: current.channel,
-				address: current.address,
-			});
-		};
+// The user menu (Ignore, op actions, Whois in the chat …) where the
+// button is, over the card: dismissing it leaves the card as it was,
+// and picking an item closes the card too (the item acts elsewhere).
+let menuOpen = false;
 
-		const change = () => {
-			const uuid = data.value?.network.uuid;
-			close();
-			void router.push({name: "Avatars", query: uuid ? {network: uuid} : {}});
-		};
+const more = (event: MouseEvent) => {
+	const current = data.value;
 
-		const onMenuActed = () => {
-			if (menuOpen) {
-				menuOpen = false;
-				close();
-			}
-		};
+	if (!current) {
+		return;
+	}
 
-		const onMenuClosed = () => {
-			// contextmenu:closed comes first; the acted event follows in the same tick.
-			void nextTick(() => {
-				menuOpen = false;
-			});
-		};
+	menuOpen = true;
 
-		const onEscape = (layer: string | null) => {
-			if (layer === "user-card") {
-				close();
-			}
-		};
+	// ContextMenu finds the user's modes in the channel itself.
+	eventbus.emit("contextmenu:user", {
+		event,
+		user: {nick: current.nick, modes: []},
+		network: current.network,
+		channel: current.channel,
+		address: current.address,
+	});
+};
 
-		onMounted(() => {
-			eventbus.on("usercard:open", open);
-			eventbus.on("escapekey", onEscape);
-			eventbus.on("contextmenu:acted", onMenuActed);
-			eventbus.on("contextmenu:closed", onMenuClosed);
-			socket.on("whois:profile", onProfile);
-			socket.on("whois:profile:stale", onStale);
-		});
+const change = () => {
+	const uuid = data.value?.network.uuid;
+	close();
+	void router.push({name: "Avatars", query: uuid ? {network: uuid} : {}});
+};
 
-		onUnmounted(() => {
-			eventbus.off("usercard:open", open);
-			eventbus.off("escapekey", onEscape);
-			eventbus.off("contextmenu:acted", onMenuActed);
-			eventbus.off("contextmenu:closed", onMenuClosed);
-			socket.off("whois:profile", onProfile);
-			socket.off("whois:profile:stale", onStale);
-		});
+const onMenuActed = () => {
+	if (menuOpen) {
+		menuOpen = false;
+		close();
+	}
+};
 
-		return {
-			t,
-			KEEP,
-			data,
-			card,
-			self,
-			view,
-			avatarAccount,
-			avatarsOn,
-			nickColor,
-			personTrusted,
-			status,
-			whois,
-			answeredAt,
-			formatRelativeTime,
-			badges,
-			channels,
-			about,
-			rows,
-			subject,
-			close,
-			onTab,
-			lookUp,
-			showOnce,
-			alwaysPerson,
-			alwaysHost,
-			stopTrusting,
-			viewAvatar,
-			message,
-			mention,
-			more,
-			change,
-		};
-	},
+const onMenuClosed = () => {
+	// contextmenu:closed comes first; the acted event follows in the same tick.
+	void nextTick(() => {
+		menuOpen = false;
+	});
+};
+
+const onEscape = (layer: string | null) => {
+	if (layer === "user-card") {
+		close();
+	}
+};
+
+onMounted(() => {
+	eventbus.on("usercard:open", open);
+	eventbus.on("escapekey", onEscape);
+	eventbus.on("contextmenu:acted", onMenuActed);
+	eventbus.on("contextmenu:closed", onMenuClosed);
+	socket.on("whois:profile", onProfile);
+	socket.on("whois:profile:stale", onStale);
+});
+
+onUnmounted(() => {
+	eventbus.off("usercard:open", open);
+	eventbus.off("escapekey", onEscape);
+	eventbus.off("contextmenu:acted", onMenuActed);
+	eventbus.off("contextmenu:closed", onMenuClosed);
+	socket.off("whois:profile", onProfile);
+	socket.off("whois:profile:stale", onStale);
 });
 </script>

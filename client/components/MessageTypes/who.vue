@@ -2,7 +2,7 @@
 	<span class="content who">
 		<p class="who-title">
 			{{ titleParts[0]
-			}}<bdi><ParsedMessage :network="network" :text="message.who.target" /></bdi
+			}}<bdi><ParsedMessage :network="network" :text="message.who!.target" /></bdi
 			>{{ titleParts[1] }}
 			<span class="who-count">{{ countLabel }}</span>
 		</p>
@@ -18,7 +18,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					<tr v-for="entry in message.who.entries" :key="entry.nick">
+					<tr v-for="entry in message.who!.entries" :key="entry.nick">
 						<td class="who-nick">
 							<Username :user="userOf(entry)" :network="network" />
 						</td>
@@ -55,8 +55,8 @@
 	</span>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+<script setup lang="ts">
+import {computed, PropType} from "vue";
 import type {WhoEntry} from "../../../shared/types/msg";
 import {ClientNetwork, ClientMessage} from "../../js/types";
 import ParsedMessage from "../ParsedMessage.vue";
@@ -69,63 +69,51 @@ interface Flag {
 	cls: string;
 }
 
-export default defineComponent({
-	name: "MessageTypeWho",
-	components: {
-		ParsedMessage,
-		Username,
+const props = defineProps({
+	network: {
+		type: Object as PropType<ClientNetwork>,
+		required: true,
 	},
-	props: {
-		network: {
-			type: Object as PropType<ClientNetwork>,
-			required: true,
-		},
-		message: {
-			type: Object as PropType<ClientMessage>,
-			required: true,
-		},
-	},
-	setup(props) {
-		const {t, tCount} = useI18n();
-		const entries = computed<WhoEntry[]>(() => props.message.who?.entries ?? []);
-
-		// "Who is on <target>", cut around the target (a parsed channel or mask).
-		const titleParts = computed(() =>
-			frameSegments(t("who.title", {target: KEEP}), ["target"])
-		);
-		const countLabel = computed(() => tCount("who.count", entries.value.length));
-
-		// The column only exists when the server told us (WHOX `a` field).
-		const hasAccounts = computed(() => entries.value.some((e) => e.account !== undefined));
-
-		const userOf = (entry: WhoEntry) => ({
-			nick: entry.nick,
-			mode: entry.prefixes.charAt(0),
-		});
-
-		const flagsOf = (entry: WhoEntry): Flag[] => {
-			const flags: Flag[] = [];
-
-			for (const symbol of entry.prefixes) {
-				flags.push({text: symbol, cls: "who-flag who-prefix"});
-			}
-
-			if (entry.oper) {
-				flags.push({text: t("who.flagOper"), cls: "who-flag who-oper"});
-			}
-
-			if (entry.away) {
-				flags.push({text: t("who.flagAway"), cls: "who-flag who-away"});
-			}
-
-			if (entry.bot) {
-				flags.push({text: t("who.flagBot"), cls: "who-flag who-bot"});
-			}
-
-			return flags;
-		};
-
-		return {t, titleParts, countLabel, hasAccounts, userOf, flagsOf};
+	message: {
+		type: Object as PropType<ClientMessage>,
+		required: true,
 	},
 });
+
+const {t, tCount} = useI18n();
+const entries = computed<WhoEntry[]>(() => props.message.who?.entries ?? []);
+
+// "Who is on <target>", cut around the target (a parsed channel or mask).
+const titleParts = computed(() => frameSegments(t("who.title", {target: KEEP}), ["target"]));
+const countLabel = computed(() => tCount("who.count", entries.value.length));
+
+// The column only exists when the server told us (WHOX `a` field).
+const hasAccounts = computed(() => entries.value.some((e) => e.account !== undefined));
+
+const userOf = (entry: WhoEntry) => ({
+	nick: entry.nick,
+	mode: entry.prefixes.charAt(0),
+});
+
+const flagsOf = (entry: WhoEntry): Flag[] => {
+	const flags: Flag[] = [];
+
+	for (const symbol of entry.prefixes) {
+		flags.push({text: symbol, cls: "who-flag who-prefix"});
+	}
+
+	if (entry.oper) {
+		flags.push({text: t("who.flagOper"), cls: "who-flag who-oper"});
+	}
+
+	if (entry.away) {
+		flags.push({text: t("who.flagAway"), cls: "who-flag who-away"});
+	}
+
+	if (entry.bot) {
+		flags.push({text: t("who.flagBot"), cls: "who-flag who-bot"});
+	}
+
+	return flags;
+};
 </script>

@@ -13,44 +13,34 @@
 	</li>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent} from "vue";
+<script setup lang="ts">
+import {computed} from "vue";
 import {useRoute} from "vue-router";
 import {settingsTabFor} from "../../js/helpers/settingsTabs";
 
-export default defineComponent({
-	name: "SettingTabListItem",
-	props: {
-		name: {
-			type: String,
-			required: true,
-		},
-		/** The tab's display label (aria-label and title too). Defaults to
-		 * `name`, which stays the route identity the active state is
-		 * computed from — translation must never overload identity. */
-		label: {
-			type: String,
-			default: undefined,
-		},
-		className: {
-			type: String,
-			required: true,
-		},
-		to: {
-			type: String,
-			required: true,
-		},
+const props = defineProps({
+	name: {
+		type: String,
+		required: true,
 	},
-	setup(props) {
-		const route = useRoute();
-		const isActiveRoute = computed(() => settingsTabFor(route) === props.name);
-		const label = computed(() => props.label ?? props.name);
-
-		return {
-			route,
-			isActiveRoute,
-			labelText: label,
-		};
+	/** The tab's display label (aria-label and title too). Defaults to
+	 * `name`, which stays the route identity the active state is
+	 * computed from — translation must never overload identity. */
+	label: {
+		type: String,
+		default: undefined,
+	},
+	className: {
+		type: String,
+		required: true,
+	},
+	to: {
+		type: String,
+		required: true,
 	},
 });
+
+const route = useRoute();
+const isActiveRoute = computed(() => settingsTabFor(route) === props.name);
+const labelText = computed(() => props.label ?? props.name);
 </script>

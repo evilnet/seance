@@ -77,27 +77,19 @@
 }
 </style>
 
-<script lang="ts">
-import {defineComponent} from "vue";
+<script setup lang="ts">
 import {useI18n} from "../js/i18n";
 import SidebarToggle from "./SidebarToggle.vue";
 
-export default defineComponent({
-	name: "PageHeader",
-	components: {SidebarToggle},
-	props: {
-		title: {type: String, default: ""},
-		/** What the page is about (a network, a channel), muted after the title. */
-		subtitle: {type: String, default: ""},
-		inWindow: Boolean,
-		/** False only for a form, whose foot has Cancel instead. */
-		closable: {type: Boolean, default: true},
-	},
-	emits: ["close"],
-	setup() {
-		const {t} = useI18n();
-
-		return {t};
-	},
+defineProps({
+	title: {type: String, default: ""},
+	/** What the page is about (a network, a channel), muted after the title. */
+	subtitle: {type: String, default: ""},
+	inWindow: Boolean,
+	/** False only for a form, whose foot has Cancel instead. */
+	closable: {type: Boolean, default: true},
 });
+defineEmits(["close"]);
+
+const {t} = useI18n();
 </script>

@@ -127,8 +127,8 @@
 	</div>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent} from "vue";
+<script setup lang="ts">
+import {computed} from "vue";
 import {useI18n, userLanguageRef} from "../../js/i18n";
 import {collator} from "../../js/i18n/collation";
 import {SUPPORTED_LANGUAGES, fromLocaleTag, languageName} from "../../js/translate/languages";
@@ -140,89 +140,64 @@ import {alsoReadLanguages, readingLanguage} from "../../js/translate/reader";
 import LanguageSelect from "../LanguageSelect.vue";
 import TranslationOptions from "./TranslationOptions.vue";
 
-export default defineComponent({
-	name: "TranslationSettings",
-	components: {LanguageSelect, TranslationOptions},
-	setup() {
-		const {t} = useI18n();
-		const store = useStore();
-		// Translation on (the deploy and the user's switch, translate/
-		// switch.ts): the heading, the picker's label and the model manager
-		// follow it at once, both ways, without a reload.
-		const on = computed(() => translationOn());
-		const deployAllows = computed(() => store.state.branding.translation?.enabled !== false);
-		// The reading language is one the models translate poorly: said
-		// under the picker, while translation is on (asked only then, since
-		// the service it reads the model from is made by asking).
-		const readingLimited = computed(() => {
-			if (!on.value) {
-				return false;
-			}
+const {t} = useI18n();
+const store = useStore();
+// Translation on (the deploy and the user's switch, translate/
+// switch.ts): the heading, the picker's label and the model manager
+// follow it at once, both ways, without a reload.
+const on = computed(() => translationOn());
+const deployAllows = computed(() => store.state.branding.translation?.enabled !== false);
+// The reading language is one the models translate poorly: said
+// under the picker, while translation is on (asked only then, since
+// the service it reads the model from is made by asking).
+const readingLimited = computed(() => {
+	if (!on.value) {
+		return false;
+	}
 
-			const reading = readingLanguage();
-			const model = llmChoice(
-				translateService().catalog,
-				store.state.settings.translateLlmModel,
-				store.state.translation.capability,
-				normalizeDeviceChoice(store.state.settings.translateLlmDevice)
-			);
+	const reading = readingLanguage();
+	const model = llmChoice(
+		translateService().catalog,
+		store.state.settings.translateLlmModel,
+		store.state.translation.capability,
+		normalizeDeviceChoice(store.state.settings.translateLlmDevice)
+	);
 
-			return !!reading && isLimitedLanguage(reading, model.id);
-		});
-
-		// Names in the interface's own language: a "Translate into" set to
-		// Japanese must not turn this list into Japanese.
-		const interfaceCode = computed(() => fromLocaleTag(userLanguageRef.value));
-		const name = (code: string) => languageName(code, interfaceCode.value);
-		const languages = computed(() =>
-			[...SUPPORTED_LANGUAGES].sort((a, b) => collator().compare(name(a), name(b)))
-		);
-		const into = computed(() => {
-			const value = store.state.settings.translateInto;
-
-			return typeof value === "string" && SUPPORTED_LANGUAGES.includes(value) ? value : "";
-		});
-		const alsoRead = computed(() => alsoReadLanguages());
-		// Not the reading language itself, nor one already listed.
-		const alsoReadAddable = computed(() =>
-			languages.value.filter(
-				(code) => code !== readingLanguage() && !alsoRead.value.includes(code)
-			)
-		);
-		const saveAlsoRead = (next: string[]) =>
-			void store.dispatch("settings/update", {
-				name: "translateAlsoRead",
-				value: next,
-				sync: true,
-			});
-		const addAlsoRead = (event: Event) => {
-			const select = event.target as HTMLSelectElement;
-			const code = select.value;
-
-			select.value = "";
-
-			if (code && !alsoRead.value.includes(code)) {
-				saveAlsoRead([...alsoRead.value, code]);
-			}
-		};
-		const removeAlsoRead = (code: string) =>
-			saveAlsoRead(alsoRead.value.filter((c) => c !== code));
-
-		return {
-			t,
-			store,
-			on,
-			deployAllows,
-			readingLimited,
-			interfaceCode,
-			name,
-			languages,
-			into,
-			alsoRead,
-			alsoReadAddable,
-			addAlsoRead,
-			removeAlsoRead,
-		};
-	},
+	return !!reading && isLimitedLanguage(reading, model.id);
 });
+
+// Names in the interface's own language: a "Translate into" set to
+// Japanese must not turn this list into Japanese.
+const interfaceCode = computed(() => fromLocaleTag(userLanguageRef.value));
+const name = (code: string) => languageName(code, interfaceCode.value);
+const languages = computed(() =>
+	[...SUPPORTED_LANGUAGES].sort((a, b) => collator().compare(name(a), name(b)))
+);
+const into = computed(() => {
+	const value = store.state.settings.translateInto;
+
+	return typeof value === "string" && SUPPORTED_LANGUAGES.includes(value) ? value : "";
+});
+const alsoRead = computed(() => alsoReadLanguages());
+// Not the reading language itself, nor one already listed.
+const alsoReadAddable = computed(() =>
+	languages.value.filter((code) => code !== readingLanguage() && !alsoRead.value.includes(code))
+);
+const saveAlsoRead = (next: string[]) =>
+	void store.dispatch("settings/update", {
+		name: "translateAlsoRead",
+		value: next,
+		sync: true,
+	});
+const addAlsoRead = (event: Event) => {
+	const select = event.target as HTMLSelectElement;
+	const code = select.value;
+
+	select.value = "";
+
+	if (code && !alsoRead.value.includes(code)) {
+		saveAlsoRead([...alsoRead.value, code]);
+	}
+};
+const removeAlsoRead = (code: string) => saveAlsoRead(alsoRead.value.filter((c) => c !== code));
 </script>

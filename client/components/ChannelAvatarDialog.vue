@@ -71,7 +71,7 @@
 // controls as our own on the Avatar page under Settings → Account (Settings/AvatarSettings.vue with
 // `channel`), in a dialog the channel's menu opens ("Channel avatar…",
 // helpers/contextMenu.ts) for its half-ops and ops, and IRC operators.
-import {defineComponent, nextTick, onMounted, onUnmounted, ref} from "vue";
+import {nextTick, onMounted, onUnmounted, ref} from "vue";
 import AvatarSettings from "./Settings/AvatarSettings.vue";
 import eventbus from "../js/eventbus";
 import {trapTab} from "../js/helpers/trapTab";
@@ -83,79 +83,73 @@ export type ChannelAvatarRequest = {
 	network: string;
 	channel: string;
 };
+</script>
 
-export default defineComponent({
-	name: "ChannelAvatarDialog",
-	components: {AvatarSettings},
-	setup() {
-		const {t} = useI18n();
-		const request = ref<ChannelAvatarRequest | null>(null);
-		const card = ref<HTMLElement>();
-		/** A change is on its way: a stray click or Escape would hide how it ends. */
-		const busy = ref(false);
+<script setup lang="ts">
+const {t} = useI18n();
+const request = ref<ChannelAvatarRequest | null>(null);
+const card = ref<HTMLElement>();
+/** A change is on its way: a stray click or Escape would hide how it ends. */
+const busy = ref(false);
 
-		// Focus: into the dialog as it opens, round inside it on Tab, and back
-		// to what opened it as it closes, unless something has taken it since.
-		let opener: HTMLElement | null = null;
+// Focus: into the dialog as it opens, round inside it on Tab, and back
+// to what opened it as it closes, unless something has taken it since.
+let opener: HTMLElement | null = null;
 
-		const onTab = (event: KeyboardEvent) => {
-			if (card.value) {
-				trapTab(event, card.value);
-			}
-		};
+const onTab = (event: KeyboardEvent) => {
+	if (card.value) {
+		trapTab(event, card.value);
+	}
+};
 
-		const close = () => {
-			if (!request.value) {
-				return;
-			}
+const close = () => {
+	if (!request.value) {
+		return;
+	}
 
-			request.value = null;
-			busy.value = false;
-			const back = opener;
-			opener = null;
-			void nextTick(() => {
-				const now = document.activeElement;
+	request.value = null;
+	busy.value = false;
+	const back = opener;
+	opener = null;
+	void nextTick(() => {
+		const now = document.activeElement;
 
-				if ((!now || now === document.body) && back?.isConnected) {
-					back.focus();
-				}
-			});
-		};
+		if ((!now || now === document.body) && back?.isConnected) {
+			back.focus();
+		}
+	});
+};
 
-		const open = (next: ChannelAvatarRequest) => {
-			if (!request.value) {
-				const active = document.activeElement;
-				opener = active instanceof HTMLElement && active !== document.body ? active : null;
-			}
+const open = (next: ChannelAvatarRequest) => {
+	if (!request.value) {
+		const active = document.activeElement;
+		opener = active instanceof HTMLElement && active !== document.body ? active : null;
+	}
 
-			request.value = next;
-			void nextTick(() => card.value?.focus());
-		};
+	request.value = next;
+	void nextTick(() => card.value?.focus());
+};
 
-		/** The backdrop and Escape: not while a change is on its way (the ✕ still closes). */
-		const dismiss = () => {
-			if (!busy.value) {
-				close();
-			}
-		};
+/** The backdrop and Escape: not while a change is on its way (the ✕ still closes). */
+const dismiss = () => {
+	if (!busy.value) {
+		close();
+	}
+};
 
-		const onEscape = (layer: string | null) => {
-			if (layer === "channel-avatar") {
-				dismiss();
-			}
-		};
+const onEscape = (layer: string | null) => {
+	if (layer === "channel-avatar") {
+		dismiss();
+	}
+};
 
-		onMounted(() => {
-			eventbus.on("channel-avatar:open", open);
-			eventbus.on("escapekey", onEscape);
-		});
+onMounted(() => {
+	eventbus.on("channel-avatar:open", open);
+	eventbus.on("escapekey", onEscape);
+});
 
-		onUnmounted(() => {
-			eventbus.off("channel-avatar:open", open);
-			eventbus.off("escapekey", onEscape);
-		});
-
-		return {t, request, card, busy, onTab, close, dismiss};
-	},
+onUnmounted(() => {
+	eventbus.off("channel-avatar:open", open);
+	eventbus.off("escapekey", onEscape);
 });
 </script>

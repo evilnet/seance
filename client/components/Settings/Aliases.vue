@@ -266,8 +266,8 @@
 }
 </style>
 
-<script lang="ts">
-import {computed, defineComponent, onUnmounted, reactive, ref, watch} from "vue";
+<script setup lang="ts">
+import {computed, onUnmounted, reactive, ref, watch} from "vue";
 import {useI18n} from "../../js/i18n";
 import {KEEP} from "../../js/i18n/core";
 import I18nFrame from "../I18nFrame.vue";
@@ -288,175 +288,145 @@ interface AliasRow extends Alias {
 	id: number;
 }
 
-export default defineComponent({
-	name: "AliasSettings",
-	components: {
-		I18nFrame,
-	},
-	setup() {
-		const {t, tCount} = useI18n();
-		let nextId = 1;
-		const rows = reactive<AliasRow[]>(loadAliases().map((alias) => ({...alias, id: nextId++})));
+const {t, tCount} = useI18n();
+let nextId = 1;
+const rows = reactive<AliasRow[]>(loadAliases().map((alias) => ({...alias, id: nextId++})));
 
-		const tryText = ref("");
+const tryText = ref("");
 
-		/** Rows complete and consistent enough to persist and to preview. */
-		const validRows = computed<Alias[]>(() => {
-			const seen = new Set<string>();
-			const list: Alias[] = [];
+/** Rows complete and consistent enough to persist and to preview. */
+const validRows = computed<Alias[]>(() => {
+	const seen = new Set<string>();
+	const list: Alias[] = [];
 
-			for (const row of rows) {
-				const key = row.name.toLowerCase();
+	for (const row of rows) {
+		const key = row.name.toLowerCase();
 
-				if (
-					!isValidAliasName(row.name) ||
-					row.body.trim().length === 0 ||
-					row.body.length > MAX_BODY_LENGTH ||
-					seen.has(key)
-				) {
-					continue;
-				}
+		if (
+			!isValidAliasName(row.name) ||
+			row.body.trim().length === 0 ||
+			row.body.length > MAX_BODY_LENGTH ||
+			seen.has(key)
+		) {
+			continue;
+		}
 
-				seen.add(key);
-				list.push({name: row.name, body: row.body});
-			}
+		seen.add(key);
+		list.push({name: row.name, body: row.body});
+	}
 
-			return list;
-		});
-
-		// Every change persists at once, like the rest of the settings; a row
-		// with an error simply is not part of what is saved yet.
-		watch(validRows, (list) => saveAliases(list), {deep: true});
-
-		// The stored list changed under this page (settings sync, another
-		// tab): the saved rows become what is stored, and a row still being
-		// typed (not saved yet) stays, after them.
-		const stopReload = onAliasesReloaded(() => {
-			const stored = loadAliases();
-
-			if (JSON.stringify(stored) === JSON.stringify(validRows.value)) {
-				return;
-			}
-
-			const saved = new Set(validRows.value.map((alias) => alias.name.toLowerCase()));
-			const typing = rows.filter((row) => !saved.has(row.name.toLowerCase()));
-			const ids = new Map(rows.map((row) => [row.name.toLowerCase(), row.id]));
-			rows.splice(
-				0,
-				rows.length,
-				...stored.map((alias) => ({
-					...alias,
-					id: ids.get(alias.name.toLowerCase()) ?? nextId++,
-				})),
-				...typing
-			);
-		});
-		onUnmounted(stopReload);
-
-		const rowError = (index: number): string | null => {
-			const row = rows[index];
-
-			if (row.name.length === 0 && row.body.trim().length === 0) {
-				return null; // a fresh row is not wrong, just not saved
-			}
-
-			if (row.name.length === 0) {
-				return t("settings.aliases.errorName");
-			}
-
-			if (!isValidAliasName(row.name)) {
-				return t("settings.aliases.errorNameChars");
-			}
-
-			for (let i = 0; i < index; i++) {
-				if (rows[i].name.toLowerCase() === row.name.toLowerCase()) {
-					return t("settings.aliases.errorDuplicate", {name: rows[i].name});
-				}
-			}
-
-			if (row.body.trim().length === 0) {
-				return t("settings.aliases.errorBody");
-			}
-
-			if (row.body.length > MAX_BODY_LENGTH) {
-				return t("settings.aliases.errorTooLong", {limit: MAX_BODY_LENGTH});
-			}
-
-			return null;
-		};
-
-		const statusText = computed(() => {
-			const saved = validRows.value.length;
-			const broken = rows.filter((_, index) => rowError(index) !== null).length;
-
-			if (rows.length === 0) {
-				return "";
-			}
-
-			return broken > 0
-				? tCount("settings.aliases.statusBroken", saved)
-				: tCount("settings.aliases.statusSaved", saved);
-		});
-
-		const add = () => {
-			if (rows.length >= MAX_ALIASES) {
-				return;
-			}
-
-			rows.push({id: nextId++, name: "", body: ""});
-		};
-
-		const remove = (index: number) => {
-			rows.splice(index, 1);
-		};
-
-		const bodyRows = (row: AliasRow) => Math.min(8, row.body.split("\n").length);
-
-		const tryPlaceholder = computed(() =>
-			validRows.value.length > 0
-				? t("settings.aliases.tryExample", {name: validRows.value[0].name})
-				: "/wave bob"
-		);
-
-		const tryAria = computed(() => t("settings.aliases.tryAria"));
-		const namePlaceholder = computed(() => t("settings.aliases.namePlaceholder"));
-		const bodyPlaceholder = computed(() => t("settings.aliases.bodyPlaceholder"));
-
-		// Per-row labels: the wave-A pattern keeps t() out of template
-		// attribute bindings; {name} carries the alias's name (or the row
-		// number while the name is empty) verbatim.
-		const nameAria = (index: number): string =>
-			t("settings.aliases.nameAria", {number: index + 1});
-		const bodyAria = (row: AliasRow, index: number): string =>
-			t("settings.aliases.bodyAria", {name: row.name || index + 1});
-		const removeAria = (row: AliasRow, index: number): string =>
-			t("settings.aliases.removeAria", {name: row.name || index + 1});
-
-		const preview = computed(() =>
-			expandAlias(tryText.value, {chan: "#channel", me: "yournick"}, validRows.value)
-		);
-
-		return {
-			t,
-			tCount,
-			KEEP,
-			rows,
-			rowError,
-			statusText,
-			add,
-			remove,
-			bodyRows,
-			tryText,
-			tryPlaceholder,
-			namePlaceholder,
-			bodyPlaceholder,
-			nameAria,
-			bodyAria,
-			removeAria,
-			tryAria,
-			preview,
-			maxNameLength: MAX_NAME_LENGTH,
-		};
-	},
+	return list;
 });
+
+// Every change persists at once, like the rest of the settings; a row
+// with an error simply is not part of what is saved yet.
+watch(validRows, (list) => saveAliases(list), {deep: true});
+
+// The stored list changed under this page (settings sync, another
+// tab): the saved rows become what is stored, and a row still being
+// typed (not saved yet) stays, after them.
+const stopReload = onAliasesReloaded(() => {
+	const stored = loadAliases();
+
+	if (JSON.stringify(stored) === JSON.stringify(validRows.value)) {
+		return;
+	}
+
+	const saved = new Set(validRows.value.map((alias) => alias.name.toLowerCase()));
+	const typing = rows.filter((row) => !saved.has(row.name.toLowerCase()));
+	const ids = new Map(rows.map((row) => [row.name.toLowerCase(), row.id]));
+	rows.splice(
+		0,
+		rows.length,
+		...stored.map((alias) => ({
+			...alias,
+			id: ids.get(alias.name.toLowerCase()) ?? nextId++,
+		})),
+		...typing
+	);
+});
+onUnmounted(stopReload);
+
+const rowError = (index: number): string | null => {
+	const row = rows[index];
+
+	if (row.name.length === 0 && row.body.trim().length === 0) {
+		return null; // a fresh row is not wrong, just not saved
+	}
+
+	if (row.name.length === 0) {
+		return t("settings.aliases.errorName");
+	}
+
+	if (!isValidAliasName(row.name)) {
+		return t("settings.aliases.errorNameChars");
+	}
+
+	for (let i = 0; i < index; i++) {
+		if (rows[i].name.toLowerCase() === row.name.toLowerCase()) {
+			return t("settings.aliases.errorDuplicate", {name: rows[i].name});
+		}
+	}
+
+	if (row.body.trim().length === 0) {
+		return t("settings.aliases.errorBody");
+	}
+
+	if (row.body.length > MAX_BODY_LENGTH) {
+		return t("settings.aliases.errorTooLong", {limit: MAX_BODY_LENGTH});
+	}
+
+	return null;
+};
+
+const statusText = computed(() => {
+	const saved = validRows.value.length;
+	const broken = rows.filter((_, index) => rowError(index) !== null).length;
+
+	if (rows.length === 0) {
+		return "";
+	}
+
+	return broken > 0
+		? tCount("settings.aliases.statusBroken", saved)
+		: tCount("settings.aliases.statusSaved", saved);
+});
+
+const add = () => {
+	if (rows.length >= MAX_ALIASES) {
+		return;
+	}
+
+	rows.push({id: nextId++, name: "", body: ""});
+};
+
+const remove = (index: number) => {
+	rows.splice(index, 1);
+};
+
+const bodyRows = (row: AliasRow) => Math.min(8, row.body.split("\n").length);
+
+const tryPlaceholder = computed(() =>
+	validRows.value.length > 0
+		? t("settings.aliases.tryExample", {name: validRows.value[0].name})
+		: "/wave bob"
+);
+
+const tryAria = computed(() => t("settings.aliases.tryAria"));
+const namePlaceholder = computed(() => t("settings.aliases.namePlaceholder"));
+const bodyPlaceholder = computed(() => t("settings.aliases.bodyPlaceholder"));
+
+// Per-row labels: the wave-A pattern keeps t() out of template
+// attribute bindings; {name} carries the alias's name (or the row
+// number while the name is empty) verbatim.
+const nameAria = (index: number): string => t("settings.aliases.nameAria", {number: index + 1});
+const bodyAria = (row: AliasRow, index: number): string =>
+	t("settings.aliases.bodyAria", {name: row.name || index + 1});
+const removeAria = (row: AliasRow, index: number): string =>
+	t("settings.aliases.removeAria", {name: row.name || index + 1});
+
+const preview = computed(() =>
+	expandAlias(tryText.value, {chan: "#channel", me: "yournick"}, validRows.value)
+);
+const maxNameLength = MAX_NAME_LENGTH;
 </script>

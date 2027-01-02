@@ -247,40 +247,34 @@
 }
 </style>
 
-<script lang="ts">
-import {defineComponent, type PropType} from "vue";
+<script setup lang="ts">
+import {type PropType} from "vue";
 
-export default defineComponent({
-	name: "OptionPicture",
-	props: {
-		kind: {
-			type: String as PropType<"layout" | "own" | "status" | "preview" | "avatar">,
-			required: true,
-		},
-		value: {type: String, required: true},
+const props = defineProps({
+	kind: {
+		type: String as PropType<"layout" | "own" | "status" | "preview" | "avatar">,
+		required: true,
 	},
-	setup(props) {
-		const classicRows = [
-			{key: 1, name: "1.1rem", text: "55%"},
-			{key: 2, name: "0.8rem", text: "40%"},
-			{key: 3, name: "1.1rem", text: "48%"},
-			{key: 4, name: "1rem", text: "30%"},
-		];
-		const workspaceRuns = [
-			{key: 1, avatar: "", lines: ["85%", "60%"]},
-			{key: 2, avatar: "op-avatar-2", lines: ["70%"]},
-		];
-
-		// Which of three people's avatars load: trusted sites only loads
-		// two of them, any site all three, nowhere none.
-		const avatarRows =
-			props.value === "any"
-				? [true, true, true]
-				: props.value === "none"
-				? [false, false, false]
-				: [true, false, true];
-
-		return {classicRows, workspaceRuns, avatarRows};
-	},
+	value: {type: String, required: true},
 });
+
+const classicRows = [
+	{key: 1, name: "1.1rem", text: "55%"},
+	{key: 2, name: "0.8rem", text: "40%"},
+	{key: 3, name: "1.1rem", text: "48%"},
+	{key: 4, name: "1rem", text: "30%"},
+];
+const workspaceRuns = [
+	{key: 1, avatar: "", lines: ["85%", "60%"]},
+	{key: 2, avatar: "op-avatar-2", lines: ["70%"]},
+];
+
+// Which of three people's avatars load: trusted sites only loads
+// two of them, any site all three, nowhere none.
+const avatarRows =
+	props.value === "any"
+		? [true, true, true]
+		: props.value === "none"
+		? [false, false, false]
+		: [true, false, true];
 </script>

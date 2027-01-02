@@ -32,8 +32,8 @@
 }
 </style>
 
-<script lang="ts">
-import {defineComponent, onMounted, onUnmounted, ref} from "vue";
+<script setup lang="ts">
+import {onMounted, onUnmounted, ref} from "vue";
 import eventbus from "../../js/eventbus";
 import {navigate} from "../../js/router";
 import {useI18n} from "../../js/i18n";
@@ -47,40 +47,28 @@ import PageHeader from "../PageHeader.vue";
  * the size of the settings pane. Every change is saved as it is made, so
  * Done, ✕, Escape and the backdrop all just close it back to the list.
  */
-export default defineComponent({
-	name: "AliasesOverlay",
-	components: {PageHeader, AliasSettings},
-	setup() {
-		const {t} = useI18n();
-		const pane = ref<HTMLElement>();
-		const {onTab} = useLayerFocus(pane, () =>
-			document.querySelector<HTMLElement>(".settings-scripts .scripts-aliases")
-		);
 
-		const close = () => {
-			void navigate("Tools");
-		};
+const {t} = useI18n();
+const pane = ref<HTMLElement>();
+const {onTab} = useLayerFocus(pane, () =>
+	document.querySelector<HTMLElement>(".settings-scripts .scripts-aliases")
+);
 
-		const onEscape = (layer: string | null) => {
-			if (layer === "aliases") {
-				close();
-			}
-		};
+const close = () => {
+	void navigate("Tools");
+};
 
-		onMounted(() => {
-			eventbus.on("escapekey", onEscape);
-		});
+const onEscape = (layer: string | null) => {
+	if (layer === "aliases") {
+		close();
+	}
+};
 
-		onUnmounted(() => {
-			eventbus.off("escapekey", onEscape);
-		});
+onMounted(() => {
+	eventbus.on("escapekey", onEscape);
+});
 
-		return {
-			t,
-			pane,
-			onTab,
-			close,
-		};
-	},
+onUnmounted(() => {
+	eventbus.off("escapekey", onEscape);
 });
 </script>

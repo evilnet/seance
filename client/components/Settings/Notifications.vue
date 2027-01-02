@@ -271,13 +271,13 @@
 	</div>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent, onMounted, onUnmounted, ref} from "vue";
+<script setup lang="ts">
+import {computed, onMounted, onUnmounted, ref} from "vue";
 import {useStore} from "../../js/store";
 import {useI18n} from "../../js/i18n";
 import webpush from "../../js/webpush";
 import dnd from "../../js/dnd";
-import {DAYS, HHMM, weekdayName, type DndSchedule} from "../../js/helpers/dnd";
+import {DAYS, HHMM, weekdayName as nameOfDay, type DndSchedule} from "../../js/helpers/dnd";
 import {frameSegments, KEEP} from "../../js/i18n/core";
 import {isAndroidShell, isDesktopShell} from "../../js/helpers/shell";
 import {askNativeAlertPermission, nativeAlertsAvailable} from "../../js/helpers/nativeAlerts";
@@ -288,216 +288,168 @@ import StayConnected from "./StayConnected.vue";
 import WordChips from "./WordChips.vue";
 import {themeTraceText} from "../../js/helpers/themeTrace";
 
-export default defineComponent({
-	name: "NotificationSettings",
-	components: {PushDevices, StayConnected, WordChips},
-	setup() {
-		const store = useStore();
-		const {t, locale} = useI18n();
+const store = useStore();
+const {t, locale} = useI18n();
 
-		const highlightsLabel = computed(() => t("settings.notifications.highlights"));
-		const highlightExceptionsLabel = computed(() =>
-			t("settings.notifications.highlightExceptions")
-		);
-		// Two names on frameSegments on purpose: each half is a <label> around
-		// its own time field, so the halves stay in "from … until …" order.
-		const windowParts = computed(() =>
-			frameSegments(t("dnd.scheduleWindow", {start: KEEP, end: KEEP}), ["start", "end"])
-		);
-		const startLabel = computed(() => t("dnd.scheduleStartAria"));
-		const endLabel = computed(() => t("dnd.scheduleEndAria"));
-		const daysLabel = computed(() => t("dnd.scheduleDaysAria"));
+const highlightsLabel = computed(() => t("settings.notifications.highlights"));
+const highlightExceptionsLabel = computed(() => t("settings.notifications.highlightExceptions"));
+// Two names on frameSegments on purpose: each half is a <label> around
+// its own time field, so the halves stay in "from … until …" order.
+const windowParts = computed(() =>
+	frameSegments(t("dnd.scheduleWindow", {start: KEEP, end: KEEP}), ["start", "end"])
+);
+const startLabel = computed(() => t("dnd.scheduleStartAria"));
+const endLabel = computed(() => t("dnd.scheduleEndAria"));
+const daysLabel = computed(() => t("dnd.scheduleDaysAria"));
 
-		// A weekday's name in the language shown (Intl, helpers/dnd.ts).
-		const dayName = (day: number, width?: "short" | "long") => {
-			void locale.value;
+// A weekday's name in the language shown (Intl, helpers/dnd.ts).
+const weekdayName = (day: number, width?: "short" | "long") => {
+	void locale.value;
 
-			return weekdayName(day, width);
-		};
+	return nameOfDay(day, width);
+};
 
-		// The do-not-disturb schedule (client/js/dnd.ts); every edit saves at once.
-		const schedule = computed(() => dnd.state.schedule);
-		const update = (patch: Partial<DndSchedule>) =>
-			dnd.setSchedule({...dnd.state.schedule, ...patch});
+// The do-not-disturb schedule (client/js/dnd.ts); every edit saves at once.
+const schedule = computed(() => dnd.state.schedule);
+const update = (patch: Partial<DndSchedule>) => dnd.setSchedule({...dnd.state.schedule, ...patch});
 
-		// A cleared time field reports "": keep the stored time and show it again.
-		const setTime = (field: "start" | "end", event: Event) => {
-			const input = event.target as HTMLInputElement;
+// A cleared time field reports "": keep the stored time and show it again.
+const setTime = (field: "start" | "end", event: Event) => {
+	const input = event.target as HTMLInputElement;
 
-			if (!HHMM.test(input.value)) {
-				input.value = schedule.value[field];
-				return;
-			}
+	if (!HHMM.test(input.value)) {
+		input.value = schedule.value[field];
+		return;
+	}
 
-			update(field === "start" ? {start: input.value} : {end: input.value});
-		};
+	update(field === "start" ? {start: input.value} : {end: input.value});
+};
 
-		const toggleDay = (day: number) => {
-			const days = schedule.value.days.includes(day)
-				? schedule.value.days.filter((d) => d !== day)
-				: [...schedule.value.days, day].sort((a, b) => a - b);
-			update({days});
-		};
+const toggleDay = (day: number) => {
+	const days = schedule.value.days.includes(day)
+		? schedule.value.days.filter((d) => d !== day)
+		: [...schedule.value.days, day].sort((a, b) => a - b);
+	update({days});
+};
 
-		// Each saved network's two switches, the same flags its editor sets
-		// (SavedNetwork.notifyEnabled, .pushEnabled). The list is read again
-		// whenever it is written (saved-networks.ts onSavedNetworksChange).
-		const savedTick = ref(0);
-		let stopSaved: (() => void) | null = null;
+// Each saved network's two switches, the same flags its editor sets
+// (SavedNetwork.notifyEnabled, .pushEnabled). The list is read again
+// whenever it is written (saved-networks.ts onSavedNetworksChange).
+const savedTick = ref(0);
+let stopSaved: (() => void) | null = null;
 
-		onMounted(() => {
-			webpush.refresh();
-			stopSaved = saved.onSavedNetworksChange(() => savedTick.value++);
-		});
-
-		onUnmounted(() => stopSaved?.());
-
-		const desktopShell = isDesktopShell();
-		const networkRows = computed(() => {
-			void savedTick.value;
-			return saved.list().map((net) => ({
-				uuid: net.uuid,
-				name: saved.displayName(net),
-				alerts: saved.notifyEnabledOf(net),
-				push: saved.pushEnabledOf(net),
-				// The editor offers push only with an account to sign in to.
-				pushable: !desktopShell && net.sasl === "plain",
-				stale: webpush.networkPushInfo(net.uuid).stale,
-				manage: webpush.networkPushInfo(net.uuid).manage,
-			}));
-		});
-
-		const saveFlag = (
-			uuid: string,
-			patch: {notifyEnabled?: boolean; pushEnabled?: boolean}
-		) => {
-			const net = saved.get(uuid);
-
-			if (!net) {
-				return;
-			}
-
-			// Read before the save: the push side reacts to a change.
-			const pushWas = saved.pushEnabledOf(net);
-			webpush.onNetworkSaved(saved.save({...net, ...patch}), pushWas);
-		};
-
-		/** The switch is the user gesture: ask for the permission the first
-		 * time alerts are switched on (NetworkForm.vue onNotifyToggle). */
-		const setAlerts = (uuid: string, on: boolean) => {
-			saveFlag(uuid, {notifyEnabled: on});
-
-			if (!on) {
-				return;
-			}
-
-			if (nativeAlertsAvailable()) {
-				void askNativeAlertPermission();
-			} else if (
-				typeof Notification !== "undefined" &&
-				Notification.permission === "default"
-			) {
-				void Notification.requestPermission().catch(() => undefined);
-			}
-		};
-
-		const setPush = (uuid: string, on: boolean) => saveFlag(uuid, {pushEnabled: on});
-		const renew = (uuid: string) => webpush.renew(uuid);
-		const askOnKeyChange = () =>
-			void store.dispatch("settings/update", {
-				name: "pushKeyChange",
-				value: "ask",
-				sync: true,
-			});
-		const setNotifyAll = (value: boolean) =>
-			void store.dispatch("settings/update", {name: "notifyAllMessages", value, sync: true});
-
-		const playNotification = () => {
-			void playNotificationSound().catch(() => undefined);
-		};
-
-		// Push diagnostics (webpush.ts `diagnostics`): built when the fold
-		// opens and on Refresh; Subscribe now is the user gesture a
-		// subscription may need, and the report then shows what came of it.
-		const diagnosticsText = ref("");
-		const report = ref<HTMLPreElement | null>(null);
-		const copied = ref(false);
-
-		const refreshDiagnostics = async () => {
-			// The theme record rides along: this is the one report a tester
-			// can copy and send (helpers/themeTrace.ts).
-			diagnosticsText.value = `${await webpush.diagnostics()}\n\n${themeTraceText()}`;
-		};
-
-		const onDiagnosticsToggle = (event: Event) => {
-			if ((event.target as HTMLDetailsElement).open) {
-				void refreshDiagnostics();
-			}
-		};
-
-		const subscribeNow = async () => {
-			await webpush.subscribeConnected();
-			await refreshDiagnostics();
-		};
-
-		const copyDiagnostics = async () => {
-			await refreshDiagnostics();
-
-			try {
-				await navigator.clipboard.writeText(diagnosticsText.value);
-				copied.value = true;
-				setTimeout(() => {
-					copied.value = false;
-				}, 1500);
-			} catch {
-				// No clipboard access: select the text so the platform's own copy works.
-				const pre = report.value;
-				const selection = window.getSelection();
-
-				if (pre && selection) {
-					const range = document.createRange();
-					range.selectNodeContents(pre);
-					selection.removeAllRanges();
-					selection.addRange(range);
-				}
-			}
-		};
-
-		return {
-			store,
-			t,
-			highlightsLabel,
-			highlightExceptionsLabel,
-			androidShell: isAndroidShell(),
-			desktopShell,
-			networkRows,
-			setAlerts,
-			setPush,
-			renew,
-			askOnKeyChange,
-			setNotifyAll,
-			nativeShell: nativeAlertsAvailable(),
-			playNotification,
-			diagnosticsText,
-			report,
-			copied,
-			refreshDiagnostics,
-			onDiagnosticsToggle,
-			subscribeNow,
-			copyDiagnostics,
-			// Sunday = 0, the day a window starts on (helpers/dnd.ts DndSchedule.days).
-			DAYS,
-			weekdayName: dayName,
-			windowParts,
-			startLabel,
-			endLabel,
-			daysLabel,
-			appName: computed(() => store.state.branding.appName),
-			schedule,
-			update,
-			setTime,
-			toggleDay,
-		};
-	},
+onMounted(() => {
+	webpush.refresh();
+	stopSaved = saved.onSavedNetworksChange(() => savedTick.value++);
 });
+
+onUnmounted(() => stopSaved?.());
+
+const desktopShell = isDesktopShell();
+const networkRows = computed(() => {
+	void savedTick.value;
+	return saved.list().map((net) => ({
+		uuid: net.uuid,
+		name: saved.displayName(net),
+		alerts: saved.notifyEnabledOf(net),
+		push: saved.pushEnabledOf(net),
+		// The editor offers push only with an account to sign in to.
+		pushable: !desktopShell && net.sasl === "plain",
+		stale: webpush.networkPushInfo(net.uuid).stale,
+		manage: webpush.networkPushInfo(net.uuid).manage,
+	}));
+});
+
+const saveFlag = (uuid: string, patch: {notifyEnabled?: boolean; pushEnabled?: boolean}) => {
+	const net = saved.get(uuid);
+
+	if (!net) {
+		return;
+	}
+
+	// Read before the save: the push side reacts to a change.
+	const pushWas = saved.pushEnabledOf(net);
+	webpush.onNetworkSaved(saved.save({...net, ...patch}), pushWas);
+};
+
+/** The switch is the user gesture: ask for the permission the first
+ * time alerts are switched on (NetworkForm.vue onNotifyToggle). */
+const setAlerts = (uuid: string, on: boolean) => {
+	saveFlag(uuid, {notifyEnabled: on});
+
+	if (!on) {
+		return;
+	}
+
+	if (nativeAlertsAvailable()) {
+		void askNativeAlertPermission();
+	} else if (typeof Notification !== "undefined" && Notification.permission === "default") {
+		void Notification.requestPermission().catch(() => undefined);
+	}
+};
+
+const setPush = (uuid: string, on: boolean) => saveFlag(uuid, {pushEnabled: on});
+const renew = (uuid: string) => webpush.renew(uuid);
+const askOnKeyChange = () =>
+	void store.dispatch("settings/update", {
+		name: "pushKeyChange",
+		value: "ask",
+		sync: true,
+	});
+const setNotifyAll = (value: boolean) =>
+	void store.dispatch("settings/update", {name: "notifyAllMessages", value, sync: true});
+
+const playNotification = () => {
+	void playNotificationSound().catch(() => undefined);
+};
+
+// Push diagnostics (webpush.ts `diagnostics`): built when the fold
+// opens and on Refresh; Subscribe now is the user gesture a
+// subscription may need, and the report then shows what came of it.
+const diagnosticsText = ref("");
+const report = ref<HTMLPreElement | null>(null);
+const copied = ref(false);
+
+const refreshDiagnostics = async () => {
+	// The theme record rides along: this is the one report a tester
+	// can copy and send (helpers/themeTrace.ts).
+	diagnosticsText.value = `${await webpush.diagnostics()}\n\n${themeTraceText()}`;
+};
+
+const onDiagnosticsToggle = (event: Event) => {
+	if ((event.target as HTMLDetailsElement).open) {
+		void refreshDiagnostics();
+	}
+};
+
+const subscribeNow = async () => {
+	await webpush.subscribeConnected();
+	await refreshDiagnostics();
+};
+
+const copyDiagnostics = async () => {
+	await refreshDiagnostics();
+
+	try {
+		await navigator.clipboard.writeText(diagnosticsText.value);
+		copied.value = true;
+		setTimeout(() => {
+			copied.value = false;
+		}, 1500);
+	} catch {
+		// No clipboard access: select the text so the platform's own copy works.
+		const pre = report.value;
+		const selection = window.getSelection();
+
+		if (pre && selection) {
+			const range = document.createRange();
+			range.selectNodeContents(pre);
+			selection.removeAllRanges();
+			selection.addRange(range);
+		}
+	}
+};
+const androidShell = isAndroidShell();
+const nativeShell = nativeAlertsAvailable();
+const appName = computed(() => store.state.branding.appName);
 </script>

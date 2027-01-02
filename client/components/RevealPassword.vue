@@ -15,29 +15,18 @@
 	</div>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent, ref} from "vue";
+<script setup lang="ts">
+import {computed, ref} from "vue";
 import {useI18n} from "../js/i18n";
 
-export default defineComponent({
-	name: "RevealPassword",
-	setup() {
-		const isVisible = ref(false);
-		const {t} = useI18n();
+const isVisible = ref(false);
+const {t} = useI18n();
 
-		const onClick = () => {
-			isVisible.value = !isVisible.value;
-		};
+const onClick = () => {
+	isVisible.value = !isVisible.value;
+};
 
-		const visibilityLabel = computed(() =>
-			isVisible.value ? t("input.hidePassword") : t("input.showPassword")
-		);
-
-		return {
-			isVisible,
-			visibilityLabel,
-			onClick,
-		};
-	},
-});
+const visibilityLabel = computed(() =>
+	isVisible.value ? t("input.hidePassword") : t("input.showPassword")
+);
 </script>

@@ -17,8 +17,8 @@
 	>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+<script setup lang="ts">
+import {computed, PropType} from "vue";
 import type {SnoticeInfo} from "../../../shared/types/oper";
 import type {ClientNetwork} from "../../js/types";
 import type {LoggedNotice} from "../../js/irc/noticelog";
@@ -32,23 +32,17 @@ import {useI18n} from "../../js/i18n";
  * routing is changed from the notice that annoyed you. A services feed
  * line (`snoop`, `audit`) is not routed anywhere, so its badge is plain.
  */
-export default defineComponent({
-	name: "NoticeBadge",
-	props: {
-		info: {type: Object as PropType<SnoticeInfo>, required: true},
-		type: {type: String as PropType<LoggedNotice["type"]>, default: "snotice"},
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-	},
-	setup(props) {
-		const {t, locale} = useI18n();
-		const badge = computed(() => {
-			void locale.value; // the badge's word is translated: follow the language
-			return noticeBadge(props.info, props.type);
-		});
-		const routable = computed(() => props.type === "snotice" || props.type === "wallops");
-		const open = (event: MouseEvent) => openNoticeRouteMenu(event, props.network, props.info);
-
-		return {t, badge, routable, open};
-	},
+const props = defineProps({
+	info: {type: Object as PropType<SnoticeInfo>, required: true},
+	type: {type: String as PropType<LoggedNotice["type"]>, default: "snotice"},
+	network: {type: Object as PropType<ClientNetwork>, required: true},
 });
+
+const {t, locale} = useI18n();
+const badge = computed(() => {
+	void locale.value; // the badge's word is translated: follow the language
+	return noticeBadge(props.info, props.type);
+});
+const routable = computed(() => props.type === "snotice" || props.type === "wallops");
+const open = (event: MouseEvent) => openNoticeRouteMenu(event, props.network, props.info);
 </script>

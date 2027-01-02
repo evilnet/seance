@@ -13,7 +13,7 @@
       "vuex": ["../node_modules/vuex/types/index.d.ts"],
       "fasttext.wasm.js/common": ["./fasttext.d.ts"]
     },
-    // For Volar in editors; tsc checks no .vue files.
+    // For Volar in editors and tsconfig.vue.json.
     "jsx": "preserve"
   }
 }

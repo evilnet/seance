@@ -31,7 +31,7 @@
 </template>
 
 <script lang="ts">
-import {type PropType, computed, defineComponent, onBeforeUnmount, ref, toRaw, watch} from "vue";
+import {type PropType, computed, onBeforeUnmount, ref, toRaw, watch} from "vue";
 import type {ClientChan, ClientNetwork} from "../js/types";
 import {ChanType} from "../../shared/types/chan";
 import {useStore} from "../js/store";
@@ -54,149 +54,144 @@ const DETECT_MIN_WORDS = 3;
 
 /** Lines arrive in bursts (a join's history); one observation per burst. */
 const SETTLE_MS = 1500;
+</script>
 
-export default defineComponent({
-	name: "TranslationDiscovery",
-	props: {
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-		channel: {type: Object as PropType<ClientChan>, required: true},
-	},
-	setup(props) {
-		const store = useStore();
-		const {t} = useI18n();
+<script setup lang="ts">
+const props = defineProps({
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+	channel: {type: Object as PropType<ClientChan>, required: true},
+});
 
-		const key = computed(() => channelKey(props.network.uuid, props.channel.name));
+const store = useStore();
+const {t} = useI18n();
 
-		// Whether this conversation may be offered anything at all. Off by
-		// the deploy is not off by the user: nothing is offered then.
-		const eligible = computed(
-			() =>
-				translationOffByUser() &&
-				(props.channel.type === ChanType.CHANNEL ||
-					props.channel.type === ChanType.QUERY) &&
-				!discoveryDeclined(props.network.uuid, props.channel.name)
+const key = computed(() => channelKey(props.network.uuid, props.channel.name));
+
+// Whether this conversation may be offered anything at all. Off by
+// the deploy is not off by the user: nothing is offered then.
+const eligible = computed(
+	() =>
+		translationOffByUser() &&
+		(props.channel.type === ChanType.CHANNEL || props.channel.type === ChanType.QUERY) &&
+		!discoveryDeclined(props.network.uuid, props.channel.name)
+);
+
+// The newest observation: the conversation it was made in, and what
+// it found there.
+const found = ref<{key: string; code: string} | null>(null);
+let generation = 0;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+const observe = async () => {
+	const mine = ++generation;
+	const at = key.value;
+	const channel = props.channel;
+	const messages = toRaw(channel.messages);
+	const nicks = namesFor({
+		users: toRaw(channel.users),
+		target: channel.name,
+		messages,
+	});
+	const reading = readingLanguage();
+	// Stripped once a line: the word count and the detector read the same text.
+	const plain = new Map<string, string>();
+	const plainOf = (text: string) => {
+		let out = plain.get(text);
+
+		if (out === undefined) {
+			out = plainTextOf(text, nicks);
+			plain.set(text, out);
+		}
+
+		return out;
+	};
+	let code: string | null = null;
+
+	try {
+		code = await discoverLanguage(
+			messages,
+			{reading, alsoRead: alsoReadLanguages()},
+			async (text) =>
+				(
+					await detectLanguage(plainOf(text), null, [], {
+						exclude: reading,
+						learn: false,
+					})
+				).lang,
+			(text) => wordCount(plainOf(text)) >= DETECT_MIN_WORDS
 		);
+	} catch {
+		// The detector would not load: there is nothing to go by, so
+		// nothing is offered.
+		code = null;
+	}
 
-		// The newest observation: the conversation it was made in, and what
-		// it found there.
-		const found = ref<{key: string; code: string} | null>(null);
-		let generation = 0;
-		let timer: ReturnType<typeof setTimeout> | undefined;
+	if (mine === generation) {
+		found.value = code ? {key: at, code} : null;
+	}
+};
 
-		const observe = async () => {
-			const mine = ++generation;
-			const at = key.value;
-			const channel = props.channel;
-			const messages = toRaw(channel.messages);
-			const nicks = namesFor({
-				users: toRaw(channel.users),
-				target: channel.name,
-				messages,
-			});
-			const reading = readingLanguage();
-			// Stripped once a line: the word count and the detector read the same text.
-			const plain = new Map<string, string>();
-			const plainOf = (text: string) => {
-				let out = plain.get(text);
+const schedule = (delay: number) => {
+	clearTimeout(timer);
+	timer = setTimeout(() => void observe(), delay);
+};
 
-				if (out === undefined) {
-					out = plainTextOf(text, nicks);
-					plain.set(text, out);
-				}
-
-				return out;
-			};
-			let code: string | null = null;
-
-			try {
-				code = await discoverLanguage(
-					messages,
-					{reading, alsoRead: alsoReadLanguages()},
-					async (text) =>
-						(
-							await detectLanguage(plainOf(text), null, [], {
-								exclude: reading,
-								learn: false,
-							})
-						).lang,
-					(text) => wordCount(plainOf(text)) >= DETECT_MIN_WORDS
-				);
-			} catch {
-				// The detector would not load: there is nothing to go by, so
-				// nothing is offered.
-				code = null;
-			}
-
-			if (mine === generation) {
-				found.value = code ? {key: at, code} : null;
-			}
-		};
-
-		const schedule = (delay: number) => {
-			clearTimeout(timer);
-			timer = setTimeout(() => void observe(), delay);
-		};
-
-		watch(
-			() =>
-				[
-					eligible.value,
-					key.value,
-					props.channel.messages.length,
-					props.channel.messages[props.channel.messages.length - 1]?.id,
-				] as const,
-			([ok], previous) => {
-				if (!ok) {
-					clearTimeout(timer);
-					generation++;
-					found.value = null;
-					return;
-				}
-
-				// A new conversation on screen is looked at at once; lines
-				// arriving in it wait for the burst to settle.
-				schedule(previous && previous[1] === key.value && previous[0] ? SETTLE_MS : 0);
-			},
-			{immediate: true}
-		);
-
-		onBeforeUnmount(() => {
+watch(
+	() =>
+		[
+			eligible.value,
+			key.value,
+			props.channel.messages.length,
+			props.channel.messages[props.channel.messages.length - 1]?.id,
+		] as const,
+	([ok], previous) => {
+		if (!ok) {
 			clearTimeout(timer);
 			generation++;
-		});
-
-		const shown = computed(
-			() => eligible.value && found.value !== null && found.value.key === key.value
-		);
-		const lead = computed(() => {
-			if (!found.value) {
-				return "";
-			}
-
-			const reading = readingLanguage();
-
-			return t("translate.discover.lead", {
-				language: languageName(found.value.code, reading),
-				reading: languageName(reading, reading),
-			});
-		});
-
-		// Turning translation on is the whole setup, as in the sheet: what
-		// is on screen is read (reader.ts `resumeReading`).
-		const accept = () => {
 			found.value = null;
-			void store.dispatch("settings/update", {
-				name: "translationEnabled",
-				value: true,
-				sync: true,
-			});
-		};
-		const decline = () => {
-			declineDiscovery(props.network.uuid, props.channel.name);
-			found.value = null;
-		};
+			return;
+		}
 
-		return {t, shown, lead, accept, decline};
+		// A new conversation on screen is looked at at once; lines
+		// arriving in it wait for the burst to settle.
+		schedule(previous && previous[1] === key.value && previous[0] ? SETTLE_MS : 0);
 	},
+	{immediate: true}
+);
+
+onBeforeUnmount(() => {
+	clearTimeout(timer);
+	generation++;
 });
+
+const shown = computed(
+	() => eligible.value && found.value !== null && found.value.key === key.value
+);
+const lead = computed(() => {
+	if (!found.value) {
+		return "";
+	}
+
+	const reading = readingLanguage();
+
+	return t("translate.discover.lead", {
+		language: languageName(found.value.code, reading),
+		reading: languageName(reading, reading),
+	});
+});
+
+// Turning translation on is the whole setup, as in the sheet: what
+// is on screen is read (reader.ts `resumeReading`).
+const accept = () => {
+	found.value = null;
+	void store.dispatch("settings/update", {
+		name: "translationEnabled",
+		value: true,
+		sync: true,
+	});
+};
+const decline = () => {
+	declineDiscovery(props.network.uuid, props.channel.name);
+	found.value = null;
+};
 </script>

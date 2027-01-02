@@ -11,8 +11,8 @@
 	</span>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+<script setup lang="ts">
+import {computed, PropType} from "vue";
 import type {ClientMessage, ClientNetwork} from "../../js/types";
 import {categoryBadge} from "../../js/helpers/operFormat";
 import SnoticeText from "../Oper/SnoticeText.vue";
@@ -26,21 +26,14 @@ import {useI18n} from "../../js/i18n";
  * relayed from another server names it at the end (irc/snotice.ts sets
  * `origin` only then).
  */
-export default defineComponent({
-	name: "MessageTypeSnotice",
-	components: {ServerOrigin, SnoticeText},
-	props: {
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-		message: {type: Object as PropType<ClientMessage>, required: true},
-	},
-	setup(props) {
-		const {locale} = useI18n();
-		const badge = computed(() => {
-			void locale.value; // the badge's word is translated: follow the language
-			return categoryBadge(props.message.snotice?.category ?? "OTHER");
-		});
+const props = defineProps({
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+	message: {type: Object as PropType<ClientMessage>, required: true},
+});
 
-		return {badge};
-	},
+const {locale} = useI18n();
+const badge = computed(() => {
+	void locale.value; // the badge's word is translated: follow the language
+	return categoryBadge(props.message.snotice?.category ?? "OTHER");
 });
 </script>

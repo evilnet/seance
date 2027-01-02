@@ -236,10 +236,10 @@
 </style>
 
 <script lang="ts">
-import {defineComponent, nextTick, onMounted, onUnmounted, computed, ref} from "vue";
+import {nextTick, onMounted, onUnmounted, computed, ref} from "vue";
 import eventbus from "../js/eventbus";
 import {useI18n} from "../js/i18n";
-import {useStore} from "../js/store";
+import type {Vars} from "../js/i18n/core";
 import friendlysize from "../js/helpers/friendlysize";
 import {hasVirtualKeyboard} from "../js/helpers/device";
 import {MetadataPlan, UploadConfirmRequest, metadataPlan} from "../js/upload";
@@ -271,10 +271,7 @@ interface PreviewItem {
 	plan: MetadataPlan | null;
 }
 
-const noteForPlan = (
-	t: (key: string, vars?: Record<string, unknown>) => string,
-	plan: MetadataPlan
-): string =>
+const noteForPlan = (t: (key: string, vars?: Vars) => string, plan: MetadataPlan): string =>
 	({
 		// Every photo the canvas can redraw loses its location and camera
 		// details without a word: nobody wants them on the filehost.
@@ -301,191 +298,169 @@ function kindOf(file: File): PreviewKind {
 
 	return "file";
 }
+</script>
 
-export default defineComponent({
-	name: "UploadPreview",
-	setup() {
-		const store = useStore();
-		const {t, tCount} = useI18n();
-		const request = ref<UploadConfirmRequest | null>(null);
-		const items = ref<PreviewItem[]>([]);
-		const confirmButton = ref<HTMLButtonElement>();
-		let nextKey = 1;
+<script setup lang="ts">
+const {t, tCount} = useI18n();
+const request = ref<UploadConfirmRequest | null>(null);
+const items = ref<PreviewItem[]>([]);
+const confirmButton = ref<HTMLButtonElement>();
+let nextKey = 1;
 
-		// The dialog's title and confirmation button, reactive to the file count.
-		const titleText = computed(() =>
-			items.value.length > 1 ? t("upload.confirmTitleMany") : t("upload.confirmTitleOne")
-		);
-		const confirmText = computed(() =>
-			items.value.length > 1
-				? tCount("upload.confirmCount", items.value.length)
-				: t("upload.confirmOne")
-		);
-		const removeLabel = (name: string) => t("upload.removeOne", {name});
-		const removeTitle = computed(() => t("upload.removeTitle"));
+// The dialog's title and confirmation button, reactive to the file count.
+const titleText = computed(() =>
+	items.value.length > 1 ? t("upload.confirmTitleMany") : t("upload.confirmTitleOne")
+);
+const confirmText = computed(() =>
+	items.value.length > 1
+		? tCount("upload.confirmCount", items.value.length)
+		: t("upload.confirmOne")
+);
+const removeLabel = (name: string) => t("upload.removeOne", {name});
+const removeTitle = computed(() => t("upload.removeTitle"));
 
-		const revoke = (item: PreviewItem) => {
-			if (item.url) {
-				URL.revokeObjectURL(item.url);
-				item.url = null;
-			}
-		};
+const revoke = (item: PreviewItem) => {
+	if (item.url) {
+		URL.revokeObjectURL(item.url);
+		item.url = null;
+	}
+};
 
-		const close = (confirmed: boolean) => {
-			const current = request.value;
+const close = (confirmed: boolean) => {
+	const current = request.value;
 
-			if (!current) {
-				return;
-			}
+	if (!current) {
+		return;
+	}
 
-			const files = confirmed ? items.value.map((item) => item.file) : [];
+	const files = confirmed ? items.value.map((item) => item.file) : [];
 
-			items.value.forEach(revoke);
-			items.value = [];
-			request.value = null;
+	items.value.forEach(revoke);
+	items.value = [];
+	request.value = null;
 
-			current.resolve(files);
+	current.resolve(files);
 
-			// Back to the message input, where the URL is about to land —
-			// unless that would pop a touch device's on-screen keyboard.
-			if (!hasVirtualKeyboard()) {
-				document.getElementById("input")?.focus();
-			}
-		};
+	// Back to the message input, where the URL is about to land —
+	// unless that would pop a touch device's on-screen keyboard.
+	if (!hasVirtualKeyboard()) {
+		document.getElementById("input")?.focus();
+	}
+};
 
-		/**
-		 * Focus the Upload button so Enter confirms. The overlay fades in with
-		 * a `visibility` transition, and a hidden element cannot take focus,
-		 * so this runs both right after the render (browsers without the
-		 * transition) and when the fade has ended.
-		 */
-		const focusConfirm = () => {
-			if (request.value) {
-				confirmButton.value?.focus();
-			}
-		};
+/**
+ * Focus the Upload button so Enter confirms. The overlay fades in with
+ * a `visibility` transition, and a hidden element cannot take focus,
+ * so this runs both right after the render (browsers without the
+ * transition) and when the fade has ended.
+ */
+const focusConfirm = () => {
+	if (request.value) {
+		confirmButton.value?.focus();
+	}
+};
 
-		const onOverlayShown = (event: TransitionEvent) => {
-			if (event.propertyName === "opacity") {
-				focusConfirm();
-			}
-		};
+const onOverlayShown = (event: TransitionEvent) => {
+	if (event.propertyName === "opacity") {
+		focusConfirm();
+	}
+};
 
-		const open = (incoming: UploadConfirmRequest) => {
-			// The uploader serialises requests, so a second one cannot arrive
-			// while this is open; if it ever did, answering the first with
-			// nothing is the safe outcome.
-			if (request.value) {
-				close(false);
-			}
+const open = (incoming: UploadConfirmRequest) => {
+	// The uploader serialises requests, so a second one cannot arrive
+	// while this is open; if it ever did, answering the first with
+	// nothing is the safe outcome.
+	if (request.value) {
+		close(false);
+	}
 
-			incoming.claimed = true;
-			request.value = incoming;
+	incoming.claimed = true;
+	request.value = incoming;
 
-			items.value = incoming.files.map((file) => {
-				const kind = kindOf(file);
-
-				return {
-					key: nextKey++,
-					file,
-					kind,
-					url: kind === "file" ? null : URL.createObjectURL(file),
-					width: 0,
-					height: 0,
-					plan: null,
-				};
-			});
-
-			// Through the reactive array, not the objects above: a write to a
-			// raw object never re-renders, and the plan lands after the fact.
-			for (const item of items.value) {
-				void metadataPlan(item.file).then((plan) => {
-					item.plan ??= plan;
-				});
-			}
-
-			void nextTick(focusConfirm);
-		};
-
-		const remove = (item: PreviewItem) => {
-			revoke(item);
-			items.value = items.value.filter((other) => other !== item);
-
-			if (items.value.length === 0) {
-				close(false);
-			}
-		};
-
-		const onImageLoad = (item: PreviewItem, event: Event) => {
-			const img = event.target as HTMLImageElement;
-			item.width = img.naturalWidth;
-			item.height = img.naturalHeight;
-		};
-
-		/** What this browser cannot show it cannot redraw either (a HEIC in Chrome). */
-		const onImageError = (item: PreviewItem) => {
-			item.kind = "file";
-			item.plan = "unsupported";
-		};
-
-		const extensionOf = (file: File) => {
-			const dot = file.name.lastIndexOf(".");
-			const extension = dot > 0 ? file.name.slice(dot + 1) : "";
-
-			return (extension || file.type.split("/")[1] || "file").toUpperCase().slice(0, 6);
-		};
-
-		const details = (item: PreviewItem) => {
-			const parts = [friendlysize(item.file.size)];
-
-			if (item.width && item.height) {
-				parts.push(`${item.width}×${item.height}`);
-			}
-
-			if (item.file.type) {
-				parts.push(item.file.type);
-			}
-
-			return parts.join(" · ");
-		};
-
-		const noteFor = (item: PreviewItem) => (item.plan ? noteForPlan(t, item.plan) : "");
-
-		const onEscape = (layer: string | null) => {
-			if (layer === "upload-preview") {
-				close(false);
-			}
-		};
-
-		onMounted(() => {
-			eventbus.on("upload:confirm", open);
-			eventbus.on("escapekey", onEscape);
-		});
-
-		onUnmounted(() => {
-			eventbus.off("upload:confirm", open);
-			eventbus.off("escapekey", onEscape);
-			close(false);
-		});
+	items.value = incoming.files.map((file) => {
+		const kind = kindOf(file);
 
 		return {
-			request,
-			items,
-			title: titleText,
-			confirmText,
-			removeLabel,
-			removeTitle,
-			confirmButton,
-			close,
-			remove,
-			onOverlayShown,
-			onImageLoad,
-			onImageError,
-			extensionOf,
-			details,
-			noteFor,
-			t,
+			key: nextKey++,
+			file,
+			kind,
+			url: kind === "file" ? null : URL.createObjectURL(file),
+			width: 0,
+			height: 0,
+			plan: null,
 		};
-	},
+	});
+
+	// Through the reactive array, not the objects above: a write to a
+	// raw object never re-renders, and the plan lands after the fact.
+	for (const item of items.value) {
+		void metadataPlan(item.file).then((plan) => {
+			item.plan ??= plan;
+		});
+	}
+
+	void nextTick(focusConfirm);
+};
+
+const remove = (item: PreviewItem) => {
+	revoke(item);
+	items.value = items.value.filter((other) => other !== item);
+
+	if (items.value.length === 0) {
+		close(false);
+	}
+};
+
+const onImageLoad = (item: PreviewItem, event: Event) => {
+	const img = event.target as HTMLImageElement;
+	item.width = img.naturalWidth;
+	item.height = img.naturalHeight;
+};
+
+/** What this browser cannot show it cannot redraw either (a HEIC in Chrome). */
+const onImageError = (item: PreviewItem) => {
+	item.kind = "file";
+	item.plan = "unsupported";
+};
+
+const extensionOf = (file: File) => {
+	const dot = file.name.lastIndexOf(".");
+	const extension = dot > 0 ? file.name.slice(dot + 1) : "";
+
+	return (extension || file.type.split("/")[1] || "file").toUpperCase().slice(0, 6);
+};
+
+const details = (item: PreviewItem) => {
+	const parts = [friendlysize(item.file.size)];
+
+	if (item.width && item.height) {
+		parts.push(`${item.width}×${item.height}`);
+	}
+
+	if (item.file.type) {
+		parts.push(item.file.type);
+	}
+
+	return parts.join(" · ");
+};
+
+const noteFor = (item: PreviewItem) => (item.plan ? noteForPlan(t, item.plan) : "");
+
+const onEscape = (layer: string | null) => {
+	if (layer === "upload-preview") {
+		close(false);
+	}
+};
+
+onMounted(() => {
+	eventbus.on("upload:confirm", open);
+	eventbus.on("escapekey", onEscape);
 });
+
+onUnmounted(() => {
+	eventbus.off("upload:confirm", open);
+	eventbus.off("escapekey", onEscape);
+	close(false);
+});
+const title = titleText;
 </script>

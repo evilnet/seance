@@ -264,16 +264,7 @@
 </template>
 
 <script lang="ts">
-import {
-	computed,
-	defineComponent,
-	nextTick,
-	onMounted,
-	onUnmounted,
-	ref,
-	shallowRef,
-	watch,
-} from "vue";
+import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch} from "vue";
 import eventbus from "../../js/eventbus";
 import {useI18n} from "../../js/i18n";
 import {hasVirtualKeyboard} from "../../js/helpers/device";
@@ -334,7 +325,9 @@ interface Matches {
 	nicks: string[];
 	note: string;
 }
+</script>
 
+<script setup lang="ts">
 /**
  * The alert builder (docs/projects/oper-tools.md, "The alert builder"):
  * O3's `addalert` as a form in an overlay over the whole app, opened by
@@ -346,477 +339,430 @@ interface Matches {
  * right now (and which of them are opers, from one WHO), and nothing
  * reaches O3 until Add. Closed by ✕, Escape, the backdrop or Cancel.
  */
-export default defineComponent({
-	name: "AlertBuilder",
-	components: {PageHeader},
-	setup() {
-		const store = useStore();
-		const {t, tCount} = useI18n();
-		const request = shallowRef<AlertBuilderRequest | undefined>();
-		const name = ref("");
-		const reaction = ref("notice");
-		const expires = ref<ExpiryId>(DEFAULT_EXPIRY);
-		const rows = ref<CriterionRow[]>([]);
-		const reason = ref("");
-		const addKey = ref("");
-		const level = ref<number | undefined>();
-		const busy = ref(false);
-		const result = ref("");
-		const problem = ref("");
-		const toast = ref("");
-		const nameField = ref<HTMLInputElement | null>(null);
-		const matches = ref<Matches>({
-			state: "idle",
+
+const store = useStore();
+const {t, tCount} = useI18n();
+const request = shallowRef<AlertBuilderRequest | undefined>();
+const name = ref("");
+const reaction = ref("notice");
+const expires = ref<ExpiryId>(DEFAULT_EXPIRY);
+const rows = ref<CriterionRow[]>([]);
+const reason = ref("");
+const addKey = ref("");
+const level = ref<number | undefined>();
+const busy = ref(false);
+const result = ref("");
+const problem = ref("");
+const toast = ref("");
+const nameField = ref<HTMLInputElement | null>(null);
+const matches = ref<Matches>({
+	state: "idle",
+	count: 0,
+	text: "",
+	warn: false,
+	nicks: [],
+	note: "",
+});
+let traceTimer: ReturnType<typeof setTimeout> | undefined;
+let closeTimer: ReturnType<typeof setTimeout> | undefined;
+/** Bumped on every open and close: a submit's late answer finds it moved. */
+let formGeneration = 0;
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+let traceGeneration = 0;
+let traceBusy = false;
+let traceDirty = false;
+
+const network = computed(() =>
+	request.value ? store.getters.findNetwork(request.value.network) : undefined
+);
+const client = () => (request.value ? clientForNetwork(request.value.network) : undefined);
+const canAsk = computed(() => {
+	void request.value;
+	const c = client();
+	return !!c && canAskClient(c);
+});
+const bot = computed(() => network.value?.services?.bots.oper || "O3");
+
+const title = computed(() =>
+	request.value?.edit
+		? t("oper.alertBuilder.form.titleReplace", {name: request.value.edit.name})
+		: request.value?.channel
+		? t("oper.alertBuilder.form.titleOn", {target: request.value.channel})
+		: request.value?.nick
+		? t("oper.alertBuilder.form.titleOn", {target: request.value.nick})
+		: t("oper.alertBuilder.form.titleNew", {bot: bot.value})
+);
+
+const command = computed(() =>
+	buildCommand({
+		name: name.value,
+		reaction: reaction.value,
+		expires: expires.value,
+		rows: rows.value,
+		reason: reason.value,
+	})
+);
+const criteria = computed(() => buildCriteria(rows.value));
+const remaining = computed(() => CRITERIA.filter((c) => !rows.value.some((r) => r.key === c.key)));
+const canSubmit = computed(
+	() =>
+		!busy.value &&
+		canAsk.value &&
+		isValidName(name.value) &&
+		criteria.value !== "" &&
+		!!network.value?.status.connected
+);
+const nicksText = computed(() => {
+	const list = matches.value.nicks;
+	const shown = list.slice(0, NICKS_SHOWN).join(t("oper.list.separator"));
+	return list.length > NICKS_SHOWN
+		? tCount("oper.alertBuilder.form.moreNicks", list.length - NICKS_SHOWN, {
+				nicks: shown,
+		  })
+		: shown;
+});
+
+const labelOf = (key: string) => criterionLabel(key);
+const placeholderOf = (key: string) => criterionPlaceholder(key);
+/** `Notice the opers · notice · level 800 · needs chantarget`: one Reaction option. */
+const wide = (row: CriterionRow) => wideReason(row, rows.value);
+const tooLow = (r: ReactionDef) => reactionTooLow(r, level.value);
+// A reaction the oper's level cannot use says so in its own line too:
+// a disabled option's tooltip never shows on a touchscreen.
+const reactionOption = (r: ReactionDef) => {
+	const vars = {label: reactionLabel(r.id), keyword: r.id, level: r.level};
+
+	if (r.needs) {
+		return tooLow(r)
+			? t("oper.alertBuilder.form.reactionOptionTooLowNeeds", {
+					...vars,
+					needs: r.needs,
+			  })
+			: t("oper.alertBuilder.form.reactionOptionNeeds", {...vars, needs: r.needs});
+	}
+
+	return tooLow(r)
+		? t("oper.alertBuilder.form.reactionOptionTooLow", vars)
+		: t("oper.alertBuilder.form.reactionOption", vars);
+};
+
+const say = (text: string) => {
+	toast.value = text;
+	clearTimeout(toastTimer);
+	toastTimer = setTimeout(() => (toast.value = ""), TOAST_MS);
+};
+
+// ---------------------------------------------------- the count line
+
+const setMatches = (m: Partial<Matches>) => {
+	matches.value = {...matches.value, ...m};
+};
+
+const runTrace = async () => {
+	const c = client();
+	const text = criteria.value;
+
+	if (!c || !text) {
+		setMatches({state: "idle", count: 0, nicks: [], text: "", warn: false});
+		return;
+	}
+
+	if (!canAskClient(c)) {
+		setMatches({
+			state: "failed",
 			count: 0,
-			text: "",
-			warn: false,
 			nicks: [],
-			note: "",
+			note: t("oper.services.noOperService"),
 		});
-		let traceTimer: ReturnType<typeof setTimeout> | undefined;
-		let closeTimer: ReturnType<typeof setTimeout> | undefined;
-		/** Bumped on every open and close: a submit's late answer finds it moved. */
-		let formGeneration = 0;
-		let toastTimer: ReturnType<typeof setTimeout> | undefined;
-		let traceGeneration = 0;
-		let traceBusy = false;
-		let traceDirty = false;
+		return;
+	}
 
-		const network = computed(() =>
-			request.value ? store.getters.findNetwork(request.value.network) : undefined
-		);
-		const client = () => (request.value ? clientForNetwork(request.value.network) : undefined);
-		const canAsk = computed(() => {
-			void request.value;
-			const c = client();
-			return !!c && canAskClient(c);
+	if (traceBusy) {
+		traceDirty = true;
+		return;
+	}
+
+	traceBusy = true;
+	traceDirty = false;
+	const generation = ++traceGeneration;
+	setMatches({state: "asking"});
+
+	try {
+		const answer = await tracePrint(c, text);
+
+		if (generation !== traceGeneration || !request.value) {
+			return;
+		}
+
+		if (answer.kind !== "reply" || !answer.value) {
+			setMatches({
+				state: "failed",
+				count: 0,
+				nicks: [],
+				note:
+					answer.kind === "reply"
+						? t("oper.services.botSilent", {bot: bot.value})
+						: describeFailure(c, answer),
+			});
+			return;
+		}
+
+		if (answer.value.error) {
+			setMatches({state: "failed", count: 0, nicks: [], note: answer.value.error});
+			return;
+		}
+
+		const nicks = answer.value.users.map((u) => u.nick);
+		const flagged = answer.value.users.filter((u) => u.flags?.includes("*"));
+		const byFlags = flagged.length > 0 || nicks.length === 0;
+		const opers = byFlags ? flagged.map((u) => u.nick) : await opersAmong(c, nicks);
+		// Only what was looked at: the WHO asks the first WHO_NICKS.
+		const checked = byFlags ? nicks.length : Math.min(nicks.length, WHO_NICKS);
+
+		if (generation !== traceGeneration) {
+			return;
+		}
+
+		const worded = matchesText(answer.value.count, opers, checked);
+		setMatches({state: "done", count: answer.value.count, nicks, ...worded});
+	} finally {
+		traceBusy = false;
+
+		// Edited while it ran: count again, with what stands now.
+		if (traceDirty && generation === traceGeneration) {
+			void runTrace();
+		}
+	}
+};
+
+const scheduleTrace = () => {
+	clearTimeout(traceTimer);
+	traceTimer = setTimeout(() => {
+		traceTimer = undefined;
+		void runTrace();
+	}, TRACE_DEBOUNCE_MS);
+};
+
+watch(criteria, () => {
+	if (request.value) {
+		scheduleTrace();
+	}
+});
+
+// -------------------------------------------------------- the rows
+
+const remove = (row: CriterionRow) => {
+	rows.value = rows.value.filter((r) => r !== row);
+};
+
+const add = () => {
+	const key = addKey.value;
+
+	if (key && !rows.value.some((r) => r.key === key)) {
+		const value = key === "chantarget" || key === "channel" ? request.value?.channel ?? "" : "";
+		rows.value = [...rows.value, newRow(key, value)];
+	}
+
+	addKey.value = "";
+};
+
+// A reaction that needs a criterion brings its row along.
+watch(reaction, (id) => {
+	const needs = REACTIONS.find((r) => r.id === id)?.needs;
+
+	if (needs && !rows.value.some((r) => r.key === needs)) {
+		rows.value = [...rows.value, newRow(needs, request.value?.channel ?? "")];
+	}
+});
+
+// ------------------------------------------------------ open, close
+
+const open = (req: AlertBuilderRequest) => {
+	formGeneration++;
+	const c = clientForNetwork(req.network);
+	const me = c?.nick ?? "";
+
+	clearTimeout(closeTimer);
+	request.value = req;
+	result.value = "";
+	problem.value = "";
+	busy.value = false;
+	level.value = undefined;
+	traceGeneration++;
+	traceBusy = false;
+	traceDirty = false;
+	setMatches({state: "idle", count: 0, text: "", warn: false, nicks: [], note: ""});
+
+	if (req.edit) {
+		const form = formFromAlert(req.edit);
+		name.value = form.name;
+		reaction.value = form.reaction;
+		expires.value = form.expires;
+		rows.value = form.rows;
+		reason.value = form.reason;
+	} else {
+		name.value = defaultName(req);
+		reaction.value = "notice";
+		expires.value = DEFAULT_EXPIRY;
+		rows.value = rowsFromFacts(req.facts ?? []);
+		reason.value = defaultReason({channel: req.channel, me});
+	}
+
+	if (c) {
+		void operLevel(c).then((found) => {
+			if (request.value === req) {
+				level.value = found;
+			}
 		});
-		const bot = computed(() => network.value?.services?.bots.oper || "O3");
+	}
 
-		const title = computed(() =>
-			request.value?.edit
-				? t("oper.alertBuilder.form.titleReplace", {name: request.value.edit.name})
-				: request.value?.channel
-				? t("oper.alertBuilder.form.titleOn", {target: request.value.channel})
-				: request.value?.nick
-				? t("oper.alertBuilder.form.titleOn", {target: request.value.nick})
-				: t("oper.alertBuilder.form.titleNew", {bot: bot.value})
-		);
+	scheduleTrace();
 
-		const command = computed(() =>
-			buildCommand({
-				name: name.value,
-				reaction: reaction.value,
-				expires: expires.value,
-				rows: rows.value,
-				reason: reason.value,
-			})
-		);
-		const criteria = computed(() => buildCriteria(rows.value));
-		const remaining = computed(() =>
-			CRITERIA.filter((c) => !rows.value.some((r) => r.key === c.key))
-		);
-		const canSubmit = computed(
-			() =>
-				!busy.value &&
-				canAsk.value &&
-				isValidName(name.value) &&
-				criteria.value !== "" &&
-				!!network.value?.status.connected
-		);
-		const nicksText = computed(() => {
-			const list = matches.value.nicks;
-			const shown = list.slice(0, NICKS_SHOWN).join(t("oper.list.separator"));
-			return list.length > NICKS_SHOWN
-				? tCount("oper.alertBuilder.form.moreNicks", list.length - NICKS_SHOWN, {
-						nicks: shown,
-				  })
-				: shown;
-		});
+	// Not on a touch phone: the keyboard would come up over the buttons.
+	if (!hasVirtualKeyboard()) {
+		void nextTick(() => nameField.value?.focus());
+	}
+};
 
-		const labelOf = (key: string) => criterionLabel(key);
-		const placeholderOf = (key: string) => criterionPlaceholder(key);
-		/** `Notice the opers · notice · level 800 · needs chantarget`: one Reaction option. */
-		const wide = (row: CriterionRow) => wideReason(row, rows.value);
-		const tooLow = (r: ReactionDef) => reactionTooLow(r, level.value);
-		// A reaction the oper's level cannot use says so in its own line too:
-		// a disabled option's tooltip never shows on a touchscreen.
-		const reactionOption = (r: ReactionDef) => {
-			const vars = {label: reactionLabel(r.id), keyword: r.id, level: r.level};
+const close = () => {
+	formGeneration++;
+	clearTimeout(traceTimer);
+	clearTimeout(closeTimer);
+	traceTimer = undefined;
+	traceGeneration++;
+	request.value = undefined;
+};
 
-			if (r.needs) {
-				return tooLow(r)
-					? t("oper.alertBuilder.form.reactionOptionTooLowNeeds", {
-							...vars,
-							needs: r.needs,
-					  })
-					: t("oper.alertBuilder.form.reactionOptionNeeds", {...vars, needs: r.needs});
+// ---------------------------------------------------------- submit
+
+const verdictText = (r: LookupResult<CommandReply>, c: ReturnType<typeof client>) => {
+	if (r.kind !== "reply") {
+		return c ? describeFailure(c, r) : "";
+	}
+
+	return r.value?.text ?? t("oper.services.botSilent", {bot: bot.value});
+};
+
+const submit = async () => {
+	const c = client();
+	const req = request.value;
+
+	if (!c || !req || !canSubmit.value) {
+		return;
+	}
+
+	// O3 can take 10 s: a form closed or opened again since must not
+	// take this answer, or its close timer.
+	const asked = formGeneration;
+	const current = () => asked === formGeneration;
+
+	busy.value = true;
+	result.value = "";
+	problem.value = "";
+
+	try {
+		if (req.edit) {
+			const both = await replaceAlert(
+				c,
+				req.edit.name,
+				command.value,
+				buildCommand(formFromAlert(req.edit))
+			);
+			const deleted = verdictText(both.deleted, c);
+			const added = both.added ? verdictText(both.added, c) : "";
+			const ok = both.added?.kind === "reply" && !!both.added.value?.ok;
+			const restored = !both.restored
+				? ""
+				: both.restored.kind === "reply" && both.restored.value?.ok
+				? t("oper.alertBuilder.form.restored")
+				: t("oper.alertBuilder.form.notRestored", {
+						reply: verdictText(both.restored, c),
+				  });
+			const text = [deleted, added, restored].filter(Boolean).join(" ");
+
+			if (ok || (both.deleted.kind === "reply" && both.deleted.value?.ok)) {
+				eventbus.emit("oper:alerts-changed", {network: req.network});
 			}
 
-			return tooLow(r)
-				? t("oper.alertBuilder.form.reactionOptionTooLow", vars)
-				: t("oper.alertBuilder.form.reactionOption", vars);
-		};
-
-		const say = (text: string) => {
-			toast.value = text;
-			clearTimeout(toastTimer);
-			toastTimer = setTimeout(() => (toast.value = ""), TOAST_MS);
-		};
-
-		// ---------------------------------------------------- the count line
-
-		const setMatches = (m: Partial<Matches>) => {
-			matches.value = {...matches.value, ...m};
-		};
-
-		const runTrace = async () => {
-			const c = client();
-			const text = criteria.value;
-
-			if (!c || !text) {
-				setMatches({state: "idle", count: 0, nicks: [], text: "", warn: false});
+			if (!current()) {
 				return;
 			}
 
-			if (!canAskClient(c)) {
-				setMatches({
-					state: "failed",
-					count: 0,
-					nicks: [],
-					note: t("oper.services.noOperService"),
-				});
-				return;
-			}
-
-			if (traceBusy) {
-				traceDirty = true;
-				return;
-			}
-
-			traceBusy = true;
-			traceDirty = false;
-			const generation = ++traceGeneration;
-			setMatches({state: "asking"});
-
-			try {
-				const answer = await tracePrint(c, text);
-
-				if (generation !== traceGeneration || !request.value) {
-					return;
-				}
-
-				if (answer.kind !== "reply" || !answer.value) {
-					setMatches({
-						state: "failed",
-						count: 0,
-						nicks: [],
-						note:
-							answer.kind === "reply"
-								? t("oper.services.botSilent", {bot: bot.value})
-								: describeFailure(c, answer),
-					});
-					return;
-				}
-
-				if (answer.value.error) {
-					setMatches({state: "failed", count: 0, nicks: [], note: answer.value.error});
-					return;
-				}
-
-				const nicks = answer.value.users.map((u) => u.nick);
-				const flagged = answer.value.users.filter((u) => u.flags?.includes("*"));
-				const byFlags = flagged.length > 0 || nicks.length === 0;
-				const opers = byFlags ? flagged.map((u) => u.nick) : await opersAmong(c, nicks);
-				// Only what was looked at: the WHO asks the first WHO_NICKS.
-				const checked = byFlags ? nicks.length : Math.min(nicks.length, WHO_NICKS);
-
-				if (generation !== traceGeneration) {
-					return;
-				}
-
-				const worded = matchesText(answer.value.count, opers, checked);
-				setMatches({state: "done", count: answer.value.count, nicks, ...worded});
-			} finally {
-				traceBusy = false;
-
-				// Edited while it ran: count again, with what stands now.
-				if (traceDirty && generation === traceGeneration) {
-					void runTrace();
-				}
-			}
-		};
-
-		const scheduleTrace = () => {
-			clearTimeout(traceTimer);
-			traceTimer = setTimeout(() => {
-				traceTimer = undefined;
-				void runTrace();
-			}, TRACE_DEBOUNCE_MS);
-		};
-
-		watch(criteria, () => {
-			if (request.value) {
-				scheduleTrace();
-			}
-		});
-
-		// -------------------------------------------------------- the rows
-
-		const remove = (row: CriterionRow) => {
-			rows.value = rows.value.filter((r) => r !== row);
-		};
-
-		const add = () => {
-			const key = addKey.value;
-
-			if (key && !rows.value.some((r) => r.key === key)) {
-				const value =
-					key === "chantarget" || key === "channel" ? request.value?.channel ?? "" : "";
-				rows.value = [...rows.value, newRow(key, value)];
-			}
-
-			addKey.value = "";
-		};
-
-		// A reaction that needs a criterion brings its row along.
-		watch(reaction, (id) => {
-			const needs = REACTIONS.find((r) => r.id === id)?.needs;
-
-			if (needs && !rows.value.some((r) => r.key === needs)) {
-				rows.value = [...rows.value, newRow(needs, request.value?.channel ?? "")];
-			}
-		});
-
-		// ------------------------------------------------------ open, close
-
-		const open = (req: AlertBuilderRequest) => {
-			formGeneration++;
-			const c = clientForNetwork(req.network);
-			const me = c?.nick ?? "";
-
-			clearTimeout(closeTimer);
-			request.value = req;
-			result.value = "";
-			problem.value = "";
-			busy.value = false;
-			level.value = undefined;
-			traceGeneration++;
-			traceBusy = false;
-			traceDirty = false;
-			setMatches({state: "idle", count: 0, text: "", warn: false, nicks: [], note: ""});
-
-			if (req.edit) {
-				const form = formFromAlert(req.edit);
-				name.value = form.name;
-				reaction.value = form.reaction;
-				expires.value = form.expires;
-				rows.value = form.rows;
-				reason.value = form.reason;
+			if (ok) {
+				result.value = text;
 			} else {
-				name.value = defaultName(req);
-				reaction.value = "notice";
-				expires.value = DEFAULT_EXPIRY;
-				rows.value = rowsFromFacts(req.facts ?? []);
-				reason.value = defaultReason({channel: req.channel, me});
+				problem.value = text;
 			}
 
-			if (c) {
-				void operLevel(c).then((found) => {
-					if (request.value === req) {
-						level.value = found;
-					}
-				});
+			if (ok) {
+				closeTimer = setTimeout(close, CLOSE_AFTER_MS);
 			}
 
-			scheduleTrace();
+			return;
+		}
 
-			// Not on a touch phone: the keyboard would come up over the buttons.
-			if (!hasVirtualKeyboard()) {
-				void nextTick(() => nameField.value?.focus());
-			}
-		};
+		const answer = await addAlert(c, command.value);
+		const text = verdictText(answer, c);
 
-		const close = () => {
-			formGeneration++;
-			clearTimeout(traceTimer);
-			clearTimeout(closeTimer);
-			traceTimer = undefined;
-			traceGeneration++;
-			request.value = undefined;
-		};
+		if (answer.kind === "reply" && answer.value?.ok) {
+			eventbus.emit("oper:alerts-changed", {network: req.network});
+		}
 
-		// ---------------------------------------------------------- submit
+		if (!current()) {
+			return;
+		}
 
-		const verdictText = (r: LookupResult<CommandReply>, c: ReturnType<typeof client>) => {
-			if (r.kind !== "reply") {
-				return c ? describeFailure(c, r) : "";
-			}
+		if (answer.kind === "reply" && answer.value?.ok) {
+			result.value = text;
+			closeTimer = setTimeout(close, CLOSE_AFTER_MS);
+		} else {
+			problem.value = text;
+		}
+	} finally {
+		if (current()) {
+			busy.value = false;
+		}
+	}
+};
 
-			return r.value?.text ?? t("oper.services.botSilent", {bot: bot.value});
-		};
+const copy = async () => {
+	const text = command.value;
 
-		const submit = async () => {
-			const c = client();
-			const req = request.value;
+	try {
+		await navigator.clipboard.writeText(text);
+		say(t("oper.alertBuilder.form.copied"));
+	} catch {
+		say(t("oper.alertBuilder.form.copyFailed"));
+	}
+};
 
-			if (!c || !req || !canSubmit.value) {
-				return;
-			}
+/**
+ * ✕, Cancel, the backdrop, Escape: not while O3 is answering. The
+ * line is out and cannot be called back, and a Replace that fails
+ * half-way has to say whether the old alert was put back.
+ */
+const dismiss = () => {
+	if (!busy.value) {
+		close();
+	}
+};
 
-			// O3 can take 10 s: a form closed or opened again since must not
-			// take this answer, or its close timer.
-			const asked = formGeneration;
-			const current = () => asked === formGeneration;
+const onEscape = (layer: string | null) => {
+	if (layer === "oper-alert-builder") {
+		dismiss();
+	}
+};
 
-			busy.value = true;
-			result.value = "";
-			problem.value = "";
+onMounted(() => {
+	eventbus.on("oper:alert-builder", open);
+	eventbus.on("escapekey", onEscape);
+});
 
-			try {
-				if (req.edit) {
-					const both = await replaceAlert(
-						c,
-						req.edit.name,
-						command.value,
-						buildCommand(formFromAlert(req.edit))
-					);
-					const deleted = verdictText(both.deleted, c);
-					const added = both.added ? verdictText(both.added, c) : "";
-					const ok = both.added?.kind === "reply" && !!both.added.value?.ok;
-					const restored = !both.restored
-						? ""
-						: both.restored.kind === "reply" && both.restored.value?.ok
-						? t("oper.alertBuilder.form.restored")
-						: t("oper.alertBuilder.form.notRestored", {
-								reply: verdictText(both.restored, c),
-						  });
-					const text = [deleted, added, restored].filter(Boolean).join(" ");
-
-					if (ok || (both.deleted.kind === "reply" && both.deleted.value?.ok)) {
-						eventbus.emit("oper:alerts-changed", {network: req.network});
-					}
-
-					if (!current()) {
-						return;
-					}
-
-					if (ok) {
-						result.value = text;
-					} else {
-						problem.value = text;
-					}
-
-					if (ok) {
-						closeTimer = setTimeout(close, CLOSE_AFTER_MS);
-					}
-
-					return;
-				}
-
-				const answer = await addAlert(c, command.value);
-				const text = verdictText(answer, c);
-
-				if (answer.kind === "reply" && answer.value?.ok) {
-					eventbus.emit("oper:alerts-changed", {network: req.network});
-				}
-
-				if (!current()) {
-					return;
-				}
-
-				if (answer.kind === "reply" && answer.value?.ok) {
-					result.value = text;
-					closeTimer = setTimeout(close, CLOSE_AFTER_MS);
-				} else {
-					problem.value = text;
-				}
-			} finally {
-				if (current()) {
-					busy.value = false;
-				}
-			}
-		};
-
-		const copy = async () => {
-			const text = command.value;
-
-			try {
-				await navigator.clipboard.writeText(text);
-				say(t("oper.alertBuilder.form.copied"));
-			} catch {
-				say(t("oper.alertBuilder.form.copyFailed"));
-			}
-		};
-
-		/**
-		 * ✕, Cancel, the backdrop, Escape: not while O3 is answering. The
-		 * line is out and cannot be called back, and a Replace that fails
-		 * half-way has to say whether the old alert was put back.
-		 */
-		const dismiss = () => {
-			if (!busy.value) {
-				close();
-			}
-		};
-
-		const onEscape = (layer: string | null) => {
-			if (layer === "oper-alert-builder") {
-				dismiss();
-			}
-		};
-
-		onMounted(() => {
-			eventbus.on("oper:alert-builder", open);
-			eventbus.on("escapekey", onEscape);
-		});
-
-		onUnmounted(() => {
-			eventbus.off("oper:alert-builder", open);
-			eventbus.off("escapekey", onEscape);
-			clearTimeout(traceTimer);
-			clearTimeout(closeTimer);
-			clearTimeout(toastTimer);
-		});
-
-		return {
-			t,
-			reactionOption,
-			expiryLabel,
-			criterionLabel,
-			dismiss,
-			REACTIONS,
-			EXPIRIES,
-			request,
-			network,
-			title,
-			canAsk,
-			name,
-			reaction,
-			expires,
-			rows,
-			reason,
-			addKey,
-			remaining,
-			command,
-			matches,
-			nicksText,
-			busy,
-			result,
-			problem,
-			toast,
-			nameField,
-			canSubmit,
-			labelOf,
-			placeholderOf,
-			wide,
-			tooLow,
-			remove,
-			add,
-			submit,
-			copy,
-			close,
-		};
-	},
+onUnmounted(() => {
+	eventbus.off("oper:alert-builder", open);
+	eventbus.off("escapekey", onEscape);
+	clearTimeout(traceTimer);
+	clearTimeout(closeTimer);
+	clearTimeout(toastTimer);
 });
 </script>

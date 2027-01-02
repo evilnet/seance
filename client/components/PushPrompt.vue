@@ -83,8 +83,8 @@
 }
 </style>
 
-<script lang="ts">
-import {computed, defineComponent, onMounted, onUnmounted, ref, watch} from "vue";
+<script setup lang="ts">
+import {computed, onMounted, onUnmounted, ref, watch} from "vue";
 import eventbus from "../js/eventbus";
 import {useI18n} from "../js/i18n";
 import {useStore} from "../js/store";
@@ -105,142 +105,125 @@ import * as saved from "../js/irc/saved-networks";
  * (display name, server, account): a deploy may span several networks, and
  * a renewal concerns one server's key.
  */
-export default defineComponent({
-	name: "PushPrompt",
-	setup() {
-		const store = useStore();
-		const {t} = useI18n();
 
-		// The network whose connect opened the prompt: its live name (ISUPPORT
-		// NETWORK when the entry has none), the server it dials, the account
-		// the push registration belongs to.
-		const target = computed(() => {
-			const uuid = webpush.pushPrompt.network;
-			const entry = uuid ? saved.get(uuid) : undefined;
-			const live = uuid ? store.getters.findNetwork(uuid) : null;
+const store = useStore();
+const {t} = useI18n();
 
-			return {
-				name: live?.name || entry?.name || entry?.host || t("push.fallbackNetwork"),
-				server: entry ? `${entry.host}:${entry.port}` : "",
-				account: entry?.saslAccount ?? "",
-			};
+// The network whose connect opened the prompt: its live name (ISUPPORT
+// NETWORK when the entry has none), the server it dials, the account
+// the push registration belongs to.
+const target = computed(() => {
+	const uuid = webpush.pushPrompt.network;
+	const entry = uuid ? saved.get(uuid) : undefined;
+	const live = uuid ? store.getters.findNetwork(uuid) : null;
+
+	return {
+		name: live?.name || entry?.name || entry?.host || t("push.fallbackNetwork"),
+		server: entry ? `${entry.host}:${entry.port}` : "",
+		account: entry?.saslAccount ?? "",
+	};
+});
+
+const dialog = ref<HTMLElement | null>(null);
+
+// An answer is for the prompt on screen: the network its rendered
+// dialog names, not whatever the state says by the time the event is
+// handled. webpush.ts ignores it when that is no longer the open one,
+// and in the prompt's first moments (a double-click's second click,
+// a tap aimed at what was there before: PROMPT_ARM_MS).
+const answer = (kind: "yes" | "no" | "never") =>
+	webpush.answerPrompt(kind, dialog.value?.dataset.network);
+
+const no = () => answer("no");
+
+// Which prompt this is: one network's prompt can close and the next
+// one's open under a press held on the backdrop (the same element
+// throughout), and the release must not answer a question the press
+// was not aimed at.
+let shown = 0;
+let pressedOn = -1;
+
+// A closed prompt goes at once, card and backdrop (style.css). The
+// second click of a double-click that answered it would land on the
+// app behind: swallowed for a double-click's span, by the clock.
+const DOUBLE_CLICK_MS = 250;
+let swallowUntil = 0;
+
+watch(
+	() => webpush.pushPrompt.visible,
+	(visible, was) => {
+		if (visible) {
+			shown++;
+		} else if (was) {
+			swallowUntil = performance.now() + DOUBLE_CLICK_MS;
+		}
+	}
+);
+
+const swallowClick = (event: MouseEvent) => {
+	if (performance.now() < swallowUntil) {
+		event.preventDefault();
+		event.stopPropagation();
+	}
+};
+
+const onBackdropPress = () => {
+	pressedOn = shown;
+};
+
+/** A tap on the backdrop is "not now", for the prompt it was pressed on. */
+const backdropNo = () => {
+	if (pressedOn === shown) {
+		no();
+	}
+
+	pressedOn = -1;
+};
+const never = () => answer("never");
+
+// "Renew without asking next time": the `pushKeyChange` setting's
+// trust, chosen where the question comes up (the Notifications page
+// shows it once chosen, with a way back to asking).
+const renewAuto = ref(false);
+
+watch(
+	() => webpush.pushPrompt.visible,
+	(visible) => {
+		if (visible) {
+			renewAuto.value = false;
+		}
+	}
+);
+
+const yes = () => {
+	const {kind, visible, armed} = webpush.pushPrompt;
+
+	if (kind === "renew" && visible && armed && renewAuto.value) {
+		void store.dispatch("settings/update", {
+			name: "pushKeyChange",
+			value: "trust",
+			sync: true,
 		});
+	}
 
-		const dialog = ref<HTMLElement | null>(null);
+	answer("yes");
+};
 
-		// An answer is for the prompt on screen: the network its rendered
-		// dialog names, not whatever the state says by the time the event is
-		// handled. webpush.ts ignores it when that is no longer the open one,
-		// and in the prompt's first moments (a double-click's second click,
-		// a tap aimed at what was there before: PROMPT_ARM_MS).
-		const answer = (kind: "yes" | "no" | "never") =>
-			webpush.answerPrompt(kind, dialog.value?.dataset.network);
+// One press answers one prompt: a held Escape's auto-repeats would
+// decline each network's prompt as it comes up, unseen.
+const onEscape = (layer: string | null, repeat?: boolean) => {
+	if (layer === "push-prompt" && webpush.pushPrompt.visible && !repeat) {
+		answer("no");
+	}
+};
 
-		const no = () => answer("no");
+onMounted(() => {
+	eventbus.on("escapekey", onEscape);
+	document.addEventListener("click", swallowClick, true);
+});
 
-		// Which prompt this is: one network's prompt can close and the next
-		// one's open under a press held on the backdrop (the same element
-		// throughout), and the release must not answer a question the press
-		// was not aimed at.
-		let shown = 0;
-		let pressedOn = -1;
-
-		// A closed prompt goes at once, card and backdrop (style.css). The
-		// second click of a double-click that answered it would land on the
-		// app behind: swallowed for a double-click's span, by the clock.
-		const DOUBLE_CLICK_MS = 250;
-		let swallowUntil = 0;
-
-		watch(
-			() => webpush.pushPrompt.visible,
-			(visible, was) => {
-				if (visible) {
-					shown++;
-				} else if (was) {
-					swallowUntil = performance.now() + DOUBLE_CLICK_MS;
-				}
-			}
-		);
-
-		const swallowClick = (event: MouseEvent) => {
-			if (performance.now() < swallowUntil) {
-				event.preventDefault();
-				event.stopPropagation();
-			}
-		};
-
-		const onBackdropPress = () => {
-			pressedOn = shown;
-		};
-
-		/** A tap on the backdrop is "not now", for the prompt it was pressed on. */
-		const backdropNo = () => {
-			if (pressedOn === shown) {
-				no();
-			}
-
-			pressedOn = -1;
-		};
-		const never = () => answer("never");
-
-		// "Renew without asking next time": the `pushKeyChange` setting's
-		// trust, chosen where the question comes up (the Notifications page
-		// shows it once chosen, with a way back to asking).
-		const renewAuto = ref(false);
-
-		watch(
-			() => webpush.pushPrompt.visible,
-			(visible) => {
-				if (visible) {
-					renewAuto.value = false;
-				}
-			}
-		);
-
-		const yes = () => {
-			const {kind, visible, armed} = webpush.pushPrompt;
-
-			if (kind === "renew" && visible && armed && renewAuto.value) {
-				void store.dispatch("settings/update", {
-					name: "pushKeyChange",
-					value: "trust",
-					sync: true,
-				});
-			}
-
-			answer("yes");
-		};
-
-		// One press answers one prompt: a held Escape's auto-repeats would
-		// decline each network's prompt as it comes up, unseen.
-		const onEscape = (layer: string | null, repeat?: boolean) => {
-			if (layer === "push-prompt" && webpush.pushPrompt.visible && !repeat) {
-				answer("no");
-			}
-		};
-
-		onMounted(() => {
-			eventbus.on("escapekey", onEscape);
-			document.addEventListener("click", swallowClick, true);
-		});
-
-		onUnmounted(() => {
-			eventbus.off("escapekey", onEscape);
-			document.removeEventListener("click", swallowClick, true);
-		});
-
-		return {
-			t,
-			webpush,
-			dialog,
-			target,
-			no,
-			backdropNo,
-			onBackdropPress,
-			never,
-			yes,
-			renewAuto,
-		};
-	},
+onUnmounted(() => {
+	eventbus.off("escapekey", onEscape);
+	document.removeEventListener("click", swallowClick, true);
 });
 </script>

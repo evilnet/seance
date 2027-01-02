@@ -416,7 +416,7 @@
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, nextTick, onMounted, onUnmounted, ref} from "vue";
+import {computed, nextTick, onMounted, onUnmounted, ref} from "vue";
 import {useRoute} from "vue-router";
 import eventbus from "../../js/eventbus";
 import {navigate} from "../../js/router";
@@ -441,7 +441,9 @@ import {useLayerFocus} from "../../js/hooks/use-layer-focus";
 import PageHeader from "../PageHeader.vue";
 
 const loadLuaEditor = () => import("../../js/helpers/luaEditor");
+</script>
 
+<script setup lang="ts">
 /**
  * One script, in an overlay over the settings (the route is a child of
  * Settings → Scripts, whose list stays under it), edited in place and saved
@@ -451,331 +453,298 @@ const loadLuaEditor = () => import("../../js/helpers/luaEditor");
  * pause in the typing. Done, ✕, Escape and the backdrop all close it back
  * to the list.
  */
-export default defineComponent({
-	name: "ScriptEdit",
-	components: {PageHeader, I18nFrame},
-	setup() {
-		const {t, tCount} = useI18n();
-		const route = useRoute();
-		const id = String(route.params.id);
-		const script = ref<Script | undefined>(getScript(id));
-		const nameDraft = ref(script.value?.name ?? "");
-		const statusMsg = ref("");
-		const saveError = ref("");
-		const pane = ref<HTMLElement>();
-		// Back to the script's row; to New script when it was deleted.
-		const {onTab} = useLayerFocus(
-			pane,
-			() =>
-				document.querySelector<HTMLElement>(
-					`.settings-scripts .scripts-list a[href$="/${CSS.escape(id)}"]`
-				) ??
-				document.querySelector<HTMLElement>(
-					".settings-scripts .scripts-actions .settings-action"
-				)
-		);
-		const codeHost = ref<HTMLElement>();
-		const editorReady = ref(false);
-		let editor: LuaEditor | undefined;
-		let unmounted = false;
-		let saveTimer: ReturnType<typeof setTimeout> | undefined;
-		let flashTimer: ReturnType<typeof setTimeout> | undefined;
-		let dirty = false;
 
-		const lineCount = computed(() => (script.value ? script.value.code.split("\n").length : 1));
-		const sizeLine = computed(() =>
-			t("settings.scriptEdit.size", {
-				lines: tCount("settings.scriptEdit.lineCount", lineCount.value),
-				characters: tCount("settings.scriptEdit.charCount", script.value?.code.length ?? 0),
-			})
-		);
-		const nameError = computed(() =>
-			script.value ? scriptNameError(loadScripts(), nameDraft.value, id) : null
-		);
+const {t, tCount} = useI18n();
+const route = useRoute();
+const id = String(route.params.id);
+const script = ref<Script | undefined>(getScript(id));
+const nameDraft = ref(script.value?.name ?? "");
+const statusMsg = ref("");
+const saveError = ref("");
+const pane = ref<HTMLElement>();
+// Back to the script's row; to New script when it was deleted.
+const {onTab} = useLayerFocus(
+	pane,
+	() =>
+		document.querySelector<HTMLElement>(
+			`.settings-scripts .scripts-list a[href$="/${CSS.escape(id)}"]`
+		) ??
+		document.querySelector<HTMLElement>(".settings-scripts .scripts-actions .settings-action")
+);
+const codeHost = ref<HTMLElement>();
+const editorReady = ref(false);
+let editor: LuaEditor | undefined;
+let unmounted = false;
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let flashTimer: ReturnType<typeof setTimeout> | undefined;
+let dirty = false;
 
-		const flash = (msg: string) => {
-			statusMsg.value = msg;
-			clearTimeout(flashTimer);
-			flashTimer = setTimeout(() => (statusMsg.value = ""), 2500);
-		};
+const lineCount = computed(() => (script.value ? script.value.code.split("\n").length : 1));
+const sizeLine = computed(() =>
+	t("settings.scriptEdit.size", {
+		lines: tCount("settings.scriptEdit.lineCount", lineCount.value),
+		characters: tCount("settings.scriptEdit.charCount", script.value?.code.length ?? 0),
+	})
+);
+const nameError = computed(() =>
+	script.value ? scriptNameError(loadScripts(), nameDraft.value, id) : null
+);
 
-		// The manager records load and run errors in storage; the banner
-		// follows what it last wrote.
-		const refreshError = () => {
+const flash = (msg: string) => {
+	statusMsg.value = msg;
+	clearTimeout(flashTimer);
+	flashTimer = setTimeout(() => (statusMsg.value = ""), 2500);
+};
+
+// The manager records load and run errors in storage; the banner
+// follows what it last wrote.
+const refreshError = () => {
+	if (script.value) {
+		script.value.lastError = getScript(id)?.lastError;
+	}
+};
+
+const write = (next: Script): boolean => {
+	try {
+		saveScript(next);
+	} catch (err) {
+		if (!(err instanceof ScriptStorageError)) {
+			throw err;
+		}
+
+		saveError.value = err.message;
+		return false;
+	}
+
+	saveError.value = "";
+	return true;
+};
+
+const persistNow = (): boolean => {
+	clearTimeout(saveTimer);
+	saveTimer = undefined;
+
+	if (!script.value) {
+		return false;
+	}
+
+	refreshError();
+	const ok = write({
+		...script.value,
+		description: script.value.description?.trim() || undefined,
+		updatedAt: Date.now(),
+	});
+
+	if (ok) {
+		dirty = true;
+		flash(t("settings.scriptEdit.saved"));
+	}
+
+	return ok;
+};
+
+const schedulePersist = () => {
+	clearTimeout(saveTimer);
+	saveTimer = setTimeout(persistNow, 600);
+};
+
+// Save what is pending and run the library again with it.
+const commit = async () => {
+	if (saveTimer !== undefined) {
+		persistNow();
+	}
+
+	if (!dirty) {
+		return;
+	}
+
+	dirty = false;
+	await scriptManager.reload();
+	refreshError();
+};
+
+const onRunChange = () => {
+	persistNow();
+	void commit();
+};
+
+const onNameInput = () => {
+	if (script.value && nameError.value === null && nameDraft.value !== script.value.name) {
+		script.value.name = nameDraft.value;
+		schedulePersist();
+	}
+};
+
+// What is pending is saved first: the list re-reads the library as
+// the route leaves the editor, before this unmounts and commits.
+const close = () => {
+	if (saveTimer !== undefined) {
+		persistNow();
+	}
+
+	void navigate("Tools");
+};
+
+const onEscape = (layer: string | null) => {
+	if (layer === "script-editor") {
+		close();
+	}
+};
+
+// CodeMirror takes over from the plain field once its chunk is here,
+// with whatever was typed there meanwhile.
+const mountEditor = async () => {
+	let createLuaEditor: typeof import("../../js/helpers/luaEditor").createLuaEditor;
+
+	try {
+		({createLuaEditor} = await loadLuaEditor());
+	} catch (err) {
+		// eslint-disable-next-line no-console
+		console.warn("[scripting] the code editor did not load; a plain field it is", err);
+		return;
+	}
+
+	if (unmounted || !script.value) {
+		return;
+	}
+
+	// The host is shown first: CodeMirror measures what it mounts into.
+	editorReady.value = true;
+	await nextTick();
+
+	if (unmounted || !script.value || !codeHost.value) {
+		return;
+	}
+
+	editor = createLuaEditor({
+		parent: codeHost.value,
+		doc: script.value.code,
+		maxLength: MAX_CODE_LENGTH,
+		attributes: {
+			"aria-label": t("settings.scriptEdit.codeAria"),
+			"aria-describedby": "script-code-foot",
+		},
+		onChange(doc) {
 			if (script.value) {
-				script.value.lastError = getScript(id)?.lastError;
-			}
-		};
-
-		const write = (next: Script): boolean => {
-			try {
-				saveScript(next);
-			} catch (err) {
-				if (!(err instanceof ScriptStorageError)) {
-					throw err;
-				}
-
-				saveError.value = err.message;
-				return false;
-			}
-
-			saveError.value = "";
-			return true;
-		};
-
-		const persistNow = (): boolean => {
-			clearTimeout(saveTimer);
-			saveTimer = undefined;
-
-			if (!script.value) {
-				return false;
-			}
-
-			refreshError();
-			const ok = write({
-				...script.value,
-				description: script.value.description?.trim() || undefined,
-				updatedAt: Date.now(),
-			});
-
-			if (ok) {
-				dirty = true;
-				flash(t("settings.scriptEdit.saved"));
-			}
-
-			return ok;
-		};
-
-		const schedulePersist = () => {
-			clearTimeout(saveTimer);
-			saveTimer = setTimeout(persistNow, 600);
-		};
-
-		// Save what is pending and run the library again with it.
-		const commit = async () => {
-			if (saveTimer !== undefined) {
-				persistNow();
-			}
-
-			if (!dirty) {
-				return;
-			}
-
-			dirty = false;
-			await scriptManager.reload();
-			refreshError();
-		};
-
-		const onRunChange = () => {
-			persistNow();
-			void commit();
-		};
-
-		const onNameInput = () => {
-			if (script.value && nameError.value === null && nameDraft.value !== script.value.name) {
-				script.value.name = nameDraft.value;
+				script.value.code = doc;
 				schedulePersist();
 			}
-		};
+		},
+		onBlur() {
+			void commit();
+		},
+	});
+};
 
-		// What is pending is saved first: the list re-reads the library as
-		// the route leaves the editor, before this unmounts and commits.
-		const close = () => {
-			if (saveTimer !== undefined) {
-				persistNow();
-			}
-
-			void navigate("Tools");
-		};
-
-		const onEscape = (layer: string | null) => {
-			if (layer === "script-editor") {
-				close();
-			}
-		};
-
-		// CodeMirror takes over from the plain field once its chunk is here,
-		// with whatever was typed there meanwhile.
-		const mountEditor = async () => {
-			let createLuaEditor: typeof import("../../js/helpers/luaEditor").createLuaEditor;
-
-			try {
-				({createLuaEditor} = await loadLuaEditor());
-			} catch (err) {
-				// eslint-disable-next-line no-console
-				console.warn("[scripting] the code editor did not load; a plain field it is", err);
-				return;
-			}
-
-			if (unmounted || !script.value) {
-				return;
-			}
-
-			// The host is shown first: CodeMirror measures what it mounts into.
-			editorReady.value = true;
-			await nextTick();
-
-			if (unmounted || !script.value || !codeHost.value) {
-				return;
-			}
-
-			editor = createLuaEditor({
-				parent: codeHost.value,
-				doc: script.value.code,
-				maxLength: MAX_CODE_LENGTH,
-				attributes: {
-					"aria-label": t("settings.scriptEdit.codeAria"),
-					"aria-describedby": "script-code-foot",
-				},
-				onChange(doc) {
-					if (script.value) {
-						script.value.code = doc;
-						schedulePersist();
-					}
-				},
-				onBlur() {
-					void commit();
-				},
-			});
-		};
-
-		onMounted(() => {
-			eventbus.on("escapekey", onEscape);
-			void mountEditor();
-		});
-
-		onUnmounted(() => {
-			unmounted = true;
-			editor?.destroy();
-			eventbus.off("escapekey", onEscape);
-			clearTimeout(flashTimer);
-
-			if (saveTimer !== undefined || dirty) {
-				void commit();
-			}
-		});
-
-		const checkSyntax = async () => {
-			if (!script.value) {
-				return;
-			}
-
-			persistNow();
-			flash(t("settings.scriptEdit.checking"));
-			// Compiled, never run: running it would fire its top-level code
-			// and register its handlers a second time.
-			const code = script.value.code;
-			const error = await scriptManager.checkSyntax(code);
-
-			// The first check waits for the interpreter to load. If the editor
-			// closed meanwhile, writing this snapshot back would undo whatever
-			// changed the script since (the list's switch, a reopened editor);
-			// if the code changed, the answer is about code that is gone.
-			if (unmounted || !script.value || script.value.code !== code) {
-				return;
-			}
-
-			script.value.lastError = error;
-			write({...script.value});
-			flash(
-				error === undefined
-					? t("settings.scriptEdit.syntaxOk")
-					: t("settings.scriptEdit.syntaxError")
-			);
-		};
-
-		const duplicate = () => {
-			if (!script.value || !persistNow()) {
-				return;
-			}
-
-			const copy: Script = {
-				...script.value,
-				id: newScriptId(),
-				name: uniqueScriptName(loadScripts(), `${script.value.name}_copy`),
-				enabled: false,
-				lastError: undefined,
-				createdAt: Date.now(),
-				updatedAt: undefined,
-			};
-
-			if (write(copy)) {
-				void navigate("ScriptEdit", {id: copy.id});
-			}
-		};
-
-		const remove = () => {
-			if (!script.value) {
-				return;
-			}
-
-			eventbus.emit(
-				"confirm-dialog",
-				{
-					title: t("settings.scriptEdit.deleteTitle", {name: script.value.name}),
-					text: t("settings.scriptEdit.deleteText"),
-					button: t("settings.scriptEdit.delete"),
-				},
-				(confirmed: boolean) => {
-					if (!confirmed) {
-						return;
-					}
-
-					clearTimeout(saveTimer);
-					saveTimer = undefined;
-					dirty = false;
-					deleteScript(id);
-					script.value = undefined;
-					void scriptManager.reload();
-					void navigate("Tools");
-				}
-			);
-		};
-
-		const exportScript = () => {
-			if (!script.value) {
-				return;
-			}
-
-			const blob = new Blob([script.value.code], {type: "text/plain"});
-			const url = URL.createObjectURL(blob);
-			const link = document.createElement("a");
-			link.href = url;
-			link.download = `${script.value.name}.lua`;
-			document.body.appendChild(link);
-			link.click();
-			link.remove();
-			setTimeout(() => URL.revokeObjectURL(url), 10_000);
-		};
-
-		return {
-			script,
-			nameDraft,
-			nameError,
-			statusMsg,
-			saveError,
-			lineCount,
-			sizeLine,
-			pane,
-			codeHost,
-			editorReady,
-			t,
-			tCount,
-			KEEP,
-			maxNameLength: MAX_NAME_LENGTH,
-			maxDescriptionLength: MAX_DESCRIPTION_LENGTH,
-			maxCodeLength: MAX_CODE_LENGTH,
-			schedulePersist,
-			commit,
-			onRunChange,
-			onNameInput,
-			checkSyntax,
-			duplicate,
-			remove,
-			exportScript,
-			close,
-			onTab,
-		};
-	},
+onMounted(() => {
+	eventbus.on("escapekey", onEscape);
+	void mountEditor();
 });
+
+onUnmounted(() => {
+	unmounted = true;
+	editor?.destroy();
+	eventbus.off("escapekey", onEscape);
+	clearTimeout(flashTimer);
+
+	if (saveTimer !== undefined || dirty) {
+		void commit();
+	}
+});
+
+const checkSyntax = async () => {
+	if (!script.value) {
+		return;
+	}
+
+	persistNow();
+	flash(t("settings.scriptEdit.checking"));
+	// Compiled, never run: running it would fire its top-level code
+	// and register its handlers a second time.
+	const code = script.value.code;
+	const error = await scriptManager.checkSyntax(code);
+
+	// The first check waits for the interpreter to load. If the editor
+	// closed meanwhile, writing this snapshot back would undo whatever
+	// changed the script since (the list's switch, a reopened editor);
+	// if the code changed, the answer is about code that is gone.
+	if (unmounted || !script.value || script.value.code !== code) {
+		return;
+	}
+
+	script.value.lastError = error;
+	write({...script.value});
+	flash(
+		error === undefined
+			? t("settings.scriptEdit.syntaxOk")
+			: t("settings.scriptEdit.syntaxError")
+	);
+};
+
+const duplicate = () => {
+	if (!script.value || !persistNow()) {
+		return;
+	}
+
+	const copy: Script = {
+		...script.value,
+		id: newScriptId(),
+		name: uniqueScriptName(loadScripts(), `${script.value.name}_copy`),
+		enabled: false,
+		lastError: undefined,
+		createdAt: Date.now(),
+		updatedAt: undefined,
+	};
+
+	if (write(copy)) {
+		void navigate("ScriptEdit", {id: copy.id});
+	}
+};
+
+const remove = () => {
+	if (!script.value) {
+		return;
+	}
+
+	eventbus.emit(
+		"confirm-dialog",
+		{
+			title: t("settings.scriptEdit.deleteTitle", {name: script.value.name}),
+			text: t("settings.scriptEdit.deleteText"),
+			button: t("settings.scriptEdit.delete"),
+		},
+		(confirmed: boolean) => {
+			if (!confirmed) {
+				return;
+			}
+
+			clearTimeout(saveTimer);
+			saveTimer = undefined;
+			dirty = false;
+			deleteScript(id);
+			script.value = undefined;
+			void scriptManager.reload();
+			void navigate("Tools");
+		}
+	);
+};
+
+const exportScript = () => {
+	if (!script.value) {
+		return;
+	}
+
+	const blob = new Blob([script.value.code], {type: "text/plain"});
+	const url = URL.createObjectURL(blob);
+	const link = document.createElement("a");
+	link.href = url;
+	link.download = `${script.value.name}.lua`;
+	document.body.appendChild(link);
+	link.click();
+	link.remove();
+	setTimeout(() => URL.revokeObjectURL(url), 10_000);
+};
+const maxNameLength = MAX_NAME_LENGTH;
+const maxDescriptionLength = MAX_DESCRIPTION_LENGTH;
+const maxCodeLength = MAX_CODE_LENGTH;
 </script>

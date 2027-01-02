@@ -40,8 +40,7 @@ jobs:
       - name: Lint
         run: make web-lint
 
-      # The build configs, client/ (with shared/) and tools/; not test/ yet.
-      # .vue files are not type-checked.
+      # The build configs, client/ (.vue files too, with shared/) and tools/; not test/ yet.
       - name: Type check
         run: make web-typecheck
 

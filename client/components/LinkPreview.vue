@@ -1,7 +1,6 @@
 <template>
 	<div v-if="link.shown" ref="container" class="preview" dir="ltr">
 		<div
-			ref="content"
 			:class="[
 				'toggle-content',
 				'toggle-type-' + link.type,
@@ -155,7 +154,7 @@
 </template>
 
 <script lang="ts">
-import {computed, defineComponent, inject, nextTick, onUnmounted, PropType, ref, watch} from "vue";
+import {computed, inject, nextTick, onUnmounted, PropType, ref, watch} from "vue";
 import {onBeforeRouteUpdate} from "vue-router";
 import {useI18n} from "../js/i18n";
 import {useStore} from "../js/store";
@@ -187,7 +186,9 @@ function pathOf(url: string): string {
 		return url.split(/[?#]/)[0];
 	}
 }
+</script>
 
+<script setup lang="ts">
 // Renders one preview built by `client/js/helpers/mediaPreview.ts`. Only
 // direct media (image/video/audio) is supported: there is no server to fetch
 // page metadata, so the old "link" (title/description/favicon), "loading" and
@@ -200,490 +201,453 @@ function pathOf(url: string): string {
 // this preview or always for its host, its channel or its sender's account
 // (`helpers/mediaTrust.ts`, menu in `helpers/mediaTrustMenu.ts`). Revealed
 // media carries a small toolbar to hide it again or change that trust.
-
-export default defineComponent({
-	name: "LinkPreview",
-	props: {
-		link: {
-			type: Object as PropType<ClientLinkPreview>,
-			required: true,
-		},
-		keepScrollPosition: {
-			type: Function as PropType<() => void>,
-			required: true,
-		},
-		channel: {type: Object as PropType<ClientChan>, required: true},
+const props = defineProps({
+	link: {
+		type: Object as PropType<ClientLinkPreview>,
+		required: true,
 	},
-	setup(props) {
-		const store = useStore();
-		const {t} = useI18n();
-		const previewActionsAria = computed(() => t("link.previewActions"));
-		const hideAria = computed(() => t("link.hide"));
-		const openAria = computed(() => t("link.openNewTab"));
-		const viewAria = computed(() => t("link.viewImage"));
-		const imageViewer = inject(imageViewerKey);
+	keepScrollPosition: {
+		type: Function as PropType<() => void>,
+		required: true,
+	},
+	channel: {type: Object as PropType<ClientChan>, required: true},
+});
 
-		onBeforeRouteUpdate(() => {
-			// cancel the navigation if the user is trying to close the image viewer
-			if (imageViewer?.value?.link) {
-				imageViewer.value.closeViewer();
-				return false;
-			}
-		});
+const store = useStore();
+const {t} = useI18n();
+const previewActionsAria = computed(() => t("link.previewActions"));
+const hideAria = computed(() => t("link.hide"));
+const openAria = computed(() => t("link.openNewTab"));
+const viewAria = computed(() => t("link.viewImage"));
+const imageViewer = inject(imageViewerKey);
 
-		const content = ref<HTMLDivElement | null>(null);
-		const container = ref<HTMLDivElement | null>(null);
-		const failed = ref(false);
+onBeforeRouteUpdate(() => {
+	// cancel the navigation if the user is trying to close the image viewer
+	if (imageViewer?.value?.link) {
+		imageViewer.value.closeViewer();
+		return false;
+	}
+});
 
-		const host = computed(() => mediaHost(props.link.link));
-		const fileName = computed(() => mediaFileName(props.link.link));
-		const hasScopes = computed(() => mediaScopesOf(props.link).length > 0);
-		const trustedKinds = computed(() => trustedScopesOf(props.link));
-		const revealed = computed(() =>
-			isPreviewRevealed(props.link, store.state.settings.mediaReveal === "always")
-		);
+const container = ref<HTMLDivElement | null>(null);
+const failed = ref(false);
 
-		// The media kind as a word for the veil's sentences; unknown types
-		// fall back to the generic "media".
-		const kind = computed(() => {
-			switch (props.link.type) {
-				case "image":
-					return t("link.kindImage");
-				case "video":
-					return t("link.kindVideo");
-				case "audio":
-					return t("link.kindAudio");
-				default:
-					return t("link.kindMedia");
-			}
-		});
-		const veilTitle = computed(() => {
-			if (failed.value) {
-				return t("link.cannotLoad", {kind: kind.value});
-			}
+const host = computed(() => mediaHost(props.link.link));
+const fileName = computed(() => mediaFileName(props.link.link));
+const hasScopes = computed(() => mediaScopesOf(props.link).length > 0);
+const trustedKinds = computed(() => trustedScopesOf(props.link));
+const revealed = computed(() =>
+	isPreviewRevealed(props.link, store.state.settings.mediaReveal === "always")
+);
 
-			if (revealed.value) {
-				return t("link.loadingKind", {kind: kind.value});
-			}
+// The media kind as a word for the veil's sentences; unknown types
+// fall back to the generic "media".
+const kind = computed(() => {
+	switch (props.link.type) {
+		case "image":
+			return t("link.kindImage");
+		case "video":
+			return t("link.kindVideo");
+		case "audio":
+			return t("link.kindAudio");
+		default:
+			return t("link.kindMedia");
+	}
+});
+const veilTitle = computed(() => {
+	if (failed.value) {
+		return t("link.cannotLoad", {kind: kind.value});
+	}
 
-			const noun = kind.value.charAt(0).toUpperCase() + kind.value.slice(1);
-			return host.value ? t("link.fromHost", {Kind: noun, host: host.value}) : noun;
-		});
-		const veilHint = computed(() => {
-			if (failed.value) {
-				return t("link.tryAgain");
-			}
+	if (revealed.value) {
+		return t("link.loadingKind", {kind: kind.value});
+	}
 
-			if (revealed.value) {
-				return fileName.value;
-			}
+	const noun = kind.value.charAt(0).toUpperCase() + kind.value.slice(1);
+	return host.value ? t("link.fromHost", {Kind: noun, host: host.value}) : noun;
+});
+const veilHint = computed(() => {
+	if (failed.value) {
+		return t("link.tryAgain");
+	}
 
-			// One phrase with the file name in it, not a translated tail glued
-			// to a runtime value: where the separator goes is the language's
-			// business, and the old suffix key lost its leading space in every
-			// filled catalog, which ran the two together.
-			return fileName.value
-				? t("link.clickToShowFile", {file: fileName.value})
-				: t("link.clickToShow");
-		});
-		const veilLabel = computed(() =>
-			host.value
-				? t("link.showKindFromHost", {kind: kind.value, host: host.value})
-				: t("link.showKind", {kind: kind.value})
-		);
-		const trustTitle = computed(() => {
-			const shown = mediaScopesOf(props.link)
-				.filter((s) => trustedKinds.value.includes(s.kind))
-				.map((s) => s.label);
+	if (revealed.value) {
+		return fileName.value;
+	}
 
-			return shown.length > 0
-				? t("link.trustTitleShown", {scopes: shown.join(", ")})
-				: t("link.trustTitleEmpty");
-		});
+	// One phrase with the file name in it, not a translated tail glued
+	// to a runtime value: where the separator goes is the language's
+	// business, and the old suffix key lost its leading space in every
+	// filled catalog, which ran the two together.
+	return fileName.value
+		? t("link.clickToShowFile", {file: fileName.value})
+		: t("link.clickToShow");
+});
+const veilLabel = computed(() =>
+	host.value
+		? t("link.showKindFromHost", {kind: kind.value, host: host.value})
+		: t("link.showKind", {kind: kind.value})
+);
+const trustTitle = computed(() => {
+	const shown = mediaScopesOf(props.link)
+		.filter((s) => trustedKinds.value.includes(s.kind))
+		.map((s) => s.label);
 
-		// ---- An animation plays once, then holds still ----------------
-		// It plays on while the pointer is over its message — anywhere on
-		// the row, the text and the nick included, not only the image — and
-		// keeps looping while its message is the newest in the conversation;
-		// the image viewer always animates. With reduced motion asked for, it
-		// only ever plays under the pointer.
-		const image = ref<HTMLImageElement | null>(null);
-		const still = ref<HTMLCanvasElement | null>(null);
-		const hovered = ref(false);
-		// The row is Message.vue's; listening on it here keeps a hover from
-		// re-rendering the row. The preview's root comes and goes with
-		// `link.shown`, so the listeners follow the element.
-		const rowHovered = ref(false);
-		let row: HTMLElement | null = null;
-		const onRowEnter = () => {
-			rowHovered.value = true;
-		};
-		const onRowLeave = () => {
-			rowHovered.value = false;
-		};
-		const unbindRow = () => {
-			row?.removeEventListener("mouseenter", onRowEnter);
-			row?.removeEventListener("mouseleave", onRowLeave);
-			row = null;
-			rowHovered.value = false;
-		};
-		watch(
-			container,
-			(el) => {
-				unbindRow();
-				row = el?.closest<HTMLElement>(".msg") ?? null;
+	return shown.length > 0
+		? t("link.trustTitleShown", {scopes: shown.join(", ")})
+		: t("link.trustTitleEmpty");
+});
 
-				if (row) {
-					row.addEventListener("mouseenter", onRowEnter);
-					row.addEventListener("mouseleave", onRowLeave);
-					rowHovered.value = row.matches(":hover");
-				}
-			},
-			{flush: "post"}
-		);
-		/** This mount has shown its media: `onPreviewReady` ran. */
-		let ready = false;
-		let unmounted = false;
-		/** The file animates (or is presumed to): it has a still to hold. */
-		const animates = ref(false);
-		const playedOnce = ref(false);
-		const frozen = ref(false);
-		let playTimer: ReturnType<typeof setTimeout> | null = null;
-		// The system's Reduce Motion, live (helpers/systemAccessibility.ts).
-		const reducedMotion = ref(systemAccessibility().reduceMotion);
-		const stopFollowingMotion = onSystemAccessibility((state) => {
-			reducedMotion.value = state.reduceMotion;
-		});
+// ---- An animation plays once, then holds still ----------------
+// It plays on while the pointer is over its message — anywhere on
+// the row, the text and the nick included, not only the image — and
+// keeps looping while its message is the newest in the conversation;
+// the image viewer always animates. With reduced motion asked for, it
+// only ever plays under the pointer.
+const image = ref<HTMLImageElement | null>(null);
+const still = ref<HTMLCanvasElement | null>(null);
+const hovered = ref(false);
+// The row is Message.vue's; listening on it here keeps a hover from
+// re-rendering the row. The preview's root comes and goes with
+// `link.shown`, so the listeners follow the element.
+const rowHovered = ref(false);
+let row: HTMLElement | null = null;
+const onRowEnter = () => {
+	rowHovered.value = true;
+};
+const onRowLeave = () => {
+	rowHovered.value = false;
+};
+const unbindRow = () => {
+	row?.removeEventListener("mouseenter", onRowEnter);
+	row?.removeEventListener("mouseleave", onRowLeave);
+	row = null;
+	rowHovered.value = false;
+};
+watch(
+	container,
+	(el) => {
+		unbindRow();
+		row = el?.closest<HTMLElement>(".msg") ?? null;
 
-		const isNewest = computed(() => {
-			const rows = props.channel.past?.rows ?? props.channel.messages;
-			const last = rows[rows.length - 1];
-			return last?.previews?.some((p) => p.link === props.link.link) ?? false;
-		});
-		const shouldPlay = computed(
-			() =>
-				!animates.value ||
-				hovered.value ||
-				rowHovered.value ||
-				(!reducedMotion.value && (isNewest.value || !playedOnce.value))
-		);
+		if (row) {
+			row.addEventListener("mouseenter", onRowEnter);
+			row.addEventListener("mouseleave", onRowLeave);
+			rowHovered.value = row.matches(":hover");
+		}
+	},
+	{flush: "post"}
+);
+/** This mount has shown its media: `onPreviewReady` ran. */
+let ready = false;
+let unmounted = false;
+/** The file animates (or is presumed to): it has a still to hold. */
+const animates = ref(false);
+const playedOnce = ref(false);
+const frozen = ref(false);
+let playTimer: ReturnType<typeof setTimeout> | null = null;
+// The system's Reduce Motion, live (helpers/systemAccessibility.ts).
+const reducedMotion = ref(systemAccessibility().reduceMotion);
+const stopFollowingMotion = onSystemAccessibility((state) => {
+	reducedMotion.value = state.reduceMotion;
+});
 
-		/** Hold the frame on screen now, in the box the image has. */
-		const freeze = () => {
-			const img = image.value;
-			const canvas = still.value;
+const isNewest = computed(() => {
+	const rows = props.channel.past?.rows ?? props.channel.messages;
+	const last = rows[rows.length - 1];
+	return last?.previews?.some((p) => p.link === props.link.link) ?? false;
+});
+const shouldPlay = computed(
+	() =>
+		!animates.value ||
+		hovered.value ||
+		rowHovered.value ||
+		(!reducedMotion.value && (isNewest.value || !playedOnce.value))
+);
 
-			if (!img || !canvas || frozen.value || !props.link.sourceLoaded) {
-				return;
-			}
+/** Hold the frame on screen now, in the box the image has. */
+const freeze = () => {
+	const img = image.value;
+	const canvas = still.value;
 
-			const box = img.getBoundingClientRect();
+	if (!img || !canvas || frozen.value || !props.link.sourceLoaded) {
+		return;
+	}
 
-			if (box.width === 0 || box.height === 0) {
-				return;
-			}
+	const box = img.getBoundingClientRect();
 
-			const scale = window.devicePixelRatio || 1;
-			canvas.width = Math.round(box.width * scale);
-			canvas.height = Math.round(box.height * scale);
-			// Height follows from the width attributes' ratio (style.css).
-			canvas.style.width = `${box.width}px`;
-			canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
-			frozen.value = true;
-		};
+	if (box.width === 0 || box.height === 0) {
+		return;
+	}
 
-		watch(shouldPlay, (play) => {
-			if (play) {
-				frozen.value = false;
-			} else {
-				freeze();
-			}
-		});
+	const scale = window.devicePixelRatio || 1;
+	canvas.width = Math.round(box.width * scale);
+	canvas.height = Math.round(box.height * scale);
+	// Height follows from the width attributes' ratio (style.css).
+	canvas.style.width = `${box.width}px`;
+	canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
+	frozen.value = true;
+};
 
-		const clearPlay = () => {
-			if (playTimer !== null) {
-				clearTimeout(playTimer);
-				playTimer = null;
-			}
-		};
+watch(shouldPlay, (play) => {
+	if (play) {
+		frozen.value = false;
+	} else {
+		freeze();
+	}
+});
 
-		/** The image is on screen: learn whether it animates and for how long one play is. */
-		const watchPlayback = async () => {
-			clearPlay();
-			animates.value = false;
-			playedOnce.value = false;
-			frozen.value = false;
+const clearPlay = () => {
+	if (playTimer !== null) {
+		clearTimeout(playTimer);
+		playTimer = null;
+	}
+};
 
-			if (props.link.type !== "image") {
-				return;
-			}
+/** The image is on screen: learn whether it animates and for how long one play is. */
+const watchPlayback = async () => {
+	clearPlay();
+	animates.value = false;
+	playedOnce.value = false;
+	frozen.value = false;
 
-			// Hold on to the picture past this row's unmount, or opening
-			// another conversation and coming back downloads it again
-			// (helpers/imageCache.ts).
-			const url = props.link.thumb;
-			const path = pathOf(url);
-			const size = image.value && {
-				naturalWidth: image.value.naturalWidth,
-				naturalHeight: image.value.naturalHeight,
-			};
-			// Not for a row gone or hidden while the file was read: its line
-			// may have been trimmed meanwhile, and nothing would forget it.
-			const keep = () => {
-				if (size && !failed.value && ready && !unmounted && revealed.value) {
-					imageCache.keep(url, size);
-				}
-			};
+	if (props.link.type !== "image") {
+		return;
+	}
 
-			if (!ANIMATABLE.test(path)) {
-				keep();
-				return;
-			}
+	// Hold on to the picture past this row's unmount, or opening
+	// another conversation and coming back downloads it again
+	// (helpers/imageCache.ts).
+	const url = props.link.thumb;
+	const path = pathOf(url);
+	const size = image.value && {
+		naturalWidth: image.value.naturalWidth,
+		naturalHeight: image.value.naturalHeight,
+	};
+	// Not for a row gone or hidden while the file was read: its line
+	// may have been trimmed meanwhile, and nothing would forget it.
+	const keep = () => {
+		if (size && !failed.value && ready && !unmounted && revealed.value) {
+			imageCache.keep(url, size);
+		}
+	};
 
-			// Reduced motion: hold the first frame from the start, not from
-			// whenever the file has been read.
-			if (reducedMotion.value && USUALLY_ANIMATED.test(path)) {
-				animates.value = true;
-				await nextTick();
-				freeze();
-			}
+	if (!ANIMATABLE.test(path)) {
+		keep();
+		return;
+	}
 
-			// Read once per picture: a return to this conversation finds the
-			// timing beside the kept picture, also when the read failed,
-			// which a host without CORS always does. The picture is kept
-			// after the read, not before: where the read is the page's own
-			// (helpers/playProbe.ts) it takes the picture out of the
-			// browser's memory, and a copy made before it is lost with it.
-			const started = Date.now();
-			const known = imageCache.playOf(url);
-			const probed = known ? known.timing : await probePlay(url);
+	// Reduced motion: hold the first frame from the start, not from
+	// whenever the file has been read.
+	if (reducedMotion.value && USUALLY_ANIMATED.test(path)) {
+		animates.value = true;
+		await nextTick();
+		freeze();
+	}
 
-			keep();
+	// Read once per picture: a return to this conversation finds the
+	// timing beside the kept picture, also when the read failed,
+	// which a host without CORS always does. The picture is kept
+	// after the read, not before: where the read is the page's own
+	// (helpers/playProbe.ts) it takes the picture out of the
+	// browser's memory, and a copy made before it is lost with it.
+	const started = Date.now();
+	const known = imageCache.playOf(url);
+	const probed = known ? known.timing : await probePlay(url);
 
-			if (!known) {
-				imageCache.setPlay(url, probed);
-			}
+	keep();
 
-			if (probed === null) {
-				animates.value = false; // a still after all
-				return;
-			}
+	if (!known) {
+		imageCache.setPlay(url, probed);
+	}
 
-			const playMs =
-				probed === undefined && USUALLY_ANIMATED.test(path) ? FALLBACK_PLAY_MS : probed;
+	if (probed === null) {
+		animates.value = false; // a still after all
+		return;
+	}
 
-			if (!props.link.sourceLoaded || playMs === null || playMs === undefined) {
-				animates.value = false;
-				return;
-			}
+	const playMs = probed === undefined && USUALLY_ANIMATED.test(path) ? FALLBACK_PLAY_MS : probed;
 
-			animates.value = true;
-			const left =
-				Math.min(MAX_PLAY_MS, Math.max(MIN_PLAY_MS, playMs)) - (Date.now() - started);
-			playTimer = setTimeout(() => {
-				playTimer = null;
-				playedOnce.value = true;
-			}, Math.max(0, left));
+	if (!props.link.sourceLoaded || playMs === null || playMs === undefined) {
+		animates.value = false;
+		return;
+	}
 
-			// Reduced motion: hold the first frame from the start.
-			if (!shouldPlay.value) {
-				await nextTick();
-				freeze();
-			}
-		};
+	animates.value = true;
+	const left = Math.min(MAX_PLAY_MS, Math.max(MIN_PLAY_MS, playMs)) - (Date.now() - started);
+	playTimer = setTimeout(() => {
+		playTimer = null;
+		playedOnce.value = true;
+	}, Math.max(0, left));
 
-		const onPreviewReady = () => {
-			// Shown already, from a picture the page kept (below): its load
-			// event still comes.
+	// Reduced motion: hold the first frame from the start.
+	if (!shouldPlay.value) {
+		await nextTick();
+		freeze();
+	}
+};
+
+const onPreviewReady = () => {
+	// Shown already, from a picture the page kept (below): its load
+	// event still comes.
+	if (ready) {
+		return;
+	}
+
+	ready = true;
+	failed.value = false;
+	props.link.sourceLoaded = true;
+
+	props.keepScrollPosition();
+
+	if (props.link.type === "image") {
+		void watchPlayback();
+	}
+};
+
+// A picture the page kept is complete the moment its <img> exists:
+// the row is built with it showing, never with "Loading image…" in
+// its place until the load event arrives.
+if (props.link.type === "image" && revealed.value && imageCache.has(props.link.thumb)) {
+	props.link.sourceLoaded = true;
+}
+
+watch(
+	image,
+	(el) => {
+		// The media went with the row mounted (collapsed, its scope no
+		// longer trusted): what was shown and held starts over with
+		// the element that comes back.
+		if (!el) {
 			if (ready) {
-				return;
+				ready = false;
+				clearPlay();
+				frozen.value = false;
 			}
 
-			ready = true;
-			failed.value = false;
-			props.link.sourceLoaded = true;
-
-			props.keepScrollPosition();
-
-			if (props.link.type === "image") {
-				void watchPlayback();
-			}
-		};
-
-		// A picture the page kept is complete the moment its <img> exists:
-		// the row is built with it showing, never with "Loading image…" in
-		// its place until the load event arrives.
-		if (props.link.type === "image" && revealed.value && imageCache.has(props.link.thumb)) {
-			props.link.sourceLoaded = true;
+			return;
 		}
 
-		watch(
-			image,
-			(el) => {
-				// The media went with the row mounted (collapsed, its scope no
-				// longer trusted): what was shown and held starts over with
-				// the element that comes back.
-				if (!el) {
-					if (ready) {
-						ready = false;
-						clearPlay();
-						frozen.value = false;
-					}
+		if (ready) {
+			return;
+		}
 
-					return;
-				}
-
-				if (ready) {
-					return;
-				}
-
-				if (el.complete && el.naturalWidth > 0) {
-					onPreviewReady();
-				} else if (props.link.sourceLoaded) {
-					// The browser let it go all the same: load it as new.
-					props.link.sourceLoaded = false;
-					imageCache.forget(props.link.thumb);
-				}
-			},
-			{flush: "post"}
-		);
-
-		const onPreviewError = () => {
-			ready = false;
-			// The browser could not load or decode the media: fall back to the
-			// veil in its error state (the link itself is still in the text)
-			// and stop a trusted scope from retrying on every re-render.
+		if (el.complete && el.naturalWidth > 0) {
+			onPreviewReady();
+		} else if (props.link.sourceLoaded) {
+			// The browser let it go all the same: load it as new.
 			props.link.sourceLoaded = false;
-			props.link.revealed = false;
-			failed.value = true;
-
-			if (props.link.type === "image") {
-				imageCache.forget(props.link.thumb);
-			}
-		};
-
-		const reveal = () => {
-			failed.value = false;
-			props.link.revealed = true;
-		};
-
-		const hide = () => {
-			ready = false;
-
-			if (props.link.type === "image") {
-				imageCache.forget(props.link.thumb);
-			}
-
-			clearPlay();
-			animates.value = false;
-			frozen.value = false;
-			props.link.revealed = false;
-			props.link.sourceLoaded = false;
-			props.keepScrollPosition();
-		};
-
-		const onTrustChange = (_kind: string, trusted: boolean) => {
-			if (trusted) {
-				// Trusting from a hidden preview means "and show this one too".
-				if (props.link.revealed === false) {
-					failed.value = false;
-					props.link.revealed = undefined;
-				}
-			} else if (revealed.value && props.link.revealed !== true) {
-				// Whatever is on screen stays on screen: the reader already saw
-				// it, and this is about what happens next time.
-				props.link.revealed = true;
-			}
-		};
-
-		const openTrustMenu = (event: MouseEvent) => {
-			const items = mediaTrustMenu(props.link, onTrustChange);
-
-			if (items.length === 0) {
-				return;
-			}
-
-			// The context menu positions itself at the pointer; a keyboard
-			// activation has no pointer, so anchor it under the button.
-			let at = event;
-
-			if (event.clientX === 0 && event.clientY === 0) {
-				const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-				at = new MouseEvent("click", {
-					clientX: rect.left,
-					clientY: rect.bottom,
-					bubbles: false,
-				});
-			}
-
-			eventbus.emit("contextmenu:items", {event: at, items});
-		};
-
-		const onThumbnailClick = () => {
-			if (!imageViewer?.value) {
-				return;
-			}
-
-			imageViewer.value.channel = props.channel;
-			imageViewer.value.link = props.link;
-		};
-
-		const updateShownState = () => {
-			// User has manually toggled the preview, do not apply default
-			if (props.link.shown !== null && props.link.shown !== undefined) {
-				return;
-			}
-
-			props.link.shown = store.state.settings.media;
-		};
-
-		updateShownState();
-
-		watch(
-			() => props.link.type,
-			() => {
-				updateShownState();
-			}
-		);
-
-		onUnmounted(() => {
-			unmounted = true;
-			stopFollowingMotion();
-			clearPlay();
-			unbindRow();
-			// Let this preview go through load/loadedmetadata events again,
-			// Otherwise the browser can cause a resize on video elements
-			props.link.sourceLoaded = false;
-		});
-
-		return {
-			t,
-			previewActionsAria,
-			hideAria,
-			openAria,
-			viewAria,
-			content,
-			container,
-			failed,
-			host,
-			hasScopes,
-			trustedKinds,
-			revealed,
-			veilTitle,
-			veilHint,
-			veilLabel,
-			trustTitle,
-			onPreviewReady,
-			onPreviewError,
-			image,
-			still,
-			hovered,
-			frozen,
-			reveal,
-			hide,
-			openTrustMenu,
-			onThumbnailClick,
-		};
+			imageCache.forget(props.link.thumb);
+		}
 	},
+	{flush: "post"}
+);
+
+const onPreviewError = () => {
+	ready = false;
+	// The browser could not load or decode the media: fall back to the
+	// veil in its error state (the link itself is still in the text)
+	// and stop a trusted scope from retrying on every re-render.
+	props.link.sourceLoaded = false;
+	props.link.revealed = false;
+	failed.value = true;
+
+	if (props.link.type === "image") {
+		imageCache.forget(props.link.thumb);
+	}
+};
+
+const reveal = () => {
+	failed.value = false;
+	props.link.revealed = true;
+};
+
+const hide = () => {
+	ready = false;
+
+	if (props.link.type === "image") {
+		imageCache.forget(props.link.thumb);
+	}
+
+	clearPlay();
+	animates.value = false;
+	frozen.value = false;
+	props.link.revealed = false;
+	props.link.sourceLoaded = false;
+	props.keepScrollPosition();
+};
+
+const onTrustChange = (_kind: string, trusted: boolean) => {
+	if (trusted) {
+		// Trusting from a hidden preview means "and show this one too".
+		if (props.link.revealed === false) {
+			failed.value = false;
+			props.link.revealed = undefined;
+		}
+	} else if (revealed.value && props.link.revealed !== true) {
+		// Whatever is on screen stays on screen: the reader already saw
+		// it, and this is about what happens next time.
+		props.link.revealed = true;
+	}
+};
+
+const openTrustMenu = (event: MouseEvent) => {
+	const items = mediaTrustMenu(props.link, onTrustChange);
+
+	if (items.length === 0) {
+		return;
+	}
+
+	// The context menu positions itself at the pointer; a keyboard
+	// activation has no pointer, so anchor it under the button.
+	let at = event;
+
+	if (event.clientX === 0 && event.clientY === 0) {
+		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+		at = new MouseEvent("click", {
+			clientX: rect.left,
+			clientY: rect.bottom,
+			bubbles: false,
+		});
+	}
+
+	eventbus.emit("contextmenu:items", {event: at, items});
+};
+
+const onThumbnailClick = () => {
+	if (!imageViewer?.value) {
+		return;
+	}
+
+	imageViewer.value.channel = props.channel;
+	imageViewer.value.link = props.link;
+};
+
+const updateShownState = () => {
+	// User has manually toggled the preview, do not apply default
+	if (props.link.shown !== null && props.link.shown !== undefined) {
+		return;
+	}
+
+	props.link.shown = store.state.settings.media;
+};
+
+updateShownState();
+
+watch(
+	() => props.link.type,
+	() => {
+		updateShownState();
+	}
+);
+
+onUnmounted(() => {
+	unmounted = true;
+	stopFollowingMotion();
+	clearPlay();
+	unbindRow();
+	// Let this preview go through load/loadedmetadata events again,
+	// Otherwise the browser can cause a resize on video elements
+	props.link.sourceLoaded = false;
 });
 </script>
