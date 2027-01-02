@@ -147,7 +147,7 @@ describe("public folder", function () {
 		expect(fs.existsSync(path.join(publicFolder, "js", "translate-worker.js"))).to.be.true;
 	});
 
-	it("the language identifiers are their own chunk and carry their notices", function () {
+	it("the language identifier is its own chunk and carries its notices", function () {
 		// detect.ts imports lid.real.ts on the first line it has to place; the
 		// notice is scripts/build-info.mts chunkNotices, keyed by the chunk's
 		// name (vite.config.mts chunkNames gives it its name). The model and
@@ -155,12 +155,10 @@ describe("public folder", function () {
 		const lid = chunk("lid");
 
 		expect(lid, "js/lid.<hash>.js").to.be.a("string");
-		expect(read("js", lid!)).to.match(/^\/\*!\n \* eld /);
+		expect(read("js", lid!)).to.match(/^\/\*!\n \* fasttext\.wasm\.js /);
 		expect(read("js", lid!)).to.include(
 			"lid.176.ftz language identification model | CC-BY-SA-3.0"
 		);
-		// ELD's n-gram table rides in the chunk, never the entry.
-		expect(read("js", entry()!).includes("setLanguageSubset")).to.be.false;
 		expect(fs.existsSync(path.join(publicFolder, "js", "lid", "lid.176.ftz"))).to.be.true;
 		expect(fs.existsSync(path.join(publicFolder, "js", "lid", "fastText.common.wasm"))).to.be
 			.true;

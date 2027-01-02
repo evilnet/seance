@@ -111,13 +111,7 @@ const observe = async () => {
 		code = await discoverLanguage(
 			messages,
 			{reading, alsoRead: alsoReadLanguages()},
-			async (text) =>
-				(
-					await detectLanguage(plainOf(text), null, [], {
-						exclude: reading,
-						learn: false,
-					})
-				).lang,
+			async (text) => (await detectLanguage(plainOf(text))).lang,
 			(text) => wordCount(plainOf(text)) >= DETECT_MIN_WORDS
 		);
 	} catch {

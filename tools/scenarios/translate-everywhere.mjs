@@ -2,7 +2,7 @@
 // in a real browser on the in-page fake engine (?fakeTranslate) and a
 // fabricated network (lib/fake-network.mjs: #seance on screen, chan 2, and a
 // query with moria, chan 3), so it needs a development build and no ircd.
-// Detection is real (fastText and ELD); only the engine is scripted, and its
+// Detection is real (fastText); only the engine is scripted, and its
 // request log (`__seanceTranslateFake.requests`) is how "no work" is seen.
 //
 // In order:
