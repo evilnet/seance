@@ -33,16 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: ".node-version"
-
-      # The exact version package.json's packageManager names (pnpm does not
-      # switch itself: pmOnFail is off, see pnpm-workspace.yaml). Not through
-      # corepack: Node 25+ ships none.
-      - name: Install pnpm
-        run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+      - uses: ./.github/actions/setup
 
       # The same targets anyone runs locally (Makefile); each installs the
       # lockfile as committed first.
@@ -70,13 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: ".node-version"
-
-      - name: Install pnpm
-        run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+      - uses: ./.github/actions/setup
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -94,13 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: ".node-version"
-
-      - name: Install pnpm
-        run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+      - uses: ./.github/actions/setup
 
       # Before mocha: test/tests/build.ts inspects public/. The one build:
       # mocha and the smoke test both run against this production tree
@@ -129,13 +108,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: ".node-version"
-
-      - name: Install pnpm
-        run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+      - uses: ./.github/actions/setup
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

@@ -35,32 +35,19 @@
 
 import {existsSync, readdirSync, readFileSync, statSync} from "node:fs";
 import path from "node:path";
-import {
-	AutoModelForCausalLM,
-	AutoTokenizer,
-	InterruptableStoppingCriteria,
-	StoppingCriteriaList,
-	TextStreamer,
-	env,
-	type ProgressInfo,
-} from "@huggingface/transformers";
+import {env} from "@huggingface/transformers";
 import {
 	ContextLine,
 	PromptContext,
 	TranslateRequest,
 	emptyContext,
 } from "../client/js/translate/engine";
-import {ModelRecord, WebLlmEngine} from "../client/js/translate/engines/webllm";
+import {WebLlmEngine} from "../client/js/translate/engines/webllm";
 import {
-	ChatDelta,
-	ChatRequest,
 	DTYPE,
 	DTYPES,
-	MlcLike,
 	NodeMlc,
 	ONNX_REPO,
-	WebLlmDeps,
-	asError,
 	message,
 	type Device,
 	type Dtype,

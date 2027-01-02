@@ -12,6 +12,7 @@ on:
     paths:
       - "Makefile"
       - ".github/workflows/apple.yml"
+      - ".github/actions/setup/**"
       - "shells/tauri/**"
       # The Android, Windows and Linux-only parts of the shell.
       - "!shells/tauri/src-tauri/gen/android/**"
@@ -37,13 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: ".node-version"
-
-      - name: Install pnpm
-        run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+      - uses: ./.github/actions/setup
 
       - name: Rust target
         run: rustup target add aarch64-apple-ios-sim

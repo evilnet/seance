@@ -28,7 +28,6 @@ import {TranslateClient, TranslateError, WORKER_DISPOSED} from "./client";
 import {
 	BATCH_REFUSED,
 	Device,
-	EngineName,
 	WorkerEngineName,
 	LoadProgress,
 	ModelRef,

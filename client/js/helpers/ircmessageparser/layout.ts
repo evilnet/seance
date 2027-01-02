@@ -5,7 +5,7 @@ import anyIntersection from "./anyIntersection";
 import findChannels from "./findChannels";
 import findEmoji from "./findEmoji";
 import findNames from "./findNames";
-import findShortcode, {ShortcodePart} from "./findShortcode";
+import findShortcode from "./findShortcode";
 import merge, {MergedParts, Part, PartWithFragments} from "./merge";
 import {applyMarkdown, Range} from "./parseMarkdown";
 import parseStyle, {HeaderLevel, ParsedStyle} from "./parseStyle";

@@ -2530,7 +2530,6 @@ export function roomMarkup(): string {
 		Dr.circle(-0.015, 0.342, 0.022, `fill="#d2582a" opacity=".7" ${LIT}`) +
 		Dr.circle(0.045, 0.346, 0.017, `fill="#9c2f1a" opacity=".8" ${LIT}`) +
 		Dr.circle(0.09, 0.343, 0.014, `fill="#c04a20" opacity=".7" ${LIT}`);
-	const door = project(doorMap(0, 0.42));
 
 	// The dining table on its pedestal and four feet, all of it on the rug: its top with a thick edge.
 	const table = () => {
@@ -2858,8 +2857,6 @@ export function roomMarkup(): string {
 	// the pot's steam; each in a box in the design frame (room-motion.ts), drawn in its own svg.
 	const place = (b: {x: number; y: number; w: number; h: number}) =>
 		`--x:${n(b.x)};--y:${n(b.y)};--w:${n(b.w)};--h:${n(b.h)}`;
-	const viewBox = (b: {x: number; y: number; w: number; h: number}) =>
-		`${n(b.x)} ${n(b.y)} ${n(b.w)} ${n(b.h)}`;
 	const fireBox = bbox(
 		[doorMap(-0.14, 0.31), doorMap(0.14, 0.31), doorMap(-0.14, 0.57), doorMap(0.14, 0.57)].map(
 			project

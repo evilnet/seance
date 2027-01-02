@@ -4,8 +4,6 @@ import Mousetrap from "mousetrap";
 import {Textcomplete, StrategyProps} from "@textcomplete/core";
 import {TextareaEditor} from "@textcomplete/textarea";
 
-import fuzzy from "fuzzy";
-
 import {matchColorCodes} from "./helpers/colorMatch";
 import {fuzzyHtml} from "./helpers/fuzzyHtml";
 import {aliasNames} from "./helpers/aliases";
