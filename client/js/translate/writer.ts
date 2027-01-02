@@ -300,7 +300,7 @@ export async function translateOutgoing(
 		const namedFrom = once ? once.from : channelTranslation(network, channel).writeFrom;
 		const detection: Detection = once?.from
 			? {lang: once.from, confidence: 1, candidates: []}
-			: await detectLanguage(plainTextOf(draft, nicks), null, []);
+			: await detectLanguage(plainTextOf(draft, nicks));
 
 		if (!current(channel, draft, controller)) {
 			return "strip";

@@ -1,8 +1,9 @@
 /* eslint-disable no-console */
-// The language identification the reading pipeline runs (client/js/translate/
-// detect.ts: the script check, then fastText's lid.176 and ELD under
-// `decide`), measured on lid-set.json's labelled chat lines. In Node, so
-// fastText loads its own copy of the model from the package.
+// The language identification the reading pipeline runs on a line nothing
+// is known about (client/js/translate/detect.ts: the script check, then
+// fastText's lid.176; no speaker, no channel -- logs.mts measures those),
+// on lid-set.json's labelled chat lines. In Node, so fastText loads its own
+// copy of the model from the package.
 //
 //   pnpm exec tsx tools/translate-eval/lid.mts [--misses]
 //
@@ -15,9 +16,7 @@
 import {readFileSync} from "fs";
 import * as path from "path";
 import {getLIDModel} from "fasttext.wasm.js";
-import {eld} from "eld/small";
 import {detectLanguage, setIdentifier} from "../../client/js/translate/detect.ts";
-import {SUPPORTED_LANGUAGES} from "../../client/js/translate/languages.ts";
 
 const {lines} = JSON.parse(
 	readFileSync(path.join(import.meta.dirname, "lid-set.json"), "utf8")
@@ -28,21 +27,16 @@ const misses = process.argv.includes("--misses");
 const own = (code: string | null | undefined) => (!code ? null : code === "no" ? "nb" : code);
 const model = await getLIDModel();
 await model.load();
-eld.setLanguageSubset([...SUPPORTED_LANGUAGES, "no"]);
-setIdentifier(async (text) => {
-	const ranked = (await model.identify(text.toLowerCase(), 5)) as unknown as {
-		alpha2: string | null;
-		possibility: number;
-	}[];
-	const result = eld.detect(text);
-
-	return {
-		fast: ranked
-			.map((entry) => ({lang: own(entry.alpha2), p: entry.possibility}))
-			.filter((entry): entry is {lang: string; p: number} => entry.lang !== null),
-		eld: {lang: own(result.language), reliable: result.isReliable()},
-	};
-});
+setIdentifier(async (text) =>
+	(
+		(await model.identify(text.toLowerCase(), 5)) as unknown as {
+			alpha2: string | null;
+			possibility: number;
+		}[]
+	)
+		.map((entry) => ({lang: own(entry.alpha2), p: entry.possibility}))
+		.filter((entry): entry is {lang: string; p: number} => entry.lang !== null)
+);
 
 const same = (want: string, got: string | null) =>
 	got === want || (["da", "nb"].includes(want) && ["da", "nb"].includes(got ?? ""));
@@ -54,7 +48,7 @@ let foreignWrong = 0;
 const wrong: string[] = [];
 
 for (const [want, text] of lines) {
-	const {lang} = await detectLanguage(text, null);
+	const {lang} = await detectLanguage(text);
 
 	if (want === "en") {
 		english++;

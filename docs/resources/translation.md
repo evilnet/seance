@@ -113,8 +113,8 @@ observation (`discover.ts` `discoverLanguage`, Vue-free and mocha-tested):
 the newest `DISCOVER_LINES` (20) prose lines from others in the
 conversation on screen -- not the user's own, notices, redacted or
 superseded ones -- each placed by the sender's `+draft/language` tag, else by
-the detector alone (`detect.ts` `detectLanguage`, `learn: false`, so no
-channel prior moves), and the language is the one the channel write card
+the detector alone (`detect.ts` `detectLanguage` with no prior, so nothing
+is learned or inherited), and the language is the one the channel write card
 would name (`recent.ts` `suggestedLanguage`: at least five lines and half
 of every placed one), offered only when it is neither the reading language
 nor one the user also reads. A line of fewer than three words (after
@@ -123,7 +123,7 @@ guesses, and the card should not rest on them. It runs when a conversation
 comes on screen and 1.5 s after its lines stop arriving.
 
 What it costs while off is the detector and nothing else: `js/lid.js` with
-lid.176 and ELD (about 2.5 MB, once, then cached), no translation service,
+lid.176 (about 1.4 MB, once, then cached), no translation service,
 worker, device probe or download question. And only where an offer is
 possible: a conversation with fewer than five lines worth placing (tagged,
 or long enough) asks the detector nothing, so the chunk is not fetched
@@ -322,7 +322,7 @@ no engine). Every other translation scenario switches translation on first
   translation-engine list independent of the interface's target list at
   `translation-languages.txt`, which the beta trimmed to 24 (§ i18n.md
   "Adding a language"). A line in a dropped language
-  is no longer detected as that language (the identifiers weigh only the
+  is no longer detected as that language (the detector names only the
   supported list), so it reads as unplaced; the reading language is the
   interface's (`reader.ts` `readingLanguage`, `fromLocaleTag`), which
   maps any tag the supported list lacks to English, and a channel's stored read
@@ -1215,8 +1215,8 @@ read"); browser check `tools/scenarios/translate-everywhere.mjs`.
 With translation on, every line of the conversation on screen, the user's
 own included (§ Reading everywhere; translation's surfaces carry the
 `fa-language` glyph (`文A`) -- the globe keeps only the dev locale
-selector's language-setting role), is detected (`detect.ts`: the line's script, then fastText and ELD in their own
-chunk, placed only where they agree (below)), skipped when
+selector's language-setting role), is detected (`detect.ts`: the line's script, then fastText in its own
+chunk, and for a line it is not sure of the language its speaker has been writing (below)), skipped when
 nothing translatable is left of it (`eligibility.ts`: URLs, code, emoji,
 formatting codes and nick mentions stripped -- there is no word floor, a
 one-word line reads; a line stripped to nothing still does not queue) or
@@ -1338,43 +1338,61 @@ a link loses its target to the link node and would otherwise lose its text
 with it. A line that is nothing but syntax -- a bare `#seance` -- is left
 with no words at all and is not eligible.
 
-**Two identifiers are asked, and a line is placed only where they agree.**
-A line whose script only one supported language writes is placed by its
-letters (`detect.ts` `scriptLanguage`: kana Japanese, Hangul Korean, Han
-without kana Chinese, Thai, Hebrew, Greek, Bengali, Tamil). Anything else
-goes to `lid.real.ts`, a chunk of its own (`js/lid.js`) loaded on the first
-line there is to place: fastText's lid.176 (Facebook's 176-language model,
-the compressed `lid.176.ftz`, 938 KB, run in `fastText.common.wasm`, 432 KB,
-both served from `js/lid/` on the app's own origin) ranks the lower-cased line, and ELD
-(Efficient Language Detector, its `small` n-gram table, plain JavaScript,
-weighing only the supported languages) names one language and says whether
-it calls that reliable. `decide` then places the line, in order:
+**A line is placed by itself where it can be, and by its speaker where it
+cannot.** Most chat lines are too short to classify alone ("si", "danke",
+"no se"), but the person who wrote them has usually written a longer one.
+`detect.ts` `detectLanguage` places a line, in order:
 
-1. fastText's best at `AGREE_MIN` (0.3) or more, with ELD naming the same
-   language;
-2. a language ELD's table lacks (`ELD_MISSING`: id gl ga cy sw af),
-   fastText at `ALONE_MIN` (0.6) or more, with the reading language nowhere
-   in fastText's top `RIVAL_DEPTH` (3) -- "ya" is Swahili to fastText at
-   0.96, and English is in the running;
-3. ELD's verdict where ELD calls it reliable, the reading language again
-   nowhere in fastText's top three, nor lower in its list at
-   `READING_RIVAL_MIN` (0.02) or more -- "in vet med they use antisedan" is
-   Swedish to ELD and Norwegian, Swedish, Danish to fastText with English
-   fourth at 0.03, where a Norwegian sentence has English at 0.002;
-4. a language the channel declared that either identifier names (below);
-5. nothing: the line is unplaced, and the reader leaves it alone.
+1. by its script, where only one supported language writes it
+   (`scriptLanguage`: kana Japanese, Hangul Korean, Han without kana
+   Chinese, Thai, Hebrew, Greek, Bengali, Tamil);
+2. by fastText's lid.176 (`lid.real.ts`, a chunk of its own, `js/lid.js`,
+   loaded on the first line there is to place: Facebook's 176-language
+   model, the compressed `lid.176.ftz`, 938 KB, run in
+   `fastText.common.wasm`, 432 KB, both served from `js/lid/` on the app's
+   own origin, given the lower-cased line) where its best supported
+   language has `LINE_MIN` (0.7) or more;
+3. otherwise in the language of `KNOWN_SHARE` (60%) of the speaker's lines
+   in this conversation (`LanguagePrior`, the speaker's last
+   `SPEAKER_WINDOW` (20) lines that 1 or 2 placed, `DETECT_MIN_LENGTH` (10)
+   characters or more), or of the channel's last `PRIOR_WINDOW` (200) such
+   lines for a speaker not yet heard;
+4. nothing: the line is unplaced, and the reader leaves it alone.
 
-`confidence` is fastText's probability for the verdict (`AGREE_MIN` where
-fastText did not rank it, 1 for a script), which is what the composer's
-`WRITE_DETECT_MIN_GAP` (0.3) reads. Measured on 340 hand-labelled chat lines
-(`tools/translate-eval/lid.mts` on `lid-set.json`,
-`results/2026-11-08-lid.md`), this places one English line in 167 elsewhere
-("sus", Spanish to both) and 82% of the foreign ones in their own language;
-franc with the function-word classifier and the 800-word lookup it replaces
-(until 2026-11) placed 7 English lines elsewhere ("uncanny" and "I know what
-to do tho" Polish among them) and 47% of the foreign ones. What it leaves
-unplaced is mostly one- and two-word greetings ("merci", "hola", "tack"),
-which the toolbar's Translate still translates.
+A line of `SHORT_WORDS` (4) words or fewer that 2 places in a language its
+speaker has never written is taken as the speaker's too: "sus" is Spanish
+to fastText and "nas" Portuguese. A script is never outvoted. `confidence`
+is fastText's probability, 1 for a script and `INHERITED` (0.3) for a
+language taken from the speaker or the channel, so a `+draft/language` tag
+(§ Language tags) outranks it. A line whose own verdict was overruled this way
+teaches the memory nothing.
+
+Nobody declares anything: the memory is learned from the lines and lives
+with the page. Measured on 24,000 lines of public IRC logs, eleven
+languages one channel at a time and interleaved into mixed channels
+(`tools/translate-eval/logs.mts`, `results/2027-01-02-speakers.md`): 97.6%
+of foreign lines placed in their own language, 0.2% in another, and 0.7%
+of English lines placed elsewhere -- most of those really are Italian and
+Spanish speakers in an English channel. Two identifiers (fastText and ELD)
+agreeing on each line alone, which this replaced, placed 76.9%, and a
+channel-wide hint without the speakers gained nothing in a mixed channel.
+The weak spot is a person who changes language every few lines: 8% of
+their short English lines are sent for translation, and come back
+unchanged.
+
+**The first line that says what a speaker writes sends their earlier ones
+back.** History is read newest first, so a speaker's "ok" is often judged
+before the long line that places them; when a line first gives its speaker
+a language, `translateMessage` looks again at that speaker's lines marked
+`unsure`.
+
+**What the user writes, they read.** A language the detector placed two
+of the user's own lines in by themselves, in this conversation
+(`LanguagePrior.wrote`), is left alone there like an "I also read"
+language (`reader.ts` `leftAlone`). Not in a conversation with a write
+language set (`channelStore.ts` `write`): there the user writes through
+the translate panel, and an inserted translation they touched up is not a
+language they read.
 
 **A failure is worded in the reader's language, and `unchanged` does not
 speak at all.** The failed row's frame and its known reasons are catalog
@@ -1401,16 +1419,14 @@ for a forced line in the reading language the channel's prior as the
 routing hint, `QueueItem.routeHint` → `TranslateRequest.hint`, never the
 prompt).
 
-**The prior learns only from what measured something.** `detectLanguage`
-notes a placed verdict into the channel's prior when the line is at least
-`DETECT_MIN_LENGTH` (10) characters and not the user's own line
-(`learn: false` from `reader.ts`): own lines say what the user writes, not
-what the channel does. The prior only routes; it never places a line.
+**The prior learns only from what measured something**: what a line says
+by itself (steps 1 and 2), never what it inherited. The channel's top
+language also routes a forced line in the reading language (`sourceFor`).
 
 **The topic is read too.** A channel's topic is the line everyone in it
 is looking at, so a reading channel reads it like its lines: `reader.ts`
 `readTopic` detects it (markdown stripped, nicks fenced, the channel's
-prior and declared languages weighed as for a line), leaves it alone when
+prior weighed as for a line), leaves it alone when
 it is already in the reading language, and otherwise queues it -- never
 batched, at the front, with the channel's recent lines and names as
 context and the topic itself left out of that context -- under an id no
@@ -1443,16 +1459,11 @@ the requeue keeps is an own line's `done` read-back), a rebuilt retry does
 not take a skip's `from` as its source, and `takesReadBack` does not count
 a skip as the line's translation.
 
-**Declared languages are retired.** `decide` step 4 still places a line on
-a declared language either identifier names, but nothing declares one any
-more: the panel's _Languages spoken here_ went with step 2 (§ One sheet),
-and the reader passes no declared languages.
-
 There are three ways to retranslate on that menu, because detection is the
 thing most likely to be wrong: **Retranslate** runs the line again as it
 was, **Retranslate from `<Language>`** appears once per runner-up the
 detector ranked (`detect.ts` `candidates`, at most `DETECT_CANDIDATES` (3)
-supported languages in the identifiers' order, carried on the entry; the line's own
+supported languages in fastText's order, carried on the entry; the line's own
 source is left off the menu, since that item would only repeat
 Retranslate), and **Retranslate from...** opens
 `SourceLanguagePicker.vue` for any of the supported languages -- a popover
@@ -1460,9 +1471,11 @@ under the chip where there is a pointer, a bottom sheet on a phone or under
 480px, closing on Escape, on Cancel and on a click outside. A chosen source
 skips detection altogether: the entry's `from` becomes that language (so
 the label reads "from French"), the runners-up it inherited stay on the menu
-(the detector's own guess among them), and nothing is noted into the
-channel's language prior -- one reader's correction of one line is not the
-channel's language. A retry keeps whatever source the failed line had. The translated text is `user-select: text` like the
+(the detector's own guess among them), and that language becomes what the
+line's speaker writes (`reader.ts` `retranslate`, `LanguagePrior.teach`):
+their next lines the detector cannot place are read from it, and their
+earlier ones marked `unsure` are looked at again, so one correction fixes
+the person. A retry is not a correction and teaches nothing. A retry keeps whatever source the failed line had. The translated text is `user-select: text` like the
 original it stands in for -- `body` is `user-select: none`, so text that is
 meant to be read and quoted has to say so.
 
@@ -2562,7 +2575,7 @@ The code the build ships: `@huggingface/transformers` 4.2.0 and
 `js/ort/` wasm it loads) MIT, `@wllama/wllama` 3.8.1 MIT (Copyright (c) 2024
 Xuan Son NGUYEN) and llama.cpp/ggml, which it compiles into `js/wllama.wasm`,
 MIT (Copyright (c) 2023-2024 The ggml authors), and in the
-`js/lid.js` chunk ELD 2.1.1 (Apache-2.0), fasttext.wasm.js 1.0.0 and the
+`js/lid.js` chunk fasttext.wasm.js 1.0.0 and the
 fastText it compiles into `fastText.common.wasm` (both MIT) -- all
 compatible with Seance's MIT. The `lid.176.ftz` model beside it is
 CC-BY-SA-3.0 (Facebook): it is data the app loads, not code linked into it,

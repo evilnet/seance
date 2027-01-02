@@ -12,9 +12,9 @@
 // line gets a translated line labelled "from German" with the fake's "[English] …" echo; an
 // English line gets no translation and no mark, and the toolbar's Translate
 // translates it; a Spanish line in this German channel is translated from
-// Spanish, not from the channel's German; a "lol" and a "hola" neither
-// identifier is sure of are left alone, with nothing under them and no
-// request; a short German line is translated from German; the chip's menu retranslates from another source
+// Spanish, not from the channel's German; a short German line the detector
+// cannot place, and a "lol" and a "hola", are translated from German, what
+// their speaker has been writing; the chip's menu retranslates from another source
 // (the detector's runners-up one click each, never the line's own source;
 // "Retranslate from…" opens the picker, Escape asks for nothing, French
 // makes the chip read "from French" and the request carry `from: "fr"`, and
@@ -54,7 +54,7 @@
 // line from before the part included; and, with the channel switched off
 // again at the end, the toolbar's Translate still translates one line ad
 // hoc from a language picked in its menu's dialog.
-// Detection is real (fastText and ELD); only the engine is scripted.
+// Detection is real (fastText); only the engine is scripted.
 //
 // The speaker negotiates message-tags + echo-message so it learns the
 // msgid the server gave its own line, and batch + draft/multiline so it
@@ -198,34 +198,6 @@ async function setReadOverride(page, code) {
 	await page.waitFor(`!document.querySelector(".settings-modal")`, {
 		label: "settings closed after the override",
 	});
-}
-
-/**
- * The chip's menu. A freshly translated line sits at the bottom edge of the
- * scrollback, where the composer overlaps it, so the chip is brought into
- * the middle before it is clicked.
- */
-/**
- * A line the reader leaves alone: its entry is a skip, nothing renders
- * under it and no request carried its text.
- */
-async function expectLeftAlone(page, row, text, label) {
-	const entry = `${STORE_TRANSLATIONS}[(${row}).id.replace(/^msg-/, "")]`;
-
-	await page.waitFor(`!!(${row}) && (${entry})?.status === "skipped"`, {
-		timeout: 15000,
-		label: `${label} is left alone`,
-	});
-	await page.check(
-		`${label} shows nothing under it`,
-		await page.evaluate(`!(${row}).querySelector(".msg-translation")`)
-	);
-	await page.check(
-		`${label} was never sent to the engine`,
-		(await page.evaluate(
-			`(${REQUESTS}).filter((r) => r.text.trim() === ${JSON.stringify(text)}).length`
-		)) === 0
-	);
 }
 
 /**
@@ -818,10 +790,10 @@ async function scenario(page) {
 	);
 	base += 1;
 
-	// A short German line ("ja so gut", nine characters): fastText barely
-	// ranks it, but ELD calls it German and reliable, and English is not
-	// among fastText's contenders, so it is placed German and translated
-	// *from* German. No RUN marker fits under ten characters, so the rows with
+	// A short German line ("ja so gut", nine characters): fastText calls it
+	// Finnish and is not sure, so it is placed in what its speaker has been
+	// writing and translated *from* German, the English and Spanish lines
+	// just before it notwithstanding. No RUN marker fits under ten characters, so the rows with
 	// this text are counted first and the new one is the newest.
 	const unsureLine = "ja so gut";
 	const unsureRows = `[...document.querySelectorAll(".msg")].filter((m) => m.textContent.includes(${JSON.stringify(
@@ -862,9 +834,8 @@ async function scenario(page) {
 	base += 1;
 	await page.check("one more done line", (await page.evaluate(LINES)) === base + 1);
 
-	// Two words neither identifier is sure of ("lol"; "hola", which fastText
-	// ranks English first): both left alone. Handed to the engine, a "lol"
-	// came back "from Polish".
+	// Two words the detector cannot place by themselves ("lol", "hola"):
+	// both are read from what their speaker has been writing, German.
 	for (const word of ["lol", "hola"]) {
 		const rows = `[...document.querySelectorAll(".msg")].filter((m) => m.textContent.includes(${JSON.stringify(
 			word
@@ -872,11 +843,18 @@ async function scenario(page) {
 		const before = await page.evaluate(`${rows}.length`);
 
 		other.say(word);
-		await page.waitFor(`${rows}.length > ${before}`, {
-			timeout: 15000,
-			label: `"${word}" arrived`,
-		});
-		await expectLeftAlone(page, `${rows}.pop()`, word, `"${word}"`);
+		await page.waitFor(
+			`${rows}.length > ${before} && !!${rows}.pop().querySelector(".msg-translated")`,
+			{
+				timeout: 20000,
+				label: `"${word}" translated`,
+			}
+		);
+		await page.check(
+			`"${word}" is read from its speaker's German`,
+			(await page.evaluate(chipOf(`${rows}.pop()`))).trim() === "from German"
+		);
+		base += 1;
 	}
 
 	const requestsBeforeBurst = await page.evaluate(`(${REQUESTS}).length`);
@@ -1069,11 +1047,12 @@ async function scenario(page) {
 	await page.waitFor(`${LINES} === ${base + 7}`, {timeout: 15000, label: "translate on request"});
 	await page.screenshot("translated-burst");
 
-	// The page's own line is read like anyone's: a live German line from the
+	// The page's own line is read like anyone's: a live Spanish line from the
 	// page gets its translation (no write target is set, so there is no
-	// read-back for it to keep).
+	// read-back for it to keep). Spanish, not German: a language the page
+	// wrote two lines in is one its user reads, and would be left alone.
 	const ownMarker = `Eigennachricht${RUN}`;
-	const ownLine = `Ich sende hier einen langen deutschen Satz zum Testen der ${ownMarker} für eigene Nachrichten.`;
+	const ownLine = `Envío aquí una frase larga en español para probar la ${ownMarker} de los mensajes propios.`;
 
 	await page.fill("#input", ownLine);
 	await page.evaluate(`document.querySelector("#form").requestSubmit()`);
@@ -1095,8 +1074,8 @@ async function scenario(page) {
 		(await page.evaluate(LINES)) === base + 8
 	);
 	await page.check(
-		"the own row's chip reads sent in German",
-		(await page.evaluate(chipOf(ownRow))) === "sent in German"
+		"the own row's chip reads sent in Spanish",
+		(await page.evaluate(chipOf(ownRow))) === "sent in Spanish"
 	);
 
 	// The sheet: opened from the channel menu, full language names, closes
@@ -1490,8 +1469,7 @@ async function scenario(page) {
 	// Switching on again queues what the channel shows once more.
 	const reBase = await settledLines(page, "the second switch-on's requeue");
 
-	// Nine characters, three words: both identifiers call it German. German
-	// is the channel's language lately, though the verdict does not need it.
+	// Nine characters, three words: fastText calls it German by itself.
 	const shortLine = "So ist es";
 
 	other.say(shortLine);
@@ -1768,7 +1746,7 @@ async function scenario(page) {
 	// An own line said just before leaving, so the rejoin's history (newest
 	// first, capped) is sure to bring it back: read live into French first.
 	const ownPartMarker = `Abschiedszeile${RUN}`;
-	const ownPart = `Meine eigene Zeile kurz vor dem Verlassen des Kanals, ${ownPartMarker}.`;
+	const ownPart = `La mia riga scritta poco prima di lasciare il canale, ${ownPartMarker}.`;
 	const ownPartRow = `[...document.querySelectorAll(".msg.self:not(.pending)")].filter((m) => m.textContent.includes(${JSON.stringify(
 		ownPartMarker
 	)})).pop()`;
