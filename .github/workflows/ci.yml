@@ -99,9 +99,14 @@ jobs:
           fi
           make web-smoke
 
-  # The app against the ircd it is for, one nefarious2 per scenario.
+  # The app against the ircd it is for, one nefarious2 per scenario; the list
+  # is split over four machines to keep a run under five minutes.
   server:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -113,6 +118,8 @@ jobs:
 
       # The sysctl and the browser: as in `check`.
       - name: Checks against nefarious2
+        env:
+          SMOKE_SHARD: ${{ matrix.shard }}/4
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           if ! command -v google-chrome >/dev/null; then
@@ -124,7 +131,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: server-smoke
+          name: server-smoke-${{ matrix.shard }}
           path: tmp/server-smoke/
 
   # The IRC layer against a real server: no build needed.

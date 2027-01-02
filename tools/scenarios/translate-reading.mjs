@@ -314,6 +314,8 @@ export default async function run(page) {
 	// the channel already holds. Only an absent setting is written: once the
 	// run switches it on, a reload keeps it on.
 	await page.addInitScript(TRANSLATION_OFF);
+	// A backlog of 50 lines at the fake's own pace took minutes.
+	await page.addInitScript("window.__seanceTranslateFake = {requests: [], stepMs: 4}");
 	// The rig leaves message redaction off: without the feature REDACT
 	// answers FAIL DISABLED and the page is never offered the cap that
 	// makes it show one.

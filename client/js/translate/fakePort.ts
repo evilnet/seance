@@ -109,6 +109,8 @@ interface TranslateFakeGlobal {
 	 * cleared. The copy still reads as downloaded, as a real cache does.
 	 */
 	failLoad?: Partial<Record<WorkerEngineName, string>>;
+	/** Set by a scenario: milliseconds a word, in place of the engine's own pace. */
+	stepMs?: number;
 }
 
 function fakeGlobal(): TranslateFakeGlobal {
@@ -176,7 +178,7 @@ class ScriptedEngine implements Engine {
 		}
 
 		for (let i = 1; i <= 10; i++) {
-			await wait(this.stepMs);
+			await wait(fakeGlobal().stepMs ?? this.stepMs);
 
 			// A real worker's thread dies with it; this one's timers do not.
 			if (this.stopped) {
@@ -277,7 +279,7 @@ class ScriptedEngine implements Engine {
 					return;
 				}
 
-				await wait(this.stepMs);
+				await wait(fakeGlobal().stepMs ?? this.stepMs);
 
 				// A batch echoes only the lines carrying a token, as a model
 				// handing back one line of several would: a channel's backlog
@@ -317,7 +319,7 @@ class ScriptedEngine implements Engine {
 				return;
 			}
 
-			await wait(this.stepMs);
+			await wait(fakeGlobal().stepMs ?? this.stepMs);
 			text = text ? `${text} ${word}` : word;
 			yield {id: req.id, text, done: false};
 		}

@@ -218,4 +218,6 @@ if [ $# -gt 0 ]; then
 	# A scenario outside the list runs too.
 	LIST=$(for name; do echo "$LIST" | grep -E "^$name( |\$)" || echo "$name"; done)
 fi
-echo "$LIST" | xargs -P "${SMOKE_JOBS:-4}" -L1 "$0" --one
+# SMOKE_SHARD=2/4: every fourth check from the second, CI's share for one machine.
+SHARD="${SMOKE_SHARD:-1/1}"
+echo "$LIST" | awk "NR % ${SHARD#*/} == ${SHARD%/*} % ${SHARD#*/}" | xargs -P "${SMOKE_JOBS:-4}" -L1 "$0" --one
