@@ -4,7 +4,7 @@
 // line it is not sure of takes the language its speaker has been writing
 // here, or the channel's for a speaker not yet heard (`LanguagePrior`).
 // Measured on 24,000 lines of public IRC logs (tools/translate-eval/
-// logs.mts, results/2027-01-02-speakers.md): 97% of foreign lines placed
+// logs.mts, results/2027-01-02-speakers.md): 98% of foreign lines placed
 // right, where two identifiers agreeing on each line alone placed 77%.
 // Vue-free.
 
@@ -217,9 +217,18 @@ function most(list: readonly string[], share = 0): string | null {
 /** What a channel's recent lines, and each speaker's, were written in. */
 export class LanguagePrior {
 	private recent: string[] = [];
+	private seen: string[] = [];
 	private speakers = new Map<string, string[]>();
 
-	note(lang: string, nick?: string): void {
+	/** A line's own verdict, once: a line read again (a requeue, a rejoin) is not a second line. */
+	note(lang: string, nick = "", text = ""): void {
+		const line = `${nick} ${text}`;
+
+		if (text && this.seen.includes(line)) {
+			return;
+		}
+
+		this.seen = [...this.seen, line].slice(-PRIOR_WINDOW);
 		this.recent = [...this.recent, lang].slice(-PRIOR_WINDOW);
 
 		if (nick) {
@@ -238,6 +247,13 @@ export class LanguagePrior {
 	/** The speaker's lines, or the channel's for one not yet heard. */
 	of(nick?: string): readonly string[] {
 		return (nick && this.speakers.get(nick)) || this.recent;
+	}
+
+	/** The languages `nick` placed two lines in by themselves. */
+	wrote(nick: string): string[] {
+		const lines = this.speakers.get(nick) ?? [];
+
+		return [...new Set(lines.filter((lang, i) => lines.indexOf(lang) !== i))];
 	}
 
 	top(): string | null {
@@ -280,8 +296,8 @@ export function loadIdentifier(): Promise<Identifier> {
  * and for a short line placed in a language its speaker has never written
  * ("sus" is Spanish to fastText, "nas" Portuguese), it is in the language
  * most of the speaker's lines were (`nick`; the channel's for a speaker not
- * yet heard), if there is one. The prior learns what each line says by
- * itself, from `DETECT_MIN_LENGTH` up. The writer passes no prior: a draft
+ * yet heard), if there is one. The prior learns the verdict of a line
+ * placed by itself, from `DETECT_MIN_LENGTH` up. The writer passes no prior: a draft
  * is the user's own.
  */
 export async function detectLanguage(
@@ -302,8 +318,8 @@ export async function detectLanguage(
 		(!own || (text.split(/\s+/).length <= SHORT_WORDS && !lines.includes(own)));
 	const lang = inherit ? known : own;
 
-	if (prior && own && text.length >= DETECT_MIN_LENGTH) {
-		prior.note(own, nick);
+	if (prior && own && !inherit && text.length >= DETECT_MIN_LENGTH) {
+		prior.note(own, nick, text);
 	}
 
 	return {

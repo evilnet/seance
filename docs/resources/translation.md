@@ -1364,13 +1364,14 @@ speaker has never written is taken as the speaker's too: "sus" is Spanish
 to fastText and "nas" Portuguese. A script is never outvoted. `confidence`
 is fastText's probability, 1 for a script and `INHERITED` (0.3) for a
 language taken from the speaker or the channel, so a `+draft/language` tag
-(§ Language tags) outranks it.
+(§ Language tags) outranks it. A line whose own verdict was overruled this way
+teaches the memory nothing.
 
 Nobody declares anything: the memory is learned from the lines and lives
 with the page. Measured on 24,000 lines of public IRC logs, eleven
 languages one channel at a time and interleaved into mixed channels
-(`tools/translate-eval/logs.mts`, `results/2027-01-02-speakers.md`): 97.4%
-of foreign lines placed in their own language, 0.3% in another, and 0.7%
+(`tools/translate-eval/logs.mts`, `results/2027-01-02-speakers.md`): 97.6%
+of foreign lines placed in their own language, 0.2% in another, and 0.7%
 of English lines placed elsewhere -- most of those really are Italian and
 Spanish speakers in an English channel. Two identifiers (fastText and ELD)
 agreeing on each line alone, which this replaced, placed 76.9%, and a
@@ -1386,11 +1387,11 @@ a language, `translateMessage` looks again at that speaker's lines marked
 `unsure`.
 
 **What the user writes, they read.** A language the detector placed two
-different lines of the user's own in by themselves (`reader.ts` `written`)
-is left alone like an "I also read" language (`leftAlone`), for the
-session. Own lines do not count in a conversation with a write language
-set (`channelStore.ts` `write`): there the user writes through the
-translate panel, and an inserted translation they touched up is not a
+of the user's own lines in by themselves, in this conversation
+(`LanguagePrior.wrote`), is left alone there like an "I also read"
+language (`reader.ts` `leftAlone`). Not in a conversation with a write
+language set (`channelStore.ts` `write`): there the user writes through
+the translate panel, and an inserted translation they touched up is not a
 language they read.
 
 **A failure is worded in the reader's language, and `unchanged` does not
@@ -1471,8 +1472,10 @@ under the chip where there is a pointer, a bottom sheet on a phone or under
 skips detection altogether: the entry's `from` becomes that language (so
 the label reads "from French"), the runners-up it inherited stay on the menu
 (the detector's own guess among them), and that language becomes what the
-line's speaker writes (`LanguagePrior.teach`): their next lines the
-detector cannot place are read from it, so one correction fixes the person. A retry keeps whatever source the failed line had. The translated text is `user-select: text` like the
+line's speaker writes (`reader.ts` `retranslate`, `LanguagePrior.teach`):
+their next lines the detector cannot place are read from it, and their
+earlier ones marked `unsure` are looked at again, so one correction fixes
+the person. A retry is not a correction and teaches nothing. A retry keeps whatever source the failed line had. The translated text is `user-select: text` like the
 original it stands in for -- `body` is `user-select: none`, so text that is
 meant to be read and quoted has to say so.
 

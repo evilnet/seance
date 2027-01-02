@@ -288,6 +288,21 @@ describe("translate/detect", () => {
 			expect((await detectLanguage("hola", prior, "ana")).lang).to.equal("es");
 		});
 
+		it("says what a speaker placed two lines in, and learns nothing from an overruled line", async () => {
+			const prior = new LanguagePrior();
+
+			prior.note("en", "bob");
+			prior.note("de", "bob");
+			prior.note("en", "bob");
+			expect(prior.wrote("bob")).to.deep.equal(["en"]);
+			expect(prior.wrote("ola")).to.deep.equal([]);
+
+			// Spanish to fastText, English to its speaker: not a Spanish line of theirs.
+			says(["es", 0.95]);
+			expect((await detectLanguage("sus sus sus sus", prior, "bob")).lang).to.equal("en");
+			expect(prior.of("bob")).to.not.include("es");
+		});
+
 		it("teaches the prior only what a line long enough says by itself", async () => {
 			const prior = new LanguagePrior();
 
@@ -301,6 +316,8 @@ describe("translate/detect", () => {
 			expect(prior.top()).to.equal(null);
 
 			says(["de", 0.9]);
+			await detectLanguage(long, prior, "uwe");
+			// Read again, it is still one line.
 			await detectLanguage(long, prior, "uwe");
 			expect(prior.of("uwe")).to.deep.equal(["de"]);
 			expect(prior.top()).to.equal("de");

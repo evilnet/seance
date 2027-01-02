@@ -42,8 +42,6 @@ import {
 import {buildContext} from "./context";
 import {
 	type Detection,
-	DETECT_MIN_LENGTH,
-	LINE_MIN,
 	LanguagePrior,
 	detectLanguage,
 	detectionSkip,
@@ -106,12 +104,6 @@ const considering = new Set<number>();
 /** Translation was just switched on and its first scan has not finished. */
 let firstReadPending = false;
 const priors = new Map<string, LanguagePrior>();
-/**
- * The own lines the detector placed by themselves, per language: a
- * language the user wrote two lines in is one they read, and is left alone
- * like "I also read". Not where they write through the translate panel.
- */
-const written = new Map<string, Set<string>>();
 const arrivals = new Map<number, number>();
 /**
  * Per channel id, bumped whenever its reading restarts (switched on, off,
@@ -187,11 +179,18 @@ export function alsoReadLanguages(): string[] {
 		: [];
 }
 
-/** The languages left as written: "I also read", and what the user writes. */
-function leftAlone(): string[] {
+/**
+ * The languages left as written here: "I also read", and what the user
+ * writes in this conversation themselves -- unless they write it through
+ * the translate panel, where an inserted translation they touched up is
+ * not a language they read.
+ */
+function leftAlone(network: ClientNetwork, channel: ClientChan): string[] {
 	return [
 		...alsoReadLanguages(),
-		...[...written].filter(([, ids]) => ids.size > 1).map(([lang]) => lang),
+		...(channelTranslation(network, channel).write
+			? []
+			: priorFor(network, channel).wrote(network.nick)),
 	];
 }
 
@@ -1126,7 +1125,7 @@ export async function readTopic(network: ClientNetwork, channel: ClientChan): Pr
 
 	const to = readingLanguage();
 
-	if (detectionSkip(detection, to, leftAlone())) {
+	if (detectionSkip(detection, to, leftAlone(network, channel))) {
 		// Already readable: no entry, the header shows the topic as it is.
 		items.delete(id);
 		store.commit("translationRemoveMany", [id]);
@@ -1226,6 +1225,18 @@ export function setChannelOptions(
  * nothing looked at, and translate it anyway from the mark's menu. A
  * translation already there or on its way is never replaced by one.
  */
+/** A speaker's lines nobody could place, looked at again. */
+function rereadUnsure(network: ClientNetwork, channel: ClientChan, nick: string): void {
+	for (const message of toRaw(channel.messages)) {
+		if (
+			message.from?.nick === nick &&
+			store.state.translations[message.id]?.reason === "unsure"
+		) {
+			void translateMessage(network, channel, message, false, true);
+		}
+	}
+}
+
 function markSkipped(
 	id: number,
 	reason: "same" | "unsure",
@@ -1369,34 +1380,6 @@ export async function translateMessage(
 		  }
 		: await detectLanguage(plainText(), prior, nick);
 
-	// The first line to say what its speaker writes: their earlier lines
-	// nobody could place are looked at again, now that somebody can.
-	if (unheard && prior.of(nick) !== prior.of()) {
-		for (const earlier of messages) {
-			if (
-				earlier.from?.nick === nick &&
-				store.state.translations[earlier.id]?.reason === "unsure"
-			) {
-				void translateMessage(network, channel, earlier, false, true);
-			}
-		}
-	}
-
-	if (
-		message.self &&
-		!channelTranslation(network, channel).write &&
-		detected.lang &&
-		detected.confidence >= LINE_MIN &&
-		plainText().length >= DETECT_MIN_LENGTH
-	) {
-		written.set(detected.lang, (written.get(detected.lang) ?? new Set()).add(plainText()));
-	}
-
-	// A source the reader chose is what this person writes from now on.
-	if (from && nick) {
-		prior.teach(nick, from);
-	}
-
 	// The sender's word for its language (`+draft/language`, irc/langtag.ts)
 	// as a strong prior: it settles the short lines the detector cannot
 	// place, and loses only to a verdict close to certain (detect.ts
@@ -1421,13 +1404,19 @@ export async function translateMessage(
 		return "stale";
 	}
 
+	// The first line to say what its speaker writes sends their earlier
+	// lines nobody could place back, now that somebody can.
+	if (nick && unheard && prior.of(nick) !== prior.of()) {
+		rereadUnsure(network, channel, nick);
+	}
+
 	const to = readingLanguage();
 
 	// Placed in the reading language or one the user also reads, not placed
 	// at all, or placed on doubt in a language the channel is not known to
 	// write: left alone (detect.ts `detectionSkip`), and the toolbar's
 	// Translate still translates it.
-	const skip = force ? null : detectionSkip(detection, to, leftAlone());
+	const skip = force ? null : detectionSkip(detection, to, leftAlone(network, channel));
 
 	if (skip) {
 		markSkipped(message.id, skip, to, detection);
@@ -1533,6 +1522,14 @@ export function retranslate(
 		return;
 	}
 
+	const nick = message.from?.nick;
+
+	// A source the reader chose is what this person writes from now on.
+	if (from && nick && !message.self) {
+		priorFor(network, channel).teach(nick, from);
+		rereadUnsure(network, channel, nick);
+	}
+
 	resumePausedEngines();
 	void translateMessage(network, channel, message, true, false, from);
 }
@@ -1573,7 +1570,14 @@ export function retryTranslation(
 		// The remembered item is gone, so the request is built again — with
 		// the source the failed entry had, whether the detector or the reader
 		// chose it: a retry is the same translation, not a fresh guess.
-		retranslate(network, channel, message, retrySource(store.state.translations[message.id]));
+		void translateMessage(
+			network,
+			channel,
+			message,
+			true,
+			false,
+			retrySource(store.state.translations[message.id])
+		);
 	}
 }
 
@@ -1607,7 +1611,6 @@ function stopReading(): void {
 	firstReadPending = false;
 	topicSources.clear();
 	priors.clear();
-	written.clear();
 	store.commit("translationRemoveMany", Object.keys(store.state.translations).map(Number));
 
 	if (store.state.translation.paused) {
