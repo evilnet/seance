@@ -14,11 +14,11 @@
 // translates it; a Spanish line in this German channel is translated from
 // Spanish, not from the channel's German; a short German line the detector
 // cannot place, and a "lol" and a "hola", are translated from German, what
-// their speaker has been writing; the chip's menu retranslates from another source
-// (the detector's runners-up one click each, never the line's own source;
-// "Retranslate from…" opens the picker, Escape asks for nothing, French
-// makes the chip read "from French" and the request carry `from: "fr"`, and
-// the runners-up survive that choice so one click puts it back on German);
+// their speaker has been writing; a translated line's menu is three actions
+// ("Wrong language…" opens the picker, Escape asks for nothing, one tap on
+// French makes the line read "from French" and the request carry
+// `from: "fr"`, and the likely languages stay first so one tap puts it back
+// on German);
 // a five-line burst is translated and proved
 // batched (the in-page request log shows one multi-line LLM request, not
 // five singles, and every burst line's echo is rendered); the chip's menu
@@ -543,21 +543,17 @@ async function scenario(page) {
 		)) === bodyColor
 	);
 
-	// The chip's menu can retranslate from another source. The detector's
-	// runners-up are one click each; the line's own source is not among them
-	// (that item would only repeat Retranslate), and "Retranslate from…"
-	// opens the picker for any supported language.
-	await openChipMenu(page, `#${translatedRowId}`, "the chip menu offers the source items");
+	// A translated line's menu is three actions: the original, a copy, and
+	// "Wrong language…", which opens the picker.
+	await openChipMenu(page, `#${translatedRowId}`, "the menu opened");
 
-	const sourceItems = await page.evaluate(
-		`[...document.querySelectorAll(".context-menu-translate-retry-from")].map((i) => i.textContent.trim())`
+	const menuItems = await page.evaluate(
+		`[...document.querySelectorAll(".context-menu-item")].map((i) => i.textContent.trim())`
 	);
 
 	await page.check(
-		`the menu offers the detector's runners-up (${sourceItems.join(", ") || "none"})`,
-		sourceItems.length > 0 &&
-			sourceItems.every((label) => /^Retranslate from: \S/.test(label)) &&
-			!sourceItems.includes("Retranslate from: German")
+		`the menu is three actions (${menuItems.join(", ")})`,
+		menuItems.join("|") === "Show original|Copy translation|Wrong language…"
 	);
 	await page.screenshot("chip-menu-sources");
 
@@ -571,8 +567,18 @@ async function scenario(page) {
 		MOBILE
 			? "the picker came up as the phone's sheet"
 			: "the picker came up as the desktop popover",
-		(await page.evaluate(`!!document.querySelector(".source-language-picker--sheet")`)) ===
-			MOBILE
+		(await page.evaluate(
+			`!!document.querySelector(".source-language-picker.language-sheet--phone")`
+		)) === MOBILE
+	);
+
+	// The toolbar is `display: none` off hover, and the picker is positioned
+	// against its button's rect: it stays up while the picker is open.
+	await page.check(
+		"the toolbar stays up while its picker is open",
+		(await page.evaluate(
+			`getComputedStyle((${translatedRow}).querySelector(".msg-actions")).display`
+		)) !== "none"
 	);
 
 	const pickerRect = await page.rect(".source-language-picker");
@@ -588,7 +594,7 @@ async function scenario(page) {
 	);
 
 	const fromLabels = await page.evaluate(
-		`[...document.querySelectorAll('select[name="translateFrom"] option')].map((o) => o.textContent.trim())`
+		`[...document.querySelectorAll(".source-language-picker .language-sheet-name")].map((o) => o.textContent.trim())`
 	);
 
 	// In the interface's language, not in the language's own: an English
@@ -608,11 +614,28 @@ async function scenario(page) {
 			!fromLabels.includes("Deutsch") &&
 			fromLabels.every((label) => !/^[a-z]{2}$/i.test(label))
 	);
+	// It asks about the person, marks the language the line was read as, and
+	// lists the likely ones first.
+	await page.check(
+		"the picker asks what the speaker writes in, German marked and first",
+		await page.evaluate(
+			`(() => {
+				const picker = document.querySelector(".source-language-picker");
+				const rows = [...picker.querySelectorAll(".language-sheet-row")];
+				return (
+					picker.querySelector(".language-sheet-title").textContent.trim() ===
+						"What does " + ${JSON.stringify(SPEAKER)} + " write in?" &&
+					rows[0].dataset.code === "de" &&
+					rows[0].getAttribute("aria-current") === "true"
+				);
+			})()`
+		)
+	);
 	await page.screenshot("source-language-picker");
 
 	// Escape closes it and asks for nothing.
 	await page.evaluate(
-		`document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}))`
+		`document.querySelector(".source-language-picker").dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}))`
 	);
 	await page.waitFor(`!document.querySelector(".source-language-picker")`, {
 		label: "Escape closed the picker",
@@ -629,12 +652,9 @@ async function scenario(page) {
 	await page.waitFor(`!!document.querySelector(".source-language-picker")`, {
 		label: "the source picker opened again",
 	});
-	await page.evaluate(
-		`(() => { const s = document.querySelector('select[name="translateFrom"]'); s.value = "fr"; s.dispatchEvent(new Event("change", {bubbles: true})); })()`
-	);
-	await page.click(".source-language-picker-confirm");
+	await page.click('.source-language-picker [data-code="fr"]');
 	await page.waitFor(`!document.querySelector(".source-language-picker")`, {
-		label: "Translate closed the picker",
+		label: "one tap on French closed the picker",
 	});
 	await page.waitFor(`(${REQUESTS}).length > ${requestsBeforePicker}`, {
 		timeout: 15000,
@@ -660,23 +680,19 @@ async function scenario(page) {
 	});
 
 	// The candidates survived the explicit source, so the detector's own
-	// guess is one click away again.
-	await openChipMenu(page, `#${translatedRowId}`, "the chip menu opened a third time");
-
-	const afterItems = await page.evaluate(
-		`[...document.querySelectorAll(".context-menu-translate-retry-from")].map((i) => i.textContent.trim())`
-	);
-
+	// guess is among the first rows, and one tap puts the line back on it.
+	await openChipMenu(page, `#${translatedRowId}`, "the menu opened a third time");
+	await page.click(".context-menu-translate-retry-pick");
+	await page.waitFor(`!!document.querySelector(".source-language-picker")`, {
+		label: "the source picker opened a third time",
+	});
 	await page.check(
-		`an explicit source keeps the runners-up (${afterItems.join(", ") || "none"})`,
-		afterItems.includes("Retranslate from: German") &&
-			!afterItems.includes("Retranslate from: French")
+		"an explicit source keeps the likely languages first",
+		await page.evaluate(
+			`[...document.querySelectorAll(".source-language-picker .language-sheet-row")].slice(0, 3).some((row) => row.dataset.code === "de")`
+		)
 	);
-
-	// And one click puts the line back on German.
-	await page.evaluate(
-		`[...document.querySelectorAll(".context-menu-translate-retry-from")].find((i) => i.textContent.includes("German")).click()`
-	);
+	await page.click('.source-language-picker [data-code="de"]');
 	await page.waitFor(`${chipOf(translatedRow)} === "from German"`, {
 		timeout: 15000,
 		label: "the one-click candidate put it back on German",
@@ -741,10 +757,6 @@ async function scenario(page) {
 			englishRowId
 		)}).querySelector(".msg-action-translate").click()`
 	);
-	await page.waitFor(`!!document.querySelector(".context-menu-translate-now")`, {
-		label: "the toolbar's Translate opened its menu",
-	});
-	await page.click(".context-menu-translate-now");
 	await page.waitFor(
 		`!!document.querySelector(${JSON.stringify(`#${englishRowId} .msg-translated`)})`,
 		{timeout: 20000, label: "the toolbar's Translate produced a translation"}
@@ -1033,17 +1045,8 @@ async function scenario(page) {
 		await page.hover(`#${await page.evaluate(`${shortAskRow}.id`)}`);
 	}
 
-	// The action opens a menu: translate now, or name the line's language
-	// first.
+	// The action translates at once, with no menu in between.
 	await page.evaluate(`${shortAskRow}.querySelector(".msg-action-translate").click()`);
-	await page.waitFor(`!!document.querySelector(".context-menu-translate-now")`, {
-		label: "the toolbar's Translate opened its menu",
-	});
-	await page.check(
-		"the menu offers naming the line's language too",
-		(await page.count(".context-menu-translate-from-pick")) === 1
-	);
-	await page.click(".context-menu-translate-now");
 	await page.waitFor(`${LINES} === ${base + 7}`, {timeout: 15000, label: "translate on request"});
 	await page.screenshot("translated-burst");
 
@@ -1794,9 +1797,8 @@ async function scenario(page) {
 	await page.waitFor(`!(${READING_ON})`, {label: "reading off again at the end"});
 
 	// Ad hoc, on a channel that is switched off: the toolbar's Translate is
-	// still there, its menu names the line's language, and the pick is the
-	// source the request goes out with. The target is the reading language,
-	// French by now.
+	// still there and translates at once, from the language its speaker
+	// writes. The target is the reading language, French by now.
 	const adhocMarker = `Einzelzeile${RUN}`;
 	const adhocLine = `Diese Zeile uebersetze ich von Hand, ${adhocMarker}, obwohl der Kanal aus ist.`;
 
@@ -1819,31 +1821,6 @@ async function scenario(page) {
 		(await page.evaluate(`!!(${adhocRow}).querySelector(".msg-action-translate")`)) === true
 	);
 	await page.evaluate(`(${adhocRow}).querySelector(".msg-action-translate").click()`);
-	await page.waitFor(`!!document.querySelector(".context-menu-translate-from-pick")`, {
-		label: "the ad-hoc menu",
-	});
-	await page.click(".context-menu-translate-from-pick");
-	await page.waitFor(`!!document.querySelector(".source-language-picker")`, {
-		label: "the source picker opened from the toolbar",
-	});
-	await page.evaluate(
-		`(() => {
-			const s = document.querySelector('.source-language-picker select[name="translateFrom"]');
-			s.value = "de";
-			s.dispatchEvent(new Event("change", {bubbles: true}));
-		})()`
-	);
-	// The toolbar is `display: none` off hover, and the picker is positioned
-	// against the button's rect: a toolbar that went away while the pointer
-	// was in the dialog would leave the picker measuring zeros and jumping
-	// to the corner of the screen. It stays up while the picker is open.
-	await page.check(
-		"the toolbar stays up while its picker is open",
-		(await page.evaluate(
-			`getComputedStyle((${adhocRow}).querySelector(".msg-actions")).display`
-		)) !== "none"
-	);
-	await page.click(".source-language-picker-confirm");
 	await page.waitFor(`!!(${adhocRow}) && !!(${adhocRow}).querySelector('.msg-translated')`, {
 		timeout: 30000,
 		label: "the ad-hoc translation arrived",
@@ -1861,7 +1838,7 @@ async function scenario(page) {
 	);
 
 	await page.check(
-		`the ad-hoc translation is from the picked source into the reading language (${adhocChip}, ${germanInFrench})`,
+		`the ad-hoc translation is from the speaker's language into the reading language (${adhocChip}, ${germanInFrench})`,
 		adhocChip === "de → fr"
 	);
 
@@ -1872,7 +1849,7 @@ async function scenario(page) {
 	);
 
 	await page.check(
-		`the request carried the picked source (${adhocRequest})`,
+		`the request carried the speaker's language (${adhocRequest})`,
 		!!adhocRequest && JSON.parse(adhocRequest).from === "de"
 	);
 	await page.screenshot("adhoc-translate");

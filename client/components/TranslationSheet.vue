@@ -126,9 +126,6 @@
 					<span v-if="target && limited(target)" class="translation-sheet-limited">{{
 						t("translate.limitedLanguage")
 					}}</span>
-					<span v-if="target" class="translation-sheet-hint">{{
-						t("translate.panel.writeHint")
-					}}</span>
 				</div>
 
 				<template v-if="listOpen">
@@ -354,7 +351,7 @@ import {translateWhyText} from "../js/helpers/translateWhy";
 import {trapTab} from "../js/helpers/trapTab";
 import {useI18n} from "../js/i18n";
 import {collator} from "../js/i18n/collation";
-import {SUPPORTED_LANGUAGES, languageEndonym, languageName} from "../js/translate/languages";
+import {SUPPORTED_LANGUAGES, fold, languageEndonym, languageName} from "../js/translate/languages";
 import {
 	channelTranslation,
 	currentTranslationBlock,
@@ -390,9 +387,6 @@ interface Row {
 	pending: boolean;
 	blocked: boolean;
 }
-
-/** Case and accents folded, for the search. */
-const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
 </script>
 
 <script setup lang="ts">

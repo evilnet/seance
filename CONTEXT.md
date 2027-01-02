@@ -113,7 +113,7 @@ A channel's reading on/off. The language is not a per-channel choice: it is the 
 _Avoid_: toggle state, read flag, read language
 
 **chip**:
-The "from German" button on a translated line (`TranslationLine.vue`), full language name; opens the retranslate/hide menu.
+The "from German" button on a translated line (`TranslationLine.vue`), full language name; opens the language picker ("Wrong language…").
 _Avoid_: badge, label
 
 **prior**:

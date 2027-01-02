@@ -581,8 +581,8 @@ choice is then described by this line), then one line per copy
 Download, disabled and described by its reason where that copy cannot run;
 OPUS-MT adds a per-device "<n> pairs downloaded · <size>" summary above its
 pairs); the composer's translate dialog and
-the chips' "Retranslate from…" (the confirm disabled, the reason in a polite
-live region that describes it); the panel (a notice when nothing runs, the
+"Wrong language…" (a language nothing can translate from stays up with the
+reason in a polite live region); the panel (a notice when nothing runs, the
 reading switch's On disabled, languages nothing can write in greyed under
 "Send my messages in" with the reason, the note naming the greyed option);
 the message
@@ -1111,7 +1111,7 @@ replay, opening the conversation, scrolling), the topic, a change of
 language, a retry. Nothing else switches reading: in particular a write
 target no longer turns reading on as a side effect (it used to, in
 `ChatInput.vue`'s target pick), so it can never undo an exclusion. A line
-asked for by hand -- the toolbar's Translate, the chip's Retranslate --
+asked for by hand -- the toolbar's Translate, a picked language --
 is still translated in an excluded conversation (`considersLine`'s
 `force`): that is the way past an exclusion, and past a wrong skip.
 
@@ -1250,28 +1250,18 @@ download, with the note). A failure keeps its row under the original: the
 "from …" chip, "Couldn't translate" with the translated reason when there
 is one -- a model that would not load says so rather than leaving the tier
 looking broken -- and a retry icon button ("Retry the translation" its
-tooltip and accessible name); the chip's menu retranslates. A translated
-line's menu is its toolbar's Translate ("Translation options",
-`MessageActions.vue` `openMenu`): Show original / Show translation first,
-then "Copy translation" (through `js/clipboard.ts`, the helper the
-message toolbar's Copy uses, silent when the browser refuses),
-Retranslate, "Retranslate from `<Language>`" per detector runner-up, and
-"Retranslate from…" with the picker. On an untranslated line the same
-action translates on request.
+tooltip and accessible name); a press on the chip opens the language
+picker. A translated line's menu is its toolbar's Translate ("Translation
+options", `MessageActions.vue` `openMenu`), three actions: Show original /
+Show translation, "Copy translation" (through `js/clipboard.ts`, the
+helper the message toolbar's Copy uses, silent when the browser refuses),
+and "Wrong language…" with the picker.
 
-**The toolbar's Translate asks before it guesses.** A line nobody asked
-about has not been detected, so an ad-hoc translation of it would be the
-detector's guess or nothing; the action therefore opens a menu
-(`MessageActions.vue` `openMenu`, the same `contextmenu:items` the chip's
-menu uses) of two items -- **Translate**, which is the guess
-(`retranslate` with no source), and **Translate from another language…**,
-which opens `SourceLanguagePicker.vue` in its `source` form anchored on
-the button and retranslates from the pick. The picker opens on the
-languages the channel has been written in lately (`recent.ts`) rather
-than on whatever sorts first; the detector's runners-up are
-not on the menu, since nothing has run a detector on this line yet -- the
-chip that follows the translation carries them, and that is where a wrong
-guess is corrected. The one click that stays a click is the hidden
+**The toolbar's Translate translates at once.** On an untranslated line
+it is `retranslate` with no source: the detector and what the speaker
+writes place the line, and a wrong guess is corrected afterwards from the
+translated line's menu. On a line whose translation failed it opens the
+picker instead, since a wrong language is the likeliest reason. The one click that stays a click is the hidden
 translation's: "Show translation" has nothing to choose. The target is
 the reading language, here as everywhere; a line is read in the language
 the app is read in.
@@ -1304,9 +1294,7 @@ as" -- and every language name in them and in their titles is
 (`reader.ts` `readingLanguage`, the one helper the composer uses too --
 the interface's language; there is no separate reading override). A user who reads
 English sees "French → English", one who reads German sees "Französisch →
-Englisch". The chip menu's actions keep their wording ("Retranslate from
-French") with the names chosen the same way; the language pickers keep
-their endonyms.
+Englisch". The language picker names its rows the same way.
 
 **An answer is not automatically a translation.** Two of them fail the line
 instead: one that came back as the original (the model echoed rather than
@@ -1459,19 +1447,18 @@ the requeue keeps is an own line's `done` read-back), a rebuilt retry does
 not take a skip's `from` as its source, and `takesReadBack` does not count
 a skip as the line's translation.
 
-There are three ways to retranslate on that menu, because detection is the
-thing most likely to be wrong: **Retranslate** runs the line again as it
-was, **Retranslate from `<Language>`** appears once per runner-up the
-detector ranked (`detect.ts` `candidates`, at most `DETECT_CANDIDATES` (3)
-supported languages in fastText's order, carried on the entry; the line's own
-source is left off the menu, since that item would only repeat
-Retranslate), and **Retranslate from...** opens
-`SourceLanguagePicker.vue` for any of the supported languages -- a popover
-under the chip where there is a pointer, a bottom sheet on a phone or under
-480px, closing on Escape, on Cancel and on a click outside. A chosen source
+A wrong translation is nearly always a wrong language, so there is one
+correction: **Wrong language…** opens `SourceLanguagePicker.vue`, titled
+"What does `<nick>` write in?" -- the translation sheet's parts
+(`.language-sheet`), a popover at the button where there is a pointer, a
+bottom sheet on a phone or under 480px, closing on Escape, its ✕ and a
+click outside. Its rows are the detector's ranking (`detect.ts`
+`candidates`, at most `DETECT_CANDIDATES` (3), carried on the entry), then
+what the channel has been written in lately, then every supported
+language, with a search. One tap on a row is the choice. A chosen source
 skips detection altogether: the entry's `from` becomes that language (so
-the label reads "from French"), the runners-up it inherited stay on the menu
-(the detector's own guess among them), and that language becomes what the
+the label reads "from French"), the candidates it inherited stay first in
+the picker (the detector's own guess among them), and that language becomes what the
 line's speaker writes (`reader.ts` `retranslate`, `LanguagePrior.teach`):
 their next lines the detector cannot place are read from it, and their
 earlier ones marked `unsure` are looked at again, so one correction fixes

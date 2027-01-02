@@ -16628,41 +16628,18 @@ msgctxt "translate.menu.panel"
 msgid "Translation…"
 msgstr "Překlad…"
 
-#. A translation chip's menu item.
+#. Item in a translated message's menu: shows the message as it was written instead of its translation.
 #: client/components/TranslationLine.vue
-msgctxt "translate.menu.retranslate"
-msgid "Retranslate"
-msgstr "Přeložit znovu"
-
-#. A translation chip's menu item. {language} is the language's name in the reading language.
-#: client/components/TranslationLine.vue
-msgctxt "translate.menu.retranslateFrom"
-msgid "Retranslate from: {language}"
-msgstr "Přeložit znovu z jazyka: {language}"
-
-#. A translation chip's menu item.
-#: client/components/TranslationLine.vue
-msgctxt "translate.menu.retranslateFromPicker"
-msgid "Retranslate from…"
-msgstr "Přeložit znovu z…"
-
-#. A translation chip's menu item.
-#: client/components/TranslationLine.vue
+#: client/components/MessageActions.vue
 msgctxt "translate.menu.showOriginal"
-msgid "Show original only"
-msgstr "Zobrazit jen originál"
+msgid "Show original"
+msgstr "Zobrazit originál"
 
-#. Item of the menu the message toolbar's Translate action opens: pick the language this line is in before translating it. Ends in an ellipsis because a dialog follows.
+#. Item in a translated message's menu. Opens a short list where the reader picks the language the message is really written in; the message is then translated again from it.
 #: client/components/MessageActions.vue
-msgctxt "translate.menu.translateFromPicker"
-msgid "Translate from another language…"
-msgstr "Přeložit z jiného jazyka…"
-
-#. First item of the menu the message toolbar's Translate action opens: translate this one line, with its language left to the detector.
-#: client/components/MessageActions.vue
-msgctxt "translate.menu.translateNow"
-msgid "Translate"
-msgstr "Přeložit"
+msgctxt "translate.menu.wrongLanguage"
+msgid "Wrong language…"
+msgstr "Špatný jazyk…"
 
 #. Read out by screen readers in Settings → Translation when a download of one copy of a model ends. {model} is the model name (e.g. "Qwen3 1.7B (all languages)"), {device} the processor its copy is for ("GPU" or "CPU"), {state} the copy's new state (e.g. "Downloaded · 938.4 MiB" or "Failed: …").
 #: client/components/Settings/Translation.vue
@@ -16850,35 +16827,17 @@ msgctxt "translate.panel.title"
 msgid "Translation for {channel}"
 msgstr "Překlad pro {channel}"
 
-#. Explanatory note under the 'send my messages in' picker in the translation panel. Enter is the keyboard key of that name.
-#: client/components/TranslationSheet.vue
-msgctxt "translate.panel.writeHint"
-msgid "Enter shows the translation first; Enter again sends it."
-msgstr "Enter nejprve zobrazí překlad; další Enter ho odešle."
-
-#. Button that closes the retranslate-from dialog without doing anything.
-#: client/components/SourceLanguagePicker.vue
-msgctxt "translate.picker.cancel"
-msgid "Cancel"
-msgstr "Zrušit"
-
-#. Button that translates the message again from the language picked in the retranslate-from dialog.
-#: client/components/SourceLanguagePicker.vue
-msgctxt "translate.picker.confirm"
-msgid "Translate"
-msgstr "Přeložit"
-
-#. aria-label of the small dialog that translates one message again from a language the user picks.
+#. Title of the small list of languages for one of the user's own messages whose translation failed: the user picks the language the message is written in.
 #: client/components/SourceLanguagePicker.vue
 msgctxt "translate.picker.dialog"
-msgid "Retranslate from another language"
-msgstr "Přeložit znovu z jiného jazyka"
+msgid "Which language is this?"
+msgstr "Jaký je to jazyk?"
 
-#. Label of the language picker in the dialog that translates one message again from a language the user picks.
+#. Note under the list of languages opened by 'Wrong language…'. Says what picking a language does: this message is translated again from it, and later short messages from the same person are taken to be in it. {nick} is that person's nickname, verbatim — never translate it.
 #: client/components/SourceLanguagePicker.vue
-msgctxt "translate.picker.label"
-msgid "Translate this line from"
-msgstr "Přeložit tento řádek z"
+msgctxt "translate.picker.note"
+msgid "One tap retranslates this line. Later short lines from {nick} are read the same way."
+msgstr "Jedno klepnutí přeloží tento řádek znovu. Další krátké řádky od {nick} se budou číst stejně."
 
 #. Lead sentence in the composer's language sheet, the retranslate dialog and the translation panel when the same language is picked as source and target (a spelling and grammar cleanup pass), which only the language model (a large AI model) can do and which cannot run now; the reason (no WebGPU, buffer too small, switched off, …) follows as a sentence of its own.
 #: client/components/SourceLanguagePicker.vue
@@ -16887,6 +16846,12 @@ msgstr "Přeložit tento řádek z"
 msgctxt "translate.picker.sameLanguageNeedsGpu"
 msgid "Correcting a message needs the language model."
 msgstr "Oprava zprávy vyžaduje jazykový model."
+
+#. Title of the small list of languages opened by 'Wrong language…' on a translated message. {nick} is the nickname of the person who wrote the message, verbatim — never translate it. The reader picks the language that person writes in.
+#: client/components/SourceLanguagePicker.vue
+msgctxt "translate.picker.who"
+msgid "What does {nick} write in?"
+msgstr "V jakém jazyce píše {nick}?"
 
 #. Settings → Translation → Advanced, the model-preference choice: the app picks the model per language. Radio button label.
 #: client/components/Settings/TranslationOptions.vue
