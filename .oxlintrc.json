@@ -85,7 +85,8 @@
     "use-isnan": "error",
     "valid-typeof": "error",
     "yoda": "error",
-    "no-control-regex": "off"
+    "no-control-regex": "off",
+    "typescript/no-meaningless-void-operator": "off"
   },
   "overrides": [
     {

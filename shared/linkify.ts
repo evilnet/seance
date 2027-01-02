@@ -8,14 +8,24 @@ export type LinkPart = {
 };
 
 // linkify-it 6 also dropped the port from links without a schema
-// ("irc.example.net:6697"); this puts it back. Same fragments as the stock
-// method plus the port; fuzzyIP is never on here, so its branch is left out.
+// ("irc.example.net:6697"); this puts it back. Same as the stock methods plus
+// the port: the first finds where a host ends, the second checks it whole.
 class FuzzyPortREBuilder extends REBuilder {
-	get_fuzzy_url_host_port(): RegExp {
-		return (this.cache.fuzzy_url_host_port ??= new RegExp(
-			`(?:(?:(?:${this.get_domain().source})\\.){1,10}(?:${this.get_tld().source}))` +
+	get_tld_search(): RegExp {
+		return (this.cache.tld_search ??= new RegExp(
+			`\\.(?:${this.get_tld().source})` +
 				this.get_port().source +
-				this.get_host_terminator().source
+				this.get_host_terminator().source,
+			"ig"
+		));
+	}
+
+	get_fuzzy_url_host(): RegExp {
+		return (this.cache.fuzzy_url_host ??= new RegExp(
+			`(?:(?:${this.get_domain().source})\\.){1,10}(?:${this.get_tld().source})` +
+				this.get_port().source +
+				this.get_host_terminator().source,
+			"i"
 		));
 	}
 }
