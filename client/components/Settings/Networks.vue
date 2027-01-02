@@ -135,6 +135,17 @@
 	min-width: 0;
 }
 
+/* The Account page's row (Account.vue): its buttons go under the text on a
+ * phone, rather than cutting the account's name. */
+.account-settings .network-settings-item {
+	flex-wrap: wrap;
+	padding-inline-end: 1rem;
+}
+
+.network-settings-summary {
+	flex-basis: 12rem;
+}
+
 .network-settings-open {
 	color: inherit;
 	text-decoration: none;
