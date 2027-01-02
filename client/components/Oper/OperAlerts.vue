@@ -373,8 +373,8 @@
 }
 </style>
 
-<script lang="ts">
-import {computed, defineComponent, onMounted, onUnmounted, PropType, ref, watch} from "vue";
+<script setup lang="ts">
+import {computed, onMounted, onUnmounted, PropType, ref, watch} from "vue";
 import type {Route} from "../../../shared/types/oper";
 import type {ClientNetwork} from "../../js/types";
 import socket from "../../js/socket";
@@ -415,346 +415,295 @@ type Line = AlertLine | RestLine;
  * (helpers/operMenu.ts `reconcileSnomask`). The raw mask and the presets
  * are folded away at the bottom.
  */
-export default defineComponent({
-	name: "OperAlerts",
-	components: {I18nFrame},
-	props: {
-		network: {type: Object as PropType<ClientNetwork>, required: true},
+const props = defineProps({
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+});
+
+const now = useNow();
+const {t, tCount, locale} = useI18n();
+const profile = computed(() => profileById(props.network.oper?.profile));
+
+const sections = computed((): {id: "actions" | "network"; label: string}[] => [
+	{id: "actions", label: t("oper.alerts.section.actions")},
+	{id: "network", label: t("oper.alerts.section.network")},
+]);
+
+// `legend`: the touchscreen's sentence for the choice, a frame
+// holding its label (rendered bold).
+const positions = computed((): {route: Route; label: string; title: string; legend: string}[] => [
+	{
+		route: "active",
+		label: t("oper.alerts.position.here"),
+		title: t("oper.alerts.position.hereTitle"),
+		legend: t("oper.alerts.position.hereLegend", {label: KEEP}),
 	},
-	setup(props) {
-		const now = useNow();
-		const {t, tCount, locale} = useI18n();
-		const profile = computed(() => profileById(props.network.oper?.profile));
-
-		const sections = computed((): {id: "actions" | "network"; label: string}[] => [
-			{id: "actions", label: t("oper.alerts.section.actions")},
-			{id: "network", label: t("oper.alerts.section.network")},
-		]);
-
-		// `legend`: the touchscreen's sentence for the choice, a frame
-		// holding its label (rendered bold).
-		const positions = computed(
-			(): {route: Route; label: string; title: string; legend: string}[] => [
-				{
-					route: "active",
-					label: t("oper.alerts.position.here"),
-					title: t("oper.alerts.position.hereTitle"),
-					legend: t("oper.alerts.position.hereLegend", {label: KEEP}),
-				},
-				{
-					route: "network",
-					label: t("oper.alerts.position.network"),
-					title: t("oper.alerts.position.networkTitle"),
-					legend: t("oper.alerts.position.networkLegend", {label: KEEP}),
-				},
-				{
-					route: "off",
-					label: t("oper.alerts.position.off"),
-					title: t("oper.alerts.position.offTitle"),
-					legend: t("oper.alerts.position.offLegend", {label: KEEP}),
-				},
-			]
-		);
-
-		// The alert row's "by {owner}" and the inline "Delete {name}?",
-		// split around the user's own words (rendered in <bdi>).
-		const byParts = computed(() =>
-			frameSegments(t("oper.alerts.o3.by", {owner: KEEP}), ["owner"])
-		);
-		const deleteParts = computed(() =>
-			frameSegments(t("oper.alerts.o3.confirmDelete", {name: KEEP}), ["name"])
-		);
-		const model = computed(() => profile.value.snomask);
-		const kinds = computed(() => allNoticeKinds(profile.value));
-		const kindIndex = computed(() => new Map(kinds.value.map((k) => [k.kind, k])));
-		const alertLines = computed(() => {
-			void locale.value; // the lines are labelled in the reader's language
-			return alertLinesFor(profile.value);
-		});
-		const rest = computed(() => alertLines.value.rest);
-		const linesIn = (section: "actions" | "network") =>
-			alertLines.value.lines.filter((l) => l.section === section);
-
-		// The stored routes are read on every render of this version: a
-		// change here, or from a notice's badge (`oper:routes`), bumps it.
-		const version = ref(0);
-		const reload = () => version.value++;
-
-		const onRoutes = (data: {network: string}) => {
-			if (data.network === props.network.uuid) {
-				reload();
-			}
-		};
-
-		const kindsOf = (line: Line): NoticeKind[] =>
-			line.kinds.map((k) => kindIndex.value.get(k)).filter((k): k is NoticeKind => !!k);
-
-		const routeOfKind = (kind: NoticeKind): Route => {
-			void version.value;
-			return routeFor(props.network.uuid, kind.kind, kind.route, now.value);
-		};
-
-		const routeOf = (line: Line): Route =>
-			lineRoute(line, (k) =>
-				routeOfKind(
-					kindIndex.value.get(k) ?? {kind: k, label: k, category: "", route: "network"}
-				)
-			);
-
-		const tmpOf = (line: Line): string => {
-			void version.value;
-			const entry = temporaryRouteFor(props.network.uuid, line.kinds[0], now.value);
-			return entry ? untilText(entry.until, now.value) : "";
-		};
-
-		const choose = (event: MouseEvent, line: Line, route: Route) => {
-			const target = kindsOf(line);
-
-			if (route === "active") {
-				eventbus.emit("contextmenu:items", {
-					event,
-					items: hereItems("oper-route-active", (until) =>
-						applyNoticeRoute(props.network, target, "active", until)
-					),
-				});
-				return;
-			}
-
-			applyNoticeRoute(props.network, target, route);
-		};
-
-		// --- The raw mask (what the old switchboard did): the server's,
-		// until the oper toggles; their changes go out together a moment later.
-		const hasS = computed(() => (props.network.oper?.umodes ?? "").includes("s"));
-		const draft = ref(props.network.oper?.snomask ?? 0);
-		const pending = ref(false);
-
-		watch(
-			() => props.network.oper?.snomask,
-			(mask) => {
-				if (!pending.value) {
-					draft.value = mask ?? 0;
-				}
-			}
-		);
-
-		// The 008 answer moves `snomask`; until the settle the switches hold.
-		// An edit calls off a settle still due, so it is never put back.
-		const sender = settleDebounce({
-			delayMs: 400,
-			settleMs: 1500,
-			send: () =>
-				socket.emit("oper:snomask", {network: props.network.uuid, mask: draft.value}),
-			settle() {
-				pending.value = false;
-				draft.value = props.network.oper?.snomask ?? draft.value;
-			},
-		});
-
-		const apply = (mask: number) => {
-			draft.value = mask;
-			pending.value = true;
-			sender.schedule();
-		};
-
-		const toggle = (bit: number) => apply(draft.value ^ bit);
-
-		const features = computed(() => props.network.oper?.features ?? {});
-		const silent = (bit: SnomaskBit) =>
-			!!bit.needsFeature && features.value[bit.needsFeature] === "FALSE";
-		const unavailable = (bit: SnomaskBit) => !!bit.dead || !!bit.debugOnly;
-		const shownBits = computed(() =>
-			(model.value?.bits ?? []).filter((b) => !unavailable(b) || (draft.value & b.bit) !== 0)
-		);
-
-		const presets = computed(() => {
-			const m = model.value;
-
-			if (!m) {
-				return [];
-			}
-
-			const named = (...names: string[]) =>
-				m.bits.filter((b) => names.includes(b.name)).reduce((acc, b) => acc | b.bit, 0);
-			const operDefault = Number(features.value[m.operDefaultFeature ?? ""]) || m.operDefault;
-
-			return [
-				{label: t("oper.alerts.preset.operDefault"), mask: operDefault},
-				{label: t("oper.alerts.preset.banWatch"), mask: named("GLINE", "AUTO", "OPERKILL")},
-				{label: t("oper.alerts.preset.linking"), mask: named("NETWORK", "OLDSNO")},
-				{label: t("oper.alerts.preset.everything"), mask: m.all},
-			];
-		});
-
-		// --- The oper service's own alerts (irc/alerts.ts), X3 only: listed
-		// when the fold opens, Edit reopens the builder on one, Delete asks
-		// once inline. The builder announces `oper:alerts-changed`.
-		const x3 = computed(() => props.network.services?.package === "x3");
-		const operBot = computed(() => props.network.services?.bots.oper || "O3");
-		const alerts = ref<AlertsState>({state: "idle", list: [], note: "", result: ""});
-		const deleting = ref("");
-		const busy = ref(false);
-		const folded = ref(true);
-
-		const load = async () => {
-			const client = clientForNetwork(props.network.uuid);
-
-			if (!client) {
-				alerts.value = {
-					...alerts.value,
-					state: "failed",
-					note: t("oper.alerts.o3.networkGone"),
-				};
-				return;
-			}
-
-			alerts.value = {...alerts.value, state: "asking"};
-			const answer = await listAlerts(client);
-
-			if (answer.kind !== "reply" || !answer.value) {
-				alerts.value = {
-					...alerts.value,
-					state: "failed",
-					list: [],
-					note:
-						answer.kind === "reply"
-							? answer.lines[0] ?? ""
-							: describeFailure(client, answer),
-				};
-				return;
-			}
-
-			alerts.value = {...alerts.value, state: "done", list: answer.value, note: ""};
-		};
-
-		const onToggle = (event: Event) => {
-			folded.value = !(event.target as HTMLDetailsElement).open;
-
-			if (!folded.value && alerts.value.state !== "asking") {
-				void load();
-			}
-		};
-
-		const onAlertsChanged = (data: {network: string}) => {
-			if (data.network === props.network.uuid && !folded.value) {
-				void load();
-			}
-		};
-
-		const newAlert = () => {
-			const req: AlertBuilderRequest = {network: props.network.uuid};
-			eventbus.emit("oper:alert-builder", req);
-		};
-
-		const edit = (alert: ServiceAlert) => {
-			const req: AlertBuilderRequest = {network: props.network.uuid, edit: alert};
-			eventbus.emit("oper:alert-builder", req);
-		};
-
-		const confirmDelete = async (alert: ServiceAlert) => {
-			const client = clientForNetwork(props.network.uuid);
-
-			if (!client || busy.value) {
-				return;
-			}
-
-			busy.value = true;
-
-			try {
-				const answer = await delAlert(client, alert.name);
-				alerts.value = {
-					...alerts.value,
-					result:
-						answer.kind === "reply"
-							? answer.value?.text ??
-							  t("oper.alerts.o3.noAnswer", {bot: operBot.value})
-							: describeFailure(client, answer),
-				};
-
-				if (answer.kind === "reply" && answer.value?.ok) {
-					alerts.value = {
-						...alerts.value,
-						list: alerts.value.list.filter((a) => a.name !== alert.name),
-					};
-				}
-			} finally {
-				busy.value = false;
-				deleting.value = "";
-			}
-		};
-
-		const expiresText = (alert: ServiceAlert) => {
-			if (!alert.expires) {
-				return t("oper.alerts.o3.neverExpires");
-			}
-
-			const at = Date.parse(
-				alert.expires.replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) (\S+)$/, "$1T$2$3")
-			);
-
-			if (!Number.isFinite(at)) {
-				return t("oper.alerts.o3.expiresAt", {when: alert.expires});
-			}
-
-			// Expired only once the time has passed: under half an hour left
-			// rounds to 0 hours, which is "< 1 h", not "expired".
-			const left = Math.round((at - now.value) / 3_600_000);
-			return at <= now.value
-				? t("oper.alerts.o3.expired")
-				: left < 1
-				? t("oper.alerts.o3.expiresUnderHour")
-				: left < 48
-				? t("oper.alerts.o3.expiresHours", {hours: left})
-				: t("oper.alerts.o3.expiresDays", {days: Math.round(left / 24)});
-		};
-
-		onMounted(() => {
-			sweepTemporaryRoutes(props.network.uuid);
-			eventbus.on("oper:routes", onRoutes);
-			eventbus.on("oper:alerts-changed", onAlertsChanged);
-		});
-
-		onUnmounted(() => {
-			eventbus.off("oper:routes", onRoutes);
-			eventbus.off("oper:alerts-changed", onAlertsChanged);
-
-			sender.flush();
-		});
-
-		return {
-			t,
-			tCount,
-			byParts,
-			deleteParts,
-			bitLabel,
-			sections,
-			positions,
-			x3,
-			operBot,
-			alerts,
-			deleting,
-			busy,
-			onToggle,
-			newAlert,
-			edit,
-			confirmDelete,
-			expiresText,
-			model,
-			rest,
-			linesIn,
-			routeOf,
-			tmpOf,
-			choose,
-			hasS,
-			draft,
-			pending,
-			apply,
-			toggle,
-			silent,
-			unavailable,
-			shownBits,
-			presets,
-		};
+	{
+		route: "network",
+		label: t("oper.alerts.position.network"),
+		title: t("oper.alerts.position.networkTitle"),
+		legend: t("oper.alerts.position.networkLegend", {label: KEEP}),
 	},
+	{
+		route: "off",
+		label: t("oper.alerts.position.off"),
+		title: t("oper.alerts.position.offTitle"),
+		legend: t("oper.alerts.position.offLegend", {label: KEEP}),
+	},
+]);
+
+// The alert row's "by {owner}" and the inline "Delete {name}?",
+// split around the user's own words (rendered in <bdi>).
+const byParts = computed(() => frameSegments(t("oper.alerts.o3.by", {owner: KEEP}), ["owner"]));
+const deleteParts = computed(() =>
+	frameSegments(t("oper.alerts.o3.confirmDelete", {name: KEEP}), ["name"])
+);
+const model = computed(() => profile.value.snomask);
+const kinds = computed(() => allNoticeKinds(profile.value));
+const kindIndex = computed(() => new Map(kinds.value.map((k) => [k.kind, k])));
+const alertLines = computed(() => {
+	void locale.value; // the lines are labelled in the reader's language
+	return alertLinesFor(profile.value);
+});
+const rest = computed(() => alertLines.value.rest);
+const linesIn = (section: "actions" | "network") =>
+	alertLines.value.lines.filter((l) => l.section === section);
+
+// The stored routes are read on every render of this version: a
+// change here, or from a notice's badge (`oper:routes`), bumps it.
+const version = ref(0);
+const reload = () => version.value++;
+
+const onRoutes = (data: {network: string}) => {
+	if (data.network === props.network.uuid) {
+		reload();
+	}
+};
+
+const kindsOf = (line: Line): NoticeKind[] =>
+	line.kinds.map((k) => kindIndex.value.get(k)).filter((k): k is NoticeKind => !!k);
+
+const routeOfKind = (kind: NoticeKind): Route => {
+	void version.value;
+	return routeFor(props.network.uuid, kind.kind, kind.route, now.value);
+};
+
+const routeOf = (line: Line): Route =>
+	lineRoute(line, (k) =>
+		routeOfKind(kindIndex.value.get(k) ?? {kind: k, label: k, category: "", route: "network"})
+	);
+
+const tmpOf = (line: Line): string => {
+	void version.value;
+	const entry = temporaryRouteFor(props.network.uuid, line.kinds[0], now.value);
+	return entry ? untilText(entry.until, now.value) : "";
+};
+
+const choose = (event: MouseEvent, line: Line, route: Route) => {
+	const target = kindsOf(line);
+
+	if (route === "active") {
+		eventbus.emit("contextmenu:items", {
+			event,
+			items: hereItems("oper-route-active", (until) =>
+				applyNoticeRoute(props.network, target, "active", until)
+			),
+		});
+		return;
+	}
+
+	applyNoticeRoute(props.network, target, route);
+};
+
+// --- The raw mask (what the old switchboard did): the server's,
+// until the oper toggles; their changes go out together a moment later.
+const hasS = computed(() => (props.network.oper?.umodes ?? "").includes("s"));
+const draft = ref(props.network.oper?.snomask ?? 0);
+const pending = ref(false);
+
+watch(
+	() => props.network.oper?.snomask,
+	(mask) => {
+		if (!pending.value) {
+			draft.value = mask ?? 0;
+		}
+	}
+);
+
+// The 008 answer moves `snomask`; until the settle the switches hold.
+// An edit calls off a settle still due, so it is never put back.
+const sender = settleDebounce({
+	delayMs: 400,
+	settleMs: 1500,
+	send: () => socket.emit("oper:snomask", {network: props.network.uuid, mask: draft.value}),
+	settle() {
+		pending.value = false;
+		draft.value = props.network.oper?.snomask ?? draft.value;
+	},
+});
+
+const apply = (mask: number) => {
+	draft.value = mask;
+	pending.value = true;
+	sender.schedule();
+};
+
+const toggle = (bit: number) => apply(draft.value ^ bit);
+
+const features = computed(() => props.network.oper?.features ?? {});
+const silent = (bit: SnomaskBit) =>
+	!!bit.needsFeature && features.value[bit.needsFeature] === "FALSE";
+const unavailable = (bit: SnomaskBit) => !!bit.dead || !!bit.debugOnly;
+const shownBits = computed(() =>
+	(model.value?.bits ?? []).filter((b) => !unavailable(b) || (draft.value & b.bit) !== 0)
+);
+
+const presets = computed(() => {
+	const m = model.value;
+
+	if (!m) {
+		return [];
+	}
+
+	const named = (...names: string[]) =>
+		m.bits.filter((b) => names.includes(b.name)).reduce((acc, b) => acc | b.bit, 0);
+	const operDefault = Number(features.value[m.operDefaultFeature ?? ""]) || m.operDefault;
+
+	return [
+		{label: t("oper.alerts.preset.operDefault"), mask: operDefault},
+		{label: t("oper.alerts.preset.banWatch"), mask: named("GLINE", "AUTO", "OPERKILL")},
+		{label: t("oper.alerts.preset.linking"), mask: named("NETWORK", "OLDSNO")},
+		{label: t("oper.alerts.preset.everything"), mask: m.all},
+	];
+});
+
+// --- The oper service's own alerts (irc/alerts.ts), X3 only: listed
+// when the fold opens, Edit reopens the builder on one, Delete asks
+// once inline. The builder announces `oper:alerts-changed`.
+const x3 = computed(() => props.network.services?.package === "x3");
+const operBot = computed(() => props.network.services?.bots.oper || "O3");
+const alerts = ref<AlertsState>({state: "idle", list: [], note: "", result: ""});
+const deleting = ref("");
+const busy = ref(false);
+const folded = ref(true);
+
+const load = async () => {
+	const client = clientForNetwork(props.network.uuid);
+
+	if (!client) {
+		alerts.value = {
+			...alerts.value,
+			state: "failed",
+			note: t("oper.alerts.o3.networkGone"),
+		};
+		return;
+	}
+
+	alerts.value = {...alerts.value, state: "asking"};
+	const answer = await listAlerts(client);
+
+	if (answer.kind !== "reply" || !answer.value) {
+		alerts.value = {
+			...alerts.value,
+			state: "failed",
+			list: [],
+			note: answer.kind === "reply" ? answer.lines[0] ?? "" : describeFailure(client, answer),
+		};
+		return;
+	}
+
+	alerts.value = {...alerts.value, state: "done", list: answer.value, note: ""};
+};
+
+const onToggle = (event: Event) => {
+	folded.value = !(event.target as HTMLDetailsElement).open;
+
+	if (!folded.value && alerts.value.state !== "asking") {
+		void load();
+	}
+};
+
+const onAlertsChanged = (data: {network: string}) => {
+	if (data.network === props.network.uuid && !folded.value) {
+		void load();
+	}
+};
+
+const newAlert = () => {
+	const req: AlertBuilderRequest = {network: props.network.uuid};
+	eventbus.emit("oper:alert-builder", req);
+};
+
+const edit = (alert: ServiceAlert) => {
+	const req: AlertBuilderRequest = {network: props.network.uuid, edit: alert};
+	eventbus.emit("oper:alert-builder", req);
+};
+
+const confirmDelete = async (alert: ServiceAlert) => {
+	const client = clientForNetwork(props.network.uuid);
+
+	if (!client || busy.value) {
+		return;
+	}
+
+	busy.value = true;
+
+	try {
+		const answer = await delAlert(client, alert.name);
+		alerts.value = {
+			...alerts.value,
+			result:
+				answer.kind === "reply"
+					? answer.value?.text ?? t("oper.alerts.o3.noAnswer", {bot: operBot.value})
+					: describeFailure(client, answer),
+		};
+
+		if (answer.kind === "reply" && answer.value?.ok) {
+			alerts.value = {
+				...alerts.value,
+				list: alerts.value.list.filter((a) => a.name !== alert.name),
+			};
+		}
+	} finally {
+		busy.value = false;
+		deleting.value = "";
+	}
+};
+
+const expiresText = (alert: ServiceAlert) => {
+	if (!alert.expires) {
+		return t("oper.alerts.o3.neverExpires");
+	}
+
+	const at = Date.parse(
+		alert.expires.replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) (\S+)$/, "$1T$2$3")
+	);
+
+	if (!Number.isFinite(at)) {
+		return t("oper.alerts.o3.expiresAt", {when: alert.expires});
+	}
+
+	// Expired only once the time has passed: under half an hour left
+	// rounds to 0 hours, which is "< 1 h", not "expired".
+	const left = Math.round((at - now.value) / 3_600_000);
+	return at <= now.value
+		? t("oper.alerts.o3.expired")
+		: left < 1
+		? t("oper.alerts.o3.expiresUnderHour")
+		: left < 48
+		? t("oper.alerts.o3.expiresHours", {hours: left})
+		: t("oper.alerts.o3.expiresDays", {days: Math.round(left / 24)});
+};
+
+onMounted(() => {
+	sweepTemporaryRoutes(props.network.uuid);
+	eventbus.on("oper:routes", onRoutes);
+	eventbus.on("oper:alerts-changed", onAlertsChanged);
+});
+
+onUnmounted(() => {
+	eventbus.off("oper:routes", onRoutes);
+	eventbus.off("oper:alerts-changed", onAlertsChanged);
+
+	sender.flush();
 });
 </script>

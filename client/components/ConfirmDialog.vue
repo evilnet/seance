@@ -97,7 +97,7 @@
 import eventbus from "../js/eventbus";
 import {trapTab} from "../js/helpers/trapTab";
 import {useI18n} from "../js/i18n";
-import {defineComponent, nextTick, onMounted, onUnmounted, ref} from "vue";
+import {nextTick, onMounted, onUnmounted, ref} from "vue";
 import I18nFrame from "./I18nFrame.vue";
 
 /**
@@ -147,193 +147,176 @@ type ConfirmDialogData = {
 type ConfirmDialogCallback = {
 	(confirmed: boolean, alt?: boolean): void;
 };
+</script>
 
-export default defineComponent({
-	name: "ConfirmDialog",
-	components: {I18nFrame},
-	setup() {
-		const {t} = useI18n();
-		const data = ref<ConfirmDialogData>();
-		const callback = ref<ConfirmDialogCallback>();
-		const confirmButton = ref<HTMLButtonElement | null>(null);
-		const cancelButton = ref<HTMLButtonElement | null>(null);
-		/** Questions waiting their turn (`wait`), oldest first. */
-		const waiting: {data: ConfirmDialogData; callback: ConfirmDialogCallback}[] = [];
-		const dialogElement = ref<HTMLElement | null>(null);
-		/** Whether the question on screen takes answers yet (`ARM_MS`). */
-		const armed = ref(true);
-		let armTimer: ReturnType<typeof setTimeout> | undefined;
-		/**
-		 * What had the focus before the first dialog of a run of them (one
-		 * question after another) opened: it gets it back after the last.
-		 */
-		let returnFocus: HTMLElement | null = null;
-		let inRun = false;
+<script setup lang="ts">
+const {t} = useI18n();
+const data = ref<ConfirmDialogData>();
+const callback = ref<ConfirmDialogCallback>();
+const confirmButton = ref<HTMLButtonElement | null>(null);
+const cancelButton = ref<HTMLButtonElement | null>(null);
+/** Questions waiting their turn (`wait`), oldest first. */
+const waiting: {data: ConfirmDialogData; callback: ConfirmDialogCallback}[] = [];
+const dialogElement = ref<HTMLElement | null>(null);
+/** Whether the question on screen takes answers yet (`ARM_MS`). */
+const armed = ref(true);
+let armTimer: ReturnType<typeof setTimeout> | undefined;
+/**
+ * What had the focus before the first dialog of a run of them (one
+ * question after another) opened: it gets it back after the last.
+ */
+let returnFocus: HTMLElement | null = null;
+let inRun = false;
 
-		/**
-		 * The main answer takes the focus; a destructive dialog's cancel does,
-		 * so Enter never deletes by accident; a question that opened by itself
-		 * keeps it on the dialog until it is armed. The overlay fades in with
-		 * a `visibility` transition and a hidden element cannot take the
-		 * focus, so this runs right after the render (a question replacing
-		 * another, the overlay already shown) and again when the fade ends.
-		 */
-		const focusAnswer = () => {
-			if (!data.value) {
-				return;
+/**
+ * The main answer takes the focus; a destructive dialog's cancel does,
+ * so Enter never deletes by accident; a question that opened by itself
+ * keeps it on the dialog until it is armed. The overlay fades in with
+ * a `visibility` transition and a hidden element cannot take the
+ * focus, so this runs right after the render (a question replacing
+ * another, the overlay already shown) and again when the fade ends.
+ */
+const focusAnswer = () => {
+	if (!data.value) {
+		return;
+	}
+
+	if (!armed.value) {
+		dialogElement.value?.focus();
+		return;
+	}
+
+	(data.value.primary ? confirmButton.value : cancelButton.value)?.focus();
+};
+
+const onOverlayShown = (event: TransitionEvent) => {
+	if (event.target === event.currentTarget && event.propertyName === "opacity") {
+		focusAnswer();
+	}
+};
+
+const show = (incoming: ConfirmDialogData, cb: ConfirmDialogCallback) => {
+	if (!inRun) {
+		inRun = true;
+		returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+	}
+
+	data.value = incoming;
+	callback.value = cb;
+	clearTimeout(armTimer);
+	armed.value = !incoming.wait;
+
+	if (incoming.wait) {
+		armTimer = setTimeout(() => {
+			armed.value = true;
+
+			// Onto the main answer, unless the user has moved the focus
+			// within the dialog meanwhile.
+			const active = document.activeElement;
+
+			if (!dialogElement.value?.contains(active) || active === dialogElement.value) {
+				void nextTick(focusAnswer);
 			}
+		}, ARM_MS);
+	}
 
-			if (!armed.value) {
-				dialogElement.value?.focus();
-				return;
-			}
+	void nextTick(focusAnswer);
+};
 
-			(data.value.primary ? confirmButton.value : cancelButton.value)?.focus();
-		};
+const open = (incoming: ConfirmDialogData, cb: ConfirmDialogCallback) => {
+	if (data.value && callback.value) {
+		// A question that waits its turn queues behind what is up.
+		if (incoming.wait) {
+			waiting.push({data: incoming, callback: cb});
+			return;
+		}
 
-		const onOverlayShown = (event: TransitionEvent) => {
-			if (event.target === event.currentTarget && event.propertyName === "opacity") {
-				focusAnswer();
-			}
-		};
-
-		const show = (incoming: ConfirmDialogData, cb: ConfirmDialogCallback) => {
-			if (!inRun) {
-				inRun = true;
-				returnFocus =
-					document.activeElement instanceof HTMLElement ? document.activeElement : null;
-			}
-
-			data.value = incoming;
-			callback.value = cb;
-			clearTimeout(armTimer);
-			armed.value = !incoming.wait;
-
-			if (incoming.wait) {
-				armTimer = setTimeout(() => {
-					armed.value = true;
-
-					// Onto the main answer, unless the user has moved the focus
-					// within the dialog meanwhile.
-					const active = document.activeElement;
-
-					if (!dialogElement.value?.contains(active) || active === dialogElement.value) {
-						void nextTick(focusAnswer);
-					}
-				}, ARM_MS);
-			}
-
-			void nextTick(focusAnswer);
-		};
-
-		const open = (incoming: ConfirmDialogData, cb: ConfirmDialogCallback) => {
-			if (data.value && callback.value) {
-				// A question that waits its turn queues behind what is up.
-				if (incoming.wait) {
-					waiting.push({data: incoming, callback: cb});
-					return;
-				}
-
-				// One dialog at a time: a question still open when another
-				// arrives is answered no, rather than left waiting for ever
-				// (a translation's download question holds requests on it) --
-				// unless it is one that waits, which goes back to waiting.
-				if (data.value.wait) {
-					waiting.unshift({data: data.value, callback: callback.value});
-				} else {
-					const previous = callback.value;
-
-					show(incoming, cb);
-					previous(false);
-					return;
-				}
-			}
+		// One dialog at a time: a question still open when another
+		// arrives is answered no, rather than left waiting for ever
+		// (a translation's download question holds requests on it) --
+		// unless it is one that waits, which goes back to waiting.
+		if (data.value.wait) {
+			waiting.unshift({data: data.value, callback: callback.value});
+		} else {
+			const previous = callback.value;
 
 			show(incoming, cb);
-		};
+			previous(false);
+			return;
+		}
+	}
 
-		const close = (result: boolean, alt = false) => {
-			const answer = callback.value;
+	show(incoming, cb);
+};
 
-			clearTimeout(armTimer);
-			data.value = undefined;
-			callback.value = undefined;
-			answer?.(!!result, result && alt);
+const close = (result: boolean, alt = false) => {
+	const answer = callback.value;
 
-			// The answer may itself have opened a dialog; otherwise the next
-			// waiting question, else the focus goes back where it was.
-			if (data.value) {
-				return;
-			}
+	clearTimeout(armTimer);
+	data.value = undefined;
+	callback.value = undefined;
+	answer?.(!!result, result && alt);
 
-			const next = waiting.shift();
+	// The answer may itself have opened a dialog; otherwise the next
+	// waiting question, else the focus goes back where it was.
+	if (data.value) {
+		return;
+	}
 
-			if (next) {
-				show(next.data, next.callback);
-				return;
-			}
+	const next = waiting.shift();
 
-			if (returnFocus?.isConnected) {
-				returnFocus.focus();
-			}
+	if (next) {
+		show(next.data, next.callback);
+		return;
+	}
 
-			returnFocus = null;
-			inRun = false;
-		};
+	if (returnFocus?.isConnected) {
+		returnFocus.focus();
+	}
 
-		/** A button's answer: none before the question is armed. */
-		const choose = (result: boolean, alt = false) => {
-			if (armed.value) {
-				close(result, alt);
-			}
-		};
+	returnFocus = null;
+	inRun = false;
+};
 
-		// One press answers one question: a held Escape's auto-repeats would
-		// answer each queued question no as it comes up, unseen.
-		const onEscape = (layer: string | null, repeat?: boolean) => {
-			if (layer === "confirm" && !repeat && armed.value) {
-				close(false);
-			}
-		};
+/** A button's answer: none before the question is armed. */
+const choose = (result: boolean, alt = false) => {
+	if (armed.value) {
+		close(result, alt);
+	}
+};
 
-		// Modal: Tab and Shift+Tab come round between the buttons and never
-		// leave for the app behind, which is not inert.
-		// A held Enter or Space never answers a question that opened by
-		// itself: its repeats are not a decision.
-		const onKeydown = (event: KeyboardEvent) => {
-			if (event.key === "Tab" && dialogElement.value) {
-				trapTab(event, dialogElement.value);
-				return;
-			}
+// One press answers one question: a held Escape's auto-repeats would
+// answer each queued question no as it comes up, unseen.
+const onEscape = (layer: string | null, repeat?: boolean) => {
+	if (layer === "confirm" && !repeat && armed.value) {
+		close(false);
+	}
+};
 
-			if (data.value?.wait && event.repeat && (event.key === "Enter" || event.key === " ")) {
-				event.preventDefault();
-				event.stopPropagation();
-			}
-		};
+// Modal: Tab and Shift+Tab come round between the buttons and never
+// leave for the app behind, which is not inert.
+// A held Enter or Space never answers a question that opened by
+// itself: its repeats are not a decision.
+const onKeydown = (event: KeyboardEvent) => {
+	if (event.key === "Tab" && dialogElement.value) {
+		trapTab(event, dialogElement.value);
+		return;
+	}
 
-		onMounted(() => {
-			eventbus.on("escapekey", onEscape);
-			eventbus.on("confirm-dialog", open);
-		});
+	if (data.value?.wait && event.repeat && (event.key === "Enter" || event.key === " ")) {
+		event.preventDefault();
+		event.stopPropagation();
+	}
+};
 
-		onUnmounted(() => {
-			clearTimeout(armTimer);
-			eventbus.off("escapekey", onEscape);
-			eventbus.off("confirm-dialog", open);
-		});
+onMounted(() => {
+	eventbus.on("escapekey", onEscape);
+	eventbus.on("confirm-dialog", open);
+});
 
-		return {
-			t,
-			data,
-			armed,
-			choose,
-			confirmButton,
-			cancelButton,
-			dialogElement,
-			onOverlayShown,
-			onKeydown,
-		};
-	},
+onUnmounted(() => {
+	clearTimeout(armTimer);
+	eventbus.off("escapekey", onEscape);
+	eventbus.off("confirm-dialog", open);
 });
 </script>

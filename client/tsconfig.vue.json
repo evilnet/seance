@@ -1,0 +1,6 @@
+{
+  // The .vue files, through Vue's content mapper (needs --runExternalCode).
+  // Its own file because oxlint refuses a tsconfig.json that names a mapper.
+  "extends": "./tsconfig.json",
+  "contentMappers": [{"package": "@vue/content-mapper"}]
+}

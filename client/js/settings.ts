@@ -417,7 +417,7 @@ const defaultConfig = {
 	},
 	theme: {
 		sync: true,
-		default: document.getElementById("theme")?.dataset.serverTheme,
+		default: document.getElementById("theme")?.dataset.serverTheme as string,
 		apply(store: TypedStore) {
 			loadTheme(store);
 			followScheme(store);

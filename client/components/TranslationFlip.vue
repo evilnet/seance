@@ -17,8 +17,8 @@
 	</span>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+<script setup lang="ts">
+import {computed, PropType} from "vue";
 import {useI18n} from "../js/i18n";
 import {useStore} from "../js/store";
 import {readingLanguage} from "../js/translate/reader";
@@ -26,39 +26,33 @@ import {languageName} from "../js/translate/languages";
 import {sourceText} from "../js/translate/labels";
 import type {ClientMessage} from "../js/types";
 
-export default defineComponent({
-	name: "TranslationFlip",
-	props: {
-		message: {type: Object as PropType<ClientMessage>, required: true},
-	},
-	setup(props) {
-		const store = useStore();
-		const {t} = useI18n();
-		const entry = computed(() => store.state.translations[props.message.id]);
-		const nameOf = (code: string) => languageName(code, readingLanguage());
+const props = defineProps({
+	message: {type: Object as PropType<ClientMessage>, required: true},
+});
 
-		const label = computed(() => {
-			const value = entry.value;
+const store = useStore();
+const {t} = useI18n();
+const entry = computed(() => store.state.translations[props.message.id]);
+const nameOf = (code: string) => languageName(code, readingLanguage());
 
-			if (!value) {
-				return "";
-			}
+const label = computed(() => {
+	const value = entry.value;
 
-			if (value.hidden) {
-				return t("translate.flip.showTranslation");
-			}
+	if (!value) {
+		return "";
+	}
 
-			// An own line's translation is the read-back of what was sent.
-			if (props.message.self && value.from) {
-				return t("translate.flip.sentIn", {language: nameOf(value.from)});
-			}
+	if (value.hidden) {
+		return t("translate.flip.showTranslation");
+	}
 
-			return t("translate.flip.translatedFrom", {
-				language: sourceText(value.from, value.to, value.candidates ?? [], nameOf),
-			});
-		});
+	// An own line's translation is the read-back of what was sent.
+	if (props.message.self && value.from) {
+		return t("translate.flip.sentIn", {language: nameOf(value.from)});
+	}
 
-		return {entry, label};
-	},
+	return t("translate.flip.translatedFrom", {
+		language: sourceText(value.from, value.to, value.candidates ?? [], nameOf),
+	});
 });
 </script>

@@ -190,7 +190,7 @@
 						<span id="connect:portseparator">:</span>
 						<input
 							id="connect:port"
-							v-model.number="form.port"
+							v-model.number="(form.port as number | '')"
 							dir="auto"
 							class="input"
 							type="number"
@@ -591,7 +591,7 @@
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, onMounted, reactive, ref, watch} from "vue";
+import {computed, onMounted, reactive, ref, watch} from "vue";
 
 import {useStore} from "../../js/store";
 import {brandingFeatures, expandNick, nickFromAccount} from "../../js/branding";
@@ -617,6 +617,7 @@ import {
 	signInServiceDown,
 	takeSignInRefusal,
 } from "../../js/helpers/signInRefusal";
+import type {ConfigNetDefaults} from "../../../shared/types/config";
 import RevealPassword from "../RevealPassword.vue";
 import SidebarToggle from "../SidebarToggle.vue";
 
@@ -637,570 +638,6 @@ const CONNECT_PARAMS = [
 	"channels",
 	"saslAccount",
 ];
-
-export default defineComponent({
-	name: "Connect",
-	components: {
-		RevealPassword,
-		SidebarToggle,
-	},
-	props: {
-		queryParams: Object,
-	},
-	setup(props) {
-		const store = useStore();
-		// Branding is loaded before the app renders, so a snapshot is enough.
-		const branding = store.state.branding;
-		const features = brandingFeatures(branding);
-		const network = branding.defaultNetwork;
-		const defaults = store.state.serverConfiguration?.defaults;
-		// Every label here — including the branding-catalog keys — speaks
-		// through useI18n's t: reactive on a locale change, and the deploy's
-		// `strings` overrides still win there (useI18n applies them ahead of
-		// the catalog lookup, the same rule brandingString applied).
-		const {t} = useI18n();
-		// Bound attributes read computeds, not inline calls, so the key stays
-		// double-quoted for the pot↔call-site check.
-		const ariaLabel = computed(() => t("connect.ariaLabel"));
-		const serverAddressLabel = computed(() => t("connect.serverAddress"));
-		const serverPortLabel = computed(() => t("connect.serverPort"));
-		const channelsPlaceholder = computed(() => t("connect.channelsPlaceholder"));
-		const serverPasswordHelp = computed(() => t("form.serverPasswordHelp"));
-		const tls = network?.tls ?? defaults?.tls ?? true;
-		// The server the deploy points at. Pinned when the host is locked.
-		const server = {
-			host: network?.host || defaults?.host || "",
-			port:
-				network?.port ??
-				// 6697 is TheLounge's plain-IRC default; not meaningful over WebSocket.
-				(defaults?.port && defaults.port !== 6697 ? defaults.port : defaultPort(tls)),
-			tls,
-		};
-		const form = reactive<ConnectOptions>({
-			...server,
-			nick: network?.nick ? expandNick(network.nick) : defaults?.nick || "",
-			join: network?.channels?.join(", ") || defaults?.join || "",
-			sasl: defaults?.sasl === "plain" ? "plain" : "",
-			saslAccount: defaults?.saslAccount || "",
-			saslPassword: defaults?.saslPassword || "",
-			serverPassword: "",
-		});
-
-		// `lockHost` hides the server fields; `allowCustomServer: false` does the
-		// same and additionally ignores any other host from saved networks or
-		// URL parameters.
-		const hostLocked = !!network && (network.lockHost === true || !features.allowCustomServer);
-		const networkLabel = network?.name || server.host;
-		const showSavedNetworks = features.saveNetworks;
-
-		const pinServer = () => {
-			if (hostLocked) {
-				Object.assign(form, server);
-				form.transport = "websocket"; // the deploy's server is a WebSocket one
-			}
-		};
-
-		// The one kind of connection with two suggested ports: switching away
-		// from wss:// and back returns to 8443 where that is what it was.
-		const wssPorts = new Map<string, number>();
-
-		/** The kind of connection changed: a suggested port follows it, the user's own stays. */
-		const swapPort = (
-			fromTls: boolean,
-			from: ConnectOptions["transport"],
-			toTls: boolean,
-			to: ConnectOptions["transport"]
-		) => {
-			if (!isSuggestedPort(form.port, fromTls, from)) {
-				return;
-			}
-
-			if (fromTls && from !== "tcp") {
-				wssPorts.set(form.host, form.port);
-			}
-
-			const left = toTls && to !== "tcp" ? wssPorts.get(form.host) : undefined;
-			form.port = left ?? defaultPort(toTls, to);
-		};
-
-		// IRC over TCP: only the app shell can open a raw socket.
-		const canUseTcp = isShell();
-		const connection = computed({
-			get: () => form.transport ?? "websocket",
-			set(value: string) {
-				const next = value === "tcp" ? "tcp" : "websocket";
-
-				swapPort(form.tls, form.transport, form.tls, next);
-
-				form.transport = next;
-			},
-		});
-
-		// The known network the server fields name right now, and picking
-		// one: the fields are the state, so editing the host by hand reads
-		// back as "Another server" with nothing to keep in step.
-		const knownNetwork = computed({
-			get: () =>
-				KNOWN_NETWORKS.find(
-					(known) =>
-						known.host === form.host.trim().toLowerCase() &&
-						known.port === form.port &&
-						known.tls === form.tls &&
-						(form.transport ?? "websocket") === "websocket"
-				)?.id ?? "",
-			set(id: string) {
-				const known = knownNetworkById(id);
-
-				if (!known) {
-					return;
-				}
-
-				form.host = known.host;
-				form.port = known.port;
-				form.tls = known.tls;
-				form.transport = "websocket";
-
-				if (known.channels && !form.join?.trim()) {
-					form.join = known.channels.join(", ");
-				}
-			},
-		});
-
-		// The sign-in panel replaces the whole form; `brandingFeatures` only
-		// reports it when there is a `defaultNetwork` to sign in to, and pins
-		// the server when it does.
-		const signInMode = features.signIn;
-		const guestAccess = features.guestAccess;
-		// A computed, not a snapshot: the intro must follow a locale change.
-		const signInIntro = computed(() => t("connect.signInIntro"));
-		/** The network's sign-up page (`links.register`), if the deploy has one. */
-		const registerLink = branding.links?.register;
-		/** The guest half's own field, so prefilling an account leaves it be. */
-		const guestNick = ref(network?.nick ? expandNick(network.nick) : "");
-		/** "Stay signed in": remember the password *and* connect on next load,
-		 * which together are what make the sign-in screen a first-run screen. */
-		const rememberMe = ref(false);
-
-		const showSasl = ref(false);
-		const showServerPassword = ref(false);
-		const rememberPassword = ref(false);
-		const autoconnect = ref(false);
-		/** Push defaults to on for a new network: the flag means "register when
-		 * the server supports it", which is what nearly everyone wants. */
-		const pushEnabled = ref(true);
-
-		/** Browser notifications default to on for a new network (no
-		 * authentication involved, unlike push). */
-		const notifyEnabled = ref(true);
-
-		/** The toggle itself is the user gesture for the Notification
-		 * permission ask (only while the decision is still open). */
-		const onNotifyToggle = () => {
-			if (notifyEnabled.value && nativeAlertsAvailable()) {
-				void askNativeAlertPermission();
-				return;
-			}
-
-			if (
-				notifyEnabled.value &&
-				typeof Notification !== "undefined" &&
-				Notification.permission === "default"
-			) {
-				void Notification.requestPermission().catch(() => undefined);
-			}
-		};
-
-		/** The saved entry the form was filled from; its uuid is reused on connect. */
-		const selectedUuid = ref<string | null>(null);
-		const submitted = ref<ConnectOptions | null>(null);
-		const notice = ref("");
-		const passwordInput = ref<HTMLInputElement | null>(null);
-		const serverPasswordInput = ref<HTMLInputElement | null>(null);
-
-		const prefill = (net: SavedNetwork) => {
-			form.host = net.host;
-			form.port = net.port;
-			form.tls = net.tls;
-
-			form.transport = net.transport ?? "websocket";
-
-			form.nick = net.nick;
-			form.join = net.join;
-			form.sasl = net.sasl;
-			form.saslAccount = net.saslAccount;
-			form.saslPassword = net.saslPassword;
-			showSasl.value = net.sasl === "plain";
-			form.serverPassword = net.serverPassword ?? "";
-			showServerPassword.value = !!net.hasServerPassword;
-			rememberPassword.value = !!net.rememberPassword;
-			autoconnect.value = !!net.autoconnect;
-			pushEnabled.value = net.pushEnabled !== false;
-			notifyEnabled.value = net.notifyEnabled !== false;
-			selectedUuid.value = net.uuid;
-			notice.value = "";
-			pinServer();
-		};
-
-		const hasConnectParams = CONNECT_PARAMS.some(
-			(key) => props.queryParams && props.queryParams[key] !== undefined
-		);
-
-		// boot.ts routes here when a web+irc:// link (or a ?host= URL) names a
-		// server that is not approved yet (`fromLink`), was refused by a locked
-		// deploy (`linkIgnored`), or matches a saved network that still needs
-		// its password typed (`savedLink`). See docs/resources/irc-links.md.
-		const savedLinkUuid = firstParam(props.queryParams?.savedLink);
-		const savedLink = savedLinkUuid ? saved.get(savedLinkUuid) : undefined;
-		const linkIgnored = firstParam(props.queryParams?.linkIgnored);
-		const fromLink = isTruthyParam(props.queryParams?.fromLink);
-		// A deploy with a network of its own offers that one, not a list.
-		const showKnownNetworks = !hostLocked && !fromLink && !network && KNOWN_NETWORKS.length > 0;
-		let focusPassword: "sasl" | "server" | false = false;
-
-		if (savedLink) {
-			prefill(savedLink);
-			const linkJoin = firstParam(props.queryParams?.join);
-
-			if (linkJoin) {
-				form.join = mergeJoinLists(form.join, linkJoin);
-			}
-
-			if (savedLink.sasl === "plain" && !savedLink.saslPassword) {
-				notice.value = t("connect.enterPassword", {account: savedLink.saslAccount});
-				focusPassword = "sasl";
-			} else if (savedLink.hasServerPassword && !savedLink.serverPassword) {
-				notice.value = t("connect.enterServerPassword", {host: savedLink.host});
-				focusPassword = "server";
-			}
-		} else if (hasConnectParams) {
-			applyQueryParams(form, props.queryParams, canUseTcp);
-			pinServer();
-			showSasl.value = form.sasl === "plain" || !!form.saslAccount;
-		} else {
-			// Pre-fill from the last-used entry only while nothing is live yet;
-			// with networks up, this screen is "add another network" and starts
-			// blank. Existing entries are managed in Settings → Networks.
-			const last =
-				showSavedNetworks && store.state.networks.length === 0
-					? saved.lastUsed()
-					: undefined;
-
-			if (last) {
-				prefill(last);
-
-				if (signInMode) {
-					rememberMe.value = rememberPassword.value;
-
-					// A returning guest gets their own nick back; a returning
-					// account holder gets the account, and the guest field
-					// keeps the deploy's pattern.
-					if (last.sasl !== "plain" && last.nick) {
-						guestNick.value = last.nick;
-					}
-				}
-			} else {
-				showSasl.value = form.sasl === "plain" || !!form.saslAccount;
-			}
-		}
-
-		// What the link asked for, said out loud — the approval step's context.
-		// A computed so a locale change re-renders it while the dialog is up.
-		const linkNotice = computed(() => {
-			if (linkIgnored) {
-				return t("connect.linkIgnored", {network: networkLabel, host: linkIgnored});
-			}
-
-			if (fromLink && !savedLink && form.host) {
-				return form.join
-					? t("connect.linkSuggestJoin", {
-							host: form.host,
-							port: form.port,
-							channels: form.join,
-					  })
-					: t("connect.linkSuggest", {host: form.host, port: form.port});
-			}
-
-			return "";
-		});
-
-		// A plain irc:// link in the app: say the connection would be
-		// cleartext. The TLS switch is right there; nothing tries TLS behind
-		// the user's back (some networks have no TLS port).
-		const linkCleartext = computed(
-			() => fromLink && !savedLink && form.transport === "tcp" && !form.tls
-		);
-
-		// Follow the TLS checkbox while the port is still one of the defaults.
-		watch(
-			() => form.tls,
-			(useTls) => {
-				swapPort(!useTls, form.transport, useTls, form.transport);
-			}
-		);
-
-		/**
-		 * A sign-in deploy connects to one server, so it keeps one saved
-		 * entry: signing in again — as the same account, as someone else, or
-		 * as a guest — replaces it instead of leaving a list of
-		 * near-identical networks behind (`findMatching` keys on the nick,
-		 * and a guest's nick changes every visit).
-		 */
-		const signInUuid = () =>
-			selectedUuid.value ??
-			saved.list().find((net) => net.host === server.host && net.port === server.port)?.uuid;
-
-		/** The tail every path on this screen shares. */
-		const start = (options: {rememberPassword: boolean; autoconnect: boolean}) => {
-			submitted.value = {...form};
-			notice.value = "";
-			const uuid = (signInMode ? signInUuid() : selectedUuid.value) ?? undefined;
-			const live = signInMode && uuid ? clientForNetwork(uuid) : undefined;
-
-			// Signing in over a live session (a guest choosing Sign in on the
-			// Account page): the new identity is the point, so end that
-			// connection now. Left up, the credentials would only wait for
-			// its next reconnect (`applySettings`).
-			if (live && live.state !== "disconnected") {
-				live.disconnect();
-			}
-
-			const client = createNetwork({
-				...submitted.value,
-				uuid,
-				hasServerPassword: !!submitted.value.serverPassword,
-				pushEnabled: pushEnabled.value,
-				notifyEnabled: notifyEnabled.value,
-				...options,
-			});
-			selectedUuid.value = client.uuid;
-			autoconnectSavedNetworks();
-		};
-
-		/** Sign in: the account and password are the SASL credentials, and the
-		 * account is the nick unless it holds characters a nick may not. */
-		const onSignIn = () => {
-			form.sasl = "plain";
-			// The last resort only comes up for an account with no
-			// nick-legal character at all on a deploy that sets no nick
-			// pattern; an empty NICK must never reach the wire.
-			form.nick = nickFromAccount(
-				form.saslAccount,
-				guestNick.value || expandNick("guest????")
-			);
-
-			const remember = showSavedNetworks && rememberMe.value;
-			start({rememberPassword: remember, autoconnect: remember});
-		};
-
-		/** Connect as a guest: no SASL, and nothing kept for the next visit. */
-		const onGuest = () => {
-			const nick = guestNick.value.trim();
-
-			if (!/^[^\s:!@]+$/.test(nick)) {
-				notice.value = t("connect.guestNickRequired");
-				return;
-			}
-
-			form.nick = nick;
-			form.sasl = "";
-			form.saslAccount = "";
-			form.saslPassword = "";
-			start({rememberPassword: false, autoconnect: false});
-		};
-
-		// The Return that commits an IME candidate is the composition's.
-		const onGuestEnter = (event: KeyboardEvent) => {
-			if (!isImeComposing(event)) {
-				onGuest();
-			}
-		};
-
-		const onSubmit = () => {
-			if (signInMode) {
-				onSignIn();
-				return;
-			}
-
-			// A saved passkey sign-in, prefilled: Connect keeps it (it has no
-			// field of its own here), as long as the form still points at
-			// the deploy's server.
-			const keepOAuth =
-				!showSasl.value && form.sasl === "oauthbearer" && providerSignInFor(form);
-			form.sasl = showSasl.value ? "plain" : keepOAuth ? "oauthbearer" : "";
-
-			if (!showSasl.value) {
-				form.saslPassword = "";
-
-				if (!keepOAuth) {
-					form.saslAccount = "";
-				}
-			}
-
-			if (!showServerPassword.value) {
-				form.serverPassword = "";
-			}
-
-			start({
-				rememberPassword:
-					(showSasl.value || showServerPassword.value) && rememberPassword.value,
-				autoconnect: autoconnect.value,
-			});
-		};
-
-		/**
-		 * Sign in with the deploy's provider (passkeys): the browser leaves
-		 * for its sign-in page, and the network connects when it comes back
-		 * (signIn.ts). Only for the deploy's own server, whose ircd takes the
-		 * provider's tokens.
-		 */
-		const passkeyOffered = providerSignInAvailable() && !fromLink;
-		const onDeployServer = computed(() => providerSignInFor(form));
-		const passkeyBusy = ref(false);
-		const onPasskey = async () => {
-			passkeyBusy.value = true;
-			notice.value = "";
-			const uuid = (signInMode ? signInUuid() : selectedUuid.value) ?? undefined;
-
-			try {
-				await beginProviderSignIn({
-					...form,
-					...(signInMode ? server : {}),
-					// The panel's nick comes from the account once signed in.
-					nick: signInMode ? "" : form.nick,
-					uuid,
-					pushEnabled: pushEnabled.value,
-					notifyEnabled: notifyEnabled.value,
-				});
-			} catch (e) {
-				passkeyBusy.value = false;
-				notice.value = t("connect.passkeyUnavailable");
-			}
-		};
-		// A sign-in the server did not take brings the user back here
-		// (socket-events/network.ts `network:aborted`): say why, with the
-		// account filled in and the password ready to type again. A second
-		// try from this panel never left it, hence the watch.
-		const showRefusal = (): boolean => {
-			const refusal = signInMode ? takeSignInRefusal() : undefined;
-
-			if (!refusal) {
-				return false;
-			}
-
-			const entry = saved.get(refusal.network);
-
-			if (entry) {
-				prefill(entry);
-				rememberMe.value = rememberPassword.value;
-			}
-
-			form.saslPassword = "";
-			submitted.value = null;
-			notice.value = signInServiceDown(refusal.cause)
-				? t("connect.signInServiceDown")
-				: refusal.cause === "unexplained"
-				? t("connect.signInWrongLogin")
-				: t("connect.signInRefused", {reason: refusal.reason});
-			return true;
-		};
-
-		if (showRefusal()) {
-			focusPassword = "sasl";
-		}
-
-		watch(pendingSignInRefusal, () => {
-			if (showRefusal()) {
-				passwordInput.value?.focus();
-			}
-		});
-
-		const signInFailure = takeSignInFailure();
-
-		if (signInFailure !== undefined) {
-			notice.value = signInFailure
-				? t("connect.passkeyFailedReason", {reason: signInFailure})
-				: t("connect.passkeyFailed");
-		}
-
-		const cancelLink = async () => {
-			autoconnectSavedNetworks();
-
-			// createNetwork dispatches its lobby synchronously and normally moves
-			// us away from this dialog. If there was nothing to start, return to
-			// an existing network or the ordinary blank connect screen.
-			if (router.currentRoute.value.name !== "Connect") {
-				return;
-			}
-
-			const firstChannel = store.state.networks[0]?.channels[0];
-
-			if (firstChannel) {
-				switchToChannel(firstChannel);
-			} else {
-				await router.replace({name: "Connect"});
-			}
-		};
-
-		onMounted(() => {
-			// A link to a saved network whose password was not remembered:
-			// everything is filled in but the password, so put the cursor there.
-			if (focusPassword === "sasl") {
-				passwordInput.value?.focus();
-			} else if (focusPassword === "server") {
-				serverPasswordInput.value?.focus();
-			}
-		});
-
-		return {
-			dragRegion: macDragRegion(),
-			KNOWN_NETWORKS,
-			knownNetwork,
-			showKnownNetworks,
-			form,
-			store,
-			t,
-			canUseTcp,
-			connection,
-			ariaLabel,
-			serverAddressLabel,
-			serverPortLabel,
-			channelsPlaceholder,
-			signInMode,
-			guestAccess,
-			signInIntro,
-			registerLink,
-			guestNick,
-			rememberMe,
-			onGuest,
-			onGuestEnter,
-			hostLocked,
-			networkLabel,
-			showSavedNetworks,
-			showSasl,
-			showServerPassword,
-			serverPasswordHelp,
-			rememberPassword,
-			autoconnect,
-			pushEnabled,
-			notifyEnabled,
-			onNotifyToggle,
-			selectedUuid,
-			submitted,
-			notice,
-			linkNotice,
-			linkCleartext,
-			fromLink,
-			passwordInput,
-			serverPasswordInput,
-			onSubmit,
-			cancelLink,
-			passkeyOffered,
-			onDeployServer,
-			passkeyBusy,
-			onPasskey,
-		};
-	},
-});
 
 function isTruthyParam(value: unknown): boolean {
 	if (Array.isArray(value)) {
@@ -1272,4 +709,507 @@ function firstParam(value: unknown): string | undefined {
 
 	return value === undefined || value === null ? undefined : String(value);
 }
+</script>
+
+<script setup lang="ts">
+const props = defineProps({
+	queryParams: Object,
+});
+
+const store = useStore();
+// Branding is loaded before the app renders, so a snapshot is enough.
+const branding = store.state.branding;
+const features = brandingFeatures(branding);
+const network = branding.defaultNetwork;
+const defaults = store.state.serverConfiguration?.defaults as ConfigNetDefaults | undefined;
+// Every label here — including the branding-catalog keys — speaks
+// through useI18n's t: reactive on a locale change, and the deploy's
+// `strings` overrides still win there (useI18n applies them ahead of
+// the catalog lookup, the same rule brandingString applied).
+const {t} = useI18n();
+// Bound attributes read computeds, not inline calls, so the key stays
+// double-quoted for the pot↔call-site check.
+const ariaLabel = computed(() => t("connect.ariaLabel"));
+const serverAddressLabel = computed(() => t("connect.serverAddress"));
+const serverPortLabel = computed(() => t("connect.serverPort"));
+const channelsPlaceholder = computed(() => t("connect.channelsPlaceholder"));
+const serverPasswordHelp = computed(() => t("form.serverPasswordHelp"));
+const tls = network?.tls ?? defaults?.tls ?? true;
+// The server the deploy points at. Pinned when the host is locked.
+const server = {
+	host: network?.host || defaults?.host || "",
+	port:
+		network?.port ??
+		// 6697 is TheLounge's plain-IRC default; not meaningful over WebSocket.
+		(defaults?.port && defaults.port !== 6697 ? defaults.port : defaultPort(tls)),
+	tls,
+};
+const form = reactive<ConnectOptions>({
+	...server,
+	nick: network?.nick ? expandNick(network.nick) : defaults?.nick || "",
+	join: network?.channels?.join(", ") || defaults?.join || "",
+	sasl: defaults?.sasl === "plain" ? "plain" : "",
+	saslAccount: defaults?.saslAccount || "",
+	saslPassword: defaults?.saslPassword || "",
+	serverPassword: "",
+});
+
+// `lockHost` hides the server fields; `allowCustomServer: false` does the
+// same and additionally ignores any other host from saved networks or
+// URL parameters.
+const hostLocked = !!network && (network.lockHost === true || !features.allowCustomServer);
+const networkLabel = network?.name || server.host;
+const showSavedNetworks = features.saveNetworks;
+
+const pinServer = () => {
+	if (hostLocked) {
+		Object.assign(form, server);
+		form.transport = "websocket"; // the deploy's server is a WebSocket one
+	}
+};
+
+// The one kind of connection with two suggested ports: switching away
+// from wss:// and back returns to 8443 where that is what it was.
+const wssPorts = new Map<string, number>();
+
+/** The kind of connection changed: a suggested port follows it, the user's own stays. */
+const swapPort = (
+	fromTls: boolean,
+	from: ConnectOptions["transport"],
+	toTls: boolean,
+	to: ConnectOptions["transport"]
+) => {
+	if (!isSuggestedPort(form.port, fromTls, from)) {
+		return;
+	}
+
+	if (fromTls && from !== "tcp") {
+		wssPorts.set(form.host, form.port);
+	}
+
+	const left = toTls && to !== "tcp" ? wssPorts.get(form.host) : undefined;
+	form.port = left ?? defaultPort(toTls, to);
+};
+
+// IRC over TCP: only the app shell can open a raw socket.
+const canUseTcp = isShell();
+const connection = computed({
+	get: () => form.transport ?? "websocket",
+	set(value: string) {
+		const next = value === "tcp" ? "tcp" : "websocket";
+
+		swapPort(form.tls, form.transport, form.tls, next);
+
+		form.transport = next;
+	},
+});
+
+// The known network the server fields name right now, and picking
+// one: the fields are the state, so editing the host by hand reads
+// back as "Another server" with nothing to keep in step.
+const knownNetwork = computed({
+	get: () =>
+		KNOWN_NETWORKS.find(
+			(known) =>
+				known.host === form.host.trim().toLowerCase() &&
+				known.port === form.port &&
+				known.tls === form.tls &&
+				(form.transport ?? "websocket") === "websocket"
+		)?.id ?? "",
+	set(id: string) {
+		const known = knownNetworkById(id);
+
+		if (!known) {
+			return;
+		}
+
+		form.host = known.host;
+		form.port = known.port;
+		form.tls = known.tls;
+		form.transport = "websocket";
+
+		if (known.channels && !form.join?.trim()) {
+			form.join = known.channels.join(", ");
+		}
+	},
+});
+
+// The sign-in panel replaces the whole form; `brandingFeatures` only
+// reports it when there is a `defaultNetwork` to sign in to, and pins
+// the server when it does.
+const signInMode = features.signIn;
+const guestAccess = features.guestAccess;
+// A computed, not a snapshot: the intro must follow a locale change.
+const signInIntro = computed(() => t("connect.signInIntro"));
+/** The network's sign-up page (`links.register`), if the deploy has one. */
+const registerLink = branding.links?.register;
+/** The guest half's own field, so prefilling an account leaves it be. */
+const guestNick = ref(network?.nick ? expandNick(network.nick) : "");
+/** "Stay signed in": remember the password *and* connect on next load,
+ * which together are what make the sign-in screen a first-run screen. */
+const rememberMe = ref(false);
+
+const showSasl = ref(false);
+const showServerPassword = ref(false);
+const rememberPassword = ref(false);
+const autoconnect = ref(false);
+/** Push defaults to on for a new network: the flag means "register when
+ * the server supports it", which is what nearly everyone wants. */
+const pushEnabled = ref(true);
+
+/** Browser notifications default to on for a new network (no
+ * authentication involved, unlike push). */
+const notifyEnabled = ref(true);
+
+/** The toggle itself is the user gesture for the Notification
+ * permission ask (only while the decision is still open). */
+const onNotifyToggle = () => {
+	if (notifyEnabled.value && nativeAlertsAvailable()) {
+		void askNativeAlertPermission();
+		return;
+	}
+
+	if (
+		notifyEnabled.value &&
+		typeof Notification !== "undefined" &&
+		Notification.permission === "default"
+	) {
+		void Notification.requestPermission().catch(() => undefined);
+	}
+};
+
+/** The saved entry the form was filled from; its uuid is reused on connect. */
+const selectedUuid = ref<string | null>(null);
+const submitted = ref<ConnectOptions | null>(null);
+const notice = ref("");
+const passwordInput = ref<HTMLInputElement | null>(null);
+const serverPasswordInput = ref<HTMLInputElement | null>(null);
+
+const prefill = (net: SavedNetwork) => {
+	form.host = net.host;
+	form.port = net.port;
+	form.tls = net.tls;
+
+	form.transport = net.transport ?? "websocket";
+
+	form.nick = net.nick;
+	form.join = net.join;
+	form.sasl = net.sasl;
+	form.saslAccount = net.saslAccount;
+	form.saslPassword = net.saslPassword;
+	showSasl.value = net.sasl === "plain";
+	form.serverPassword = net.serverPassword ?? "";
+	showServerPassword.value = !!net.hasServerPassword;
+	rememberPassword.value = !!net.rememberPassword;
+	autoconnect.value = !!net.autoconnect;
+	pushEnabled.value = net.pushEnabled !== false;
+	notifyEnabled.value = net.notifyEnabled !== false;
+	selectedUuid.value = net.uuid;
+	notice.value = "";
+	pinServer();
+};
+
+const hasConnectParams = CONNECT_PARAMS.some(
+	(key) => props.queryParams && props.queryParams[key] !== undefined
+);
+
+// boot.ts routes here when a web+irc:// link (or a ?host= URL) names a
+// server that is not approved yet (`fromLink`), was refused by a locked
+// deploy (`linkIgnored`), or matches a saved network that still needs
+// its password typed (`savedLink`). See docs/resources/irc-links.md.
+const savedLinkUuid = firstParam(props.queryParams?.savedLink);
+const savedLink = savedLinkUuid ? saved.get(savedLinkUuid) : undefined;
+const linkIgnored = firstParam(props.queryParams?.linkIgnored);
+const fromLink = isTruthyParam(props.queryParams?.fromLink);
+// A deploy with a network of its own offers that one, not a list.
+const showKnownNetworks = !hostLocked && !fromLink && !network && KNOWN_NETWORKS.length > 0;
+let focusPassword: "sasl" | "server" | false = false;
+
+if (savedLink) {
+	prefill(savedLink);
+	const linkJoin = firstParam(props.queryParams?.join);
+
+	if (linkJoin) {
+		form.join = mergeJoinLists(form.join, linkJoin);
+	}
+
+	if (savedLink.sasl === "plain" && !savedLink.saslPassword) {
+		notice.value = t("connect.enterPassword", {account: savedLink.saslAccount});
+		focusPassword = "sasl";
+	} else if (savedLink.hasServerPassword && !savedLink.serverPassword) {
+		notice.value = t("connect.enterServerPassword", {host: savedLink.host});
+		focusPassword = "server";
+	}
+} else if (hasConnectParams) {
+	applyQueryParams(form, props.queryParams, canUseTcp);
+	pinServer();
+	showSasl.value = form.sasl === "plain" || !!form.saslAccount;
+} else {
+	// Pre-fill from the last-used entry only while nothing is live yet;
+	// with networks up, this screen is "add another network" and starts
+	// blank. Existing entries are managed in Settings → Networks.
+	const last =
+		showSavedNetworks && store.state.networks.length === 0 ? saved.lastUsed() : undefined;
+
+	if (last) {
+		prefill(last);
+
+		if (signInMode) {
+			rememberMe.value = rememberPassword.value;
+
+			// A returning guest gets their own nick back; a returning
+			// account holder gets the account, and the guest field
+			// keeps the deploy's pattern.
+			if (last.sasl !== "plain" && last.nick) {
+				guestNick.value = last.nick;
+			}
+		}
+	} else {
+		showSasl.value = form.sasl === "plain" || !!form.saslAccount;
+	}
+}
+
+// What the link asked for, said out loud — the approval step's context.
+// A computed so a locale change re-renders it while the dialog is up.
+const linkNotice = computed(() => {
+	if (linkIgnored) {
+		return t("connect.linkIgnored", {network: networkLabel, host: linkIgnored});
+	}
+
+	if (fromLink && !savedLink && form.host) {
+		return form.join
+			? t("connect.linkSuggestJoin", {
+					host: form.host,
+					port: form.port,
+					channels: form.join,
+			  })
+			: t("connect.linkSuggest", {host: form.host, port: form.port});
+	}
+
+	return "";
+});
+
+// A plain irc:// link in the app: say the connection would be
+// cleartext. The TLS switch is right there; nothing tries TLS behind
+// the user's back (some networks have no TLS port).
+const linkCleartext = computed(
+	() => fromLink && !savedLink && form.transport === "tcp" && !form.tls
+);
+
+// Follow the TLS checkbox while the port is still one of the defaults.
+watch(
+	() => form.tls,
+	(useTls) => {
+		swapPort(!useTls, form.transport, useTls, form.transport);
+	}
+);
+
+/**
+ * A sign-in deploy connects to one server, so it keeps one saved
+ * entry: signing in again — as the same account, as someone else, or
+ * as a guest — replaces it instead of leaving a list of
+ * near-identical networks behind (`findMatching` keys on the nick,
+ * and a guest's nick changes every visit).
+ */
+const signInUuid = () =>
+	selectedUuid.value ??
+	saved.list().find((net) => net.host === server.host && net.port === server.port)?.uuid;
+
+/** The tail every path on this screen shares. */
+const start = (options: {rememberPassword: boolean; autoconnect: boolean}) => {
+	submitted.value = {...form};
+	notice.value = "";
+	const uuid = (signInMode ? signInUuid() : selectedUuid.value) ?? undefined;
+	const live = signInMode && uuid ? clientForNetwork(uuid) : undefined;
+
+	// Signing in over a live session (a guest choosing Sign in on the
+	// Account page): the new identity is the point, so end that
+	// connection now. Left up, the credentials would only wait for
+	// its next reconnect (`applySettings`).
+	if (live && live.state !== "disconnected") {
+		live.disconnect();
+	}
+
+	const client = createNetwork({
+		...submitted.value,
+		uuid,
+		hasServerPassword: !!submitted.value.serverPassword,
+		pushEnabled: pushEnabled.value,
+		notifyEnabled: notifyEnabled.value,
+		...options,
+	});
+	selectedUuid.value = client.uuid;
+	autoconnectSavedNetworks();
+};
+
+/** Sign in: the account and password are the SASL credentials, and the
+ * account is the nick unless it holds characters a nick may not. */
+const onSignIn = () => {
+	form.sasl = "plain";
+	// The last resort only comes up for an account with no
+	// nick-legal character at all on a deploy that sets no nick
+	// pattern; an empty NICK must never reach the wire.
+	form.nick = nickFromAccount(form.saslAccount, guestNick.value || expandNick("guest????"));
+
+	const remember = showSavedNetworks && rememberMe.value;
+	start({rememberPassword: remember, autoconnect: remember});
+};
+
+/** Connect as a guest: no SASL, and nothing kept for the next visit. */
+const onGuest = () => {
+	const nick = guestNick.value.trim();
+
+	if (!/^[^\s:!@]+$/.test(nick)) {
+		notice.value = t("connect.guestNickRequired");
+		return;
+	}
+
+	form.nick = nick;
+	form.sasl = "";
+	form.saslAccount = "";
+	form.saslPassword = "";
+	start({rememberPassword: false, autoconnect: false});
+};
+
+// The Return that commits an IME candidate is the composition's.
+const onGuestEnter = (event: KeyboardEvent) => {
+	if (!isImeComposing(event)) {
+		onGuest();
+	}
+};
+
+const onSubmit = () => {
+	if (signInMode) {
+		onSignIn();
+		return;
+	}
+
+	// A saved passkey sign-in, prefilled: Connect keeps it (it has no
+	// field of its own here), as long as the form still points at
+	// the deploy's server.
+	const keepOAuth = !showSasl.value && form.sasl === "oauthbearer" && providerSignInFor(form);
+	form.sasl = showSasl.value ? "plain" : keepOAuth ? "oauthbearer" : "";
+
+	if (!showSasl.value) {
+		form.saslPassword = "";
+
+		if (!keepOAuth) {
+			form.saslAccount = "";
+		}
+	}
+
+	if (!showServerPassword.value) {
+		form.serverPassword = "";
+	}
+
+	start({
+		rememberPassword: (showSasl.value || showServerPassword.value) && rememberPassword.value,
+		autoconnect: autoconnect.value,
+	});
+};
+
+/**
+ * Sign in with the deploy's provider (passkeys): the browser leaves
+ * for its sign-in page, and the network connects when it comes back
+ * (signIn.ts). Only for the deploy's own server, whose ircd takes the
+ * provider's tokens.
+ */
+const passkeyOffered = providerSignInAvailable() && !fromLink;
+const onDeployServer = computed(() => providerSignInFor(form));
+const passkeyBusy = ref(false);
+const onPasskey = async () => {
+	passkeyBusy.value = true;
+	notice.value = "";
+	const uuid = (signInMode ? signInUuid() : selectedUuid.value) ?? undefined;
+
+	try {
+		await beginProviderSignIn({
+			...form,
+			...(signInMode ? server : {}),
+			// The panel's nick comes from the account once signed in.
+			nick: signInMode ? "" : form.nick,
+			uuid,
+			pushEnabled: pushEnabled.value,
+			notifyEnabled: notifyEnabled.value,
+		});
+	} catch (e) {
+		passkeyBusy.value = false;
+		notice.value = t("connect.passkeyUnavailable");
+	}
+};
+// A sign-in the server did not take brings the user back here
+// (socket-events/network.ts `network:aborted`): say why, with the
+// account filled in and the password ready to type again. A second
+// try from this panel never left it, hence the watch.
+const showRefusal = (): boolean => {
+	const refusal = signInMode ? takeSignInRefusal() : undefined;
+
+	if (!refusal) {
+		return false;
+	}
+
+	const entry = saved.get(refusal.network);
+
+	if (entry) {
+		prefill(entry);
+		rememberMe.value = rememberPassword.value;
+	}
+
+	form.saslPassword = "";
+	submitted.value = null;
+	notice.value = signInServiceDown(refusal.cause)
+		? t("connect.signInServiceDown")
+		: refusal.cause === "unexplained"
+		? t("connect.signInWrongLogin")
+		: t("connect.signInRefused", {reason: refusal.reason});
+	return true;
+};
+
+if (showRefusal()) {
+	focusPassword = "sasl";
+}
+
+watch(pendingSignInRefusal, () => {
+	if (showRefusal()) {
+		passwordInput.value?.focus();
+	}
+});
+
+const signInFailure = takeSignInFailure();
+
+if (signInFailure !== undefined) {
+	notice.value = signInFailure
+		? t("connect.passkeyFailedReason", {reason: signInFailure})
+		: t("connect.passkeyFailed");
+}
+
+const cancelLink = async () => {
+	autoconnectSavedNetworks();
+
+	// createNetwork dispatches its lobby synchronously and normally moves
+	// us away from this dialog. If there was nothing to start, return to
+	// an existing network or the ordinary blank connect screen.
+	if (router.currentRoute.value.name !== "Connect") {
+		return;
+	}
+
+	const firstChannel = store.state.networks[0]?.channels[0];
+
+	if (firstChannel) {
+		switchToChannel(firstChannel);
+	} else {
+		await router.replace({name: "Connect"});
+	}
+};
+
+onMounted(() => {
+	// A link to a saved network whose password was not remembered:
+	// everything is filled in but the password, so put the cursor there.
+	if (focusPassword === "sasl") {
+		passwordInput.value?.focus();
+	} else if (focusPassword === "server") {
+		serverPasswordInput.value?.focus();
+	}
+});
+const dragRegion = macDragRegion();
 </script>

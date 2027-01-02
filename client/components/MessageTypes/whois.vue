@@ -240,8 +240,8 @@
 	</span>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+<script setup lang="ts">
+import {computed, PropType} from "vue";
 import {viewFor, whoisSubject} from "../../js/avatars/view";
 import eventbus from "../../js/eventbus";
 import {namesEqual} from "../../js/irc/casemap";
@@ -257,88 +257,63 @@ import Username from "../Username.vue";
 import {useI18n} from "../../js/i18n";
 import {frameSegments, KEEP} from "../../js/i18n/core";
 
-export default defineComponent({
-	name: "MessageTypeWhois",
-	components: {
-		Avatar,
-		I18nFrame,
-		ParsedMessage,
-		Username,
+const props = defineProps({
+	network: {
+		type: Object as PropType<ClientNetwork>,
+		required: true,
 	},
-	props: {
-		network: {
-			type: Object as PropType<ClientNetwork>,
-			required: true,
-		},
-		message: {
-			type: Object as PropType<ClientMessage>,
-			required: true,
-		},
-	},
-	setup(props) {
-		const {t} = useI18n();
-		const store = useStore();
-
-		// An oper with CHECK gets the full picture one click away.
-		const canCheck = computed(() => isOperOn(props.network) && hasPriv(props.network, "CHECK"));
-
-		// "Check <nick>", cut around the nick.
-		const checkParts = computed(() =>
-			frameSegments(t("whois.checkNick", {nick: KEEP}), ["nick"])
-		);
-
-		const self = computed(() =>
-			namesEqual(
-				String(props.message.whois.nick),
-				props.network.nick,
-				props.network.serverOptions.CASEMAPPING
-			)
-		);
-
-		const subject = computed(() =>
-			whoisSubject(
-				props.network.uuid,
-				String(props.message.whois.nick),
-				props.message.whois,
-				self.value
-			)
-		);
-		const avatar = computed(() =>
-			props.message.whois.whowas ? ({kind: "none"} as const) : viewFor(store, subject.value)
-		);
-
-		const about = computed(() => {
-			const {avatar: _picture, ...rest} = props.message.whois.metadata ?? {};
-			return Object.keys(rest).length ? rest : null;
-		});
-
-		const openProfile = (event: MouseEvent) => {
-			eventbus.emit("contextmenu:user", {
-				card: true,
-				event,
-				user: {nick: String(props.message.whois.nick), modes: []},
-				network: props.network,
-			});
-		};
-
-		const check = () => {
-			const target = store.state.activeChannel?.channel.id ?? props.network.channels[0].id;
-			socket.emit("input", {target, text: `/check ${String(props.message.whois.nick)}`});
-		};
-
-		return {
-			t,
-			KEEP,
-			fullTime: (date: number | Date) => formatDateTime(date),
-			self,
-			avatar,
-			subject,
-			about,
-			openProfile,
-			canCheck,
-			check,
-			checkParts,
-		};
+	message: {
+		type: Object as PropType<ClientMessage>,
+		required: true,
 	},
 });
+
+const {t} = useI18n();
+const store = useStore();
+
+// An oper with CHECK gets the full picture one click away.
+const canCheck = computed(() => isOperOn(props.network) && hasPriv(props.network, "CHECK"));
+
+// "Check <nick>", cut around the nick.
+const checkParts = computed(() => frameSegments(t("whois.checkNick", {nick: KEEP}), ["nick"]));
+
+const self = computed(() =>
+	namesEqual(
+		String(props.message.whois.nick),
+		props.network.nick,
+		props.network.serverOptions.CASEMAPPING
+	)
+);
+
+const subject = computed(() =>
+	whoisSubject(
+		props.network.uuid,
+		String(props.message.whois.nick),
+		props.message.whois,
+		self.value
+	)
+);
+const avatar = computed(() =>
+	props.message.whois.whowas ? ({kind: "none"} as const) : viewFor(store, subject.value)
+);
+
+const about = computed(() => {
+	const {avatar: _picture, ...rest} = props.message.whois.metadata ?? {};
+	return Object.keys(rest).length ? rest : null;
+});
+
+const openProfile = (event: MouseEvent) => {
+	eventbus.emit("contextmenu:user", {
+		card: true,
+		event,
+		user: {nick: String(props.message.whois.nick), modes: []},
+		network: props.network,
+	});
+};
+
+const check = () => {
+	const target = store.state.activeChannel?.channel.id ?? props.network.channels[0].id;
+	socket.emit("input", {target, text: `/check ${String(props.message.whois.nick)}`});
+};
+const fullTime = (date: number | Date) => formatDateTime(date);
 </script>

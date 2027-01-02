@@ -71,8 +71,8 @@
 }
 </style>
 
-<script lang="ts">
-import {computed, defineComponent, nextTick, onMounted, onUnmounted, ref} from "vue";
+<script setup lang="ts">
+import {computed, nextTick, onMounted, onUnmounted, ref} from "vue";
 import eventbus from "../js/eventbus";
 import {isImeComposing} from "../js/helpers/ime";
 import {oneLine, topicCommand, topicOverflow} from "../js/helpers/topicEdit";
@@ -88,111 +88,93 @@ import socket from "../js/socket";
  * opened, so someone else changing it, or anything else the header shows,
  * leaves what is being typed alone.
  */
-export default defineComponent({
-	name: "TopicDialog",
-	setup() {
-		const {t, tCount} = useI18n();
-		const request = ref<TopicDialogRequest | null>(null);
-		const draft = ref("");
-		const field = ref<HTMLTextAreaElement | null>(null);
-		/** What a dismissed dialog had typed, for the same channel's same topic. */
-		let kept: {channel: number; topic: string; text: string} | null = null;
 
-		const title = computed(() =>
-			request.value ? t("topic.title", {channel: request.value.name}) : ""
-		);
-		const text = computed(() => oneLine(draft.value));
-		const clears = computed(() => !!request.value?.topic && text.value.trim() === "");
-		const problem = computed(() => {
-			if (!request.value) {
-				return "";
-			}
+const {t, tCount} = useI18n();
+const request = ref<TopicDialogRequest | null>(null);
+const draft = ref("");
+const field = ref<HTMLTextAreaElement | null>(null);
+/** What a dismissed dialog had typed, for the same channel's same topic. */
+let kept: {channel: number; topic: string; text: string} | null = null;
 
-			const limit = Number(clientForNetwork(request.value.network)?.isupport.get("TOPICLEN"));
-			const over = topicOverflow(request.value.name, text.value, limit);
-			return over > 0 ? tCount("topic.tooLong", over) : "";
-		});
-		const canSave = computed(
-			() =>
-				!!request.value &&
-				!problem.value &&
-				text.value !== request.value.topic &&
-				(text.value.trim() !== "" || clears.value)
-		);
+const title = computed(() =>
+	request.value ? t("topic.title", {channel: request.value.name}) : ""
+);
+const text = computed(() => oneLine(draft.value));
+const clears = computed(() => !!request.value?.topic && text.value.trim() === "");
+const problem = computed(() => {
+	if (!request.value) {
+		return "";
+	}
 
-		const open = (r: TopicDialogRequest) => {
-			request.value = r;
-			draft.value =
-				kept && kept.channel === r.channel && kept.topic === r.topic ? kept.text : r.topic;
-			// On a phone as well: the field is all there is here, and the
-			// sheet sits above the keyboard (#viewport shrinks for it).
-			void nextTick(() => {
-				field.value?.focus();
-				field.value?.setSelectionRange(draft.value.length, draft.value.length);
-			});
-		};
+	const limit = Number(clientForNetwork(request.value.network)?.isupport.get("TOPICLEN"));
+	const over = topicOverflow(request.value.name, text.value, limit);
+	return over > 0 ? tCount("topic.tooLong", over) : "";
+});
+const canSave = computed(
+	() =>
+		!!request.value &&
+		!problem.value &&
+		text.value !== request.value.topic &&
+		(text.value.trim() !== "" || clears.value)
+);
 
-		const dismiss = () => {
-			const r = request.value;
+const open = (r: TopicDialogRequest) => {
+	request.value = r;
+	draft.value =
+		kept && kept.channel === r.channel && kept.topic === r.topic ? kept.text : r.topic;
+	// On a phone as well: the field is all there is here, and the
+	// sheet sits above the keyboard (#viewport shrinks for it).
+	void nextTick(() => {
+		field.value?.focus();
+		field.value?.setSelectionRange(draft.value.length, draft.value.length);
+	});
+};
 
-			if (r) {
-				kept = {channel: r.channel, topic: r.topic, text: draft.value};
-			}
+const dismiss = () => {
+	const r = request.value;
 
-			request.value = null;
-		};
+	if (r) {
+		kept = {channel: r.channel, topic: r.topic, text: draft.value};
+	}
 
-		const save = () => {
-			const r = request.value;
+	request.value = null;
+};
 
-			if (!r || !canSave.value) {
-				return;
-			}
+const save = () => {
+	const r = request.value;
 
-			socket.emit("input", {target: r.channel, text: topicCommand(r.name, text.value)});
-			kept = null;
-			request.value = null;
-		};
+	if (!r || !canSave.value) {
+		return;
+	}
 
-		// A topic is one line, so Return saves it. At keydown, not keyup: the
-		// keyup of the Return that commits an IME candidate comes after the
-		// composition ended and looks like any other (helpers/ime.ts).
-		const onEnter = (event: KeyboardEvent) => {
-			if (!isImeComposing(event)) {
-				event.preventDefault();
-				save();
-			}
-		};
+	socket.emit("input", {target: r.channel, text: topicCommand(r.name, text.value)});
+	kept = null;
+	request.value = null;
+};
 
-		const onEscape = (layer: string | null) => {
-			if (layer === "topic-dialog") {
-				dismiss();
-			}
-		};
+// A topic is one line, so Return saves it. At keydown, not keyup: the
+// keyup of the Return that commits an IME candidate comes after the
+// composition ended and looks like any other (helpers/ime.ts).
+const onEnter = (event: KeyboardEvent) => {
+	if (!isImeComposing(event)) {
+		event.preventDefault();
+		save();
+	}
+};
 
-		onMounted(() => {
-			eventbus.on("topic:dialog", open);
-			eventbus.on("escapekey", onEscape);
-		});
+const onEscape = (layer: string | null) => {
+	if (layer === "topic-dialog") {
+		dismiss();
+	}
+};
 
-		onUnmounted(() => {
-			eventbus.off("topic:dialog", open);
-			eventbus.off("escapekey", onEscape);
-		});
+onMounted(() => {
+	eventbus.on("topic:dialog", open);
+	eventbus.on("escapekey", onEscape);
+});
 
-		return {
-			t,
-			request,
-			draft,
-			field,
-			title,
-			clears,
-			problem,
-			canSave,
-			dismiss,
-			save,
-			onEnter,
-		};
-	},
+onUnmounted(() => {
+	eventbus.off("topic:dialog", open);
+	eventbus.off("escapekey", onEscape);
 });
 </script>

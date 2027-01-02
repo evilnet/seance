@@ -1,7 +1,6 @@
 <template>
 	<!-- TODO: investigate -->
 	<ChannelWrapper
-		ref="wrapper"
 		:network="network"
 		:channel="channel"
 		:active="active"
@@ -46,8 +45,8 @@
 	</ChannelWrapper>
 </template>
 
-<script lang="ts">
-import {PropType, defineComponent, computed} from "vue";
+<script setup lang="ts">
+import {PropType, computed} from "vue";
 import {useI18n} from "../js/i18n";
 import {useStore} from "../js/store";
 import {viewFor} from "../js/avatars/view";
@@ -58,59 +57,41 @@ import {ClientChan, ClientNetwork} from "../js/types";
 import ChannelWrapper from "./ChannelWrapper.vue";
 import Avatar from "./Avatar.vue";
 
-export default defineComponent({
-	name: "Channel",
-	components: {
-		ChannelWrapper,
-		Avatar,
+const props = defineProps({
+	network: {
+		type: Object as PropType<ClientNetwork>,
+		required: true,
 	},
-	props: {
-		network: {
-			type: Object as PropType<ClientNetwork>,
-			required: true,
-		},
-		channel: {
-			type: Object as PropType<ClientChan>,
-			required: true,
-		},
-		active: Boolean,
-		isFiltering: Boolean,
-		/** Drawn in the favorites block (FavoriteList.vue). */
-		inFavorites: Boolean,
-		/** The network's name beside the channel's: two favorites share the name. */
-		networkTag: {
-			type: String,
-			default: "",
-		},
+	channel: {
+		type: Object as PropType<ClientChan>,
+		required: true,
 	},
-	setup(props) {
-		const {t} = useI18n();
-		const store = useStore();
-		const partedAria = computed(() => t("channel.partedAria"));
-
-		// A channel with an avatar (its draft/metadata-2 `avatar` key) draws
-		// it in place of the icon: the picture, or the veiled tile when it is
-		// not loaded (avatars/policy.ts). Without one, the topic's emoji
-		// stands in (ChannelWrapper.vue), and without that the bubbles.
-		const hasChannelAvatar = computed(
-			() =>
-				props.channel.type === ChanType.CHANNEL &&
-				viewFor(store, {uuid: props.network.uuid, nick: props.channel.name}).kind !== "none"
-		);
-		const leaveLabel = computed(() => t("channel.leave"));
-		const closeLabel = computed(() => t("channel.close"));
-		const unreadCount = computed(() => roundBadgeNumber(props.channel.unread));
-		const close = useCloseChannel(props.channel);
-
-		return {
-			t,
-			hasChannelAvatar,
-			partedAria,
-			leaveLabel,
-			closeLabel,
-			unreadCount,
-			close,
-		};
+	active: Boolean,
+	isFiltering: Boolean,
+	/** Drawn in the favorites block (FavoriteList.vue). */
+	inFavorites: Boolean,
+	/** The network's name beside the channel's: two favorites share the name. */
+	networkTag: {
+		type: String,
+		default: "",
 	},
 });
+
+const {t} = useI18n();
+const store = useStore();
+const partedAria = computed(() => t("channel.partedAria"));
+
+// A channel with an avatar (its draft/metadata-2 `avatar` key) draws
+// it in place of the icon: the picture, or the veiled tile when it is
+// not loaded (avatars/policy.ts). Without one, the topic's emoji
+// stands in (ChannelWrapper.vue), and without that the bubbles.
+const hasChannelAvatar = computed(
+	() =>
+		props.channel.type === ChanType.CHANNEL &&
+		viewFor(store, {uuid: props.network.uuid, nick: props.channel.name}).kind !== "none"
+);
+const leaveLabel = computed(() => t("channel.leave"));
+const closeLabel = computed(() => t("channel.close"));
+const unreadCount = computed(() => roundBadgeNumber(props.channel.unread));
+const close = useCloseChannel(props.channel);
 </script>

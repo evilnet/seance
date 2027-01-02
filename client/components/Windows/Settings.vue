@@ -1262,7 +1262,7 @@
 </style>
 
 <script lang="ts">
-import {defineComponent, computed} from "vue";
+import {computed} from "vue";
 import {useRoute, useRouter} from "vue-router";
 import Navigation from "../Settings/Navigation.vue";
 import I18nFrame from "../I18nFrame.vue";
@@ -1282,122 +1282,102 @@ const SWIPE_MAX_MS = 700;
 /** Where a sideways drag is the control's own (a slider, a text field), or
  * belongs to a layer over the page (the script editor, the aliases). */
 const NO_SWIPE = "input, textarea, select, [contenteditable], .settings-layer";
+</script>
 
-export default defineComponent({
-	name: "Settings",
-	components: {PageHeader, Navigation, I18nFrame},
-	setup() {
-		const store = useStore();
-		const route = useRoute();
-		const {t} = useI18n();
-		const dialogLabel = computed(() => t("windows.settings.title"));
-		const router = useRouter();
-		const {tabs, active: activeTab} = useSettingsTabs();
+<script setup lang="ts">
+const store = useStore();
+const route = useRoute();
+const {t} = useI18n();
+const dialogLabel = computed(() => t("windows.settings.title"));
+const router = useRouter();
+const {tabs, active: activeTab} = useSettingsTabs();
 
-		// A sideways swipe on the page moves to the page beside it in the
-		// strip: towards the end (a swipe to the left, or the right in a
-		// right-to-left language) is the next. Only on a page itself, not a
-		// form under one (a network's edit form), and never one a sideways
-		// scroller under the finger (the theme row) can still take.
-		let swipe: {x: number; y: number; at: number; target: Element} | null = null;
+// A sideways swipe on the page moves to the page beside it in the
+// strip: towards the end (a swipe to the left, or the right in a
+// right-to-left language) is the next. Only on a page itself, not a
+// form under one (a network's edit form), and never one a sideways
+// scroller under the finger (the theme row) can still take.
+let swipe: {x: number; y: number; at: number; target: Element} | null = null;
 
-		const onSwipeStart = (event: TouchEvent) => {
-			const target = event.target;
+const onSwipeStart = (event: TouchEvent) => {
+	const target = event.target;
 
-			if (
-				event.touches.length !== 1 ||
-				!(target instanceof Element) ||
-				target.closest(NO_SWIPE)
-			) {
-				swipe = null;
-				return;
-			}
+	if (event.touches.length !== 1 || !(target instanceof Element) || target.closest(NO_SWIPE)) {
+		swipe = null;
+		return;
+	}
 
-			const touch = event.touches[0];
-			swipe = {x: touch.clientX, y: touch.clientY, at: Date.now(), target};
-		};
+	const touch = event.touches[0];
+	swipe = {x: touch.clientX, y: touch.clientY, at: Date.now(), target};
+};
 
-		const onSwipeCancel = () => {
-			swipe = null;
-		};
+const onSwipeCancel = () => {
+	swipe = null;
+};
 
-		const onSwipeEnd = (event: TouchEvent) => {
-			const start = swipe;
-			swipe = null;
-			const touch = event.changedTouches[0];
-			const current = activeTab.value;
+const onSwipeEnd = (event: TouchEvent) => {
+	const start = swipe;
+	swipe = null;
+	const touch = event.changedTouches[0];
+	const current = activeTab.value;
 
-			if (!start || !touch || !current || route.name !== current.name) {
-				return;
-			}
+	if (!start || !touch || !current || route.name !== current.name) {
+		return;
+	}
 
-			const dx = touch.clientX - start.x;
-			const dy = touch.clientY - start.y;
+	const dx = touch.clientX - start.x;
+	const dy = touch.clientY - start.y;
 
-			if (
-				Math.abs(dx) < SWIPE_MIN_PX ||
-				Math.abs(dx) < 2 * Math.abs(dy) ||
-				Date.now() - start.at > SWIPE_MAX_MS
-			) {
-				return;
-			}
+	if (
+		Math.abs(dx) < SWIPE_MIN_PX ||
+		Math.abs(dx) < 2 * Math.abs(dy) ||
+		Date.now() - start.at > SWIPE_MAX_MS
+	) {
+		return;
+	}
 
-			const rtl = document.documentElement.dir === "rtl";
+	const rtl = document.documentElement.dir === "rtl";
 
-			if (scrollerTakesSwipe(start.target, dx > 0 !== rtl)) {
-				return;
-			}
+	if (scrollerTakesSwipe(start.target, dx > 0 !== rtl)) {
+		return;
+	}
 
-			const list = tabs.value;
-			const index = list.findIndex((tab) => tab.name === current.name);
-			const next = list[index + (dx < 0 !== rtl ? 1 : -1)];
+	const list = tabs.value;
+	const index = list.findIndex((tab) => tab.name === current.name);
+	const next = list[index + (dx < 0 !== rtl ? 1 : -1)];
 
-			if (next) {
-				void router.push("/settings/" + next.to);
-			}
-		};
+	if (next) {
+		void router.push("/settings/" + next.to);
+	}
+};
 
-		const onChange = (event: Event) => {
-			// NetworkEdit has its own form and persistence contract; its fields
-			// are not global client settings.
-			if (route.name === "NetworkEdit") {
-				return;
-			}
+const onChange = (event: Event) => {
+	// NetworkEdit has its own form and persistence contract; its fields
+	// are not global client settings.
+	if (route.name === "NetworkEdit") {
+		return;
+	}
 
-			const ignore = ["old_password", "new_password", "verify_password"];
+	const ignore = ["old_password", "new_password", "verify_password"];
 
-			const name = (event.target as HTMLInputElement).name;
+	const name = (event.target as HTMLInputElement).name;
 
-			if (ignore.includes(name)) {
-				return;
-			}
+	if (ignore.includes(name)) {
+		return;
+	}
 
-			let value: boolean | string;
+	let value: boolean | string;
 
-			if ((event.target as HTMLInputElement).type === "checkbox") {
-				value = (event.target as HTMLInputElement).checked;
-			} else {
-				value = (event.target as HTMLInputElement).value;
-			}
+	if ((event.target as HTMLInputElement).type === "checkbox") {
+		value = (event.target as HTMLInputElement).checked;
+	} else {
+		value = (event.target as HTMLInputElement).value;
+	}
 
-			void store.dispatch("settings/update", {name, value, sync: true});
-		};
+	void store.dispatch("settings/update", {name, value, sync: true});
+};
 
-		const close = () => {
-			leavePage();
-		};
-
-		return {
-			t,
-			KEEP,
-			activeTab,
-			dialogLabel,
-			onChange,
-			onSwipeStart,
-			onSwipeEnd,
-			onSwipeCancel,
-			close,
-		};
-	},
-});
+const close = () => {
+	leavePage();
+};
 </script>

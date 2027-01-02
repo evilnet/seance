@@ -767,8 +767,8 @@ button.search-chip::after,
 </style>
 
 <script lang="ts">
-import dayjs from "dayjs";
-import {computed, defineComponent, nextTick, onMounted, onUnmounted, ref, watch} from "vue";
+import {startOfDay} from "../../js/helpers/days";
+import {computed, nextTick, onMounted, onUnmounted, ref, watch} from "vue";
 import {useRoute, useRouter} from "vue-router";
 
 import eventbus from "../../js/eventbus";
@@ -830,781 +830,696 @@ interface Chip {
 	label: string;
 	value: string;
 }
-
-export default defineComponent({
-	name: "SearchResults",
-	components: {I18nFrame, ParsedMessage, SearchFilterSheet, SidebarToggle, Username},
-	setup() {
-		const store = useStore();
-		const route = useRoute();
-		const router = useRouter();
-		const {t, tCount, locale} = useI18n();
-
-		const queryField = ref<HTMLInputElement>();
-		const panel = ref<HTMLElement>();
-		const probe = ref<HTMLElement>();
-		const coverBox = useSearchFit(panel, probe);
-
-		// The field holds the words; every filter is a chip. The route's q has both.
-		const opened = parseSearchQuery(String(route.query.q ?? ""));
-		const draft = ref(wordsOnly(opened));
-		const held = ref(filtersOnly(opened));
-		let liveTimer: ReturnType<typeof setTimeout> | undefined;
-		let lastAskedAt = 0;
-		/** The route change coming is a search typing started. */
-		let liveRoute = false;
-		const filtersOpen = ref(false);
-		const rows = ref<SearchHit[]>([]);
-		const mode = ref<Mode>("server");
-		const loading = ref(false);
-		const loadingOlder = ref(false);
-		const reachedEnd = ref(false);
-		const error = ref("");
-		const olderError = ref("");
-		const hitError = ref("");
-		const list = ref<HTMLElement>();
-		let requestId = 0;
-		/** What the last ask was for, its scope spelt out: a hit's chat beside asks nothing new. */
-		let askedFor = "";
-		const recent = ref(recentSearches());
-
-		const found = computed(() =>
-			store.getters.findChannel(parseInt(String(route.params.id ?? ""), 10))
-		);
-		const network = computed(() => found.value?.network ?? null);
-		const channel = computed(() => found.value?.channel ?? null);
-
-		const chats = computed<ClientChan[]>(() =>
-			(network.value?.channels ?? []).filter(
-				(c) => c.type === "channel" || c.type === "query"
-			)
-		);
-		const conversations = computed(() => chats.value.map((c) => c.name));
-		const findChat = (name: string) =>
-			chats.value.find((c) => c.name.toLowerCase() === name.toLowerCase());
-
-		const query = computed(() => String(route.query.q ?? "").trim());
-		const filters = computed<SearchFilters>(() =>
-			resolveScope(parseSearchQuery(query.value), (name) => !!findChat(name))
-		);
-		const criteria = computed(() => hasCriteria(filters.value));
-		// A filter changed while the field is edited keeps the edit: the field is
-		// what the next search will be, whatever the results below came from.
-		const draftFilters = computed<SearchFilters>(() =>
-			resolveScope(
-				addFilters(held.value, parseSearchQuery(draft.value)),
-				(name) => !!findChat(name)
-			)
-		);
-		const fullDraft = computed(() => formatSearchQuery(draftFilters.value));
-		const stale = computed(() => fullDraft.value !== formatSearchQuery(filters.value));
-
-		// The network window has no history of its own: it searches everything.
-		const scopeDefault = computed(() =>
-			channel.value && findChat(channel.value.name) ? channel.value.name : ALL_CHANNELS
-		);
-		const scope = computed(() => filters.value.in ?? scopeDefault.value);
-		const scopeName = (target: string) =>
-			target === ALL_CHANNELS ? t("search.window.allChannels") : target;
-		const scopeLabel = computed(() => scopeName(scope.value));
-		const heldScopeLabel = computed(() =>
-			scopeName(resolveScope(held.value, (name) => !!findChat(name)).in ?? scopeDefault.value)
-		);
-
-		const suggestions = computed(() => {
-			const target = scope.value === ALL_CHANNELS ? channel.value : findChat(scope.value);
-			return (target?.users ?? []).slice(0, 6).map((user) => user.nick);
-		});
-
-		const chips = computed<Chip[]>(() => {
-			const {from, account, after, before, has, without} = held.value;
-			const result: Chip[] = [];
-
-			if (from) {
-				result.push({id: "from", label: t("search.window.chip.from"), value: from});
-			}
-
-			if (account) {
-				result.push({
-					id: "account",
-					label: t("search.window.chip.account"),
-					value: account,
-				});
-			}
-
-			if (after || before) {
-				const parts = [
-					after &&
-						t("search.window.chip.dateFrom", {day: shortDay(dayStart(after) as Date)}),
-				];
-				// `before:` stops at that day's start, so the last day searched is the one before.
-				parts.push(
-					before &&
-						t("search.window.chip.dateTo", {
-							day: shortDay(dayjs(dayStart(before)).subtract(1, "day").toDate()),
-						})
-				);
-				result.push({
-					id: "date",
-					label: t("search.window.chip.date"),
-					value: parts.filter(Boolean).join(t("oper.list.separator")),
-				});
-			}
-
-			if (has.length) {
-				result.push({
-					id: "has",
-					label: t("search.window.chip.has"),
-					value: has.map(hasLabel).join(t("oper.list.separator")),
-				});
-			}
-
-			if (without.length) {
-				result.push({
-					id: "without",
-					label: t("search.window.chip.without"),
-					value: without.join(t("oper.list.separator")),
-				});
-			}
-
-			return result;
-		});
-
-		const visible = computed(() =>
-			rows.value.filter((hit) => matchesFilters(hit.msg, filters.value))
-		);
-		const hiddenCount = computed(() => rows.value.length - visible.value.length);
-		const canLoadOlder = computed(() => mode.value === "server" && !reachedEnd.value);
-		const loadedCount = computed(() =>
-			chats.value.reduce((sum, chat) => sum + chat.messages.length, 0)
-		);
-		const banner = computed(() => {
-			if (!criteria.value) {
-				return "";
-			}
-
-			if (mode.value === "unsupported") {
-				return t("search.window.unsupported");
-			}
-
-			if (mode.value === "partial") {
-				return t("search.window.scopeEmpty", {scope: scopeLabel.value});
-			}
-
-			if (mode.value === "denied") {
-				return t("search.window.denied", {scope: scopeLabel.value});
-			}
-
-			return mode.value === "offline" ? t("search.window.offline") : "";
-		});
-
-		const dayOf = (msg: SharedMsg) => dayLabel(msg.time);
-		const timeOf = (msg: SharedMsg) => clockTime(msg.time, store.state.settings);
-		// Each hit carries its day too, though the day's header is above it.
-		const hitTime = (msg: SharedMsg) => datedTime(msg.time, store.state.settings);
-
-		// How far the server has answered. A loaded row says nothing about that, and
-		// paging from one would skip the server's rows between the two.
-		const oldestAnswered = () => rows.value.findLast((hit) => !hit.loaded);
-
-		const oldestLabel = computed(() => {
-			void locale.value;
-			const last = oldestAnswered();
-			return last
-				? t("search.window.dayAndTime", {
-						day: shortDay(last.msg.time),
-						time: timeOf(last.msg),
-				  })
-				: "";
-		});
-
-		const groups = computed(() => {
-			// The day labels are Intl's, in the interface language.
-			void locale.value;
-			const result: {label: string; hits: SearchHit[]}[] = [];
-
-			for (const hit of visible.value) {
-				const label = `${dayOf(hit.msg)}`;
-				const last = result[result.length - 1];
-
-				if (last?.label === label) {
-					last.hits.push(hit);
-				} else {
-					result.push({label, hits: [hit]});
-				}
-			}
-
-			return result;
-		});
-
-		const newestFirst = (a: SearchHit, b: SearchHit) =>
-			new Date(b.msg.time).getTime() - new Date(a.msg.time).getTime();
-
-		const loadedHits = (from: ClientChan[]) => {
-			const hits: SearchHit[] = [];
-
-			for (const chat of from) {
-				for (const msg of chat.messages) {
-					// An edit's old text and a deleted line stay out, as in the channel.
-					if (
-						msg.supersededBy === undefined &&
-						!msg.redacted &&
-						matchesFilters(msg, filters.value)
-					) {
-						hits.push({target: chat.name, msg});
-					}
-				}
-			}
-
-			return hits.reverse();
-		};
-
-		const searchLoaded = () => {
-			rows.value = loadedHits(
-				chats.value.filter(
-					(chat) => scope.value === ALL_CHANNELS || chat === findChat(scope.value)
-				)
-			).sort(newestFirst);
-		};
-
-		const searchKey = () =>
-			`${network.value?.uuid ?? ""} ${formatSearchQuery({
-				...filters.value,
-				in: scope.value,
-			})}`;
-
-		// keepRows: typing on, what is showing stays until the answer replaces it.
-		const ask = (keepRows: boolean) => {
-			requestId = 0;
-			askedFor = searchKey();
-
-			if (!keepRows) {
-				rows.value = [];
-			}
-
-			hitError.value = "";
-			error.value = "";
-			olderError.value = "";
-			reachedEnd.value = false;
-			loadingOlder.value = false;
-			mode.value = "server";
-			loading.value = false;
-
-			if (!network.value || !criteria.value) {
-				return;
-			}
-
-			loading.value = true;
-			lastAskedAt = Date.now();
-			requestId = nextRequestId++;
-			socket.emit("search:request", {
-				network: network.value.uuid,
-				requestId,
-				attrs: serverAttrs(filters.value, scopeDefault.value, undefined, PAGE_SIZE),
-			});
-		};
-
-		const run = () => ask(false);
-
-		const loadOlder = () => {
-			const last = oldestAnswered();
-
-			if (!network.value || !last || loadingOlder.value) {
-				return;
-			}
-
-			loadingOlder.value = true;
-			olderError.value = "";
-			requestId = nextRequestId++;
-			socket.emit("search:request", {
-				network: network.value.uuid,
-				requestId,
-				attrs: serverAttrs(
-					filters.value,
-					scopeDefault.value,
-					new Date(last.msg.time),
-					PAGE_SIZE
-				),
-			});
-		};
-
-		const failureText = (status: SearchStatus, text?: string) => {
-			if (status === "timeout") {
-				return t("search.window.errorTimeout");
-			}
-
-			return text ? t("search.window.errorServer", {text}) : t("search.window.errorFailed");
-		};
-
-		const onResults = (data: {
-			network: string;
-			requestId: number;
-			status: SearchStatus;
-			error?: string;
-			hits: SearchHit[];
-		}) => {
-			if (data.network !== network.value?.uuid || data.requestId !== requestId) {
-				return;
-			}
-
-			const older = loadingOlder.value;
-			loading.value = false;
-			loadingOlder.value = false;
-
-			if (data.status === "unsupported" || data.status === "offline") {
-				if (older) {
-					olderError.value = t("search.window.errorOffline");
-					return;
-				}
-
-				mode.value = data.status;
-				searchLoaded();
-				return;
-			}
-
-			if (data.status === "invalid") {
-				error.value = data.error ?? t("search.window.errorInvalid");
-				return;
-			}
-
-			// Refused for this conversation: a routine answer where history is for
-			// logged-in accounts or members only. What is loaded can still be searched.
-			if (data.status === "denied" && !older) {
-				mode.value = "denied";
-				searchLoaded();
-				return;
-			}
-
-			if (data.status !== "ok") {
-				if (older) {
-					olderError.value = failureText(data.status, data.error);
-				} else {
-					error.value = failureText(data.status, data.error);
-				}
-
-				return;
-			}
-
-			if (!older) {
-				rows.value = [];
-
-				if (list.value) {
-					list.value.scrollTop = 0;
-				}
-			}
-
-			// An empty answer may only be the server's: a scan can run out, a private
-			// conversation may not be stored, case folds in ASCII alone. Loaded lines
-			// still count.
-			if (!older && !data.hits.length) {
-				searchLoaded();
-
-				if (rows.value.length) {
-					mode.value = "partial";
-				}
-
-				return;
-			}
-
-			// `before` includes that very moment, so a page repeats its edge.
-			const seen = new Set(rows.value.map((hit) => rowKey(hit.msg)));
-			const fresh = data.hits.filter((hit) => !seen.has(rowKey(hit.msg)));
-
-			if (older && fresh.length === 0) {
-				reachedEnd.value = true;
-				return;
-			}
-
-			// Oldest first on the wire: reversed, so a stable sort keeps same-moment
-			// rows newest first too.
-			rows.value = [...rows.value, ...fresh.reverse()].sort(newestFirst);
-
-			// Every channel leaves out private conversations on the server; what is
-			// loaded of them still counts, marked as such.
-			if (!older && scope.value === ALL_CHANNELS) {
-				const known = new Set(rows.value.map((hit) => rowKey(hit.msg)));
-				const loaded = loadedHits(chats.value.filter((chat) => chat.type === "query"))
-					.filter((hit) => !known.has(rowKey(hit.msg)))
-					.map((hit) => ({...hit, loaded: true}));
-				rows.value = [...rows.value, ...loaded].sort(newestFirst);
-			}
-		};
-
-		const remember = (q: string) => {
-			if (hasCriteria(parseSearchQuery(q))) {
-				recent.value = rememberSearch(q);
-			}
-		};
-
-		// The chat beside goes to the message; the results stay. A hit in another
-		// conversation moves the route there, its scope spelt out so the search is
-		// the same one. Over the chat (a phone, a narrow window) the panel tucks
-		// away until the magnifier.
-		const openHit = (hit: SearchHit) => {
-			const chat = findChat(hit.target);
-
-			if (!chat) {
-				hitError.value = hit.target.startsWith("#")
-					? t("search.window.joinToRead", {target: hit.target})
-					: t("search.window.openToRead", {target: hit.target});
-				return;
-			}
-
-			const twin = hit.msg.msgid
-				? undefined
-				: chat.messages.find((msg) => msg.id === hit.msg.id);
-
-			setReadHold(chat, true);
-			store.commit("jumpTarget", {
-				chanId: chat.id,
-				...(twin ? {id: twin.id} : {}),
-				...(hit.msg.msgid ? {msgid: hit.msg.msgid} : {}),
-			});
-			remember(query.value);
-
-			// Covering the chat, the panel tucks away once the chat beside is
-			// the hit's (RoutedChat would otherwise mark the one it leaves read),
-			// and the keyboard goes to the composer rather than to nothing.
-			const tuck = () => {
-				if (!searchCovers.value) {
-					return;
-				}
-
-				searchTucked.value = true;
-
-				// The composer's own way in: no keyboard raised on a touch screen,
-				// the caret after any draft (ChatInput.vue focusForTyping).
-				void nextTick(() => eventbus.emit("input:focus"));
-			};
-
-			if (chat !== channel.value) {
-				clearTimeout(liveTimer);
-				void router
-					.replace({
-						name: "SearchResults",
-						params: {id: chat.id},
-						query: {q: formatSearchQuery({...filters.value, in: scope.value})},
-					})
-					.then(tuck);
-			} else {
-				tuck();
-			}
-		};
-
-		// A link or a spoiler in the line does its own thing.
-		const clickHit = (event: MouseEvent, hit: SearchHit) => {
-			if (
-				!(event.target as Element).closest(
-					"a, button, .user, .inline-channel, .md-spoiler"
-				) &&
-				!window.getSelection()?.toString()
-			) {
-				openHit(hit);
-			}
-		};
-
-		const closeSearch = () => {
-			if (channel.value) {
-				switchToChannel(channel.value);
-				eventbus.emit("input:focus");
-			} else {
-				void navigate("Connect");
-			}
-		};
-
-		const showQuery = (q: string) => {
-			const parsed = parseSearchQuery(q);
-			held.value = filtersOnly(parsed);
-			draft.value = wordsOnly(parsed);
-		};
-
-		const setQuery = (q: string) => {
-			clearTimeout(liveTimer);
-			showQuery(q);
-
-			if (q.trim() === query.value) {
-				// The same search again: its answer is already on the way.
-				if (!loading.value) {
-					run();
-				}
-
-				return;
-			}
-
-			void router.replace({
-				name: "SearchResults",
-				params: {id: route.params.id},
-				query: {q},
-			});
-		};
-
-		const submit = () => {
-			remember(fullDraft.value);
-			setQuery(fullDraft.value);
-		};
-
-		const useRecent = (q: string) => {
-			remember(q);
-			setQuery(q);
-		};
-
-		const clearRecent = () => {
-			forgetSearches();
-			recent.value = [];
-			queryField.value?.focus();
-		};
-
-		const useHint = (hint: string) => {
-			draft.value = draft.value ? `${draft.value.trimEnd()} ${hint}` : hint;
-			queryField.value?.focus();
-		};
-
-		const applyFilters = (next: SearchFilters) => {
-			filtersOpen.value = false;
-			setQuery(formatSearchQuery(next));
-		};
-
-		const removeChip = (id: Chip["id"]) => {
-			const next: SearchFilters = {...draftFilters.value};
-
-			switch (id) {
-				case "date":
-					delete next.after;
-					delete next.before;
-					break;
-				case "has":
-					next.has = [];
-					break;
-				case "without":
-					next.without = [];
-					break;
-				default:
-					delete next[id];
-			}
-
-			setQuery(formatSearchQuery(next));
-		};
-
-		// Typing searches once it pauses. A search costs the server a scan and about
-		// 2 s of fake lag, so one at a time, and never faster than that lag drains.
-		const liveReady = computed(() => {
-			const target = draftFilters.value.in;
-
-			return (
-				readyToSearch(draft.value, draftFilters.value) &&
-				(!target || target === ALL_CHANNELS || !!findChat(target))
-			);
-		});
-		const staleNote = computed(() => stale.value && !liveReady.value);
-
-		const searchLive = () => {
-			if (!stale.value) {
-				return;
-			}
-
-			const wait = Math.max(
-				lastAskedAt + LIVE_GAP_MS - Date.now(),
-				loading.value || loadingOlder.value ? LIVE_RETRY_MS : 0
-			);
-
-			if (wait > 0) {
-				liveTimer = setTimeout(searchLive, wait);
-				return;
-			}
-
-			liveRoute = true;
-			void router.replace({
-				name: "SearchResults",
-				params: {id: route.params.id},
-				query: {q: fullDraft.value},
-			});
-		};
-
-		watch(draft, (value) => {
-			clearTimeout(liveTimer);
-			const finished = takeFinishedFilters(value);
-
-			if (finished) {
-				held.value = addFilters(held.value, finished.filters);
-				draft.value = finished.text; // here again, with the rest
-			} else if (hasCriteria(filters.value) && !hasCriteria(draftFilters.value)) {
-				setQuery(fullDraft.value);
-			} else if (liveReady.value) {
-				liveTimer = setTimeout(searchLive, LIVE_DELAY_MS);
-			}
-		});
-
-		// Asked before the network was up (a reload on a search): ask again once it
-		// is, rather than leave the loaded lines, few or none, standing in for it.
-		watch(
-			() => network.value?.status.connected,
-			(connected) => {
-				if (connected && mode.value === "offline" && criteria.value && !loading.value) {
-					run();
-				}
-			}
-		);
-
-		const searchEverywhere = () => {
-			setQuery(formatSearchQuery({...draftFilters.value, in: ALL_CHANNELS}));
-		};
-
-		const textBoxes = () =>
-			document.querySelectorAll<HTMLElement>(
-				".chat-view[data-type='search-results'] .search-text"
-			);
-
-		// A line cut to its box shows its first match, on whole lines.
-		const showMatch = (box: HTMLElement, words: string[]) => {
-			box.scrollTop = 0;
-
-			if (box.scrollHeight <= box.clientHeight) {
-				delete box.dataset.cut;
-				return;
-			}
-
-			const match = rangesIn([box], (text) => matchSpans(text, words))[0];
-			const lineHeight = box.clientHeight / 4;
-			const below = match
-				? match.getBoundingClientRect().bottom - box.getBoundingClientRect().top
-				: 0;
-
-			if (below > box.clientHeight) {
-				box.scrollTop = Math.ceil((below - box.clientHeight) / lineHeight) * lineHeight;
-			}
-
-			const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
-			box.dataset.cut = box.scrollTop === 0 ? "end" : atEnd ? "start" : "both";
-		};
-
-		const showMatches = () => {
-			textBoxes().forEach((box) => showMatch(box, filters.value.words));
-		};
-
-		const paintMatches = () => {
-			const words = filters.value.words;
-
-			paintHighlight(
-				"search-hit",
-				rangesIn(textBoxes(), (text) => matchSpans(text, words))
-			);
-			showMatches();
-		};
-
-		watch(visible, paintMatches, {flush: "post"});
-
-		watch(
-			() => [route.params.id, route.query.q],
-			() => {
-				// What the field holds by now is newer than the search this was for.
-				if (liveRoute) {
-					liveRoute = false;
-					ask(true);
-					return;
-				}
-
-				showQuery(String(route.query.q ?? ""));
-
-				// Only the chat beside changed (a hit elsewhere): the results stand.
-				if (searchKey() !== askedFor || !criteria.value) {
-					run();
-				}
-			}
-		);
-
-		// Only with no overlay up: Escape over a context menu closes the menu.
-		// Tucked away, Escape is the chat's (ChatInput.vue leaves the older
-		// lines a hit opened); the magnifier brings search back first.
-		const onEscape = (layer: string | null) => {
-			if (layer === null && !searchTucked.value) {
-				closeSearch();
-			}
-		};
-
-		onMounted(() => {
-			socket.on("search:results", onResults);
-			eventbus.on("escapekey", onEscape);
-			// `/search` with the query already showing (commands/search.ts):
-			// the route does not change, so it comes here instead.
-			eventbus.on("search:again", setQuery);
-			window.addEventListener("resize", showMatches);
-			run();
-
-			if (!query.value) {
-				queryField.value?.focus();
-			}
-		});
-
-		onUnmounted(() => {
-			socket.off("search:results", onResults);
-			eventbus.off("escapekey", onEscape);
-			eventbus.off("search:again", setQuery);
-			window.removeEventListener("resize", showMatches);
-			clearTimeout(liveTimer);
-			clearHighlight("search-hit");
-		});
-
-		return {
-			t,
-			tCount,
-			KEEP,
-			ALL_CHANNELS,
-			HINTS,
-			applyFilters,
-			asClient: (msg: SharedMsg) => msg as ClientMessage,
-			banner,
-			canLoadOlder,
-			channel,
-			chips,
-			closeSearch,
-			draftFilters,
-			stale,
-			staleNote,
-			heldScopeLabel,
-			conversations,
-			criteria,
-			draft,
-			error,
-			filters,
-			filtersOpen,
-			groups,
-			hiddenCount,
-			loadOlder,
-			loadedCount,
-			loading,
-			loadingOlder,
-			mode,
-			network,
-			oldestLabel,
-			olderError,
-			clickHit,
-			clearRecent,
-			hitError,
-			phone,
-			panel,
-			probe,
-			coverBox,
-			dragRegion: macDragRegion(),
-			recent,
-			searchTucked,
-			useRecent,
-			list,
-			openHit,
-			queryField,
-			removeChip,
-			rows,
-			run,
-			scopeDefault,
-			scopeLabel,
-			searchEverywhere,
-			store,
-			submit,
-			suggestions,
-			timeOf,
-			hitTime,
-			useHint,
-			visible,
-		};
-	},
+</script>
+
+<script setup lang="ts">
+const store = useStore();
+const route = useRoute();
+const router = useRouter();
+const {t, tCount, locale} = useI18n();
+
+const queryField = ref<HTMLInputElement>();
+const panel = ref<HTMLElement>();
+const probe = ref<HTMLElement>();
+const coverBox = useSearchFit(panel, probe);
+
+// The field holds the words; every filter is a chip. The route's q has both.
+const opened = parseSearchQuery(String(route.query.q ?? ""));
+const draft = ref(wordsOnly(opened));
+const held = ref(filtersOnly(opened));
+let liveTimer: ReturnType<typeof setTimeout> | undefined;
+let lastAskedAt = 0;
+/** The route change coming is a search typing started. */
+let liveRoute = false;
+const filtersOpen = ref(false);
+const rows = ref<SearchHit[]>([]);
+const mode = ref<Mode>("server");
+const loading = ref(false);
+const loadingOlder = ref(false);
+const reachedEnd = ref(false);
+const error = ref("");
+const olderError = ref("");
+const hitError = ref("");
+const list = ref<HTMLElement>();
+let requestId = 0;
+/** What the last ask was for, its scope spelt out: a hit's chat beside asks nothing new. */
+let askedFor = "";
+const recent = ref(recentSearches());
+
+const found = computed(() =>
+	store.getters.findChannel(parseInt(String(route.params.id ?? ""), 10))
+);
+const network = computed(() => found.value?.network ?? null);
+const channel = computed(() => found.value?.channel ?? null);
+
+const chats = computed<ClientChan[]>(() =>
+	(network.value?.channels ?? []).filter((c) => c.type === "channel" || c.type === "query")
+);
+const conversations = computed(() => chats.value.map((c) => c.name));
+const findChat = (name: string) =>
+	chats.value.find((c) => c.name.toLowerCase() === name.toLowerCase());
+
+const query = computed(() => String(route.query.q ?? "").trim());
+const filters = computed<SearchFilters>(() =>
+	resolveScope(parseSearchQuery(query.value), (name) => !!findChat(name))
+);
+const criteria = computed(() => hasCriteria(filters.value));
+// A filter changed while the field is edited keeps the edit: the field is
+// what the next search will be, whatever the results below came from.
+const draftFilters = computed<SearchFilters>(() =>
+	resolveScope(addFilters(held.value, parseSearchQuery(draft.value)), (name) => !!findChat(name))
+);
+const fullDraft = computed(() => formatSearchQuery(draftFilters.value));
+const stale = computed(() => fullDraft.value !== formatSearchQuery(filters.value));
+
+// The network window has no history of its own: it searches everything.
+const scopeDefault = computed(() =>
+	channel.value && findChat(channel.value.name) ? channel.value.name : ALL_CHANNELS
+);
+const scope = computed(() => filters.value.in ?? scopeDefault.value);
+const scopeName = (target: string) =>
+	target === ALL_CHANNELS ? t("search.window.allChannels") : target;
+const scopeLabel = computed(() => scopeName(scope.value));
+const heldScopeLabel = computed(() =>
+	scopeName(resolveScope(held.value, (name) => !!findChat(name)).in ?? scopeDefault.value)
+);
+
+const suggestions = computed(() => {
+	const target = scope.value === ALL_CHANNELS ? channel.value : findChat(scope.value);
+	return (target?.users ?? []).slice(0, 6).map((user) => user.nick);
 });
+
+const chips = computed<Chip[]>(() => {
+	const {from, account, after, before, has, without} = held.value;
+	const result: Chip[] = [];
+
+	if (from) {
+		result.push({id: "from", label: t("search.window.chip.from"), value: from});
+	}
+
+	if (account) {
+		result.push({
+			id: "account",
+			label: t("search.window.chip.account"),
+			value: account,
+		});
+	}
+
+	if (after || before) {
+		const parts = [
+			after && t("search.window.chip.dateFrom", {day: shortDay(dayStart(after) as Date)}),
+		];
+		// `before:` stops at that day's start, so the last day searched is the one before.
+		parts.push(
+			before &&
+				t("search.window.chip.dateTo", {
+					day: shortDay(startOfDay(dayStart(before) as Date, -1)),
+				})
+		);
+		result.push({
+			id: "date",
+			label: t("search.window.chip.date"),
+			value: parts.filter(Boolean).join(t("oper.list.separator")),
+		});
+	}
+
+	if (has.length) {
+		result.push({
+			id: "has",
+			label: t("search.window.chip.has"),
+			value: has.map(hasLabel).join(t("oper.list.separator")),
+		});
+	}
+
+	if (without.length) {
+		result.push({
+			id: "without",
+			label: t("search.window.chip.without"),
+			value: without.join(t("oper.list.separator")),
+		});
+	}
+
+	return result;
+});
+
+const visible = computed(() => rows.value.filter((hit) => matchesFilters(hit.msg, filters.value)));
+const hiddenCount = computed(() => rows.value.length - visible.value.length);
+const canLoadOlder = computed(() => mode.value === "server" && !reachedEnd.value);
+const loadedCount = computed(() =>
+	chats.value.reduce((sum, chat) => sum + chat.messages.length, 0)
+);
+const banner = computed(() => {
+	if (!criteria.value) {
+		return "";
+	}
+
+	if (mode.value === "unsupported") {
+		return t("search.window.unsupported");
+	}
+
+	if (mode.value === "partial") {
+		return t("search.window.scopeEmpty", {scope: scopeLabel.value});
+	}
+
+	if (mode.value === "denied") {
+		return t("search.window.denied", {scope: scopeLabel.value});
+	}
+
+	return mode.value === "offline" ? t("search.window.offline") : "";
+});
+
+const dayOf = (msg: SharedMsg) => dayLabel(msg.time);
+const timeOf = (msg: SharedMsg) => clockTime(msg.time, store.state.settings);
+// Each hit carries its day too, though the day's header is above it.
+const hitTime = (msg: SharedMsg) => datedTime(msg.time, store.state.settings);
+
+// How far the server has answered. A loaded row says nothing about that, and
+// paging from one would skip the server's rows between the two.
+const oldestAnswered = () => rows.value.findLast((hit) => !hit.loaded);
+
+const oldestLabel = computed(() => {
+	void locale.value;
+	const last = oldestAnswered();
+	return last
+		? t("search.window.dayAndTime", {
+				day: shortDay(last.msg.time),
+				time: timeOf(last.msg),
+		  })
+		: "";
+});
+
+const groups = computed(() => {
+	// The day labels are Intl's, in the interface language.
+	void locale.value;
+	const result: {label: string; hits: SearchHit[]}[] = [];
+
+	for (const hit of visible.value) {
+		const label = `${dayOf(hit.msg)}`;
+		const last = result[result.length - 1];
+
+		if (last?.label === label) {
+			last.hits.push(hit);
+		} else {
+			result.push({label, hits: [hit]});
+		}
+	}
+
+	return result;
+});
+
+const newestFirst = (a: SearchHit, b: SearchHit) =>
+	new Date(b.msg.time).getTime() - new Date(a.msg.time).getTime();
+
+const loadedHits = (from: ClientChan[]) => {
+	const hits: SearchHit[] = [];
+
+	for (const chat of from) {
+		for (const msg of chat.messages) {
+			// An edit's old text and a deleted line stay out, as in the channel.
+			if (
+				msg.supersededBy === undefined &&
+				!msg.redacted &&
+				matchesFilters(msg, filters.value)
+			) {
+				hits.push({target: chat.name, msg});
+			}
+		}
+	}
+
+	return hits.reverse();
+};
+
+const searchLoaded = () => {
+	rows.value = loadedHits(
+		chats.value.filter((chat) => scope.value === ALL_CHANNELS || chat === findChat(scope.value))
+	).sort(newestFirst);
+};
+
+const searchKey = () =>
+	`${network.value?.uuid ?? ""} ${formatSearchQuery({
+		...filters.value,
+		in: scope.value,
+	})}`;
+
+// keepRows: typing on, what is showing stays until the answer replaces it.
+const ask = (keepRows: boolean) => {
+	requestId = 0;
+	askedFor = searchKey();
+
+	if (!keepRows) {
+		rows.value = [];
+	}
+
+	hitError.value = "";
+	error.value = "";
+	olderError.value = "";
+	reachedEnd.value = false;
+	loadingOlder.value = false;
+	mode.value = "server";
+	loading.value = false;
+
+	if (!network.value || !criteria.value) {
+		return;
+	}
+
+	loading.value = true;
+	lastAskedAt = Date.now();
+	requestId = nextRequestId++;
+	socket.emit("search:request", {
+		network: network.value.uuid,
+		requestId,
+		attrs: serverAttrs(filters.value, scopeDefault.value, undefined, PAGE_SIZE),
+	});
+};
+
+const run = () => ask(false);
+
+const loadOlder = () => {
+	const last = oldestAnswered();
+
+	if (!network.value || !last || loadingOlder.value) {
+		return;
+	}
+
+	loadingOlder.value = true;
+	olderError.value = "";
+	requestId = nextRequestId++;
+	socket.emit("search:request", {
+		network: network.value.uuid,
+		requestId,
+		attrs: serverAttrs(filters.value, scopeDefault.value, new Date(last.msg.time), PAGE_SIZE),
+	});
+};
+
+const failureText = (status: SearchStatus, text?: string) => {
+	if (status === "timeout") {
+		return t("search.window.errorTimeout");
+	}
+
+	return text ? t("search.window.errorServer", {text}) : t("search.window.errorFailed");
+};
+
+const onResults = (data: {
+	network: string;
+	requestId: number;
+	status: SearchStatus;
+	error?: string;
+	hits: SearchHit[];
+}) => {
+	if (data.network !== network.value?.uuid || data.requestId !== requestId) {
+		return;
+	}
+
+	const older = loadingOlder.value;
+	loading.value = false;
+	loadingOlder.value = false;
+
+	if (data.status === "unsupported" || data.status === "offline") {
+		if (older) {
+			olderError.value = t("search.window.errorOffline");
+			return;
+		}
+
+		mode.value = data.status;
+		searchLoaded();
+		return;
+	}
+
+	if (data.status === "invalid") {
+		error.value = data.error ?? t("search.window.errorInvalid");
+		return;
+	}
+
+	// Refused for this conversation: a routine answer where history is for
+	// logged-in accounts or members only. What is loaded can still be searched.
+	if (data.status === "denied" && !older) {
+		mode.value = "denied";
+		searchLoaded();
+		return;
+	}
+
+	if (data.status !== "ok") {
+		if (older) {
+			olderError.value = failureText(data.status, data.error);
+		} else {
+			error.value = failureText(data.status, data.error);
+		}
+
+		return;
+	}
+
+	if (!older) {
+		rows.value = [];
+
+		if (list.value) {
+			list.value.scrollTop = 0;
+		}
+	}
+
+	// An empty answer may only be the server's: a scan can run out, a private
+	// conversation may not be stored, case folds in ASCII alone. Loaded lines
+	// still count.
+	if (!older && !data.hits.length) {
+		searchLoaded();
+
+		if (rows.value.length) {
+			mode.value = "partial";
+		}
+
+		return;
+	}
+
+	// `before` includes that very moment, so a page repeats its edge.
+	const seen = new Set(rows.value.map((hit) => rowKey(hit.msg)));
+	const fresh = data.hits.filter((hit) => !seen.has(rowKey(hit.msg)));
+
+	if (older && fresh.length === 0) {
+		reachedEnd.value = true;
+		return;
+	}
+
+	// Oldest first on the wire: reversed, so a stable sort keeps same-moment
+	// rows newest first too.
+	rows.value = [...rows.value, ...fresh.reverse()].sort(newestFirst);
+
+	// Every channel leaves out private conversations on the server; what is
+	// loaded of them still counts, marked as such.
+	if (!older && scope.value === ALL_CHANNELS) {
+		const known = new Set(rows.value.map((hit) => rowKey(hit.msg)));
+		const loaded = loadedHits(chats.value.filter((chat) => chat.type === "query"))
+			.filter((hit) => !known.has(rowKey(hit.msg)))
+			.map((hit) => ({...hit, loaded: true}));
+		rows.value = [...rows.value, ...loaded].sort(newestFirst);
+	}
+};
+
+const remember = (q: string) => {
+	if (hasCriteria(parseSearchQuery(q))) {
+		recent.value = rememberSearch(q);
+	}
+};
+
+// The chat beside goes to the message; the results stay. A hit in another
+// conversation moves the route there, its scope spelt out so the search is
+// the same one. Over the chat (a phone, a narrow window) the panel tucks
+// away until the magnifier.
+const openHit = (hit: SearchHit) => {
+	const chat = findChat(hit.target);
+
+	if (!chat) {
+		hitError.value = hit.target.startsWith("#")
+			? t("search.window.joinToRead", {target: hit.target})
+			: t("search.window.openToRead", {target: hit.target});
+		return;
+	}
+
+	const twin = hit.msg.msgid ? undefined : chat.messages.find((msg) => msg.id === hit.msg.id);
+
+	setReadHold(chat, true);
+	store.commit("jumpTarget", {
+		chanId: chat.id,
+		...(twin ? {id: twin.id} : {}),
+		...(hit.msg.msgid ? {msgid: hit.msg.msgid} : {}),
+	});
+	remember(query.value);
+
+	// Covering the chat, the panel tucks away once the chat beside is
+	// the hit's (RoutedChat would otherwise mark the one it leaves read),
+	// and the keyboard goes to the composer rather than to nothing.
+	const tuck = () => {
+		if (!searchCovers.value) {
+			return;
+		}
+
+		searchTucked.value = true;
+
+		// The composer's own way in: no keyboard raised on a touch screen,
+		// the caret after any draft (ChatInput.vue focusForTyping).
+		void nextTick(() => eventbus.emit("input:focus"));
+	};
+
+	if (chat !== channel.value) {
+		clearTimeout(liveTimer);
+		void router
+			.replace({
+				name: "SearchResults",
+				params: {id: chat.id},
+				query: {q: formatSearchQuery({...filters.value, in: scope.value})},
+			})
+			.then(tuck);
+	} else {
+		tuck();
+	}
+};
+
+// A link or a spoiler in the line does its own thing.
+const clickHit = (event: MouseEvent, hit: SearchHit) => {
+	if (
+		!(event.target as Element).closest("a, button, .user, .inline-channel, .md-spoiler") &&
+		!window.getSelection()?.toString()
+	) {
+		openHit(hit);
+	}
+};
+
+const closeSearch = () => {
+	if (channel.value) {
+		switchToChannel(channel.value);
+		eventbus.emit("input:focus");
+	} else {
+		void navigate("Connect");
+	}
+};
+
+const showQuery = (q: string) => {
+	const parsed = parseSearchQuery(q);
+	held.value = filtersOnly(parsed);
+	draft.value = wordsOnly(parsed);
+};
+
+const setQuery = (q: string) => {
+	clearTimeout(liveTimer);
+	showQuery(q);
+
+	if (q.trim() === query.value) {
+		// The same search again: its answer is already on the way.
+		if (!loading.value) {
+			run();
+		}
+
+		return;
+	}
+
+	void router.replace({
+		name: "SearchResults",
+		params: {id: route.params.id},
+		query: {q},
+	});
+};
+
+const submit = () => {
+	remember(fullDraft.value);
+	setQuery(fullDraft.value);
+};
+
+const useRecent = (q: string) => {
+	remember(q);
+	setQuery(q);
+};
+
+const clearRecent = () => {
+	forgetSearches();
+	recent.value = [];
+	queryField.value?.focus();
+};
+
+const useHint = (hint: string) => {
+	draft.value = draft.value ? `${draft.value.trimEnd()} ${hint}` : hint;
+	queryField.value?.focus();
+};
+
+const applyFilters = (next: SearchFilters) => {
+	filtersOpen.value = false;
+	setQuery(formatSearchQuery(next));
+};
+
+const removeChip = (id: Chip["id"]) => {
+	const next: SearchFilters = {...draftFilters.value};
+
+	switch (id) {
+		case "date":
+			delete next.after;
+			delete next.before;
+			break;
+		case "has":
+			next.has = [];
+			break;
+		case "without":
+			next.without = [];
+			break;
+		default:
+			delete next[id];
+	}
+
+	setQuery(formatSearchQuery(next));
+};
+
+// Typing searches once it pauses. A search costs the server a scan and about
+// 2 s of fake lag, so one at a time, and never faster than that lag drains.
+const liveReady = computed(() => {
+	const target = draftFilters.value.in;
+
+	return (
+		readyToSearch(draft.value, draftFilters.value) &&
+		(!target || target === ALL_CHANNELS || !!findChat(target))
+	);
+});
+const staleNote = computed(() => stale.value && !liveReady.value);
+
+const searchLive = () => {
+	if (!stale.value) {
+		return;
+	}
+
+	const wait = Math.max(
+		lastAskedAt + LIVE_GAP_MS - Date.now(),
+		loading.value || loadingOlder.value ? LIVE_RETRY_MS : 0
+	);
+
+	if (wait > 0) {
+		liveTimer = setTimeout(searchLive, wait);
+		return;
+	}
+
+	liveRoute = true;
+	void router.replace({
+		name: "SearchResults",
+		params: {id: route.params.id},
+		query: {q: fullDraft.value},
+	});
+};
+
+watch(draft, (value) => {
+	clearTimeout(liveTimer);
+	const finished = takeFinishedFilters(value);
+
+	if (finished) {
+		held.value = addFilters(held.value, finished.filters);
+		draft.value = finished.text; // here again, with the rest
+	} else if (hasCriteria(filters.value) && !hasCriteria(draftFilters.value)) {
+		setQuery(fullDraft.value);
+	} else if (liveReady.value) {
+		liveTimer = setTimeout(searchLive, LIVE_DELAY_MS);
+	}
+});
+
+// Asked before the network was up (a reload on a search): ask again once it
+// is, rather than leave the loaded lines, few or none, standing in for it.
+watch(
+	() => network.value?.status.connected,
+	(connected) => {
+		if (connected && mode.value === "offline" && criteria.value && !loading.value) {
+			run();
+		}
+	}
+);
+
+const searchEverywhere = () => {
+	setQuery(formatSearchQuery({...draftFilters.value, in: ALL_CHANNELS}));
+};
+
+const textBoxes = () =>
+	document.querySelectorAll<HTMLElement>(".chat-view[data-type='search-results'] .search-text");
+
+// A line cut to its box shows its first match, on whole lines.
+const showMatch = (box: HTMLElement, words: string[]) => {
+	box.scrollTop = 0;
+
+	if (box.scrollHeight <= box.clientHeight) {
+		delete box.dataset.cut;
+		return;
+	}
+
+	const match = rangesIn([box], (text) => matchSpans(text, words))[0];
+	const lineHeight = box.clientHeight / 4;
+	const below = match
+		? match.getBoundingClientRect().bottom - box.getBoundingClientRect().top
+		: 0;
+
+	if (below > box.clientHeight) {
+		box.scrollTop = Math.ceil((below - box.clientHeight) / lineHeight) * lineHeight;
+	}
+
+	const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
+	box.dataset.cut = box.scrollTop === 0 ? "end" : atEnd ? "start" : "both";
+};
+
+const showMatches = () => {
+	textBoxes().forEach((box) => showMatch(box, filters.value.words));
+};
+
+const paintMatches = () => {
+	const words = filters.value.words;
+
+	paintHighlight(
+		"search-hit",
+		rangesIn(textBoxes(), (text) => matchSpans(text, words))
+	);
+	showMatches();
+};
+
+watch(visible, paintMatches, {flush: "post"});
+
+watch(
+	() => [route.params.id, route.query.q],
+	() => {
+		// What the field holds by now is newer than the search this was for.
+		if (liveRoute) {
+			liveRoute = false;
+			ask(true);
+			return;
+		}
+
+		showQuery(String(route.query.q ?? ""));
+
+		// Only the chat beside changed (a hit elsewhere): the results stand.
+		if (searchKey() !== askedFor || !criteria.value) {
+			run();
+		}
+	}
+);
+
+// Only with no overlay up: Escape over a context menu closes the menu.
+// Tucked away, Escape is the chat's (ChatInput.vue leaves the older
+// lines a hit opened); the magnifier brings search back first.
+const onEscape = (layer: string | null) => {
+	if (layer === null && !searchTucked.value) {
+		closeSearch();
+	}
+};
+
+onMounted(() => {
+	socket.on("search:results", onResults);
+	eventbus.on("escapekey", onEscape);
+	// `/search` with the query already showing (commands/search.ts):
+	// the route does not change, so it comes here instead.
+	eventbus.on("search:again", setQuery);
+	window.addEventListener("resize", showMatches);
+	run();
+
+	if (!query.value) {
+		queryField.value?.focus();
+	}
+});
+
+onUnmounted(() => {
+	socket.off("search:results", onResults);
+	eventbus.off("escapekey", onEscape);
+	eventbus.off("search:again", setQuery);
+	window.removeEventListener("resize", showMatches);
+	clearTimeout(liveTimer);
+	clearHighlight("search-hit");
+});
+const asClient = (msg: SharedMsg) => msg as ClientMessage;
+const dragRegion = macDragRegion();
 </script>

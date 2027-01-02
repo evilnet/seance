@@ -16,8 +16,8 @@
 	</div>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent, PropType, ref, watch} from "vue";
+<script setup lang="ts">
+import {computed, PropType, ref, watch} from "vue";
 import {liveRows} from "../js/liveRows";
 import {condensedTypes} from "../../shared/irc";
 import {MessageType} from "../../shared/types/msg";
@@ -26,139 +26,125 @@ import {localeRef, useI18n} from "../js/i18n";
 import {warnFragmentJoin} from "../js/i18n/core";
 import Message from "./Message.vue";
 
-export default defineComponent({
-	name: "MessageCondensed",
-	components: {
-		Message,
+const props = defineProps({
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+	messages: {
+		type: Array as PropType<ClientMessage[]>,
+		required: true,
 	},
-	props: {
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-		messages: {
-			type: Array as PropType<ClientMessage[]>,
-			required: true,
-		},
-		keepScrollPosition: {
-			type: Function as PropType<() => void>,
-			required: true,
-		},
-		focused: Boolean,
+	keepScrollPosition: {
+		type: Function as PropType<() => void>,
+		required: true,
 	},
-	setup(props) {
-		const {t, tCount} = useI18n();
+	focused: Boolean,
+});
 
-		// A join folded in here has no row of its own: its live note is taken
-		// and dropped, so the row a regrouping draws later is not new
-		// (liveRows.ts).
-		watch(
-			() => props.messages.map((m) => m.id),
-			(ids) => ids.forEach((id) => liveRows.take(id)),
-			{immediate: true}
-		);
+const {t, tCount} = useI18n();
 
-		const isCollapsed = ref(true);
+// A join folded in here has no row of its own: its live note is taken
+// and dropped, so the row a regrouping draws later is not new
+// (liveRows.ts).
+watch(
+	() => props.messages.map((m) => m.id),
+	(ids) => ids.forEach((id) => liveRows.take(id)),
+	{immediate: true}
+);
 
-		const onCollapseClick = () => {
-			isCollapsed.value = !isCollapsed.value;
-			props.keepScrollPosition();
-		};
+const isCollapsed = ref(true);
 
-		const toggleLabel = computed(() => t("condensed.toggle"));
+const onCollapseClick = () => {
+	isCollapsed.value = !isCollapsed.value;
+	props.keepScrollPosition();
+};
 
-		const condensedText = computed(() => {
-			const obj: Record<string, number> = {};
+const toggleLabel = computed(() => t("condensed.toggle"));
 
-			condensedTypes.forEach((type) => {
-				obj[type] = 0;
-			});
+const condensedText = computed(() => {
+	const obj: Record<string, number> = {};
 
-			for (const message of props.messages) {
-				// special case since one MODE message can change multiple modes
-				if (message.type === MessageType.MODE) {
-					// syntax: +vv-t maybe-some targets
-					// we want the number of mode changes in the message, so count the
-					// number of chars other than + and - before the first space
-					const text = message.text ? message.text : "";
-					const modeChangesCount = text
-						.split(" ")[0]
-						.split("")
-						.filter((char) => char !== "+" && char !== "-").length;
-					obj[message.type] += modeChangesCount;
-				} else {
-					if (!message.type) {
-						/* eslint-disable no-console */
-						console.log(`empty message type, this should not happen: ${message.id}`);
-						continue;
-					}
+	condensedTypes.forEach((type) => {
+		obj[type] = 0;
+	});
 
-					obj[message.type]++;
-				}
+	for (const message of props.messages) {
+		// special case since one MODE message can change multiple modes
+		if (message.type === MessageType.MODE) {
+			// syntax: +vv-t maybe-some targets
+			// we want the number of mode changes in the message, so count the
+			// number of chars other than + and - before the first space
+			const text = message.text ? message.text : "";
+			const modeChangesCount = text
+				.split(" ")[0]
+				.split("")
+				.filter((char) => char !== "+" && char !== "-").length;
+			obj[message.type] += modeChangesCount;
+		} else {
+			if (!message.type) {
+				/* eslint-disable no-console */
+				console.log(`empty message type, this should not happen: ${message.id}`);
+				continue;
 			}
 
-			// Count quits as parts in condensed messages to reduce information density
-			obj.part += obj.quit;
+			obj[message.type]++;
+		}
+	}
 
-			const parts: string[] = [];
+	// Count quits as parts in condensed messages to reduce information density
+	obj.part += obj.quit;
 
-			// Every tCount keeps its key as a plain literal (the pot ↔
-			// call-site scanner only sees direct calls), so the per-type
-			// labels are a switch, not a key table. "quit" is folded into
-			// "part" above; away/back build their own marked parts.
-			for (const type of condensedTypes) {
-				const count = obj[type];
+	const parts: string[] = [];
 
-				if (!count) {
-					continue;
-				}
+	// Every tCount keeps its key as a plain literal (the pot ↔
+	// call-site scanner only sees direct calls), so the per-type
+	// labels are a switch, not a key table. "quit" is folded into
+	// "part" above; away/back build their own marked parts.
+	for (const type of condensedTypes) {
+		const count = obj[type];
 
-				switch (type) {
-					case "away":
-						parts.push(tCount("condensed.away", count));
-						break;
-					case "back":
-						parts.push(tCount("condensed.back", count));
-						break;
-					case "chghost":
-						parts.push(tCount("condensed.chghost", count));
-						break;
-					case "join":
-						parts.push(tCount("condensed.join", count));
-						break;
-					case "kick":
-						parts.push(tCount("condensed.kicked", count));
-						break;
-					case "mode":
-						parts.push(tCount("condensed.modes", count));
-						break;
-					case "nick":
-						parts.push(tCount("condensed.nick", count));
-						break;
-					case "part":
-						parts.push(tCount("condensed.left", count));
-						break;
-					case "quit":
-						break; // folded into part above
-				}
-			}
+		if (!count) {
+			continue;
+		}
 
-			if (parts.length === 0) {
-				return "";
-			}
+		switch (type) {
+			case "away":
+				parts.push(tCount("condensed.away", count));
+				break;
+			case "back":
+				parts.push(tCount("condensed.back", count));
+				break;
+			case "chghost":
+				parts.push(tCount("condensed.chghost", count));
+				break;
+			case "join":
+				parts.push(tCount("condensed.join", count));
+				break;
+			case "kick":
+				parts.push(tCount("condensed.kicked", count));
+				break;
+			case "mode":
+				parts.push(tCount("condensed.modes", count));
+				break;
+			case "nick":
+				parts.push(tCount("condensed.nick", count));
+				break;
+			case "part":
+				parts.push(tCount("condensed.left", count));
+				break;
+			case "quit":
+				break; // folded into part above
+		}
+	}
 
-			// "3 users have joined, 1 mode was set and 1 user has left" — the
-			// list conjunction is the locale's, not ", and ".
-			if (parts.length > 1) {
-				warnFragmentJoin(parts.length);
-			}
+	if (parts.length === 0) {
+		return "";
+	}
 
-			return new Intl.ListFormat(localeRef.value, {type: "conjunction"}).format(parts);
-		});
+	// "3 users have joined, 1 mode was set and 1 user has left" — the
+	// list conjunction is the locale's, not ", and ".
+	if (parts.length > 1) {
+		warnFragmentJoin(parts.length);
+	}
 
-		return {
-			isCollapsed,
-			condensedText,
-			onCollapseClick,
-			toggleLabel,
-		};
-	},
+	return new Intl.ListFormat(localeRef.value, {type: "conjunction"}).format(parts);
 });
 </script>

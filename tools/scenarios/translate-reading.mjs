@@ -201,34 +201,6 @@ async function setReadOverride(page, code) {
 }
 
 /**
- * The chip's menu. A freshly translated line sits at the bottom edge of the
- * scrollback, where the composer overlaps it, so the chip is brought into
- * the middle before it is clicked.
- */
-/**
- * A line the reader leaves alone: its entry is a skip, nothing renders
- * under it and no request carried its text.
- */
-async function expectLeftAlone(page, row, text, label) {
-	const entry = `${STORE_TRANSLATIONS}[(${row}).id.replace(/^msg-/, "")]`;
-
-	await page.waitFor(`!!(${row}) && (${entry})?.status === "skipped"`, {
-		timeout: 15000,
-		label: `${label} is left alone`,
-	});
-	await page.check(
-		`${label} shows nothing under it`,
-		await page.evaluate(`!(${row}).querySelector(".msg-translation")`)
-	);
-	await page.check(
-		`${label} was never sent to the engine`,
-		(await page.evaluate(
-			`(${REQUESTS}).filter((r) => r.text.trim() === ${JSON.stringify(text)}).length`
-		)) === 0
-	);
-}
-
-/**
  * What a translated row says of its source, as the flipper before it tells
  * it (TranslationFlip.vue's title, English interface): "from German",
  * "sent in German", or "" with no flipper.

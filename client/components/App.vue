@@ -23,7 +23,6 @@
 		>
 			<component
 				:is="Component"
-				ref="loungeWindow"
 				:key="route.name === 'Connect' ? route.fullPath : undefined"
 				v-bind="chatUnderlay ? {covered: true} : {}"
 			/>
@@ -31,10 +30,10 @@
 		<router-view v-if="onDialogPage" />
 		<Mentions />
 		<ImageViewer ref="imageViewer" />
-		<ContextMenu ref="contextMenu" />
+		<ContextMenu />
 		<UserCard />
 		<ChannelAvatarDialog />
-		<ConfirmDialog ref="confirmDialog" />
+		<ConfirmDialog />
 		<UploadPreview />
 		<InvestigateCard />
 		<AlertBuilder />
@@ -73,224 +72,163 @@ import AlertBuilder from "./Oper/AlertBuilder.vue";
 import Mentions from "./Mentions.vue";
 import PushPrompt from "./PushPrompt.vue";
 import InstallGuide from "./InstallGuide.vue";
-import {
-	computed,
-	provide,
-	defineComponent,
-	onBeforeUnmount,
-	onMounted,
-	ref,
-	watch,
-	Ref,
-	InjectionKey,
-} from "vue";
+import {computed, provide, onBeforeUnmount, onMounted, ref, watch, Ref, InjectionKey} from "vue";
 import {useStore} from "../js/store";
 import {themeScene} from "../js/themeScene";
 import {ChanType} from "../../shared/types/chan";
 
-export const imageViewerKey = Symbol() as InjectionKey<Ref<typeof ImageViewer | null>>;
-const contextMenuKey = Symbol() as InjectionKey<Ref<typeof ContextMenu | null>>;
-const confirmDialogKey = Symbol() as InjectionKey<Ref<typeof ConfirmDialog | null>>;
+export const imageViewerKey = Symbol() as InjectionKey<
+	Ref<InstanceType<typeof ImageViewer> | null>
+>;
+</script>
 
-export default defineComponent({
-	name: "App",
-	components: {
-		Sidebar,
-		ImageViewer,
-		UserCard,
-		ChannelAvatarDialog,
-		ContextMenu,
-		ConfirmDialog,
-		UploadPreview,
-		OperActionDialog,
-		BanDialog,
-		TopicDialog,
-		InvestigateCard,
-		AlertBuilder,
-		Mentions,
-		PushPrompt,
-		InstallGuide,
-	},
-	setup() {
-		const route = useRoute();
-		const onDialogPage = computed(() => isDialogPage(route));
-		const store = useStore();
-		const overlay = ref(null);
-		const loungeWindow = ref(null);
-		const imageViewer = ref(null);
-		const contextMenu = ref(null);
-		const confirmDialog = ref(null);
+<script setup lang="ts">
+const route = useRoute();
+const onDialogPage = computed(() => isDialogPage(route));
+const store = useStore();
+const overlay = ref(null);
+const imageViewer = ref<InstanceType<typeof ImageViewer> | null>(null);
 
-		provide(imageViewerKey, imageViewer);
-		provide(contextMenuKey, contextMenu);
-		provide(confirmDialogKey, confirmDialog);
+provide(imageViewerKey, imageViewer);
 
-		const viewportClasses = computed(() => {
-			return {
-				notified: store.getters.mentionCount > 0,
-				"menu-open": store.state.appLoaded && store.state.sidebarOpen,
-				"menu-dragging": store.state.sidebarDragging,
-				"userlist-open": store.state.userlistOverlays
-					? store.state.userlistOverlayOpen
-					: store.state.userlistOpen,
-			};
-		});
+const viewportClasses = computed(() => {
+	return {
+		notified: store.getters.mentionCount > 0,
+		"menu-open": store.state.appLoaded && store.state.sidebarOpen,
+		"menu-dragging": store.state.sidebarDragging,
+		"userlist-open": store.state.userlistOverlays
+			? store.state.userlistOverlayOpen
+			: store.state.userlistOpen,
+	};
+});
 
-		const debouncedResize = ref<() => void>();
-		const dayChangeTimeout = ref<any>();
+const debouncedResize = ref<() => void>();
+const dayChangeTimeout = ref<any>();
 
-		const escapeKey = (e: ExtendedKeyboardEvent) => {
-			// An overlay takes this press, and keybinds.ts must not also leave
-			// the page under it: the overlay can be gone from the DOM by the
-			// time that listener runs (its close resolves in microtasks).
-			if (topEscapeLayer() !== null) {
-				e.preventDefault();
-			}
+const escapeKey = (e: ExtendedKeyboardEvent) => {
+	// An overlay takes this press, and keybinds.ts must not also leave
+	// the page under it: the overlay can be gone from the DOM by the
+	// time that listener runs (its close resolves in microtasks).
+	if (topEscapeLayer() !== null) {
+		e.preventDefault();
+	}
 
-			emitEscape(e.repeat);
-		};
+	emitEscape(e.repeat);
+};
 
-		const toggleSidebar = (e: ExtendedKeyboardEvent) => {
-			if (isIgnoredKeybind(e)) {
-				return true;
-			}
+const toggleSidebar = (e: ExtendedKeyboardEvent) => {
+	if (isIgnoredKeybind(e)) {
+		return true;
+	}
 
-			store.commit("toggleSidebar");
+	store.commit("toggleSidebar");
 
-			return false;
-		};
+	return false;
+};
 
-		const toggleUserList = (e: ExtendedKeyboardEvent) => {
-			if (isIgnoredKeybind(e)) {
-				return true;
-			}
+const toggleUserList = (e: ExtendedKeyboardEvent) => {
+	if (isIgnoredKeybind(e)) {
+		return true;
+	}
 
-			store.commit("toggleUserlist");
+	store.commit("toggleUserlist");
 
-			return false;
-		};
+	return false;
+};
 
-		const toggleMentions = () => {
-			const layer = topEscapeLayer();
+const toggleMentions = () => {
+	const layer = topEscapeLayer();
 
-			// Under a dialog the pane would take the keys, out of sight.
-			if (store.state.networks.length !== 0 && (layer === null || layer === "mentions")) {
-				eventbus.emit("mentions:toggle");
-			}
+	// Under a dialog the pane would take the keys, out of sight.
+	if (store.state.networks.length !== 0 && (layer === null || layer === "mentions")) {
+		eventbus.emit("mentions:toggle");
+	}
 
-			// As below: without it ⌥M types µ on an Apple keyboard.
-			return false;
-		};
+	// As below: without it ⌥M types µ on an Apple keyboard.
+	return false;
+};
 
-		const toggleMarkdown = () => {
-			void store.dispatch("settings/update", {
-				name: "markdown",
-				value: !store.state.settings.markdown,
-				sync: true,
-			});
+const toggleMarkdown = () => {
+	void store.dispatch("settings/update", {
+		name: "markdown",
+		value: !store.state.settings.markdown,
+		sync: true,
+	});
 
-			// Mousetrap only calls `preventDefault` when the handler says false;
-			// without it ⌥K types ˚ on an Apple keyboard.
-			return false;
-		};
+	// Mousetrap only calls `preventDefault` when the handler says false;
+	// without it ⌥K types ˚ on an Apple keyboard.
+	return false;
+};
 
-		const msUntilNextDay = () => {
-			// Compute how many milliseconds are remaining until the next day starts
-			const today = new Date();
-			const tommorow = new Date(
-				today.getFullYear(),
-				today.getMonth(),
-				today.getDate() + 1
-			).getTime();
+const msUntilNextDay = () => {
+	// Compute how many milliseconds are remaining until the next day starts
+	const today = new Date();
+	const tommorow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime();
 
-			return tommorow - today.getTime();
-		};
+	return tommorow - today.getTime();
+};
 
-		const prepareOpenStates = () => {
-			let isUserlistOpen = storage.get("thelounge.state.userlist");
+const prepareOpenStates = () => {
+	let isUserlistOpen = storage.get("thelounge.state.userlist");
 
-			if (!isPhoneLayout()) {
-				store.commit("sidebarOpen", storage.get("thelounge.state.sidebar") !== "false");
-			}
+	if (!isPhoneLayout()) {
+		store.commit("sidebarOpen", storage.get("thelounge.state.sidebar") !== "false");
+	}
 
-			// If The Lounge is opened on a small screen (less than 1024px), and we don't have stored
-			// user list state, close it by default
-			if (
-				window.innerWidth >= 1024 &&
-				isUserlistOpen !== "true" &&
-				isUserlistOpen !== "false"
-			) {
-				isUserlistOpen = "true";
-			}
+	// If The Lounge is opened on a small screen (less than 1024px), and we don't have stored
+	// user list state, close it by default
+	if (window.innerWidth >= 1024 && isUserlistOpen !== "true" && isUserlistOpen !== "false") {
+		isUserlistOpen = "true";
+	}
 
-			store.commit("userlistOpen", isUserlistOpen === "true");
-		};
+	store.commit("userlistOpen", isUserlistOpen === "true");
+};
 
-		prepareOpenStates();
+prepareOpenStates();
 
-		// What kind of conversation a theme's scene sits behind (client/js/themeScene.ts).
-		watch(
-			() => store.state.activeChannel?.channel.type,
-			(type) =>
-				themeScene.setView(type === ChanType.QUERY ? "query" : type ? "channel" : "other"),
-			{immediate: true}
-		);
+// What kind of conversation a theme's scene sits behind (client/js/themeScene.ts).
+watch(
+	() => store.state.activeChannel?.channel.type,
+	(type) => themeScene.setView(type === ChanType.QUERY ? "query" : type ? "channel" : "other"),
+	{immediate: true}
+);
 
-		onMounted(() => {
-			Mousetrap.bind("esc", escapeKey);
-			Mousetrap.bind("alt+u", toggleUserList);
-			Mousetrap.bind("alt+s", toggleSidebar);
-			Mousetrap.bind("alt+m", toggleMentions);
-			Mousetrap.bind("alt+k", toggleMarkdown);
+onMounted(() => {
+	Mousetrap.bind("esc", escapeKey);
+	Mousetrap.bind("alt+u", toggleUserList);
+	Mousetrap.bind("alt+s", toggleSidebar);
+	Mousetrap.bind("alt+m", toggleMentions);
+	Mousetrap.bind("alt+k", toggleMarkdown);
 
-			debouncedResize.value = throttle(() => {
-				eventbus.emit("resize");
-			}, 100);
+	debouncedResize.value = throttle(() => {
+		eventbus.emit("resize");
+	}, 100);
 
-			window.addEventListener("resize", debouncedResize.value, {passive: true});
+	window.addEventListener("resize", debouncedResize.value, {passive: true});
 
-			// Emit a daychange event every time the day changes so date markers know when to update themselves
-			const emitDayChange = () => {
-				eventbus.emit("daychange");
-				// This should always be 24h later but re-computing exact value just in case
-				dayChangeTimeout.value = setTimeout(emitDayChange, msUntilNextDay());
-			};
+	// Emit a daychange event every time the day changes so date markers know when to update themselves
+	const emitDayChange = () => {
+		eventbus.emit("daychange");
+		// This should always be 24h later but re-computing exact value just in case
+		dayChangeTimeout.value = setTimeout(emitDayChange, msUntilNextDay());
+	};
 
-			dayChangeTimeout.value = setTimeout(emitDayChange, msUntilNextDay());
-		});
+	dayChangeTimeout.value = setTimeout(emitDayChange, msUntilNextDay());
+});
 
-		onBeforeUnmount(() => {
-			Mousetrap.unbind("esc");
-			Mousetrap.unbind("alt+u");
-			Mousetrap.unbind("alt+s");
-			Mousetrap.unbind("alt+m");
-			Mousetrap.unbind("alt+k");
+onBeforeUnmount(() => {
+	Mousetrap.unbind("esc");
+	Mousetrap.unbind("alt+u");
+	Mousetrap.unbind("alt+s");
+	Mousetrap.unbind("alt+m");
+	Mousetrap.unbind("alt+k");
 
-			if (debouncedResize.value) {
-				window.removeEventListener("resize", debouncedResize.value);
-			}
+	if (debouncedResize.value) {
+		window.removeEventListener("resize", debouncedResize.value);
+	}
 
-			if (dayChangeTimeout.value) {
-				clearTimeout(dayChangeTimeout.value);
-			}
-		});
-
-		return {
-			viewportClasses,
-			escapeKey,
-			toggleSidebar,
-			toggleUserList,
-			toggleMentions,
-			toggleMarkdown,
-			store,
-			overlay,
-			loungeWindow,
-			imageViewer,
-			contextMenu,
-			confirmDialog,
-			chatUnderlay,
-			onDialogPage,
-		};
-	},
+	if (dayChangeTimeout.value) {
+		clearTimeout(dayChangeTimeout.value);
+	}
 });
 </script>

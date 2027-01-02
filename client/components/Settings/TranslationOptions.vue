@@ -755,7 +755,7 @@
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, onMounted, ref, toRaw, watch} from "vue";
+import {computed, onMounted, ref, toRaw, watch} from "vue";
 import {useI18n} from "../../js/i18n";
 import friendlysize from "../../js/helpers/friendlysize";
 import {modelLabel} from "../../js/helpers/modelLabel";
@@ -813,702 +813,626 @@ const NO_GPU: readonly CapabilityReason[] = [
 	"NO_WEBGPU",
 	"NO_ADAPTER",
 ];
+</script>
 
-export default defineComponent({
-	name: "TranslationOptions",
-	setup() {
-		// Advanced stays as the user left it, on this device.
-		const ADVANCED_KEY = "thelounge.state.translateAdvancedOpen";
-		const advancedOpen = ref(storage.get(ADVANCED_KEY) === "1");
-		// OPUS-MT's language pairs, folded until asked for.
-		const opusListOpen = ref(false);
-		const onAdvancedToggle = (event: Event) => {
-			advancedOpen.value = (event.target as HTMLDetailsElement).open;
-			storage.set(ADVANCED_KEY, advancedOpen.value ? "1" : "0");
-		};
+<script setup lang="ts">
+// Advanced stays as the user left it, on this device.
+const ADVANCED_KEY = "thelounge.state.translateAdvancedOpen";
+const advancedOpen = ref(storage.get(ADVANCED_KEY) === "1");
+// OPUS-MT's language pairs, folded until asked for.
+const opusListOpen = ref(false);
+const onAdvancedToggle = (event: Event) => {
+	advancedOpen.value = (event.target as HTMLDetailsElement).open;
+	storage.set(ADVANCED_KEY, advancedOpen.value ? "1" : "0");
+};
 
-		const {t, tCount} = useI18n();
-		const store = useStore();
-		// Mounted only while translation is on (Translation.vue): this makes
-		// the service, and the deploy allows it.
-		const service = translateService();
-		const capability = computed(() => store.state.translation.capability);
-		// The reading language as it stands: the interface's (one control —
-		// reactivity rides on the store read and the i18n ref the helper reads).
-		const effectiveReading = computed(() => readingLanguage());
-		// The system translator, in the iOS and macOS shells: its languages, the
-		// one picked to ask about, and that pair's pack into the reading
-		// language. `systemFailed`: the sheet closed and the pack is still
-		// not there, so the system Settings path is the way left.
-		const system = systemTranslator();
-		const systemLanguages = ref<string[]>([]);
-		const systemSource = ref("");
-		const systemStatus = ref<AppleStatus | null>(null);
-		const systemBusy = ref(false);
-		const systemFailed = ref(false);
-		const languageLabel = (code: string) => languageName(code, effectiveReading.value || "en");
+const {t, tCount} = useI18n();
+const store = useStore();
+// Mounted only while translation is on (Translation.vue): this makes
+// the service, and the deploy allows it.
+const service = translateService();
+const capability = computed(() => store.state.translation.capability);
+// The reading language as it stands: the interface's (one control —
+// reactivity rides on the store read and the i18n ref the helper reads).
+const effectiveReading = computed(() => readingLanguage());
+// The system translator, in the iOS and macOS shells: its languages, the
+// one picked to ask about, and that pair's pack into the reading
+// language. `systemFailed`: the sheet closed and the pack is still
+// not there, so the system Settings path is the way left.
+const system = systemTranslator();
+const systemLanguages = ref<string[]>([]);
+const systemSource = ref("");
+const systemStatus = ref<AppleStatus | null>(null);
+const systemBusy = ref(false);
+const systemFailed = ref(false);
+const languageLabel = (code: string) => languageName(code, effectiveReading.value || "en");
 
-		const askSystemStatus = async () => {
-			const target = effectiveReading.value;
+const askSystemStatus = async () => {
+	const target = effectiveReading.value;
 
-			systemFailed.value = false;
-			systemStatus.value = null;
+	systemFailed.value = false;
+	systemStatus.value = null;
 
-			if (!system || !systemSource.value || !target) {
-				return;
-			}
+	if (!system || !systemSource.value || !target) {
+		return;
+	}
 
-			const source = systemSource.value;
-			const status = await system.status(source, target);
+	const source = systemSource.value;
+	const status = await system.status(source, target);
 
-			// Only the answer for what is still picked.
-			if (source === systemSource.value && target === effectiveReading.value) {
-				systemStatus.value = status;
-			}
-		};
+	// Only the answer for what is still picked.
+	if (source === systemSource.value && target === effectiveReading.value) {
+		systemStatus.value = status;
+	}
+};
 
-		const downloadSystemPack = async () => {
-			const target = effectiveReading.value;
+const downloadSystemPack = async () => {
+	const target = effectiveReading.value;
 
-			if (!system || !systemSource.value || !target) {
-				return;
-			}
+	if (!system || !systemSource.value || !target) {
+		return;
+	}
 
-			systemBusy.value = true;
-			systemFailed.value = false;
+	systemBusy.value = true;
+	systemFailed.value = false;
 
-			try {
-				systemStatus.value = (await system.prepare(systemSource.value, target)).status;
-				systemFailed.value = systemStatus.value !== "installed";
-			} catch {
-				systemFailed.value = true;
-			} finally {
-				systemBusy.value = false;
-			}
-		};
+	try {
+		systemStatus.value = (await system.prepare(systemSource.value, target)).status;
+		systemFailed.value = systemStatus.value !== "installed";
+	} catch {
+		systemFailed.value = true;
+	} finally {
+		systemBusy.value = false;
+	}
+};
 
-		const systemStatusText = computed(() => {
-			const target = effectiveReading.value;
+const systemStatusText = computed(() => {
+	const target = effectiveReading.value;
 
-			if (!systemSource.value || !target) {
-				return "";
-			}
+	if (!systemSource.value || !target) {
+		return "";
+	}
 
-			const vars = {from: languageLabel(systemSource.value), to: languageLabel(target)};
+	const vars = {from: languageLabel(systemSource.value), to: languageLabel(target)};
 
-			if (systemBusy.value) {
-				return t("translate.system.asking", vars);
-			}
+	if (systemBusy.value) {
+		return t("translate.system.asking", vars);
+	}
 
-			if (systemFailed.value) {
-				return nativePlatform() === "macos"
-					? t("translate.system.notDownloadedMac", vars)
-					: t("translate.system.notDownloaded", vars);
-			}
+	if (systemFailed.value) {
+		return nativePlatform() === "macos"
+			? t("translate.system.notDownloadedMac", vars)
+			: t("translate.system.notDownloaded", vars);
+	}
 
-			switch (systemStatus.value) {
-				case "installed":
-					return t("translate.system.installed", vars);
-				case "supported":
-					return t("translate.system.supported", vars);
-				case "unsupported":
-					return t("translate.system.unsupported", vars);
-				default:
-					return "";
-			}
-		});
+	switch (systemStatus.value) {
+		case "installed":
+			return t("translate.system.installed", vars);
+		case "supported":
+			return t("translate.system.supported", vars);
+		case "unsupported":
+			return t("translate.system.unsupported", vars);
+		default:
+			return "";
+	}
+});
 
-		if (system) {
-			onMounted(async () => {
-				const languages = await system.languages();
-				const target = effectiveReading.value;
+if (system) {
+	onMounted(async () => {
+		const languages = await system.languages();
+		const target = effectiveReading.value;
 
-				systemLanguages.value = languages;
-				systemSource.value = languages.find((code) => code !== target) ?? "";
-				await askSystemStatus();
+		systemLanguages.value = languages;
+		systemSource.value = languages.find((code) => code !== target) ?? "";
+		await askSystemStatus();
+	});
+
+	watch(effectiveReading, () => void askSystemStatus());
+}
+
+const loadError = ref<string | null>(null);
+// Two ways the worker can disappoint this tab: a call it made rejected
+// (loadError), or the worker reported a problem of its own that no call
+// was waiting for (the store's workerError, set by index.ts).
+// A code the translation layer reports (a worker that never started is
+// TRANSLATION_UNAVAILABLE) in the reader's words; an engine's own text
+// as it is.
+const problem = computed(() => {
+	const raw = store.state.translation.workerError ?? loadError.value;
+
+	return raw ? translateErrorText(raw) : null;
+});
+const llmChoices = service.catalog.llmChoices;
+// The setting as the service reads it: an id that is no longer a
+// choice — an unset one included — shows (and runs) what the service
+// resolves it to, on the device the language model is set to. The
+// device probe is read here, not captured, so the "in use" tag moves
+// to the adapter's pick when it lands.
+const selectedLlm = computed(() =>
+	llmChoice(
+		service.catalog,
+		store.state.settings.translateLlmModel,
+		store.state.translation.capability,
+		normalizeDeviceChoice(store.state.settings.translateLlmDevice)
+	)
+);
+const opusModels = Object.values(service.catalog.opus);
+
+// Settings → Advanced's "Prefer" (router.ts `EnginePreference`).
+const prefer = computed(() => normalizePreference(store.state.settings.translatePrefer));
+const preferChoices = computed(() => [
+	{
+		value: "auto",
+		label: t("translate.prefer.auto"),
+		hint: t("translate.prefer.autoHint"),
+	},
+	{value: "llm", label: t("translate.prefer.llm"), hint: t("translate.prefer.llmHint")},
+	{
+		value: "small",
+		label: t("translate.prefer.small"),
+		hint: t("translate.prefer.smallHint"),
+	},
+]);
+// "Address people": the short labels the conversation's sheet uses
+// too, side by side.
+const formalityChoices = computed(() => [
+	{value: "auto", label: t("translate.formality.autoShort")},
+	{value: "formal", label: t("translate.formality.formal")},
+	{value: "casual", label: t("translate.formality.casual")},
+]);
+// Settings' "Try the GPU again": the service forgets the lost GPU
+// and the store gets the capability as it stands now.
+const retryGpu = () => {
+	void service.retryGpu().then((now) => {
+		store.commit("translationCapability", now);
+	});
+};
+const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+onMounted(() => {
+	service.models().catch((e: unknown) => {
+		loadError.value = errorMessage(e);
+	});
+});
+
+// The shared size formatter: the number is written by the active
+// locale, the IEC unit symbol is universal (helpers/friendlysize.ts).
+const size = (bytes: number) => friendlysize(bytes);
+
+// What this device has to run models on: a GPU (an adapter, whether
+// or not every model fits it) and a CPU (WebAssembly SIMD), a CPU
+// only, or nothing.
+const deviceHas = computed((): "both" | "cpu" | "none" => {
+	const cap = capability.value;
+
+	if (!cap || cap.tier === "none") {
+		return "none";
+	}
+
+	return cap.reasons.some((code) => NO_GPU.includes(code)) ? "cpu" : "both";
+});
+
+// The CPU threads line, where the CPU runs models at all.
+const threads = computed(() => (deviceHas.value === "none" ? "" : cpuThreadsLine()));
+
+// Why the GPU tier is out of reach, one whole phrase per code
+// (translate/capability.ts is Vue-free and reports codes). Every code
+// has a case of its own, including NO_WEBGPU, which used to be the
+// unnamed default. The `never` binding is the exhaustiveness check;
+// the default still returns prose, so a code with no phrase reads as
+// "no WebGPU" rather than putting a raw enum token on the screen.
+const reasonText = (reason: CapabilityReason): string => {
+	switch (reason) {
+		case "NO_WEBGPU":
+			return t("translate.capability.reason.noWebgpu");
+		case "INSECURE_ORIGIN":
+			return t("translate.capability.reason.insecureOrigin");
+		case "NO_ADAPTER":
+			return t("translate.capability.reason.noAdapter");
+		case "NO_F16":
+			return t("translate.capability.reason.noF16");
+		case "GPU_LIMITS":
+			return t("translate.capability.reason.gpuLimits");
+		case "SMALL_BUFFER":
+			return t("translate.capability.reason.smallBuffer", {
+				limit: size(capability.value?.maxBufferBytes ?? 0),
+				needed: size(LLM_MIN_BUFFER_BYTES),
 			});
+		case "NO_WASM_SIMD":
+			return t("translate.capability.reason.noWasmSimd");
+		case "NO_MEMORY64":
+			return t("translate.capability.reason.noMemory64");
+		case "PROBE_FAILED":
+			return t("translate.capability.reason.probeFailed");
+		case "GPU_LOST":
+			return t("translate.capability.reason.gpuLost");
 
-			watch(effectiveReading, () => void askSystemStatus());
+		default: {
+			const unhandled: never = reason;
+
+			void unhandled;
+
+			return t("translate.capability.reason.noWebgpu");
+		}
+	}
+};
+
+// The three families, in the order the spec gives: the language model,
+// OPUS-MT, NLLB-200. OPUS-MT's Run on is judged on a pair: every pair
+// takes the same rule, with the same numbers (models.ts opusRef).
+const families = computed((): Family[] => {
+	const list: Family[] = [
+		{
+			id: "llm",
+			switchName: "translateLlm",
+			deviceName: "translateLlmDevice",
+			label: t("translate.settings.useGpu", {model: llmName(selectedLlm.value)}),
+			ref: selectedLlm.value,
+			devices: modelDevices(selectedLlm.value),
+		},
+	];
+
+	if (opusModels.length) {
+		list.push({
+			id: "opus",
+			switchName: "translateCpu",
+			deviceName: "translateOpusDevice",
+			label: t("translate.settings.useCpu"),
+			ref: opusModels[0],
+			devices: modelDevices(opusModels[0]),
+		});
+	}
+
+	list.push({
+		id: "nllb",
+		switchName: "translateNllb",
+		deviceName: "translateNllbDevice",
+		label: t("translate.settings.useNllb"),
+		ref: service.catalog.nllb,
+		devices: modelDevices(service.catalog.nllb),
+	});
+
+	return list;
+});
+
+const deviceChoices: DeviceChoice[] = ["auto", "gpu", "cpu"];
+
+const choiceLabel = (choice: DeviceChoice) =>
+	choice === "auto"
+		? t("translate.settings.deviceAuto")
+		: choice === "gpu"
+		? t("translate.device.gpu")
+		: t("translate.device.cpu");
+
+const deviceLabel = (device: Device) =>
+	device === "gpu" ? t("translate.device.gpu") : t("translate.device.cpu");
+
+const llmWords = (model: ModelRef) => (model.family === "llm" ? llmName(model) : undefined);
+
+// Why a device cannot run the family, or "": only what the device
+// itself rules out. A switched-off family keeps every choice open
+// (choosing ahead of switching on is fine), and so does the probe
+// still running.
+const blockWhy = (block: ModelBlock | null, modelRef: ModelRef) =>
+	block && DEVICE_LEVEL.has(block.kind) ? translateWhyText(block, llmWords(modelRef)) : "";
+
+const radioWhy = (family: Family, choice: DeviceChoice) =>
+	choice === "auto" ? "" : blockWhy(family.devices.blocks[choice], family.ref);
+
+const autoId = (familyId: FamilyId) => `translate-auto-${familyId}`;
+const listedReasonId = (familyId: FamilyId, device: DeviceChoice) =>
+	`translate-run-on-why-${familyId}-${device}`;
+
+// Where the family runs here: the first device in its order this
+// device can run it on (the switch aside: it would run there).
+const runsOn = (family: Family): Device | undefined => {
+	const {order, blocks} = family.devices;
+
+	return order.find((device) => !blocks[device] || blocks[device]!.kind === "off");
+};
+
+// The small-buffer build this device runs in the model's place, when
+// it does: on a GPU tier that binds too little for the model itself.
+const smallBuild = (modelRef: ModelRef) =>
+	capability.value?.tier === "gpu"
+		? smallBufferBuildFor(modelRef, capability.value.maxBufferBytes)
+		: null;
+
+// What Auto picks here and why, one whole sentence per case, else
+// why nothing runs, in the first device's words; only while Auto is
+// chosen, and nothing while the probe runs. The GPU's own reason is
+// beside its struck-through choice already, so a CPU picked because
+// the GPU cannot run the model says only that.
+const autoLine = (family: Family) => {
+	if (family.devices.choice !== "auto" || !capability.value) {
+		return "";
+	}
+
+	const pick = runsOn(family);
+
+	if (pick === "gpu") {
+		return family.id === "llm" && smallBuild(family.ref)
+			? t("translate.settings.autoPicksGpuSmallBuild")
+			: t("translate.settings.autoPicksGpu");
+	}
+
+	if (pick === "cpu") {
+		if (!blockWhy(family.devices.blocks.gpu, family.ref)) {
+			// The GPU could run it: the CPU comes first by choice
+			// (OPUS-MT on a phone, models.ts deviceOrder).
+			return t("translate.settings.autoPicksCpu");
 		}
 
-		const loadError = ref<string | null>(null);
-		// Two ways the worker can disappoint this tab: a call it made rejected
-		// (loadError), or the worker reported a problem of its own that no call
-		// was waiting for (the store's workerError, set by index.ts).
-		// A code the translation layer reports (a worker that never started is
-		// TRANSLATION_UNAVAILABLE) in the reader's words; an engine's own text
-		// as it is.
-		const problem = computed(() => {
-			const raw = store.state.translation.workerError ?? loadError.value;
-
-			return raw ? translateErrorText(raw) : null;
-		});
-		const llmChoices = service.catalog.llmChoices;
-		// The setting as the service reads it: an id that is no longer a
-		// choice — an unset one included — shows (and runs) what the service
-		// resolves it to, on the device the language model is set to. The
-		// device probe is read here, not captured, so the "in use" tag moves
-		// to the adapter's pick when it lands.
-		const selectedLlm = computed(() =>
-			llmChoice(
-				service.catalog,
-				store.state.settings.translateLlmModel,
-				store.state.translation.capability,
-				normalizeDeviceChoice(store.state.settings.translateLlmDevice)
-			)
-		);
-		const opusModels = Object.values(service.catalog.opus);
-
-		// Settings → Advanced's "Prefer" (router.ts `EnginePreference`).
-		const prefer = computed(() => normalizePreference(store.state.settings.translatePrefer));
-		const preferChoices = computed(() => [
-			{
-				value: "auto",
-				label: t("translate.prefer.auto"),
-				hint: t("translate.prefer.autoHint"),
-			},
-			{value: "llm", label: t("translate.prefer.llm"), hint: t("translate.prefer.llmHint")},
-			{
-				value: "small",
-				label: t("translate.prefer.small"),
-				hint: t("translate.prefer.smallHint"),
-			},
-		]);
-		// "Address people": the short labels the conversation's sheet uses
-		// too, side by side.
-		const formalityChoices = computed(() => [
-			{value: "auto", label: t("translate.formality.autoShort")},
-			{value: "formal", label: t("translate.formality.formal")},
-			{value: "casual", label: t("translate.formality.casual")},
-		]);
-		// Settings' "Try the GPU again": the service forgets the lost GPU
-		// and the store gets the capability as it stands now.
-		const retryGpu = () => {
-			void service.retryGpu().then((now) => {
-				store.commit("translationCapability", now);
-			});
-		};
-		const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-		onMounted(() => {
-			service.models().catch((e: unknown) => {
-				loadError.value = errorMessage(e);
-			});
-		});
-
-		// The shared size formatter: the number is written by the active
-		// locale, the IEC unit symbol is universal (helpers/friendlysize.ts).
-		const size = (bytes: number) => friendlysize(bytes);
-
-		// What this device has to run models on: a GPU (an adapter, whether
-		// or not every model fits it) and a CPU (WebAssembly SIMD), a CPU
-		// only, or nothing.
-		const deviceHas = computed((): "both" | "cpu" | "none" => {
-			const cap = capability.value;
-
-			if (!cap || cap.tier === "none") {
-				return "none";
-			}
-
-			return cap.reasons.some((code) => NO_GPU.includes(code)) ? "cpu" : "both";
-		});
-
-		// The CPU threads line, where the CPU runs models at all.
-		const threads = computed(() => (deviceHas.value === "none" ? "" : cpuThreadsLine()));
-
-		// Why the GPU tier is out of reach, one whole phrase per code
-		// (translate/capability.ts is Vue-free and reports codes). Every code
-		// has a case of its own, including NO_WEBGPU, which used to be the
-		// unnamed default. The `never` binding is the exhaustiveness check;
-		// the default still returns prose, so a code with no phrase reads as
-		// "no WebGPU" rather than putting a raw enum token on the screen.
-		const reasonText = (reason: CapabilityReason): string => {
-			switch (reason) {
-				case "NO_WEBGPU":
-					return t("translate.capability.reason.noWebgpu");
-				case "INSECURE_ORIGIN":
-					return t("translate.capability.reason.insecureOrigin");
-				case "NO_ADAPTER":
-					return t("translate.capability.reason.noAdapter");
-				case "NO_F16":
-					return t("translate.capability.reason.noF16");
-				case "GPU_LIMITS":
-					return t("translate.capability.reason.gpuLimits");
-				case "SMALL_BUFFER":
-					return t("translate.capability.reason.smallBuffer", {
-						limit: size(capability.value?.maxBufferBytes ?? 0),
-						needed: size(LLM_MIN_BUFFER_BYTES),
-					});
-				case "NO_WASM_SIMD":
-					return t("translate.capability.reason.noWasmSimd");
-				case "NO_MEMORY64":
-					return t("translate.capability.reason.noMemory64");
-				case "PROBE_FAILED":
-					return t("translate.capability.reason.probeFailed");
-				case "GPU_LOST":
-					return t("translate.capability.reason.gpuLost");
-
-				default: {
-					const unhandled: never = reason;
-
-					void unhandled;
-
-					return t("translate.capability.reason.noWebgpu");
-				}
-			}
-		};
-
-		// The three families, in the order the spec gives: the language model,
-		// OPUS-MT, NLLB-200. OPUS-MT's Run on is judged on a pair: every pair
-		// takes the same rule, with the same numbers (models.ts opusRef).
-		const families = computed((): Family[] => {
-			const list: Family[] = [
-				{
-					id: "llm",
-					switchName: "translateLlm",
-					deviceName: "translateLlmDevice",
-					label: t("translate.settings.useGpu", {model: llmName(selectedLlm.value)}),
-					ref: selectedLlm.value,
-					devices: modelDevices(selectedLlm.value),
-				},
-			];
-
-			if (opusModels.length) {
-				list.push({
-					id: "opus",
-					switchName: "translateCpu",
-					deviceName: "translateOpusDevice",
-					label: t("translate.settings.useCpu"),
-					ref: opusModels[0],
-					devices: modelDevices(opusModels[0]),
-				});
-			}
-
-			list.push({
-				id: "nllb",
-				switchName: "translateNllb",
-				deviceName: "translateNllbDevice",
-				label: t("translate.settings.useNllb"),
-				ref: service.catalog.nllb,
-				devices: modelDevices(service.catalog.nllb),
-			});
-
-			return list;
-		});
-
-		const deviceChoices: DeviceChoice[] = ["auto", "gpu", "cpu"];
-
-		const choiceLabel = (choice: DeviceChoice) =>
-			choice === "auto"
-				? t("translate.settings.deviceAuto")
-				: choice === "gpu"
-				? t("translate.device.gpu")
-				: t("translate.device.cpu");
-
-		const deviceLabel = (device: Device) =>
-			device === "gpu" ? t("translate.device.gpu") : t("translate.device.cpu");
-
-		const llmWords = (model: ModelRef) => (model.family === "llm" ? llmName(model) : undefined);
-
-		// Why a device cannot run the family, or "": only what the device
-		// itself rules out. A switched-off family keeps every choice open
-		// (choosing ahead of switching on is fine), and so does the probe
-		// still running.
-		const blockWhy = (block: ModelBlock | null, modelRef: ModelRef) =>
-			block && DEVICE_LEVEL.has(block.kind)
-				? translateWhyText(block, llmWords(modelRef))
-				: "";
-
-		const radioWhy = (family: Family, choice: DeviceChoice) =>
-			choice === "auto" ? "" : blockWhy(family.devices.blocks[choice], family.ref);
-
-		const autoId = (familyId: FamilyId) => `translate-auto-${familyId}`;
-		const listedReasonId = (familyId: FamilyId, device: DeviceChoice) =>
-			`translate-run-on-why-${familyId}-${device}`;
-
-		// Where the family runs here: the first device in its order this
-		// device can run it on (the switch aside: it would run there).
-		const runsOn = (family: Family): Device | undefined => {
-			const {order, blocks} = family.devices;
-
-			return order.find((device) => !blocks[device] || blocks[device]!.kind === "off");
-		};
-
-		// The small-buffer build this device runs in the model's place, when
-		// it does: on a GPU tier that binds too little for the model itself.
-		const smallBuild = (modelRef: ModelRef) =>
-			capability.value?.tier === "gpu"
-				? smallBufferBuildFor(modelRef, capability.value.maxBufferBytes)
-				: null;
-
-		// What Auto picks here and why, one whole sentence per case, else
-		// why nothing runs, in the first device's words; only while Auto is
-		// chosen, and nothing while the probe runs. The GPU's own reason is
-		// beside its struck-through choice already, so a CPU picked because
-		// the GPU cannot run the model says only that.
-		const autoLine = (family: Family) => {
-			if (family.devices.choice !== "auto" || !capability.value) {
-				return "";
-			}
-
-			const pick = runsOn(family);
-
-			if (pick === "gpu") {
-				return family.id === "llm" && smallBuild(family.ref)
-					? t("translate.settings.autoPicksGpuSmallBuild")
-					: t("translate.settings.autoPicksGpu");
-			}
-
-			if (pick === "cpu") {
-				if (!blockWhy(family.devices.blocks.gpu, family.ref)) {
-					// The GPU could run it: the CPU comes first by choice
-					// (OPUS-MT on a phone, models.ts deviceOrder).
-					return t("translate.settings.autoPicksCpu");
-				}
-
-				if (family.id === "llm") {
-					return t("translate.settings.autoPicksCpuNoGpuLlm");
-				}
-
-				return family.id === "nllb"
-					? t("translate.settings.autoPicksCpuNoGpuNllb")
-					: t("translate.settings.autoPicksCpuNoGpuOpus");
-			}
-
-			const first = family.devices.blocks[family.devices.order[0]];
-
-			return first ? translateWhyText(first, llmWords(family.ref)) : "";
-		};
-
-		// The disabled choices' reasons, each said once: one the Auto line
-		// already says (nothing runs, and this device is why) is not listed
-		// again under the group, and its choice is described by that line.
-		const radioReasons = (family: Family) => {
-			const auto = autoLine(family);
-
-			return (["gpu", "cpu"] as const)
-				.map((device) => ({device, text: radioWhy(family, device)}))
-				.filter((reason) => reason.text && reason.text !== auto);
-		};
-
-		// Where a disabled choice's reason is shown: its own line under the
-		// group, or the Auto line when that says it.
-		const reasonId = (family: Family, device: DeviceChoice) =>
-			radioWhy(family, device) === autoLine(family)
-				? autoId(family.id)
-				: listedReasonId(family.id, device);
-
-		// The language model runs somewhere here (the switch aside): only then
-		// is one of the choices "in use".
-		const llmRuns = computed(() => !!runsOn(families.value[0]));
-
-		// A family's devices, its order first (the device it runs on leads),
-		// then the device it would not try.
-		const familyOrder = (family: Family): Device[] => [
-			...family.devices.order,
-			...(["gpu", "cpu"] as const).filter((device) => !family.devices.order.includes(device)),
-		];
-
-		// The devices OPUS-MT has copies for, in that order.
-		const copyOrder = (family: Family): Device[] =>
-			familyOrder(family).filter((device) => family.ref.copies[device] !== undefined);
-
-		const views = computed(() => store.state.translation.models);
-		// Every downloaded copy once, by model and device.
-		const storedBytes = computed(() => {
-			const seen = new Map<string, number>();
-
-			for (const view of views.value) {
-				if (view.cached) {
-					seen.set(
-						`${view.ref.id}@${view.device}`,
-						view.ref.copies[view.device]?.sizeBytes ?? 0
-					);
-				}
-			}
-
-			return [...seen.values()].reduce((sum, bytes) => sum + bytes, 0);
-		});
-		const storageLine = computed(() =>
-			storedBytes.value > 0
-				? t("translate.settings.storage", {size: friendlysize(storedBytes.value)})
-				: t("translate.settings.storageNone")
-		);
-
-		const viewOf = (modelRef: ModelRef, device: Device) =>
-			views.value.find((view) => view.ref.id === modelRef.id && view.device === device);
-
-		// The models a family lists, each with its copies as the service
-		// reports them (one view per copy): every language model choice, so a
-		// downloaded one that is not in use can still be removed; each OPUS-MT
-		// pair; NLLB-200.
-		const modelsOf = (family: Family) => {
-			const refs =
-				family.id === "llm"
-					? llmChoices
-					: family.id === "opus"
-					? opusModels
-					: [service.catalog.nllb];
-			const devices = familyOrder(family);
-
-			return refs.map((modelRef) => ({
-				ref: modelRef,
-				copies: devices
-					.filter((device) => modelRef.copies[device] !== undefined)
-					.map((device) => ({device, view: viewOf(modelRef, device)}))
-					.filter((copy): copy is {device: Device; view: ModelView} => !!copy.view),
-			}));
-		};
-
-		const copySize = (view: ModelView) => size(view.ref.copies[view.device]?.sizeBytes ?? 0);
-
-		const copyState = (view: ModelView) => {
-			const percent = Math.round(view.fraction * 100);
-
-			// Down for the session after a failed load: the copy may still
-			// be downloaded, but nothing routes to it until a reload, and
-			// "Downloaded" alone hid that (and why).
-			if (view.downError && view.status !== "downloading") {
-				return t("translate.model.down", {error: translateErrorText(view.downError)});
-			}
-
-			switch (view.status) {
-				case "downloading":
-					// Already on this device: the copy is loading, not downloading.
-					return view.cached
-						? t("translate.model.loadingPercent", {percent})
-						: t("translate.model.percent", {percent});
-				case "failed":
-					return view.error
-						? t("translate.model.failed", {error: translateErrorText(view.error)})
-						: t("translate.model.failedUnknown");
-				default:
-					return view.cached || view.status === "ready"
-						? t("translate.model.copyDownloaded", {size: copySize(view)})
-						: t("translate.model.copyNotDownloaded", {size: copySize(view)});
-			}
-		};
-
-		// Element ids per copy: two copies of one model never share one.
-		const slug = (id: string) => id.replace(/[^A-Za-z0-9_-]/g, "_");
-		const nameId = (modelRef: ModelRef) => `translate-model-name-${slug(modelRef.id)}`;
-		const copyId = (part: string, view: ModelView) =>
-			`translate-copy-${part}-${slug(view.ref.id)}-${view.device}`;
-		const copyNames = (view: ModelView, withAction = true) =>
-			[withAction ? copyId("action", view) : "", nameId(view.ref), copyId("device", view)]
-				.filter(Boolean)
-				.join(" ");
-
-		// What keeps this exact copy from running here (models.ts
-		// `modelBlock`, the rule the router reads too).
-		const copyBlock = (view: ModelView) => modelDevices(view.ref, true).blocks[view.device];
-
-		// A switched-off model can still be downloaded ahead of use; a copy
-		// this device cannot run, or before the probe has answered, cannot.
-		const copyAllowed = (view: ModelView) => {
-			const block = copyBlock(view);
-
-			return !block || block.kind === "off";
-		};
-
-		// The copy's reason, unless Run on already gives it for this device
-		// in the same words: then the button is described by that one.
-		const copyWhy = (view: ModelView) =>
-			copyAllowed(view) ? "" : blockWhy(copyBlock(view), view.ref);
-
-		const copyOwnWhy = (family: Family, view: ModelView) => {
-			const why = copyWhy(view);
-
-			return why && why !== radioWhy(family, view.device) ? why : "";
-		};
-
-		const copyWhyId = (family: Family, view: ModelView) => {
-			const why = copyWhy(view);
-
-			if (!why) {
-				return undefined;
-			}
-
-			return why === radioWhy(family, view.device)
-				? reasonId(family, view.device)
-				: copyId("why", view);
-		};
-
-		// OPUS-MT's pairs per device: what is downloaded, and their size.
-		const opusCached = (device: Device) =>
-			opusModels
-				.map((modelRef) => viewOf(modelRef, device))
-				.filter((view): view is ModelView => !!view && view.cached);
-
-		const opusSummary = (device: Device) => {
-			const cached = opusCached(device);
-
-			if (!cached.length) {
-				return t("translate.settings.opusNone", {
-					size: size(opusModels[0]?.copies[device]?.sizeBytes ?? 0),
-				});
-			}
-
-			// Pairs that share a repo share its download (models.ts
-			// `sharedPairId`): counted once.
-			const downloads = new Map(
-				cached.map((view) => [
-					view.ref.copies[device]?.source ?? view.ref.id,
-					view.ref.copies[device]?.sizeBytes ?? 0,
-				])
-			);
-			const bytes = [...downloads.values()].reduce((sum, n) => sum + n, 0);
-
-			return tCount("translate.settings.opusDownloaded", cached.length, {size: size(bytes)});
-		};
-
-		// Why a language model cannot be chosen here: the GPU binds too
-		// little for it, a phone cannot hold it, or cannot run a language
-		// model on the GPU at all, on a device the probe placed on the gpu
-		// tier -- where choosing it would quietly run the default instead
-		// (models.ts `llmChoice`). Not while probing, not for the switch
-		// (choosing ahead of switching on is fine), and not on a device
-		// without a GPU tier, where the choice only keys the route table.
-		const llmUnfit = (choice: ModelRef) => {
-			if (capability.value?.tier !== "gpu") {
-				return null;
-			}
-
-			const block = modelDevices(choice, true).blocks.gpu;
-
-			return block &&
-				(block.kind === "buffer" || block.kind === "memory" || block.kind === "device")
-				? block
-				: null;
-		};
-
-		const unfitLlms = computed(() => llmChoices.filter((choice) => !!llmUnfit(choice)));
-
-		// The ref comes off a reactive row (store.state.translation.models);
-		// the worker protocol structured-clones every message, which rejects a
-		// Vue reactive Proxy, so send the raw object underneath it. Pressing
-		// Download is the yes: nothing more is asked.
-		const download = (view: ModelView) => {
-			service.download(toRaw(view.ref), view.device).catch(() => {
-				// the view carries the error; nothing else to do
-			});
-		};
-
-		const remove = (view: ModelView) => {
-			service.remove(toRaw(view.ref), view.device).catch((e: unknown) => {
-				loadError.value = errorMessage(e);
-			});
-		};
-
-		// Once per download: removing one pair of a shared repo removes the
-		// files every pair on it reads.
-		const removeOpus = (device: Device) => {
-			const sources = new Set<string>();
-
-			for (const view of opusCached(device)) {
-				const source = view.ref.copies[device]?.source ?? view.ref.id;
-
-				if (!sources.has(source)) {
-					sources.add(source);
-					remove(view);
-				}
-			}
-		};
-
-		// What the polite region says: a download (or a load of one already
-		// here) that has just finished or failed, by model and device.
-		const announcement = ref("");
-		const lastStatus = new Map<string, ModelView["status"]>();
-
-		watch(
-			views,
-			(list) => {
-				for (const view of list) {
-					const key = `${view.ref.id}@${view.device}`;
-					const before = lastStatus.get(key);
-
-					lastStatus.set(key, view.status);
-
-					if (before === "downloading" && view.status !== "downloading") {
-						announcement.value = t("translate.model.announce", {
-							model: modelLabel(view.ref),
-							device: deviceLabel(view.device),
-							state: copyState(view),
-						});
-					}
-				}
-			},
-			{deep: true, immediate: true}
-		);
-
-		return {
-			prefer,
-			preferChoices,
-			formalityChoices,
-			opusListOpen,
-			storageLine,
-			advancedOpen,
-			onAdvancedToggle,
-			system,
-			systemLanguages,
-			systemSource,
-			systemStatus,
-			systemBusy,
-			systemStatusText,
-			languageLabel,
-			askSystemStatus,
-			downloadSystemPack,
-			t,
-			tCount,
-			modelLabel,
-			reasonText,
-			retryGpu,
-			llmUnfit,
-			unfitLlms,
-			whyText: translateWhyText,
-			smallBuild,
-			testLimitKey: GPU_TEST_LIMIT_KEY,
-			prefillChunkKey: GPU_PREFILL_CHUNK_KEY,
-			store,
-			capability,
-			deviceHas,
-			threads,
-			llmChoices,
-			selectedLlm,
-			llmName,
-			llmRuns,
-			loadError,
-			problem,
-			size,
-			listedSize,
-			families,
-			deviceChoices,
-			choiceLabel,
-			deviceLabel,
-			radioWhy,
-			radioReasons,
-			reasonId,
-			listedReasonId,
-			autoId,
-			autoLine,
-			runsOn,
-			copyOrder,
-			modelsOf,
-			opusModels,
-			opusCached,
-			opusSummary,
-			removeOpus,
-			copyState,
-			nameId,
-			copyId,
-			copyNames,
-			copyAllowed,
-			copyOwnWhy,
-			copyWhyId,
-			download,
-			remove,
-			announcement,
-		};
-	},
+		if (family.id === "llm") {
+			return t("translate.settings.autoPicksCpuNoGpuLlm");
+		}
+
+		return family.id === "nllb"
+			? t("translate.settings.autoPicksCpuNoGpuNllb")
+			: t("translate.settings.autoPicksCpuNoGpuOpus");
+	}
+
+	const first = family.devices.blocks[family.devices.order[0]];
+
+	return first ? translateWhyText(first, llmWords(family.ref)) : "";
+};
+
+// The disabled choices' reasons, each said once: one the Auto line
+// already says (nothing runs, and this device is why) is not listed
+// again under the group, and its choice is described by that line.
+const radioReasons = (family: Family) => {
+	const auto = autoLine(family);
+
+	return (["gpu", "cpu"] as const)
+		.map((device) => ({device, text: radioWhy(family, device)}))
+		.filter((reason) => reason.text && reason.text !== auto);
+};
+
+// Where a disabled choice's reason is shown: its own line under the
+// group, or the Auto line when that says it.
+const reasonId = (family: Family, device: DeviceChoice) =>
+	radioWhy(family, device) === autoLine(family)
+		? autoId(family.id)
+		: listedReasonId(family.id, device);
+
+// The language model runs somewhere here (the switch aside): only then
+// is one of the choices "in use".
+const llmRuns = computed(() => !!runsOn(families.value[0]));
+
+// A family's devices, its order first (the device it runs on leads),
+// then the device it would not try.
+const familyOrder = (family: Family): Device[] => [
+	...family.devices.order,
+	...(["gpu", "cpu"] as const).filter((device) => !family.devices.order.includes(device)),
+];
+
+// The devices OPUS-MT has copies for, in that order.
+const copyOrder = (family: Family): Device[] =>
+	familyOrder(family).filter((device) => family.ref.copies[device] !== undefined);
+
+const views = computed(() => store.state.translation.models);
+// Every downloaded copy once, by model and device.
+const storedBytes = computed(() => {
+	const seen = new Map<string, number>();
+
+	for (const view of views.value) {
+		if (view.cached) {
+			seen.set(`${view.ref.id}@${view.device}`, view.ref.copies[view.device]?.sizeBytes ?? 0);
+		}
+	}
+
+	return [...seen.values()].reduce((sum, bytes) => sum + bytes, 0);
 });
+const storageLine = computed(() =>
+	storedBytes.value > 0
+		? t("translate.settings.storage", {size: friendlysize(storedBytes.value)})
+		: t("translate.settings.storageNone")
+);
+
+const viewOf = (modelRef: ModelRef, device: Device) =>
+	views.value.find((view) => view.ref.id === modelRef.id && view.device === device);
+
+// The models a family lists, each with its copies as the service
+// reports them (one view per copy): every language model choice, so a
+// downloaded one that is not in use can still be removed; each OPUS-MT
+// pair; NLLB-200.
+const modelsOf = (family: Family) => {
+	const refs =
+		family.id === "llm"
+			? llmChoices
+			: family.id === "opus"
+			? opusModels
+			: [service.catalog.nllb];
+	const devices = familyOrder(family);
+
+	return refs.map((modelRef) => ({
+		ref: modelRef,
+		copies: devices
+			.filter((device) => modelRef.copies[device] !== undefined)
+			.map((device) => ({device, view: viewOf(modelRef, device)}))
+			.filter((copy): copy is {device: Device; view: ModelView} => !!copy.view),
+	}));
+};
+
+const copySize = (view: ModelView) => size(view.ref.copies[view.device]?.sizeBytes ?? 0);
+
+const copyState = (view: ModelView) => {
+	const percent = Math.round(view.fraction * 100);
+
+	// Down for the session after a failed load: the copy may still
+	// be downloaded, but nothing routes to it until a reload, and
+	// "Downloaded" alone hid that (and why).
+	if (view.downError && view.status !== "downloading") {
+		return t("translate.model.down", {error: translateErrorText(view.downError)});
+	}
+
+	switch (view.status) {
+		case "downloading":
+			// Already on this device: the copy is loading, not downloading.
+			return view.cached
+				? t("translate.model.loadingPercent", {percent})
+				: t("translate.model.percent", {percent});
+		case "failed":
+			return view.error
+				? t("translate.model.failed", {error: translateErrorText(view.error)})
+				: t("translate.model.failedUnknown");
+		default:
+			return view.cached || view.status === "ready"
+				? t("translate.model.copyDownloaded", {size: copySize(view)})
+				: t("translate.model.copyNotDownloaded", {size: copySize(view)});
+	}
+};
+
+// Element ids per copy: two copies of one model never share one.
+const slug = (id: string) => id.replace(/[^A-Za-z0-9_-]/g, "_");
+const nameId = (modelRef: ModelRef) => `translate-model-name-${slug(modelRef.id)}`;
+const copyId = (part: string, view: ModelView) =>
+	`translate-copy-${part}-${slug(view.ref.id)}-${view.device}`;
+const copyNames = (view: ModelView, withAction = true) =>
+	[withAction ? copyId("action", view) : "", nameId(view.ref), copyId("device", view)]
+		.filter(Boolean)
+		.join(" ");
+
+// What keeps this exact copy from running here (models.ts
+// `modelBlock`, the rule the router reads too).
+const copyBlock = (view: ModelView) => modelDevices(view.ref, true).blocks[view.device];
+
+// A switched-off model can still be downloaded ahead of use; a copy
+// this device cannot run, or before the probe has answered, cannot.
+const copyAllowed = (view: ModelView) => {
+	const block = copyBlock(view);
+
+	return !block || block.kind === "off";
+};
+
+// The copy's reason, unless Run on already gives it for this device
+// in the same words: then the button is described by that one.
+const copyWhy = (view: ModelView) => (copyAllowed(view) ? "" : blockWhy(copyBlock(view), view.ref));
+
+const copyOwnWhy = (family: Family, view: ModelView) => {
+	const why = copyWhy(view);
+
+	return why && why !== radioWhy(family, view.device) ? why : "";
+};
+
+const copyWhyId = (family: Family, view: ModelView) => {
+	const why = copyWhy(view);
+
+	if (!why) {
+		return undefined;
+	}
+
+	return why === radioWhy(family, view.device)
+		? reasonId(family, view.device)
+		: copyId("why", view);
+};
+
+// OPUS-MT's pairs per device: what is downloaded, and their size.
+const opusCached = (device: Device) =>
+	opusModels
+		.map((modelRef) => viewOf(modelRef, device))
+		.filter((view): view is ModelView => !!view && view.cached);
+
+const opusSummary = (device: Device) => {
+	const cached = opusCached(device);
+
+	if (!cached.length) {
+		return t("translate.settings.opusNone", {
+			size: size(opusModels[0]?.copies[device]?.sizeBytes ?? 0),
+		});
+	}
+
+	// Pairs that share a repo share its download (models.ts
+	// `sharedPairId`): counted once.
+	const downloads = new Map(
+		cached.map((view) => [
+			view.ref.copies[device]?.source ?? view.ref.id,
+			view.ref.copies[device]?.sizeBytes ?? 0,
+		])
+	);
+	const bytes = [...downloads.values()].reduce((sum, n) => sum + n, 0);
+
+	return tCount("translate.settings.opusDownloaded", cached.length, {size: size(bytes)});
+};
+
+// Why a language model cannot be chosen here: the GPU binds too
+// little for it, a phone cannot hold it, or cannot run a language
+// model on the GPU at all, on a device the probe placed on the gpu
+// tier -- where choosing it would quietly run the default instead
+// (models.ts `llmChoice`). Not while probing, not for the switch
+// (choosing ahead of switching on is fine), and not on a device
+// without a GPU tier, where the choice only keys the route table.
+const llmUnfit = (choice: ModelRef) => {
+	if (capability.value?.tier !== "gpu") {
+		return null;
+	}
+
+	const block = modelDevices(choice, true).blocks.gpu;
+
+	return block && (block.kind === "buffer" || block.kind === "memory" || block.kind === "device")
+		? block
+		: null;
+};
+
+const unfitLlms = computed(() => llmChoices.filter((choice) => !!llmUnfit(choice)));
+
+// The ref comes off a reactive row (store.state.translation.models);
+// the worker protocol structured-clones every message, which rejects a
+// Vue reactive Proxy, so send the raw object underneath it. Pressing
+// Download is the yes: nothing more is asked.
+const download = (view: ModelView) => {
+	service.download(toRaw(view.ref), view.device).catch(() => {
+		// the view carries the error; nothing else to do
+	});
+};
+
+const remove = (view: ModelView) => {
+	service.remove(toRaw(view.ref), view.device).catch((e: unknown) => {
+		loadError.value = errorMessage(e);
+	});
+};
+
+// Once per download: removing one pair of a shared repo removes the
+// files every pair on it reads.
+const removeOpus = (device: Device) => {
+	const sources = new Set<string>();
+
+	for (const view of opusCached(device)) {
+		const source = view.ref.copies[device]?.source ?? view.ref.id;
+
+		if (!sources.has(source)) {
+			sources.add(source);
+			remove(view);
+		}
+	}
+};
+
+// What the polite region says: a download (or a load of one already
+// here) that has just finished or failed, by model and device.
+const announcement = ref("");
+const lastStatus = new Map<string, ModelView["status"]>();
+
+watch(
+	views,
+	(list) => {
+		for (const view of list) {
+			const key = `${view.ref.id}@${view.device}`;
+			const before = lastStatus.get(key);
+
+			lastStatus.set(key, view.status);
+
+			if (before === "downloading" && view.status !== "downloading") {
+				announcement.value = t("translate.model.announce", {
+					model: modelLabel(view.ref),
+					device: deviceLabel(view.device),
+					state: copyState(view),
+				});
+			}
+		}
+	},
+	{deep: true, immediate: true}
+);
+const whyText = translateWhyText;
+const testLimitKey = GPU_TEST_LIMIT_KEY;
+const prefillChunkKey = GPU_PREFILL_CHUNK_KEY;
 </script>

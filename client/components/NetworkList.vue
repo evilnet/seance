@@ -201,8 +201,8 @@
 }
 </style>
 
-<script lang="ts">
-import {computed, watch, defineComponent, nextTick, onBeforeUnmount, onMounted, ref} from "vue";
+<script setup lang="ts">
+import {computed, watch, nextTick, onBeforeUnmount, onMounted, ref} from "vue";
 
 import Mousetrap from "mousetrap";
 import Draggable from "./Draggable.vue";
@@ -228,358 +228,303 @@ import {useI18n} from "../js/i18n";
 import {switchToChannel} from "../js/router";
 import Sortable from "sortablejs";
 
-export default defineComponent({
-	name: "NetworkList",
-	components: {
-		DormantNetwork,
-		FavoriteList,
-		NetworkLobby,
-		ChannelBrowserRow,
-		Channel,
-		Draggable,
-	},
-	setup() {
-		const store = useStore();
-		// The sidebar's own copy, reactive on a locale change.
-		const {t} = useI18n();
-		const listLabel = computed(() => t("sidebar.networkList"));
-		const jumpToPlaceholder = computed(() => t("sidebar.jumpTo"));
-		const searchText = ref("");
-		// Saved networks this page has no client for (autoconnect off, a
-		// password to type, a /quit): greyed under the live ones, one tap
-		// to connect, so a network that did not dial by itself is still here.
-		// One boot is about to dial is not shown: its live row comes at once
-		// (the dials announce it in the same pass that ends the wait).
-		const savedNetworks = useSavedNetworks();
-		const dormantNetworks = computed(() =>
-			savedNetworks.value.filter(
-				(net) => !store.getters.findNetwork(net.uuid) && !autoconnectPending(net)
-			)
-		);
-		// The favorites block's rows (placeholders included: a network
-		// saved but not on this page still shows its favorites), and the
-		// windows it shows, which their networks' lists leave out.
-		// A network boot is about to dial keeps its favorites' rows, as
-		// placeholders on their way (`dialling`): left out, the block would
-		// jump under a finger as the networks arrive.
-		const favoriteRows = computed(() =>
-			rowsOf(favorites.value, store.state.networks, savedNetworks.value, autoconnectPending)
-		);
-		const starredIds = computed(() => favoriteChannelIds(favoriteRows.value));
-		const activeSearchItem = ref<ClientChan | null>();
-		const {
-			LONG_TOUCH_DURATION,
-			onDraggableChoose,
-			onDraggableUnchoose,
-			onDraggableTouchStart,
-			onDraggableTouchMove,
-			onDraggableTouchEnd,
-		} = useSidebarDrag();
-		const searchInput = ref<HTMLInputElement | null>(null);
-		const networklist = ref<HTMLDivElement | null>(null);
+const store = useStore();
+// The sidebar's own copy, reactive on a locale change.
+const {t} = useI18n();
+const listLabel = computed(() => t("sidebar.networkList"));
+const jumpToPlaceholder = computed(() => t("sidebar.jumpTo"));
+const searchText = ref("");
+// Saved networks this page has no client for (autoconnect off, a
+// password to type, a /quit): greyed under the live ones, one tap
+// to connect, so a network that did not dial by itself is still here.
+// One boot is about to dial is not shown: its live row comes at once
+// (the dials announce it in the same pass that ends the wait).
+const savedNetworks = useSavedNetworks();
+const dormantNetworks = computed(() =>
+	savedNetworks.value.filter(
+		(net) => !store.getters.findNetwork(net.uuid) && !autoconnectPending(net)
+	)
+);
+// The favorites block's rows (placeholders included: a network
+// saved but not on this page still shows its favorites), and the
+// windows it shows, which their networks' lists leave out.
+// A network boot is about to dial keeps its favorites' rows, as
+// placeholders on their way (`dialling`): left out, the block would
+// jump under a finger as the networks arrive.
+const favoriteRows = computed(() =>
+	rowsOf(favorites.value, store.state.networks, savedNetworks.value, autoconnectPending)
+);
+const starredIds = computed(() => favoriteChannelIds(favoriteRows.value));
+const activeSearchItem = ref<ClientChan | null>();
+const {
+	LONG_TOUCH_DURATION,
+	onDraggableChoose,
+	onDraggableUnchoose,
+	onDraggableTouchStart,
+	onDraggableTouchMove,
+	onDraggableTouchEnd,
+} = useSidebarDrag();
+const searchInput = ref<HTMLInputElement | null>(null);
+const networklist = ref<HTMLDivElement | null>(null);
 
-		const sidebarWasClosed = ref(false);
+const sidebarWasClosed = ref(false);
 
-		const moveItemInArray = <T>(array: T[], from: number, to: number) => {
-			const item = array.splice(from, 1)[0];
-			array.splice(to, 0, item);
-		};
+const moveItemInArray = <T>(array: T[], from: number, to: number) => {
+	const item = array.splice(from, 1)[0];
+	array.splice(to, 0, item);
+};
 
-		const items = computed(() => {
-			const newItems: NetChan[] = [];
+const items = computed(() => {
+	const newItems: NetChan[] = [];
 
-			for (const network of store.state.networks) {
-				for (const channel of network.channels) {
-					if (
-						store.state.activeChannel &&
-						channel === store.state.activeChannel.channel
-					) {
-						continue;
-					}
-
-					newItems.push({network, channel});
-				}
+	for (const network of store.state.networks) {
+		for (const channel of network.channels) {
+			if (store.state.activeChannel && channel === store.state.activeChannel.channel) {
+				continue;
 			}
 
-			return newItems;
-		});
+			newItems.push({network, channel});
+		}
+	}
 
-		const results = computed(() => {
-			const newResults = fuzzyFilter(searchText.value, items.value, {
-				extract: (item) => item.channel.name,
-			}).map((item) => item.original);
+	return newItems;
+});
 
-			return newResults;
-		});
+const results = computed(() => {
+	const newResults = fuzzyFilter(searchText.value, items.value, {
+		extract: (item) => item.channel.name,
+	}).map((item) => item.original);
 
-		const collapseNetwork = (event: Mousetrap.ExtendedKeyboardEvent) => {
-			if (isIgnoredKeybind(event)) {
-				return true;
-			}
+	return newResults;
+});
 
-			if (store.state.activeChannel) {
-				collapseNetworkHelper(store.state.activeChannel.network, true);
-			}
+const collapseNetwork = (event: Mousetrap.ExtendedKeyboardEvent) => {
+	if (isIgnoredKeybind(event)) {
+		return true;
+	}
 
-			return false;
-		};
+	if (store.state.activeChannel) {
+		collapseNetworkHelper(store.state.activeChannel.network, true);
+	}
 
-		const expandNetwork = (event: Mousetrap.ExtendedKeyboardEvent) => {
-			if (isIgnoredKeybind(event)) {
-				return true;
-			}
+	return false;
+};
 
-			if (store.state.activeChannel) {
-				collapseNetworkHelper(store.state.activeChannel.network, false);
-			}
+const expandNetwork = (event: Mousetrap.ExtendedKeyboardEvent) => {
+	if (isIgnoredKeybind(event)) {
+		return true;
+	}
 
-			return false;
-		};
+	if (store.state.activeChannel) {
+		collapseNetworkHelper(store.state.activeChannel.network, false);
+	}
 
-		const onNetworkSort = (e: Sortable.SortableEvent) => {
-			const {oldIndex, newIndex} = e;
+	return false;
+};
 
-			if (oldIndex === undefined || newIndex === undefined || oldIndex === newIndex) {
-				return;
-			}
+const onNetworkSort = (e: Sortable.SortableEvent) => {
+	const {oldIndex, newIndex} = e;
 
-			moveItemInArray(store.state.networks, oldIndex, newIndex);
+	if (oldIndex === undefined || newIndex === undefined || oldIndex === newIndex) {
+		return;
+	}
 
-			sortNetworks(store.state.networks.map((n) => n.uuid));
-		};
+	moveItemInArray(store.state.networks, oldIndex, newIndex);
 
-		/** The channel row drawn beside `el` (`next` or previous), skipping
-		 * anything else Sortable may have put there. */
-		const drawnSibling = (el: Element, next: boolean): HTMLElement | null => {
-			let at = next ? el.nextElementSibling : el.previousElementSibling;
+	sortNetworks(store.state.networks.map((n) => n.uuid));
+};
 
-			while (at && !(at instanceof HTMLElement && at.dataset.item)) {
-				at = next ? at.nextElementSibling : at.previousElementSibling;
-			}
+/** The channel row drawn beside `el` (`next` or previous), skipping
+ * anything else Sortable may have put there. */
+const drawnSibling = (el: Element, next: boolean): HTMLElement | null => {
+	let at = next ? el.nextElementSibling : el.previousElementSibling;
 
-			return at as HTMLElement | null;
-		};
+	while (at && !(at instanceof HTMLElement && at.dataset.item)) {
+		at = next ? at.nextElementSibling : at.previousElementSibling;
+	}
 
-		const onChannelSort = (e: Sortable.SortableEvent) => {
-			const {oldIndex, newIndex} = e;
+	return at as HTMLElement | null;
+};
 
-			if (oldIndex === undefined || newIndex === undefined || oldIndex === newIndex) {
-				return;
-			}
+const onChannelSort = (e: Sortable.SortableEvent) => {
+	const {oldIndex, newIndex} = e;
 
-			const id = Number(e.item.dataset.item);
-			const netChan = store.getters.findChannel(id);
+	if (oldIndex === undefined || newIndex === undefined || oldIndex === newIndex) {
+		return;
+	}
 
-			if (!netChan) {
-				return;
-			}
+	const id = Number(e.item.dataset.item);
+	const netChan = store.getters.findChannel(id);
 
-			// Placed by its neighbours as drawn, not by Sortable's indexes:
-			// those count the drawn rows only, and the array also holds rows
-			// this list does not draw (the lobby, the favorites), which keep
-			// their places.
-			const channels = netChan.network.channels;
-			const from = channels.findIndex((c) => c.id === id);
-			const [moved] = channels.splice(from, 1);
-			const before = drawnSibling(e.item, true);
-			const after = drawnSibling(e.item, false);
-			const indexOf = (el: HTMLElement) =>
-				channels.findIndex((c) => c.id === Number(el.dataset.item));
-			let to = before ? indexOf(before) : after ? indexOf(after) + 1 : channels.length;
+	if (!netChan) {
+		return;
+	}
 
-			if (to < 1) {
-				// Not found, or ahead of the lobby, which stays first: put it back.
-				to = from;
-			}
+	// Placed by its neighbours as drawn, not by Sortable's indexes:
+	// those count the drawn rows only, and the array also holds rows
+	// this list does not draw (the lobby, the favorites), which keep
+	// their places.
+	const channels = netChan.network.channels;
+	const from = channels.findIndex((c) => c.id === id);
+	const [moved] = channels.splice(from, 1);
+	const before = drawnSibling(e.item, true);
+	const after = drawnSibling(e.item, false);
+	const indexOf = (el: HTMLElement) =>
+		channels.findIndex((c) => c.id === Number(el.dataset.item));
+	let to = before ? indexOf(before) : after ? indexOf(after) + 1 : channels.length;
 
-			channels.splice(to, 0, moved);
-			sortChannels(
-				netChan.network.uuid,
-				channels.map((c) => c.id)
-			);
-		};
+	if (to < 1) {
+		// Not found, or ahead of the lobby, which stays first: put it back.
+		to = from;
+	}
 
-		const activateSearch = () => {
-			if (searchInput.value === document.activeElement) {
-				return;
-			}
+	channels.splice(to, 0, moved);
+	sortChannels(
+		netChan.network.uuid,
+		channels.map((c) => c.id)
+	);
+};
 
-			sidebarWasClosed.value = store.state.sidebarOpen ? false : true;
-			store.commit("sidebarOpen", true);
+const activateSearch = () => {
+	if (searchInput.value === document.activeElement) {
+		return;
+	}
 
-			void nextTick(() => {
-				searchInput.value?.focus();
-			});
-		};
+	sidebarWasClosed.value = store.state.sidebarOpen ? false : true;
+	store.commit("sidebarOpen", true);
 
-		const deactivateSearch = () => {
-			activeSearchItem.value = null;
-			searchText.value = "";
-			searchInput.value?.blur();
+	void nextTick(() => {
+		searchInput.value?.focus();
+	});
+};
 
-			if (sidebarWasClosed.value) {
-				store.commit("sidebarOpen", false);
-			}
-		};
+const deactivateSearch = () => {
+	activeSearchItem.value = null;
+	searchText.value = "";
+	searchInput.value?.blur();
 
-		const toggleSearch = (event: Mousetrap.ExtendedKeyboardEvent) => {
-			if (isIgnoredKeybind(event)) {
-				return true;
-			}
+	if (sidebarWasClosed.value) {
+		store.commit("sidebarOpen", false);
+	}
+};
 
-			if (searchInput.value === document.activeElement) {
-				deactivateSearch();
-				return false;
-			}
+const toggleSearch = (event: Mousetrap.ExtendedKeyboardEvent) => {
+	if (isIgnoredKeybind(event)) {
+		return true;
+	}
 
-			activateSearch();
-			return false;
-		};
+	if (searchInput.value === document.activeElement) {
+		deactivateSearch();
+		return false;
+	}
 
-		const setSearchText = (e: Event) => {
-			searchText.value = (e.target as HTMLInputElement).value;
-		};
+	activateSearch();
+	return false;
+};
 
-		const setActiveSearchItem = (channel?: ClientChan) => {
-			if (!results.value.length) {
-				return;
-			}
+const setSearchText = (e: Event) => {
+	searchText.value = (e.target as HTMLInputElement).value;
+};
 
-			if (!channel) {
-				channel = results.value[0].channel;
-			}
+const setActiveSearchItem = (channel?: ClientChan) => {
+	if (!results.value.length) {
+		return;
+	}
 
-			activeSearchItem.value = channel;
-		};
+	if (!channel) {
+		channel = results.value[0].channel;
+	}
 
-		const scrollToActive = () => {
-			// Scroll the list if needed after the active class is applied
-			void nextTick(() => {
-				const el = networklist.value?.querySelector(".channel-list-item.active");
+	activeSearchItem.value = channel;
+};
 
-				if (el) {
-					el.scrollIntoView({block: "nearest", inline: "nearest"});
-				}
-			});
-		};
+const scrollToActive = () => {
+	// Scroll the list if needed after the active class is applied
+	void nextTick(() => {
+		const el = networklist.value?.querySelector(".channel-list-item.active");
 
-		const selectResult = () => {
-			if (!searchText.value || !results.value.length) {
-				return;
-			}
+		if (el) {
+			el.scrollIntoView({block: "nearest", inline: "nearest"});
+		}
+	});
+};
 
-			if (activeSearchItem.value) {
-				switchToChannel(activeSearchItem.value);
-				deactivateSearch();
-				scrollToActive();
-			}
-		};
+const selectResult = () => {
+	if (!searchText.value || !results.value.length) {
+		return;
+	}
 
-		// The Return that commits an IME candidate is the composition's.
-		const onSearchEnter = (event: KeyboardEvent) => {
-			if (!isImeComposing(event)) {
-				selectResult();
-			}
-		};
+	if (activeSearchItem.value) {
+		switchToChannel(activeSearchItem.value);
+		deactivateSearch();
+		scrollToActive();
+	}
+};
 
-		const navigateResults = (event: Event, direction: number) => {
-			// Prevent propagation to stop global keybind handler from capturing pagedown/pageup
-			// and redirecting it to the message list container for scrolling
-			event.stopImmediatePropagation();
-			event.preventDefault();
+// The Return that commits an IME candidate is the composition's.
+const onSearchEnter = (event: KeyboardEvent) => {
+	if (!isImeComposing(event)) {
+		selectResult();
+	}
+};
 
-			if (!searchText.value) {
-				return;
-			}
+const navigateResults = (event: Event, direction: number) => {
+	// Prevent propagation to stop global keybind handler from capturing pagedown/pageup
+	// and redirecting it to the message list container for scrolling
+	event.stopImmediatePropagation();
+	event.preventDefault();
 
-			const channels = results.value.map((r) => r.channel);
+	if (!searchText.value) {
+		return;
+	}
 
-			// Bail out if there's no channels to select
-			if (!channels.length) {
-				activeSearchItem.value = null;
-				return;
-			}
+	const channels = results.value.map((r) => r.channel);
 
-			let currentIndex = activeSearchItem.value
-				? channels.indexOf(activeSearchItem.value)
-				: -1;
+	// Bail out if there's no channels to select
+	if (!channels.length) {
+		activeSearchItem.value = null;
+		return;
+	}
 
-			// If there's no active channel select the first or last one depending on
-			// direction: down from the top, up (a negative step) from the bottom.
-			if (!activeSearchItem.value || currentIndex === -1) {
-				activeSearchItem.value =
-					direction > 0 ? channels[0] : channels[channels.length - 1];
-				scrollToActive();
-				return;
-			}
+	let currentIndex = activeSearchItem.value ? channels.indexOf(activeSearchItem.value) : -1;
 
-			currentIndex += direction;
+	// If there's no active channel select the first or last one depending on
+	// direction: down from the top, up (a negative step) from the bottom.
+	if (!activeSearchItem.value || currentIndex === -1) {
+		activeSearchItem.value = direction > 0 ? channels[0] : channels[channels.length - 1];
+		scrollToActive();
+		return;
+	}
 
-			// Wrap around the list if necessary. Normaly each loop iterates once at most,
-			// but might iterate more often if pgup or pgdown are used in a very short list
-			while (currentIndex < 0) {
-				currentIndex += channels.length;
-			}
+	currentIndex += direction;
 
-			while (currentIndex > channels.length - 1) {
-				currentIndex -= channels.length;
-			}
+	// Wrap around the list if necessary. Normaly each loop iterates once at most,
+	// but might iterate more often if pgup or pgdown are used in a very short list
+	while (currentIndex < 0) {
+		currentIndex += channels.length;
+	}
 
-			activeSearchItem.value = channels[currentIndex];
-			scrollToActive();
-		};
+	while (currentIndex > channels.length - 1) {
+		currentIndex -= channels.length;
+	}
 
-		watch(searchText, () => {
-			setActiveSearchItem();
-		});
+	activeSearchItem.value = channels[currentIndex];
+	scrollToActive();
+};
 
-		onMounted(() => {
-			Mousetrap.bind("alt+shift+right", expandNetwork);
-			Mousetrap.bind("alt+shift+left", collapseNetwork);
-			Mousetrap.bind("alt+j", toggleSearch);
-		});
+watch(searchText, () => {
+	setActiveSearchItem();
+});
 
-		onBeforeUnmount(() => {
-			Mousetrap.unbind("alt+shift+right");
-			Mousetrap.unbind("alt+shift+left");
-			Mousetrap.unbind("alt+j");
-		});
+onMounted(() => {
+	Mousetrap.bind("alt+shift+right", expandNetwork);
+	Mousetrap.bind("alt+shift+left", collapseNetwork);
+	Mousetrap.bind("alt+j", toggleSearch);
+});
 
-		const networkContainerRef = ref<HTMLDivElement>();
-		const channelRefs = ref<{[key: string]: HTMLDivElement}>({});
-
-		return {
-			store,
-			t,
-			listLabel,
-			jumpToPlaceholder,
-			dormantNetworks,
-			favoriteRows,
-			starredIds,
-			networklist,
-			searchInput,
-			searchText,
-			results,
-			activeSearchItem,
-			LONG_TOUCH_DURATION,
-
-			activateSearch,
-			deactivateSearch,
-			toggleSearch,
-			setSearchText,
-			setActiveSearchItem,
-			scrollToActive,
-			selectResult,
-			onSearchEnter,
-			navigateResults,
-			onChannelSort,
-			onNetworkSort,
-			onDraggableTouchStart,
-			onDraggableTouchMove,
-			onDraggableTouchEnd,
-			onDraggableChoose,
-			onDraggableUnchoose,
-		};
-	},
+onBeforeUnmount(() => {
+	Mousetrap.unbind("alt+shift+right");
+	Mousetrap.unbind("alt+shift+left");
+	Mousetrap.unbind("alt+j");
 });
 </script>

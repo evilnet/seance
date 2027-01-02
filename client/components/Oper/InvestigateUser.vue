@@ -204,7 +204,7 @@
 </template>
 
 <script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+import {computed, PropType} from "vue";
 import type {ClientNetwork} from "../../js/types";
 import type {SourceId, SourceState, UserModel} from "../../js/irc/investigate";
 import {type BanNear, fateText, type Matched, whenText} from "../../js/helpers/verdict";
@@ -220,7 +220,9 @@ import Username from "../Username.vue";
 import I18nFrame from "../I18nFrame.vue";
 
 export type UserPart = "verdict" | "facts" | "sections";
+</script>
 
+<script setup lang="ts">
 /**
  * One user as the user card shows them (irc/investigate.ts `UserModel`):
  * the verdict, the facts (InvestigateFacts), the bans near them, and who
@@ -228,103 +230,85 @@ export type UserPart = "verdict" | "facts" | "sections";
  * renders each user's verdict and sections in parts around one facts
  * panel for both.
  */
-export default defineComponent({
-	name: "InvestigateUser",
-	components: {I18nFrame, InvestigateFacts, Username},
-	props: {
-		model: {type: Object as PropType<UserModel>, required: true},
-		sources: {
-			type: Object as PropType<Partial<Record<SourceId, SourceState>>>,
-			required: true,
-		},
-		notes: {type: Object as PropType<Partial<Record<SourceId, string>>>, required: true},
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-		/** What to show: Compare puts the facts of both users in one panel
-		 * and shows each one's verdict and sections around it. */
-		parts: {
-			type: Array as PropType<UserPart[]>,
-			default: () => ["verdict", "facts", "sections"],
-		},
+const props = defineProps({
+	model: {type: Object as PropType<UserModel>, required: true},
+	sources: {
+		type: Object as PropType<Partial<Record<SourceId, SourceState>>>,
+		required: true,
 	},
-	/** `sent`: a chip's Check or Who went to that window (operMenu.ts). */
-	emits: {sent: (chan: number) => typeof chan === "number"},
-	setup(props, {emit}) {
-		const store = useStore();
-		const now = useNow();
-		const {t} = useI18n();
-		const bans = computed<BanNear[]>(() => [
-			...props.model.liveBans,
-			...props.model.recentBans,
-		]);
-
-		const banText = (ban: BanNear) => {
-			const parts: string[] = [];
-
-			if (ban.by) {
-				parts.push(t("oper.investigate.user.banBy", {by: ban.by}));
-			}
-
-			if (ban.setAt !== undefined) {
-				parts.push(sinceTime(ban.setAt, now.value));
-			}
-
-			if (!ban.live) {
-				parts.push(
-					ban.expiresAt !== undefined && ban.expiresAt <= now.value
-						? t("oper.investigate.user.banExpired")
-						: t("oper.investigate.user.banNotLive")
-				);
-			} else if (ban.expiresAt === 0) {
-				parts.push(t("oper.investigate.user.banNeverExpires"));
-			} else if (ban.expiresAt !== undefined) {
-				parts.push(
-					t("oper.investigate.user.banExpires", {
-						when: relativeTime(ban.expiresAt, now.value),
-					})
-				);
-			}
-
-			return parts.length
-				? t("oper.investigate.user.banLine", {type: ban.type, details: commaList(parts)})
-				: ban.type;
-		};
-
-		/** `same IP`, `same realname`: a tag on a sighting. */
-		const sameTag = (m: Matched) => {
-			switch (m) {
-				case "ip":
-					return t("oper.investigate.same.ip");
-				case "host":
-					return t("oper.investigate.same.host");
-				case "realname":
-					return t("oper.investigate.same.realname");
-				default:
-					return t("oper.investigate.same.account");
-			}
-		};
-
-		// A sighting's "from" around its address chip (the verdict's headline,
-		// verdict.ts `lead`, is an I18nFrame holding `{nick}`).
-		const fromParts = computed(() =>
-			frameSegments(t("oper.investigate.user.seenFromAddress", {address: KEEP}), ["address"])
-		);
-
-		const openMenu = (event: MouseEvent, kind: "ip" | "host" | "mask", value: string) => {
-			const chan = operChanFor(props.network, store.state.activeChannel);
-			openOperTargetMenu(event, props.network, chan, kind, value, (to) => emit("sent", to));
-		};
-
-		return {
-			t,
-			bans,
-			banText,
-			sameTag,
-			fateText,
-			fromParts,
-			view: computed(() => props.model.verdictView),
-			openMenu,
-			when: (ms: number) => whenText(ms, now.value),
-		};
+	notes: {type: Object as PropType<Partial<Record<SourceId, string>>>, required: true},
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+	/** What to show: Compare puts the facts of both users in one panel
+	 * and shows each one's verdict and sections around it. */
+	parts: {
+		type: Array as PropType<UserPart[]>,
+		default: () => ["verdict", "facts", "sections"],
 	},
 });
+/** `sent`: a chip's Check or Who went to that window (operMenu.ts). */
+const emit = defineEmits({sent: (chan: number) => typeof chan === "number"});
+
+const store = useStore();
+const now = useNow();
+const {t} = useI18n();
+const bans = computed<BanNear[]>(() => [...props.model.liveBans, ...props.model.recentBans]);
+
+const banText = (ban: BanNear) => {
+	const parts: string[] = [];
+
+	if (ban.by) {
+		parts.push(t("oper.investigate.user.banBy", {by: ban.by}));
+	}
+
+	if (ban.setAt !== undefined) {
+		parts.push(sinceTime(ban.setAt, now.value));
+	}
+
+	if (!ban.live) {
+		parts.push(
+			ban.expiresAt !== undefined && ban.expiresAt <= now.value
+				? t("oper.investigate.user.banExpired")
+				: t("oper.investigate.user.banNotLive")
+		);
+	} else if (ban.expiresAt === 0) {
+		parts.push(t("oper.investigate.user.banNeverExpires"));
+	} else if (ban.expiresAt !== undefined) {
+		parts.push(
+			t("oper.investigate.user.banExpires", {
+				when: relativeTime(ban.expiresAt, now.value),
+			})
+		);
+	}
+
+	return parts.length
+		? t("oper.investigate.user.banLine", {type: ban.type, details: commaList(parts)})
+		: ban.type;
+};
+
+/** `same IP`, `same realname`: a tag on a sighting. */
+const sameTag = (m: Matched) => {
+	switch (m) {
+		case "ip":
+			return t("oper.investigate.same.ip");
+		case "host":
+			return t("oper.investigate.same.host");
+		case "realname":
+			return t("oper.investigate.same.realname");
+		default:
+			return t("oper.investigate.same.account");
+	}
+};
+
+// A sighting's "from" around its address chip (the verdict's headline,
+// verdict.ts `lead`, is an I18nFrame holding `{nick}`).
+const fromParts = computed(() =>
+	frameSegments(t("oper.investigate.user.seenFromAddress", {address: KEEP}), ["address"])
+);
+
+const openMenu = (event: MouseEvent, kind: "ip" | "host" | "mask", value: string) => {
+	const chan = operChanFor(props.network, store.state.activeChannel);
+	openOperTargetMenu(event, props.network, chan, kind, value, (to) => emit("sent", to));
+};
+const view = computed(() => props.model.verdictView);
+const when = (ms: number) => whenText(ms, now.value);
 </script>

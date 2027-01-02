@@ -2,21 +2,18 @@
 	<span class="content">{{ message.text }}</span>
 </template>
 
-<script lang="ts">
-import {defineComponent, PropType} from "vue";
+<script setup lang="ts">
+import {PropType} from "vue";
 import {ClientNetwork, ClientMessage} from "../../js/types";
 
-export default defineComponent({
-	name: "MessageTypeRaw",
-	props: {
-		network: {
-			type: Object as PropType<ClientNetwork>,
-			required: true,
-		},
-		message: {
-			type: Object as PropType<ClientMessage>,
-			required: true,
-		},
+defineProps({
+	network: {
+		type: Object as PropType<ClientNetwork>,
+		required: true,
+	},
+	message: {
+		type: Object as PropType<ClientMessage>,
+		required: true,
 	},
 });
 </script>

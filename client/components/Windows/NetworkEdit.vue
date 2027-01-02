@@ -54,8 +54,8 @@
 }
 </style>
 
-<script lang="ts">
-import {computed, defineComponent, onMounted, reactive, ref, watch} from "vue";
+<script setup lang="ts">
+import {computed, onMounted, reactive, ref, watch} from "vue";
 import {useRoute} from "vue-router";
 import {navigate} from "../../js/router";
 import socket from "../../js/socket";
@@ -78,142 +78,119 @@ import {confirmDeleteNetwork} from "../../js/helpers/deleteNetwork";
  * corrected port / TLS box is what gets used) and sends `/server`, or
  * `/disconnect` (which also cancels a pending reconnect).
  */
-export default defineComponent({
-	name: "NetworkEdit",
-	components: {
-		NetworkForm,
-		SyncSwitch,
-	},
-	setup() {
-		const route = useRoute();
-		const store = useStore();
-		const {t} = useI18n();
 
-		const disabled = ref(false);
-		const networkData = ref<NetworkFormDefaults | null>(null);
-		const status = computed(
-			() => store.getters.findNetwork(String(route.params.uuid || ""))?.status ?? null
-		);
+const route = useRoute();
+const store = useStore();
+const {t} = useI18n();
 
-		const homeUuid = computed(() => String(route.params.uuid || ""));
-		/**
-		 * Settings sync (SyncSwitch.vue) is switched here, on the one network
-		 * it is about: while it is live, and offline too where it is this
-		 * device's sync home, to turn it off.
-		 */
-		const showSync = computed(
-			() =>
-				!!store.getters.findNetwork(homeUuid.value) ||
-				syncState.value.home === homeUuid.value
-		);
+const disabled = ref(false);
+const networkData = ref<NetworkFormDefaults | null>(null);
+const status = computed(
+	() => store.getters.findNetwork(String(route.params.uuid || ""))?.status ?? null
+);
 
-		const setNetworkData = () => {
-			const uuid = String(route.params.uuid || "");
-			let received: NetworkFormDefaults | null = null;
+const homeUuid = computed(() => String(route.params.uuid || ""));
+/**
+ * Settings sync (SyncSwitch.vue) is switched here, on the one network
+ * it is about: while it is live, and offline too where it is this
+ * device's sync home, to turn it off.
+ */
+const showSync = computed(
+	() => !!store.getters.findNetwork(homeUuid.value) || syncState.value.home === homeUuid.value
+);
 
-			const onInfo = (data: {uuid: string}) => {
-				if (data.uuid === uuid) {
-					received = reactive({...(data as NetworkFormDefaults)});
-				}
-			};
+const setNetworkData = () => {
+	const uuid = String(route.params.uuid || "");
+	let received: NetworkFormDefaults | null = null;
 
-			socket.on("network:info", onInfo);
-			socket.emit("network:get", uuid);
-			socket.off("network:info", onInfo);
+	const onInfo = (data: {uuid: string}) => {
+		if (data.uuid === uuid) {
+			received = reactive({...(data as NetworkFormDefaults)});
+		}
+	};
 
-			if (!received) {
-				const stored = saved.get(uuid);
-				const network = store.getters.findNetwork(uuid);
-				received = stored
-					? reactive({...stored, connected: network?.status.connected ?? false})
-					: network
-					? reactive({
-							uuid,
-							name: network.name,
-							host: "",
-							port: 8443,
-							tls: network.status.secure,
-							nick: network.nick,
-							join: "",
-							sasl: "",
-							saslAccount: "",
-							saslPassword: "",
-							connected: network.status.connected,
-					  })
-					: null;
-			}
+	socket.on("network:info", onInfo);
+	socket.emit("network:get", uuid);
+	socket.off("network:info", onInfo);
 
-			networkData.value = received;
-		};
+	if (!received) {
+		const stored = saved.get(uuid);
+		const network = store.getters.findNetwork(uuid);
+		received = stored
+			? reactive({...stored, connected: network?.status.connected ?? false})
+			: network
+			? reactive({
+					uuid,
+					name: network.name,
+					host: "",
+					port: 8443,
+					tls: network.status.secure,
+					nick: network.nick,
+					join: "",
+					sasl: "",
+					saslAccount: "",
+					saslPassword: "",
+					connected: network.status.connected,
+			  })
+			: null;
+	}
 
-		const handleSubmit = (data: SavedNetwork) => {
-			disabled.value = true;
-			// Read before the emit: `network:edit` saves synchronously, and the
-			// push side needs the previous flag to react to a change.
-			const pushWas = saved.pushEnabledOf(saved.get(data.uuid));
-			socket.emit("network:edit", data);
-			webpush.onNetworkSaved(data, pushWas);
-			void navigate("Networks");
-			disabled.value = false;
-		};
+	networkData.value = received;
+};
 
-		/** The saved entry, which Delete removes (a live network not yet
-		 * saved has nothing to delete). */
-		const storedEntry = computed(() => {
-			void networkData.value;
-			return saved.get(homeUuid.value) ?? null;
-		});
+const handleSubmit = (data: SavedNetwork) => {
+	disabled.value = true;
+	// Read before the emit: `network:edit` saves synchronously, and the
+	// push side needs the previous flag to react to a change.
+	const pushWas = saved.pushEnabledOf(saved.get(data.uuid));
+	socket.emit("network:edit", data);
+	webpush.onNetworkSaved(data, pushWas);
+	void navigate("Networks");
+	disabled.value = false;
+};
 
-		const deleteNetwork = () => {
-			const entry = storedEntry.value;
+/** The saved entry, which Delete removes (a live network not yet
+ * saved has nothing to delete). */
+const storedEntry = computed(() => {
+	void networkData.value;
+	return saved.get(homeUuid.value) ?? null;
+});
 
-			if (entry) {
-				confirmDeleteNetwork(store, t, entry, () => void navigate("Networks"));
-			}
-		};
+const deleteNetwork = () => {
+	const entry = storedEntry.value;
 
-		const handleAction = (action: ConnectionAction, data: SavedNetwork) => {
-			const network = store.getters.findNetwork(data.uuid);
+	if (entry) {
+		confirmDeleteNetwork(store, t, entry, () => void navigate("Networks"));
+	}
+};
 
-			if (!network) {
-				return;
-			}
+const handleAction = (action: ConnectionAction, data: SavedNetwork) => {
+	const network = store.getters.findNetwork(data.uuid);
 
-			if (action === "connect") {
-				const pushWas = saved.pushEnabledOf(saved.get(data.uuid));
-				socket.emit("network:edit", data);
-				webpush.onNetworkSaved(data, pushWas);
-			}
+	if (!network) {
+		return;
+	}
 
-			socket.emit("input", {
-				target: network.channels[0].id,
-				text: action === "connect" ? "/server" : "/disconnect",
-			});
-		};
+	if (action === "connect") {
+		const pushWas = saved.pushEnabledOf(saved.get(data.uuid));
+		socket.emit("network:edit", data);
+		webpush.onNetworkSaved(data, pushWas);
+	}
 
-		watch(
-			() => route.params.uuid,
-			() => {
-				setNetworkData();
-			}
-		);
+	socket.emit("input", {
+		target: network.channels[0].id,
+		text: action === "connect" ? "/server" : "/disconnect",
+	});
+};
 
-		onMounted(() => {
-			setNetworkData();
-		});
+watch(
+	() => route.params.uuid,
+	() => {
+		setNetworkData();
+	}
+);
 
-		return {
-			t,
-			homeUuid,
-			showSync,
-			disabled,
-			networkData,
-			status,
-			handleSubmit,
-			handleAction,
-			storedEntry,
-			deleteNetwork,
-		};
-	},
+onMounted(() => {
+	setNetworkData();
 });
 </script>

@@ -81,13 +81,13 @@
     {
       "files": ["**/*.js", "**/*.vue"],
       "rules": {
-        "no-redeclare": "error",
-        "no-undef": "error"
+        "no-redeclare": "error"
       }
     },
     {
       "files": ["**/*.js"],
       "rules": {
+        "no-undef": "error",
         "no-unused-vars": [
           "error",
           {

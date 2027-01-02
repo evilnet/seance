@@ -63,8 +63,8 @@
 }
 </style>
 
-<script lang="ts">
-import {defineComponent, onMounted, onUnmounted, ref} from "vue";
+<script setup lang="ts">
+import {onMounted, onUnmounted, ref} from "vue";
 import eventbus from "../../js/eventbus";
 import {navigate} from "../../js/router";
 import {useStore} from "../../js/store";
@@ -78,49 +78,42 @@ import PageHeader from "../PageHeader.vue";
  * takes a third of the page. It is teleported out of the settings' own
  * container, so it saves its change itself, and again as it closes.
  */
-export default defineComponent({
-	name: "StylesheetOverlay",
-	components: {PageHeader},
-	setup() {
-		const store = useStore();
-		const {t} = useI18n();
-		const pane = ref<HTMLElement>();
-		const {onTab} = useLayerFocus(pane, () =>
-			document.querySelector<HTMLElement>("#settings .tools-stylesheet")
-		);
 
-		const field = ref<HTMLTextAreaElement>();
+const store = useStore();
+const {t} = useI18n();
+const pane = ref<HTMLElement>();
+const {onTab} = useLayerFocus(pane, () =>
+	document.querySelector<HTMLElement>("#settings .tools-stylesheet")
+);
 
-		const save = () => {
-			const value = field.value?.value;
+const field = ref<HTMLTextAreaElement>();
 
-			if (value !== undefined && value !== store.state.settings.userStyles) {
-				void store.dispatch("settings/update", {name: "userStyles", value, sync: true});
-			}
-		};
+const save = () => {
+	const value = field.value?.value;
 
-		// Saved on the way out too, whatever closes the layer: a field taken
-		// out of the page while focused fires no change.
-		const close = () => {
-			save();
-			void navigate("Tools");
-		};
+	if (value !== undefined && value !== store.state.settings.userStyles) {
+		void store.dispatch("settings/update", {name: "userStyles", value, sync: true});
+	}
+};
 
-		const onEscape = (layer: string | null) => {
-			if (layer === "stylesheet") {
-				close();
-			}
-		};
+// Saved on the way out too, whatever closes the layer: a field taken
+// out of the page while focused fires no change.
+const close = () => {
+	save();
+	void navigate("Tools");
+};
 
-		onMounted(() => {
-			eventbus.on("escapekey", onEscape);
-		});
+const onEscape = (layer: string | null) => {
+	if (layer === "stylesheet") {
+		close();
+	}
+};
 
-		onUnmounted(() => {
-			eventbus.off("escapekey", onEscape);
-		});
+onMounted(() => {
+	eventbus.on("escapekey", onEscape);
+});
 
-		return {store, t, pane, field, onTab, save, close};
-	},
+onUnmounted(() => {
+	eventbus.off("escapekey", onEscape);
 });
 </script>

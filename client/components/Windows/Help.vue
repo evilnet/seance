@@ -84,7 +84,7 @@
 									<I18nFrame :text="t('help.track.pr', {pr: KEEP})"
 										><template v-slot:pr
 											><a
-												:href="source.pullRequest"
+												:href="source.pullRequest!"
 												target="_blank"
 												rel="noopener"
 												>{{
@@ -112,7 +112,10 @@
 									{{ " "
 									}}<I18nFrame :text="builtFromText"
 										><template v-slot:commit
-											><a :href="source.commit" target="_blank" rel="noopener"
+											><a
+												:href="source.commit!"
+												target="_blank"
+												rel="noopener"
 												><I18nFrame
 													:text="t('help.commitHash', {hash: KEEP})"
 													><template v-slot:hash
@@ -133,7 +136,7 @@
 										<I18nFrame :text="t('help.compareSince', {range: KEEP})"
 											><template v-slot:range
 												><a
-													:href="source.sinceRelease"
+													:href="source.sinceRelease!"
 													target="_blank"
 													rel="noopener"
 													><I18nFrame
@@ -158,7 +161,7 @@
 										<I18nFrame :text="t('help.compareBehind', {range: KEEP})"
 											><template v-slot:range
 												><a
-													:href="source.behindDevelop"
+													:href="source.behindDevelop!"
 													target="_blank"
 													rel="noopener"
 													><I18nFrame
@@ -1247,8 +1250,8 @@
 }
 </style>
 
-<script lang="ts">
-import {computed, defineComponent} from "vue";
+<script setup lang="ts">
+import {computed} from "vue";
 import {useStore} from "../../js/store";
 import {useI18n} from "../../js/i18n";
 import {KEEP} from "../../js/i18n/core";
@@ -1266,94 +1269,66 @@ import PageHeader from "../PageHeader.vue";
 
 type Section = "commands" | "formatting" | "autocomplete" | "shortcuts";
 
-export default defineComponent({
-	name: "Help",
-	components: {PageHeader, I18nFrame},
-	setup() {
-		const store = useStore();
-		const {t} = useI18n();
-		const title = computed(() => t("help.title"));
-		const ctcpTitle = computed(() => t("help.commands.ctcpTitle"));
-		const isApple = isApplePlatform();
-		const numberKey = {meta: "⌘", ctrl: "Ctrl", alt: "Alt", none: ""}[
-			numberShortcutModifier() ?? "none"
-		];
-		const isTouch = navigator.maxTouchPoints > 0;
-		// What a phone has no keys for comes last there, and first at a desk.
-		const sections: Section[] = isTouch
-			? ["commands", "formatting", "autocomplete", "shortcuts"]
-			: ["shortcuts", "commands", "formatting", "autocomplete"];
+const store = useStore();
+const {t} = useI18n();
+const title = computed(() => t("help.title"));
+const ctcpTitle = computed(() => t("help.commands.ctcpTitle"));
+const isApple = isApplePlatform();
+const numberKey = {meta: "⌘", ctrl: "Ctrl", alt: "Alt", none: ""}[
+	numberShortcutModifier() ?? "none"
+];
+const isTouch = navigator.maxTouchPoints > 0;
+// What a phone has no keys for comes last there, and first at a desk.
+const sections: Section[] = isTouch
+	? ["commands", "formatting", "autocomplete", "shortcuts"]
+	: ["shortcuts", "commands", "formatting", "autocomplete"];
 
-		const sectionTitle = (section: Section): string => {
-			switch (section) {
-				case "commands":
-					return t("help.commands.heading");
-				case "formatting":
-					return t("help.formatting.heading");
-				case "autocomplete":
-					return t("help.autocomplete.heading");
-				case "shortcuts":
-					return t("help.shortcuts.heading");
-			}
-		};
+const sectionTitle = (section: Section): string => {
+	switch (section) {
+		case "commands":
+			return t("help.commands.heading");
+		case "formatting":
+			return t("help.formatting.heading");
+		case "autocomplete":
+			return t("help.autocomplete.heading");
+		case "shortcuts":
+			return t("help.shortcuts.heading");
+	}
+};
 
-		const appName = computed(() => store.state.branding.appName);
-		const links = computed(() => store.state.branding.links ?? {});
+const appName = computed(() => store.state.branding.appName);
+const links = computed(() => store.state.branding.links ?? {});
 
-		// What this build is (configuration.ts, filled in by the build), which
-		// of the Pages site's builds it is, and where it comes from
-		// (branding.links.source).
-		const build = computed(() => buildIdentityOf(store.state.serverConfiguration));
-		const track = computed(() => buildTrackOf(build.value));
-		const pastRelease = computed(() => isPastRelease(build.value));
-		// "It is built from …" after a sentence that says which build this
-		// is; a local build that knows no branch has none, and names the app.
-		const builtFromText = computed(() =>
-			track.value.kind === "local" && !track.value.branch
-				? t("help.builtFromCommit", {
-						app: appName.value,
-						commit: KEEP,
-						version: build.value.release,
-				  })
-				: t("help.trackBuiltFromCommit", {commit: KEEP, version: build.value.release})
-		);
-		const source = computed(() => sourceLinks(links.value.source, build.value));
+// What this build is (configuration.ts, filled in by the build), which
+// of the Pages site's builds it is, and where it comes from
+// (branding.links.source).
+const build = computed(() => buildIdentityOf(store.state.serverConfiguration));
+const track = computed(() => buildTrackOf(build.value));
+const pastRelease = computed(() => isPastRelease(build.value));
+// "It is built from …" after a sentence that says which build this
+// is; a local build that knows no branch has none, and names the app.
+const builtFromText = computed(() =>
+	track.value.kind === "local" && !track.value.branch
+		? t("help.builtFromCommit", {
+				app: appName.value,
+				commit: KEEP,
+				version: build.value.release,
+		  })
+		: t("help.trackBuiltFromCommit", {commit: KEEP, version: build.value.release})
+);
+const source = computed(() => sourceLinks(links.value.source, build.value));
 
-		// Installed PWAs have no reload button; a newer build's worker flags
-		// itself in the store (see pwa.ts) and this picks it up. The route is
-		// the URL's hash, so a plain reload would come back to Help; loading
-		// the bare path lands on the conversation instead (boot.ts picks the
-		// route when there is none). There is no query to keep: boot strips
-		// connect parameters from the address bar as soon as it reads them.
-		const reloadForUpdate = () => {
-			window.location.replace(window.location.pathname);
-		};
+// Installed PWAs have no reload button; a newer build's worker flags
+// itself in the store (see pwa.ts) and this picks it up. The route is
+// the URL's hash, so a plain reload would come back to Help; loading
+// the bare path lands on the conversation instead (boot.ts picks the
+// route when there is none). There is no query to keep: boot strips
+// connect parameters from the address bar as soon as it reads them.
+const reloadForUpdate = () => {
+	window.location.replace(window.location.pathname);
+};
 
-		const close = () => {
-			leavePage();
-		};
-
-		return {
-			title,
-			ctcpTitle,
-			KEEP,
-			appName,
-			build,
-			builtFromText,
-			close,
-			isApple,
-			numberKey,
-			isTouch,
-			links,
-			pastRelease,
-			reloadForUpdate,
-			sections,
-			sectionTitle,
-			source,
-			store,
-			t,
-			track,
-		};
-	},
-});
+const close = () => {
+	leavePage();
+};
 </script>

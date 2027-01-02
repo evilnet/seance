@@ -111,7 +111,7 @@
 
 <script lang="ts">
 import {operChanFor} from "../../js/helpers/operMenu";
-import {computed, defineComponent, PropType, reactive, ref} from "vue";
+import {computed, PropType, reactive, ref} from "vue";
 import type {OperReport, ReportTable} from "../../../shared/types/oper";
 import type {ClientNetwork} from "../../js/types";
 import {reportText} from "../../js/helpers/operFormat";
@@ -125,64 +125,46 @@ const ROW_LIMIT = 25;
 
 /** Commands a report can be run again with (typed, so it lands where it was asked). */
 const RERUNNABLE = new Set(["STATS", "CHECK", "PRIVS"]);
+</script>
 
-export default defineComponent({
-	name: "ReportView",
-	components: {ReportValue},
-	props: {
-		report: {type: Object as PropType<OperReport>, required: true},
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-		chan: {type: Number, required: false},
-	},
-	setup(props) {
-		const store = useStore();
-		const {t, tCount} = useI18n();
-		const showRaw = ref(false);
-		const collapsed = ref(false);
-		const copied = ref(false);
-		const expanded = reactive<Record<number, boolean>>({});
-
-		const hasBody = computed(
-			() => props.report.sections.length > 0 || (props.report.notes?.length ?? 0) > 0
-		);
-		const rerun = computed(() => RERUNNABLE.has(props.report.command.split(" ")[0]));
-
-		const visibleRows = (s: number, rows: ReportTable["rows"]) =>
-			expanded[s] ? rows : rows.slice(0, ROW_LIMIT);
-
-		const refresh = () => {
-			const target = props.chan ?? operChanFor(props.network, store.state.activeChannel);
-			const [command, ...rest] = props.report.command.split(" ");
-			socket.emit("input", {
-				target,
-				text: `/${command.toLowerCase()} ${rest.join(" ")}`.trim(),
-			});
-		};
-
-		const copy = () => {
-			void navigator.clipboard
-				?.writeText(showRaw.value ? props.report.raw.join("\n") : reportText(props.report))
-				.then(() => {
-					copied.value = true;
-					setTimeout(() => (copied.value = false), 1500);
-				})
-				.catch(() => undefined);
-		};
-
-		return {
-			t,
-			tCount,
-			showRaw,
-			collapsed,
-			copied,
-			expanded,
-			hasBody,
-			rerun,
-			visibleRows,
-			refresh,
-			copy,
-			ROW_LIMIT,
-		};
-	},
+<script setup lang="ts">
+const props = defineProps({
+	report: {type: Object as PropType<OperReport>, required: true},
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+	chan: {type: Number, required: false},
 });
+
+const store = useStore();
+const {t, tCount} = useI18n();
+const showRaw = ref(false);
+const collapsed = ref(false);
+const copied = ref(false);
+const expanded = reactive<Record<number, boolean>>({});
+
+const hasBody = computed(
+	() => props.report.sections.length > 0 || (props.report.notes?.length ?? 0) > 0
+);
+const rerun = computed(() => RERUNNABLE.has(props.report.command.split(" ")[0]));
+
+const visibleRows = (s: number, rows: ReportTable["rows"]) =>
+	expanded[s] ? rows : rows.slice(0, ROW_LIMIT);
+
+const refresh = () => {
+	const target = props.chan ?? operChanFor(props.network, store.state.activeChannel);
+	const [command, ...rest] = props.report.command.split(" ");
+	socket.emit("input", {
+		target,
+		text: `/${command.toLowerCase()} ${rest.join(" ")}`.trim(),
+	});
+};
+
+const copy = () => {
+	void navigator.clipboard
+		?.writeText(showRaw.value ? props.report.raw.join("\n") : reportText(props.report))
+		.then(() => {
+			copied.value = true;
+			setTimeout(() => (copied.value = false), 1500);
+		})
+		.catch(() => undefined);
+};
 </script>

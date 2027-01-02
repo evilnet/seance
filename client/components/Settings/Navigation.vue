@@ -178,62 +178,48 @@
 }
 </style>
 
-<script lang="ts">
+<script setup lang="ts">
 import SettingTabItem from "./SettingTabItem.vue";
-import {computed, defineComponent} from "vue";
+import {computed} from "vue";
 import {useI18n} from "../../js/i18n";
 import {useSettingsTabs} from "../../js/hooks/use-settings-tabs";
 
-export default defineComponent({
-	name: "SettingsTabs",
-	components: {
-		SettingTabItem,
-	},
-	setup() {
-		const {t} = useI18n();
-		// The labels are the tabs' visible names; `name` keeps the route
-		// identity (SettingTabItem's active-tab detection), never these.
-		const {tabs} = useSettingsTabs();
-		const tabsAria = computed(() => t("settings.tabs.aria"));
+const {t} = useI18n();
+// The labels are the tabs' visible names; `name` keeps the route
+// identity (SettingTabItem's active-tab detection), never these.
+const {tabs} = useSettingsTabs();
+const tabsAria = computed(() => t("settings.tabs.aria"));
 
-		// The arrow keys move between the pages, as in any tab strip: along
-		// it (left and right, swapped right to left) on a narrow pane, down
-		// it (up and down) where it is a list; Home and End go to the ends.
-		const onKeydown = (event: KeyboardEvent) => {
-			const list = event.currentTarget as HTMLElement;
-			const buttons = [...list.querySelectorAll<HTMLButtonElement>("button")];
-			const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+// The arrow keys move between the pages, as in any tab strip: along
+// it (left and right, swapped right to left) on a narrow pane, down
+// it (up and down) where it is a list; Home and End go to the ends.
+const onKeydown = (event: KeyboardEvent) => {
+	const list = event.currentTarget as HTMLElement;
+	const buttons = [...list.querySelectorAll<HTMLButtonElement>("button")];
+	const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
 
-			if (index < 0) {
-				return;
-			}
+	if (index < 0) {
+		return;
+	}
 
-			const rtl = getComputedStyle(list).direction === "rtl";
-			const steps: Record<string, number> = {
-				ArrowRight: rtl ? -1 : 1,
-				ArrowLeft: rtl ? 1 : -1,
-				ArrowDown: 1,
-				ArrowUp: -1,
-				Home: -index,
-				End: buttons.length - 1 - index,
-			};
-			const step = steps[event.key];
+	const rtl = getComputedStyle(list).direction === "rtl";
+	const steps: Record<string, number> = {
+		ArrowRight: rtl ? -1 : 1,
+		ArrowLeft: rtl ? 1 : -1,
+		ArrowDown: 1,
+		ArrowUp: -1,
+		Home: -index,
+		End: buttons.length - 1 - index,
+	};
+	const step = steps[event.key];
 
-			if (step === undefined) {
-				return;
-			}
+	if (step === undefined) {
+		return;
+	}
 
-			const target = buttons[Math.min(Math.max(index + step, 0), buttons.length - 1)];
-			event.preventDefault();
-			target.focus();
-			target.click();
-		};
-
-		return {
-			tabsAria,
-			tabs,
-			onKeydown,
-		};
-	},
-});
+	const target = buttons[Math.min(Math.max(index + step, 0), buttons.length - 1)];
+	event.preventDefault();
+	target.focus();
+	target.click();
+};
 </script>

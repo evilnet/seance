@@ -85,7 +85,7 @@ html[data-reduce-motion] .channel-list-item.is-opening .favorite-open-icon::befo
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, onBeforeUnmount, PropType, ref} from "vue";
+import {computed, onBeforeUnmount, PropType, ref} from "vue";
 import {useI18n} from "../js/i18n";
 import eventbus from "../js/eventbus";
 import * as saved from "../js/irc/saved-networks";
@@ -97,95 +97,89 @@ import type {FavoriteRow} from "../js/helpers/sidebarOrder";
  * server refused (banned, a key) leaves the placeholder, its error in the
  * lobby. */
 const OPENING_MS = 15_000;
+</script>
 
-export default defineComponent({
-	name: "FavoritePlaceholder",
-	props: {
-		row: {
-			type: Object as PropType<Exclude<FavoriteRow, {kind: "live"}>>,
-			required: true,
-		},
-		/** The network's name beside the favorite's: two favorites share the name. */
-		networkTag: {
-			type: String,
-			default: "",
-		},
+<script setup lang="ts">
+const props = defineProps({
+	row: {
+		type: Object as PropType<Exclude<FavoriteRow, {kind: "live"}>>,
+		required: true,
 	},
-	setup(props) {
-		const {t} = useI18n();
-		const opening = ref(false);
-		let openingTimer: ReturnType<typeof setTimeout> | null = null;
-
-		const networkName = computed(() =>
-			props.row.kind === "closed"
-				? props.row.network.name
-				: saved.displayName(props.row.saved)
-		);
-
-		// What a tap does, as one phrase: the row's tooltip and its button's name.
-		const label = computed(() => {
-			const vars = {name: props.row.favorite.name, network: networkName.value};
-
-			if (props.row.kind === "dormant") {
-				return t("favorites.connect", vars);
-			}
-
-			return props.row.favorite.type === "query"
-				? t("favorites.openQuery", vars)
-				: t("favorites.join", vars);
-		});
-
-		const stopOpening = () => {
-			if (openingTimer !== null) {
-				clearTimeout(openingTimer);
-				openingTimer = null;
-			}
-
-			opening.value = false;
-		};
-
-		const open = () => {
-			if (!openFavorite(props.row)) {
-				return;
-			}
-
-			// The window's arrival replaces this row with its channel row;
-			// until then it says it is on its way.
-			stopOpening();
-			opening.value = true;
-			openingTimer = setTimeout(stopOpening, OPENING_MS);
-		};
-
-		const openMenu = (event: MouseEvent) => {
-			const {name, type} = props.row.favorite;
-			const items: ContextMenuItem[] = [
-				{
-					label: name,
-					type: "item",
-					class: type === "query" ? "query" : "chan",
-					action: open,
-				},
-				{type: "divider"},
-				{
-					label: label.value,
-					type: "item",
-					class:
-						props.row.kind === "dormant"
-							? "connect"
-							: type === "query"
-							? "action-query"
-							: "join",
-					action: open,
-				},
-				favoriteItem(props.row.favorite.network, name, type, props.row.favorite),
-			];
-
-			eventbus.emit("contextmenu:items", {event, items});
-		};
-
-		onBeforeUnmount(stopOpening);
-
-		return {opening, label, open, openMenu};
+	/** The network's name beside the favorite's: two favorites share the name. */
+	networkTag: {
+		type: String,
+		default: "",
 	},
 });
+
+const {t} = useI18n();
+const opening = ref(false);
+let openingTimer: ReturnType<typeof setTimeout> | null = null;
+
+const networkName = computed(() =>
+	props.row.kind === "closed" ? props.row.network.name : saved.displayName(props.row.saved)
+);
+
+// What a tap does, as one phrase: the row's tooltip and its button's name.
+const label = computed(() => {
+	const vars = {name: props.row.favorite.name, network: networkName.value};
+
+	if (props.row.kind === "dormant") {
+		return t("favorites.connect", vars);
+	}
+
+	return props.row.favorite.type === "query"
+		? t("favorites.openQuery", vars)
+		: t("favorites.join", vars);
+});
+
+const stopOpening = () => {
+	if (openingTimer !== null) {
+		clearTimeout(openingTimer);
+		openingTimer = null;
+	}
+
+	opening.value = false;
+};
+
+const open = () => {
+	if (!openFavorite(props.row)) {
+		return;
+	}
+
+	// The window's arrival replaces this row with its channel row;
+	// until then it says it is on its way.
+	stopOpening();
+	opening.value = true;
+	openingTimer = setTimeout(stopOpening, OPENING_MS);
+};
+
+const openMenu = (event: MouseEvent) => {
+	const {name, type} = props.row.favorite;
+	const items: ContextMenuItem[] = [
+		{
+			label: name,
+			type: "item",
+			class: type === "query" ? "query" : "chan",
+			action: open,
+		},
+		{type: "divider"},
+		{
+			label: label.value,
+			type: "item",
+			class:
+				props.row.kind === "dormant"
+					? "connect"
+					: type === "query"
+					? "action-query"
+					: "join",
+			action: open,
+		},
+		favoriteItem(props.row.favorite.network, name, type, props.row.favorite),
+	];
+
+	eventbus.emit("contextmenu:items", {event, items});
+};
+
+onBeforeUnmount(stopOpening);
 </script>

@@ -18,7 +18,7 @@ export {isTraditionalChinese};
  * placeholder intact. */
 export const KEEP = Symbol("i18n-keep-placeholder");
 
-export type Vars = Record<string, string | number | typeof KEEP>;
+export type Vars = Record<string, string | number | symbol | undefined>;
 export type Catalog = Record<string, string | Record<string, string>>;
 
 // en is the active catalog from the first import: the IRC layer resolves its

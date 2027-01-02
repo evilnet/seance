@@ -39,7 +39,7 @@
 // avatars/policy.ts's call; a picture that fails, or is absurdly large,
 // falls back to the tile for the rest of the page. Decorative: the nick is
 // always next to it, so it is hidden from assistive technology.
-import {computed, defineComponent, onMounted, PropType, ref, watch} from "vue";
+import {computed, onMounted, PropType, ref, watch} from "vue";
 import {avatarsEnabled, markFailed} from "../js/avatars/prefs";
 import {viewFor} from "../js/avatars/view";
 import {useStore} from "../js/store";
@@ -53,81 +53,77 @@ const MAX_DIMENSION = 4096;
  * the initial until it loads, then fades in, rather than popping in empty.
  */
 const drawn = new Set<string>();
+</script>
 
-export default defineComponent({
-	name: "Avatar",
-	props: {
-		uuid: {type: String, required: true},
-		nick: {type: String, required: true},
-		/** The value to draw instead of the registry's: a WHOIS reply's, a channel's LIST row's. */
-		value: {type: String, required: false},
-		/** The line's account-tag, when shown beside a line. */
-		account: {type: String, required: false},
-		self: Boolean,
-		size: {
-			type: String as PropType<"line" | "list" | "browse" | "card" | "large">,
-			default: "line",
-		},
+<script setup lang="ts">
+const props = defineProps({
+	uuid: {type: String, required: true},
+	nick: {type: String, required: true},
+	/** The value to draw instead of the registry's: a WHOIS reply's, a channel's LIST row's. */
+	value: {type: String, required: false},
+	/** The line's account-tag, when shown beside a line. */
+	account: {type: String, required: false},
+	self: Boolean,
+	size: {
+		type: String as PropType<"line" | "list" | "browse" | "card" | "large">,
+		default: "line",
 	},
-	setup(props) {
-		const store = useStore();
+});
 
-		const shown = computed(() => avatarsEnabled(props.uuid) && props.nick !== "");
+const store = useStore();
 
-		const view = computed(() =>
-			viewFor(store, {
-				uuid: props.uuid,
-				nick: props.nick,
-				value: props.value,
-				account: props.account,
-				self: props.self,
-			})
-		);
+const shown = computed(() => avatarsEnabled(props.uuid) && props.nick !== "");
 
-		// The first letter, skipping the punctuation nicks often start with.
-		const initial = computed(() => {
-			const match = /[\p{L}\p{N}]/u.exec(props.nick);
-			return match ? match[0] : props.nick.charAt(0);
-		});
+const view = computed(() =>
+	viewFor(store, {
+		uuid: props.uuid,
+		nick: props.nick,
+		value: props.value,
+		account: props.account,
+		self: props.self,
+	})
+);
 
-		const onError = () => {
-			if (view.value.kind === "image") {
-				markFailed(view.value.href);
-			}
-		};
+// The first letter, skipping the punctuation nicks often start with.
+const initial = computed(() => {
+	const match = /[\p{L}\p{N}]/u.exec(props.nick);
+	return match ? match[0] : props.nick.charAt(0);
+});
 
-		const img = ref<HTMLImageElement | null>(null);
-		const srcOf = () => (view.value.kind === "image" ? view.value.src : "");
-		const ready = ref(drawn.has(srcOf()));
+const onError = () => {
+	if (view.value.kind === "image") {
+		markFailed(view.value.href);
+	}
+};
 
-		watch(srcOf, (src) => {
-			ready.value = drawn.has(src);
-		});
+const img = ref<HTMLImageElement | null>(null);
+const srcOf = () => (view.value.kind === "image" ? view.value.src : "");
+const ready = ref(drawn.has(srcOf()));
 
-		const settle = (el: HTMLImageElement) => {
-			if (view.value.kind !== "image") {
-				return;
-			}
+watch(srcOf, (src) => {
+	ready.value = drawn.has(src);
+});
 
-			if (el.naturalWidth > MAX_DIMENSION || el.naturalHeight > MAX_DIMENSION) {
-				markFailed(view.value.href);
-				return;
-			}
+const settle = (el: HTMLImageElement) => {
+	if (view.value.kind !== "image") {
+		return;
+	}
 
-			drawn.add(view.value.src);
-			ready.value = true;
-		};
+	if (el.naturalWidth > MAX_DIMENSION || el.naturalHeight > MAX_DIMENSION) {
+		markFailed(view.value.href);
+		return;
+	}
 
-		const onLoad = (event: Event) => settle(event.target as HTMLImageElement);
+	drawn.add(view.value.src);
+	ready.value = true;
+};
 
-		// Already in the browser's cache: no load event may come after mount.
-		onMounted(() => {
-			if (!ready.value && img.value?.complete && img.value.naturalWidth > 0) {
-				settle(img.value);
-			}
-		});
+const onLoad = (event: Event) => settle(event.target as HTMLImageElement);
 
-		return {shown, view, initial, ready, img, onError, onLoad};
-	},
+// Already in the browser's cache: no load event may come after mount.
+onMounted(() => {
+	if (!ready.value && img.value?.complete && img.value.naturalWidth > 0) {
+		settle(img.value);
+	}
 });
 </script>

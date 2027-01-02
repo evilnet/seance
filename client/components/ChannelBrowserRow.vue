@@ -33,31 +33,25 @@
 }
 </style>
 
-<script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+<script setup lang="ts">
+import {computed, PropType} from "vue";
 import {useRoute, useRouter} from "vue-router";
 import {useI18n} from "../js/i18n";
 import type {ClientNetwork} from "../js/types";
 
-export default defineComponent({
-	name: "ChannelBrowserRow",
-	props: {
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-	},
-	setup(props) {
-		const {t} = useI18n();
-		const route = useRoute();
-		const router = useRouter();
-
-		const active = computed(
-			() => route.name === "ChannelBrowser" && route.params.uuid === props.network.uuid
-		);
-
-		const open = () => {
-			void router.push(`/browse/${props.network.uuid}`);
-		};
-
-		return {t, active, open};
-	},
+const props = defineProps({
+	network: {type: Object as PropType<ClientNetwork>, required: true},
 });
+
+const {t} = useI18n();
+const route = useRoute();
+const router = useRouter();
+
+const active = computed(
+	() => route.name === "ChannelBrowser" && route.params.uuid === props.network.uuid
+);
+
+const open = () => {
+	void router.push(`/browse/${props.network.uuid}`);
+};
 </script>

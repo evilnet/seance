@@ -862,8 +862,8 @@
 }
 </style>
 
-<script lang="ts">
-import {computed, defineComponent, nextTick, onMounted, onUnmounted, ref} from "vue";
+<script setup lang="ts">
+import {computed, nextTick, onMounted, onUnmounted, ref} from "vue";
 import {useStore} from "../../js/store";
 import {useI18n} from "../../js/i18n";
 import {KEEP} from "../../js/i18n/core";
@@ -896,466 +896,395 @@ import {
 } from "../../js/helpers/messageLayout";
 type ThemeMode = "auto" | "light" | "dark";
 
-export default defineComponent({
-	name: "AppearanceSettings",
-	components: {I18nFrame, OptionPicture},
-	setup() {
-		const store = useStore();
-		const {t} = useI18n();
+const store = useStore();
+const {t} = useI18n();
 
-		const motdTitle = computed(() => t("settings.appearance.motdTitle"));
-		const statusHelpLabel = computed(() => t("settings.appearance.statusHelp"));
-		const nickPostfixHelp = computed(() => t("settings.appearance.nickPostfixHelp"));
-		const fontSizeAriaLabel = computed(() => t("settings.appearance.fontSizeAria"));
+const motdTitle = computed(() => t("settings.appearance.motdTitle"));
+const statusHelpLabel = computed(() => t("settings.appearance.statusHelp"));
+const nickPostfixHelp = computed(() => t("settings.appearance.nickPostfixHelp"));
+const fontSizeAriaLabel = computed(() => t("settings.appearance.fontSizeAria"));
 
-		const fontSize = computed(() => normalizeFontSize(store.state.settings.fontSize));
+const fontSize = computed(() => normalizeFontSize(store.state.settings.fontSize));
 
-		const ownMessages = computed(() =>
-			normalizeOwnMessageStyle(store.state.settings.ownMessages)
-		);
-		// Labels and hints translate here, at the render site, like the font
-		// size steps below: the module is Vue-free.
-		const ownMessageStyleLabels = computed<Record<OwnMessageStyle, string>>(() => ({
-			muted: t("settings.appearance.ownMessagesMuted"),
-			band: t("settings.appearance.ownMessagesBand"),
-			plain: t("settings.appearance.ownMessagesPlain"),
-		}));
-		const ownMessageHints = computed<Record<OwnMessageStyle, string>>(() => ({
-			muted: t("settings.appearance.ownMessagesMutedHint"),
-			band: t("settings.appearance.ownMessagesBandHint"),
-			plain: t("settings.appearance.ownMessagesPlainHint"),
-		}));
+const ownMessages = computed(() => normalizeOwnMessageStyle(store.state.settings.ownMessages));
+// Labels and hints translate here, at the render site, like the font
+// size steps below: the module is Vue-free.
+const ownMessageStyleLabels = computed<Record<OwnMessageStyle, string>>(() => ({
+	muted: t("settings.appearance.ownMessagesMuted"),
+	band: t("settings.appearance.ownMessagesBand"),
+	plain: t("settings.appearance.ownMessagesPlain"),
+}));
+const ownMessageHints = computed<Record<OwnMessageStyle, string>>(() => ({
+	muted: t("settings.appearance.ownMessagesMutedHint"),
+	band: t("settings.appearance.ownMessagesBandHint"),
+	plain: t("settings.appearance.ownMessagesPlainHint"),
+}));
 
-		// The ps theme's Scene animation levels (themeScene.ts SceneMotion).
-		const psAnimation = computed(() => normalizeSceneMotion(store.state.settings.psAnimation));
-		const sceneMotionLabels = computed<Record<SceneMotion, string>>(() => ({
-			auto: t("settings.appearance.psMotionAuto"),
-			full: t("settings.appearance.psMotionFull"),
-			calm: t("settings.appearance.psMotionCalm"),
-			still: t("settings.appearance.psMotionStill"),
-		}));
-		const sceneMotionHints = computed<Record<SceneMotion, string>>(() => ({
-			auto: t("settings.appearance.psMotionAutoHint"),
-			full: t("settings.appearance.psMotionFullHint"),
-			calm: t("settings.appearance.psMotionCalmHint"),
-			still: t("settings.appearance.psMotionStillHint"),
-		}));
-		// The look (helpers/messageLayout.ts). A light/dark pair offers the
-		// choice in both halves or neither, so the chosen theme decides.
-		const offersLooks = computed(() => themeOffersLooks(store.state.settings.theme));
-		const isPs = computed(() => store.state.settings.theme === "ps");
-		const messageLayout = computed(() =>
-			normalizeMessageLayout(store.state.settings.messageLayout)
-		);
-		const messageLayoutLabels = computed<Record<MessageLayout, string>>(() => ({
-			lines: t("settings.appearance.messageLayoutLines"),
-			bubbles: t("settings.appearance.messageLayoutBubbles"),
-			workspace: t("settings.appearance.messageLayoutWorkspace"),
-		}));
-		const messageLayoutHints = computed<Record<MessageLayout, string>>(() => ({
-			lines: t("settings.appearance.messageLayoutLinesHint"),
-			bubbles: t("settings.appearance.messageLayoutBubblesHint"),
-			workspace: t("settings.appearance.messageLayoutWorkspaceHint"),
-		}));
-		// Under the looks, every note laid in one place and the one that
-		// applies shown (.settings-picked-hint): what the chosen look is, or
-		// that this theme keeps its own; the longest keeps the height.
-		const lookNotes = computed(() => [
-			...messageLayouts.map((layout) => ({
-				key: layout,
-				text: messageLayoutHints.value[layout],
-			})),
-			{key: "fixed", text: t("settings.appearance.looksFixed")},
-		]);
-		const lookNoteKey = computed(() => (offersLooks.value ? messageLayout.value : "fixed"));
-		// Messages run together in ps and in the two looks with runs.
-		const groupingApplies = computed(
-			() => isPs.value || (offersLooks.value && messageLayout.value !== "lines")
-		);
-		// The ps theme's Words over the plains (helpers/psWords.ts; docs/projects/ps-words.md).
-		const psWordsValue = computed(() => normalizePsWords(store.state.settings.psWords));
-		const psWordsLabels = computed<Record<PsWords, string>>(() => ({
-			bubbles: t("settings.appearance.psWordsBubbles"),
-			glass: t("settings.appearance.psWordsGlass"),
-			scrim: t("settings.appearance.psWordsScrim"),
-			outline: t("settings.appearance.psWordsOutline"),
-			rim: t("settings.appearance.psWordsRim"),
-			glow: t("settings.appearance.psWordsGlow"),
-		}));
-		const psWordsHints = computed<Record<PsWords, string>>(() => ({
-			bubbles: t("settings.appearance.psWordsBubblesHint"),
-			glass: t("settings.appearance.psWordsGlassHint"),
-			scrim: t("settings.appearance.psWordsScrimHint"),
-			outline: t("settings.appearance.psWordsOutlineHint"),
-			rim: t("settings.appearance.psWordsRimHint"),
-			glow: t("settings.appearance.psWordsGlowHint"),
-		}));
+// The ps theme's Scene animation levels (themeScene.ts SceneMotion).
+const psAnimation = computed(() => normalizeSceneMotion(store.state.settings.psAnimation));
+const sceneMotionLabels = computed<Record<SceneMotion, string>>(() => ({
+	auto: t("settings.appearance.psMotionAuto"),
+	full: t("settings.appearance.psMotionFull"),
+	calm: t("settings.appearance.psMotionCalm"),
+	still: t("settings.appearance.psMotionStill"),
+}));
+const sceneMotionHints = computed<Record<SceneMotion, string>>(() => ({
+	auto: t("settings.appearance.psMotionAutoHint"),
+	full: t("settings.appearance.psMotionFullHint"),
+	calm: t("settings.appearance.psMotionCalmHint"),
+	still: t("settings.appearance.psMotionStillHint"),
+}));
+// The look (helpers/messageLayout.ts). A light/dark pair offers the
+// choice in both halves or neither, so the chosen theme decides.
+const offersLooks = computed(() => themeOffersLooks(store.state.settings.theme));
+const isPs = computed(() => store.state.settings.theme === "ps");
+const messageLayout = computed(() => normalizeMessageLayout(store.state.settings.messageLayout));
+const messageLayoutLabels = computed<Record<MessageLayout, string>>(() => ({
+	lines: t("settings.appearance.messageLayoutLines"),
+	bubbles: t("settings.appearance.messageLayoutBubbles"),
+	workspace: t("settings.appearance.messageLayoutWorkspace"),
+}));
+const messageLayoutHints = computed<Record<MessageLayout, string>>(() => ({
+	lines: t("settings.appearance.messageLayoutLinesHint"),
+	bubbles: t("settings.appearance.messageLayoutBubblesHint"),
+	workspace: t("settings.appearance.messageLayoutWorkspaceHint"),
+}));
+// Under the looks, every note laid in one place and the one that
+// applies shown (.settings-picked-hint): what the chosen look is, or
+// that this theme keeps its own; the longest keeps the height.
+const lookNotes = computed(() => [
+	...messageLayouts.map((layout) => ({
+		key: layout,
+		text: messageLayoutHints.value[layout],
+	})),
+	{key: "fixed", text: t("settings.appearance.looksFixed")},
+]);
+const lookNoteKey = computed(() => (offersLooks.value ? messageLayout.value : "fixed"));
+// Messages run together in ps and in the two looks with runs.
+const groupingApplies = computed(
+	() => isPs.value || (offersLooks.value && messageLayout.value !== "lines")
+);
+// The ps theme's Words over the plains (helpers/psWords.ts; docs/projects/ps-words.md).
+const psWordsValue = computed(() => normalizePsWords(store.state.settings.psWords));
+const psWordsLabels = computed<Record<PsWords, string>>(() => ({
+	bubbles: t("settings.appearance.psWordsBubbles"),
+	glass: t("settings.appearance.psWordsGlass"),
+	scrim: t("settings.appearance.psWordsScrim"),
+	outline: t("settings.appearance.psWordsOutline"),
+	rim: t("settings.appearance.psWordsRim"),
+	glow: t("settings.appearance.psWordsGlow"),
+}));
+const psWordsHints = computed<Record<PsWords, string>>(() => ({
+	bubbles: t("settings.appearance.psWordsBubblesHint"),
+	glass: t("settings.appearance.psWordsGlassHint"),
+	scrim: t("settings.appearance.psWordsScrimHint"),
+	outline: t("settings.appearance.psWordsOutlineHint"),
+	rim: t("settings.appearance.psWordsRimHint"),
+	glow: t("settings.appearance.psWordsGlowHint"),
+}));
 
-		// The step under the slider while it is being dragged. Applying every
-		// step live re-laid out the whole page (rem chrome) under the pointer
-		// and moved the slider with it, so a drag only renders the sample
-		// below; `change` — the pointer let go, or a keyboard step, which
-		// fires both events — applies it and the page follows in one move.
-		const draggedTo = ref<FontSize | null>(null);
-		const shown = computed(() => draggedTo.value ?? fontSize.value);
-		const shownIndex = computed(() => fontSizes.indexOf(shown.value));
-		// The steps' labels translate here, at the render site: the module is
-		// Vue-free and the pot is the only source of English copy.
-		const fontSizeLabels = computed<Record<FontSize, string>>(() => ({
-			tiny: t("settings.appearance.fontSizeTiny"),
-			small: t("settings.appearance.fontSizeSmall"),
-			medium: t("settings.appearance.fontSizeMedium"),
-			large: t("settings.appearance.fontSizeLarge"),
-			xlarge: t("settings.appearance.fontSizeXlarge"),
-			huge: t("settings.appearance.fontSizeHuge"),
-		}));
-		const shownLabel = computed(() => fontSizeLabels.value[shown.value]);
-		// The sample at the shown step: its percentage of the browser default,
-		// through whatever the page is at now (1rem = the applied step).
-		const sampleFontSize = computed(
-			() => `${fontSizeScale[shown.value] / fontSizeScale[fontSize.value]}rem`
-		);
-		// The sample conversation speaks through the pot like everything else;
-		// the sample nicks and clock times stand in for user content and
-		// render verbatim.
-		const sampleLines = computed(() => [
-			{
-				time: "12:34",
-				from: "grandma",
-				color: "color-4",
-				text: t("settings.appearance.sampleGlasses"),
-			},
-			{
-				time: "12:35",
-				from: "you",
-				color: "color-10",
-				text: t("settings.appearance.sampleSlide"),
-			},
-			{
-				time: "12:35",
-				from: "you",
-				color: "color-10",
-				text: t("settings.appearance.sampleEnds"),
-			},
-		]);
+// The step under the slider while it is being dragged. Applying every
+// step live re-laid out the whole page (rem chrome) under the pointer
+// and moved the slider with it, so a drag only renders the sample
+// below; `change` — the pointer let go, or a keyboard step, which
+// fires both events — applies it and the page follows in one move.
+const draggedTo = ref<FontSize | null>(null);
+const shown = computed(() => draggedTo.value ?? fontSize.value);
+const shownIndex = computed(() => fontSizes.indexOf(shown.value));
+// The steps' labels translate here, at the render site: the module is
+// Vue-free and the pot is the only source of English copy.
+const fontSizeLabels = computed<Record<FontSize, string>>(() => ({
+	tiny: t("settings.appearance.fontSizeTiny"),
+	small: t("settings.appearance.fontSizeSmall"),
+	medium: t("settings.appearance.fontSizeMedium"),
+	large: t("settings.appearance.fontSizeLarge"),
+	xlarge: t("settings.appearance.fontSizeXlarge"),
+	huge: t("settings.appearance.fontSizeHuge"),
+}));
+const shownLabel = computed(() => fontSizeLabels.value[shown.value]);
+// The sample at the shown step: its percentage of the browser default,
+// through whatever the page is at now (1rem = the applied step).
+const sampleFontSize = computed(
+	() => `${fontSizeScale[shown.value] / fontSizeScale[fontSize.value]}rem`
+);
+// The sample conversation speaks through the pot like everything else;
+// the sample nicks and clock times stand in for user content and
+// render verbatim.
+const sampleLines = computed(() => [
+	{
+		time: "12:34",
+		from: "grandma",
+		color: "color-4",
+		text: t("settings.appearance.sampleGlasses"),
+	},
+	{
+		time: "12:35",
+		from: "you",
+		color: "color-10",
+		text: t("settings.appearance.sampleSlide"),
+	},
+	{
+		time: "12:35",
+		from: "you",
+		color: "color-10",
+		text: t("settings.appearance.sampleEnds"),
+	},
+]);
 
-		// The preview at the top: the sample conversation in the look chosen
-		// (Classic where the theme offers no choice), a join and a part
-		// between its lines as the status messages setting shows them, your
-		// two lines in a row combined or not, and its names coloured or not.
-		const previewLayout = computed<MessageLayout>(() =>
-			offersLooks.value ? messageLayout.value : "lines"
-		);
-		const previewLines = computed(() => {
-			const [first, second, third] = sampleLines.value;
-			const joined = t("settings.appearance.sampleJoined", {nick: "grandpa"});
-			const left = t("settings.appearance.sampleLeft", {nick: "bob"});
-			const status = store.state.settings.statusMessages;
-			const between =
-				status === "shown"
-					? [
-							{key: "joined", status: true, text: joined},
-							{key: "left", status: true, text: left},
-					  ]
-					: status === "condensed"
-					? [{key: "both", status: true, text: `${joined} · ${left}`}]
-					: [];
+// The preview at the top: the sample conversation in the look chosen
+// (Classic where the theme offers no choice), a join and a part
+// between its lines as the status messages setting shows them, your
+// two lines in a row combined or not, and its names coloured or not.
+const previewLayout = computed<MessageLayout>(() =>
+	offersLooks.value ? messageLayout.value : "lines"
+);
+const previewLines = computed(() => {
+	const [first, second, third] = sampleLines.value;
+	const joined = t("settings.appearance.sampleJoined", {nick: "grandpa"});
+	const left = t("settings.appearance.sampleLeft", {nick: "bob"});
+	const status = store.state.settings.statusMessages;
+	const between =
+		status === "shown"
+			? [
+					{key: "joined", status: true as const, text: joined},
+					{key: "left", status: true as const, text: left},
+			  ]
+			: status === "condensed"
+			? [{key: "both", status: true as const, text: `${joined} · ${left}`}]
+			: [];
 
-			return [
-				{key: "first", status: false, self: false, ...first},
-				...between,
-				{key: "second", status: false, self: true, ...second},
-				// Your second line in a row: with Combine messages on, it
-				// runs on under the first, without your name again.
-				{
-					key: "third",
-					status: false,
-					self: true,
-					continued: groupingApplies.value && store.state.settings.psGroupMessages,
-					...third,
-				},
-			];
+	return [
+		{key: "first", status: false as const, self: false, continued: false, ...first},
+		...between,
+		{key: "second", status: false as const, self: true, continued: false, ...second},
+		// Your second line in a row: with Combine messages on, it
+		// runs on under the first, without your name again.
+		{
+			key: "third",
+			status: false as const,
+			self: true,
+			continued: groupingApplies.value && store.state.settings.psGroupMessages,
+			...third,
+		},
+	];
+});
+
+// A sample nick's colour, while names are coloured.
+const nickColor = (color: string) => (store.state.settings.coloredNicks ? color : "");
+
+const stepOf = (event: Event) => fontSizes[Number((event.target as HTMLInputElement).value)];
+
+const onFontSizeInput = (event: Event) => {
+	draggedTo.value = stepOf(event) ?? null;
+};
+
+// The whole page is sized in rem, so a new text size moves everything
+// on it: the slider is held where it was, under the finger, by
+// scrolling the page by as much as the size moved it.
+const fontSizeRow = ref<HTMLElement | null>(null);
+const scrollerOf = (element: HTMLElement): HTMLElement | null => {
+	for (let node = element.parentElement; node; node = node.parentElement) {
+		const overflow = getComputedStyle(node).overflowY;
+
+		if (
+			(overflow === "auto" || overflow === "scroll") &&
+			node.scrollHeight > node.clientHeight
+		) {
+			return node;
+		}
+	}
+
+	return null;
+};
+
+const onFontSizeChange = (event: Event) => {
+	const value = stepOf(event);
+	draggedTo.value = null;
+
+	if (!value) {
+		return;
+	}
+
+	const row = fontSizeRow.value?.querySelector("input") ?? null;
+	const before = row?.getBoundingClientRect().top;
+	void store.dispatch("settings/update", {name: "fontSize", value, sync: true});
+
+	if (row && before !== undefined) {
+		// The size applies at once (settings.ts sets an attribute),
+		// so the page is held before it paints, again once Vue has
+		// redrawn what follows the setting, and once more after the
+		// sheet, sized in rem too, has settled into its new height.
+		const hold = () => {
+			const scroller = scrollerOf(row);
+
+			if (scroller) {
+				scroller.scrollTop += row.getBoundingClientRect().top - before;
+			}
+		};
+
+		hold();
+		void nextTick(() => {
+			hold();
+			requestAnimationFrame(hold);
 		});
+	}
+};
 
-		// A sample nick's colour, while names are coloured.
-		const nickColor = (color: string) => (store.state.settings.coloredNicks ? color : "");
+// The list: one entry per light/dark pair while following the system,
+// every theme on its own otherwise (helpers/themeAppearance.ts).
+// A theme's picture: its own colours (themeRegistry.ts `swatch`); a
+// light/dark pair listed as one choice shows both halves, dark first.
+// A deploy's theme the registry does not know draws in the page's.
+const swatchHalves = (value: string) => {
+	const pairs = store.state.settings.matchSystemAppearance ? themePartner(value) : null;
+	const names = pairs
+		? themeAppearance(value) === "dark"
+			? [value, pairs]
+			: [pairs, value]
+		: [value];
 
-		const stepOf = (event: Event) =>
-			fontSizes[Number((event.target as HTMLInputElement).value)];
-
-		const onFontSizeInput = (event: Event) => {
-			draggedTo.value = stepOf(event) ?? null;
-		};
-
-		// The whole page is sized in rem, so a new text size moves everything
-		// on it: the slider is held where it was, under the finger, by
-		// scrolling the page by as much as the size moved it.
-		const fontSizeRow = ref<HTMLElement | null>(null);
-		const scrollerOf = (element: HTMLElement): HTMLElement | null => {
-			for (let node = element.parentElement; node; node = node.parentElement) {
-				const overflow = getComputedStyle(node).overflowY;
-
-				if (
-					(overflow === "auto" || overflow === "scroll") &&
-					node.scrollHeight > node.clientHeight
-				) {
-					return node;
-				}
-			}
-
-			return null;
-		};
-
-		const onFontSizeChange = (event: Event) => {
-			const value = stepOf(event);
-			draggedTo.value = null;
-
-			if (!value) {
-				return;
-			}
-
-			const row = fontSizeRow.value?.querySelector("input") ?? null;
-			const before = row?.getBoundingClientRect().top;
-			void store.dispatch("settings/update", {name: "fontSize", value, sync: true});
-
-			if (row && before !== undefined) {
-				// The size applies at once (settings.ts sets an attribute),
-				// so the page is held before it paints, again once Vue has
-				// redrawn what follows the setting, and once more after the
-				// sheet, sized in rem too, has settled into its new height.
-				const hold = () => {
-					const scroller = scrollerOf(row);
-
-					if (scroller) {
-						scroller.scrollTop += row.getBoundingClientRect().top - before;
-					}
-				};
-
-				hold();
-				void nextTick(() => {
-					hold();
-					requestAnimationFrame(hold);
-				});
-			}
-		};
-
-		// The list: one entry per light/dark pair while following the system,
-		// every theme on its own otherwise (helpers/themeAppearance.ts).
-		// A theme's picture: its own colours (themeRegistry.ts `swatch`); a
-		// light/dark pair listed as one choice shows both halves, dark first.
-		// A deploy's theme the registry does not know draws in the page's.
-		const swatchHalves = (value: string) => {
-			const pairs = store.state.settings.matchSystemAppearance ? themePartner(value) : null;
-			const names = pairs
-				? themeAppearance(value) === "dark"
-					? [value, pairs]
-					: [pairs, value]
-				: [value];
-
-			return names.map((name) => {
-				const swatch = THEMES.find((theme) => theme.name === name)?.swatch;
-
-				return {
-					name,
-					style: swatch
-						? {"--sw-bg": swatch.bg, "--sw-fg": swatch.fg, "--sw-accent": swatch.accent}
-						: {},
-				};
-			});
-		};
-
-		// The chosen theme in sight when the page opens, however far along
-		// the row it sits.
-		const swatchRow = ref<HTMLElement | null>(null);
-		const moreStart = ref(false);
-		const moreEnd = ref(false);
-
-		// Whether themes lie past either edge. scrollLeft runs negative in a
-		// right-to-left page, so its size is what counts.
-		const updateSwatchEdges = () => {
-			const row = swatchRow.value;
-
-			if (!row) {
-				return;
-			}
-
-			const along = Math.abs(row.scrollLeft);
-			moreStart.value = along > 2;
-			moreEnd.value = along + row.clientWidth < row.scrollWidth - 2;
-		};
-
-		/** A screen's width of themes towards the end (1) or the start (-1). */
-		const scrollSwatches = (toward: 1 | -1) => {
-			const row = swatchRow.value;
-
-			if (!row) {
-				return;
-			}
-
-			const rtl = getComputedStyle(row).direction === "rtl" ? -1 : 1;
-			row.scrollBy({left: toward * rtl * row.clientWidth * 0.8, behavior: "smooth"});
-		};
-
-		onMounted(() => {
-			const chosen = swatchRow.value?.querySelector<HTMLElement>(
-				".theme-swatch:has(> input:checked)"
-			);
-			chosen?.scrollIntoView({block: "nearest", inline: "center"});
-			updateSwatchEdges();
-			window.addEventListener("resize", updateSwatchEdges);
-		});
-
-		onUnmounted(() => window.removeEventListener("resize", updateSwatchEdges));
-
-		const themeChoiceList = computed(() =>
-			themeChoices(
-				store.state.serverConfiguration?.themes ?? [],
-				store.state.settings.matchSystemAppearance,
-				store.state.settings.theme
-			)
-		);
-
-		// A light/dark pair's three ways to show: following the system
-		// (matchSystemAppearance), or one half held. They write today's two
-		// keys; a theme with no partner listed has no choice to make.
-		const themeModeLabel = computed(() => t("settings.appearance.themeModeGroup"));
-		const themeMode = computed((): ThemeMode => {
-			if (store.state.settings.matchSystemAppearance) {
-				return "auto";
-			}
-
-			return themeAppearance(store.state.settings.theme) ?? "auto";
-		});
-		const themeModesAvailable = computed(() => {
-			const partner = themePartner(store.state.settings.theme);
-			const listed = store.state.serverConfiguration?.themes ?? [];
-			return !!partner && listed.some((theme) => theme.name === partner);
-		});
-		const themeModeFixed = computed(() => t("settings.appearance.themeModeFixed"));
-		const themeModes = computed(() => [
-			{value: "auto" as const, label: t("settings.appearance.themeModeAuto")},
-			{value: "light" as const, label: t("settings.appearance.themeModeLight")},
-			{value: "dark" as const, label: t("settings.appearance.themeModeDark")},
-		]);
-		const setThemeMode = (mode: ThemeMode) => {
-			if (mode === "auto") {
-				void store.dispatch("settings/update", {
-					name: "matchSystemAppearance",
-					value: true,
-					sync: true,
-				});
-				return;
-			}
-
-			const chosen = store.state.settings.theme;
-			const half = themeAppearance(chosen) === mode ? chosen : themePartner(chosen);
-			void store.dispatch("settings/update", {
-				name: "matchSystemAppearance",
-				value: false,
-				sync: true,
-			});
-
-			if (half && half !== chosen) {
-				void store.dispatch("settings/update", {name: "theme", value: half, sync: true});
-			}
-		};
-
-		// Time format: one choice over today's two switches (use12hClock,
-		// showSeconds), each shown as the clock it gives.
-		const timeFormats = computed(() => {
-			const sample = new Date(2026, 0, 1, 14, 5, 9);
-			return TIME_FORMATS.map((value) => ({
-				value,
-				label: clockTime(sample, clockOf(value)),
-			}));
-		});
-		const timeFormat = computed(() =>
-			timeFormatOf(store.state.settings.use12hClock, store.state.settings.showSeconds)
-		);
-		const setTimeFormat = (event: Event) => {
-			const clock = clockOf((event.target as HTMLSelectElement).value as TimeFormat);
-
-			for (const name of ["use12hClock", "showSeconds"] as const) {
-				if (store.state.settings[name] !== clock[name]) {
-					void store.dispatch("settings/update", {name, value: clock[name], sync: true});
-				}
-			}
-		};
-
-		// In the native shells the system's text size can stand in for the
-		// slider (helpers/systemTextSize.ts); while it does, the slider and
-		// its sample are hidden and the hint says where the size is set.
-		const systemTextSize = systemTextSizeAvailable();
-		const matchingSystemTextSize = computed(
-			() => systemTextSize && store.state.settings.matchSystemTextSize
-		);
-		const iosShell = isIOSShell();
-		const systemTextSizeHint = computed(() =>
-			iosShell
-				? t("settings.appearance.systemTextSizeIos")
-				: t("settings.appearance.systemTextSizeAndroid")
-		);
+	return names.map((name) => {
+		const swatch = THEMES.find((theme) => theme.name === name)?.swatch;
 
 		return {
-			KEEP,
-			sceneMotions: SCENE_MOTIONS,
-			psAnimation,
-			sceneMotionLabels,
-			sceneMotionHints,
-			psWords,
-			psWordsValue,
-			offersLooks,
-			isPs,
-			messageLayout,
-			messageLayouts,
-			messageLayoutLabels,
-			messageLayoutHints,
-			psWordsLabels,
-			psWordsHints,
-			store,
-			t,
-			motdTitle,
-			statusHelpLabel,
-			nickPostfixHelp,
-			fontSizeAriaLabel,
-			systemTextSize,
-			matchingSystemTextSize,
-			systemTextSizeHint,
-			themeModeLabel,
-			themeMode,
-			themeModes,
-			themeModesAvailable,
-			themeModeFixed,
-			lookNotes,
-			lookNoteKey,
-			groupingApplies,
-			fontSizeRow,
-			setThemeMode,
-			timeFormats,
-			timeFormat,
-			setTimeFormat,
-			themeChoiceList,
-			swatchHalves,
-			swatchRow,
-			moreStart,
-			moreEnd,
-			updateSwatchEdges,
-			scrollSwatches,
-			fontSizes,
-			fontSizeLabels,
-			ownMessages,
-			ownMessageStyles,
-			ownMessageStyleLabels,
-			ownMessageHints,
-			shownIndex,
-			shownLabel,
-			sampleFontSize,
-			previewLayout,
-			previewLines,
-			nickColor,
-			onFontSizeInput,
-			onFontSizeChange,
+			name,
+			style: swatch
+				? {"--sw-bg": swatch.bg, "--sw-fg": swatch.fg, "--sw-accent": swatch.accent}
+				: {},
 		};
-	},
+	});
+};
+
+// The chosen theme in sight when the page opens, however far along
+// the row it sits.
+const swatchRow = ref<HTMLElement | null>(null);
+const moreStart = ref(false);
+const moreEnd = ref(false);
+
+// Whether themes lie past either edge. scrollLeft runs negative in a
+// right-to-left page, so its size is what counts.
+const updateSwatchEdges = () => {
+	const row = swatchRow.value;
+
+	if (!row) {
+		return;
+	}
+
+	const along = Math.abs(row.scrollLeft);
+	moreStart.value = along > 2;
+	moreEnd.value = along + row.clientWidth < row.scrollWidth - 2;
+};
+
+/** A screen's width of themes towards the end (1) or the start (-1). */
+const scrollSwatches = (toward: 1 | -1) => {
+	const row = swatchRow.value;
+
+	if (!row) {
+		return;
+	}
+
+	const rtl = getComputedStyle(row).direction === "rtl" ? -1 : 1;
+	row.scrollBy({left: toward * rtl * row.clientWidth * 0.8, behavior: "smooth"});
+};
+
+onMounted(() => {
+	const chosen = swatchRow.value?.querySelector<HTMLElement>(
+		".theme-swatch:has(> input:checked)"
+	);
+	chosen?.scrollIntoView({block: "nearest", inline: "center"});
+	updateSwatchEdges();
+	window.addEventListener("resize", updateSwatchEdges);
 });
+
+onUnmounted(() => window.removeEventListener("resize", updateSwatchEdges));
+
+const themeChoiceList = computed(() =>
+	themeChoices(
+		store.state.serverConfiguration?.themes ?? [],
+		store.state.settings.matchSystemAppearance,
+		store.state.settings.theme
+	)
+);
+
+// A light/dark pair's three ways to show: following the system
+// (matchSystemAppearance), or one half held. They write today's two
+// keys; a theme with no partner listed has no choice to make.
+const themeModeLabel = computed(() => t("settings.appearance.themeModeGroup"));
+const themeMode = computed((): ThemeMode => {
+	if (store.state.settings.matchSystemAppearance) {
+		return "auto";
+	}
+
+	return themeAppearance(store.state.settings.theme) ?? "auto";
+});
+const themeModesAvailable = computed(() => {
+	const partner = themePartner(store.state.settings.theme);
+	const listed = store.state.serverConfiguration?.themes ?? [];
+	return !!partner && listed.some((theme) => theme.name === partner);
+});
+const themeModeFixed = computed(() => t("settings.appearance.themeModeFixed"));
+const themeModes = computed(() => [
+	{value: "auto" as const, label: t("settings.appearance.themeModeAuto")},
+	{value: "light" as const, label: t("settings.appearance.themeModeLight")},
+	{value: "dark" as const, label: t("settings.appearance.themeModeDark")},
+]);
+const setThemeMode = (mode: ThemeMode) => {
+	if (mode === "auto") {
+		void store.dispatch("settings/update", {
+			name: "matchSystemAppearance",
+			value: true,
+			sync: true,
+		});
+		return;
+	}
+
+	const chosen = store.state.settings.theme;
+	const half = themeAppearance(chosen) === mode ? chosen : themePartner(chosen);
+	void store.dispatch("settings/update", {
+		name: "matchSystemAppearance",
+		value: false,
+		sync: true,
+	});
+
+	if (half && half !== chosen) {
+		void store.dispatch("settings/update", {name: "theme", value: half, sync: true});
+	}
+};
+
+// Time format: one choice over today's two switches (use12hClock,
+// showSeconds), each shown as the clock it gives.
+const timeFormats = computed(() => {
+	const sample = new Date(2026, 0, 1, 14, 5, 9);
+	return TIME_FORMATS.map((value) => ({
+		value,
+		label: clockTime(sample, clockOf(value)),
+	}));
+});
+const timeFormat = computed(() =>
+	timeFormatOf(store.state.settings.use12hClock, store.state.settings.showSeconds)
+);
+const setTimeFormat = (event: Event) => {
+	const clock = clockOf((event.target as HTMLSelectElement).value as TimeFormat);
+
+	for (const name of ["use12hClock", "showSeconds"] as const) {
+		if (store.state.settings[name] !== clock[name]) {
+			void store.dispatch("settings/update", {name, value: clock[name], sync: true});
+		}
+	}
+};
+
+// In the native shells the system's text size can stand in for the
+// slider (helpers/systemTextSize.ts); while it does, the slider and
+// its sample are hidden and the hint says where the size is set.
+const systemTextSize = systemTextSizeAvailable();
+const matchingSystemTextSize = computed(
+	() => systemTextSize && store.state.settings.matchSystemTextSize
+);
+const iosShell = isIOSShell();
+const systemTextSizeHint = computed(() =>
+	iosShell
+		? t("settings.appearance.systemTextSizeIos")
+		: t("settings.appearance.systemTextSizeAndroid")
+);
+const sceneMotions = SCENE_MOTIONS;
 </script>

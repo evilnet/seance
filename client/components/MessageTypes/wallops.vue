@@ -3,7 +3,7 @@
 		<template v-if="message.from && message.from.nick">
 			<Username
 				v-if="fromUser"
-				:user="message.from"
+				:user="message.from!"
 				:network="network"
 				class="wallops-from"
 			/><span v-else class="oper-server wallops-from">{{ message.from.nick }}</span
@@ -12,8 +12,8 @@
 	</span>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent, PropType} from "vue";
+<script setup lang="ts">
+import {computed, PropType} from "vue";
 import type {SnoticeInfo} from "../../../shared/types/oper";
 import type {ClientMessage, ClientNetwork} from "../../js/types";
 import ParsedMessage from "../ParsedMessage.vue";
@@ -26,21 +26,14 @@ import Username from "../Username.vue";
  * (Message.vue). The space after the sender is an interpolation: the compiler
  * drops a whitespace-only text node that ends a `<template>`, entity or not.
  */
-export default defineComponent({
-	name: "MessageTypeWallops",
-	components: {ParsedMessage, Username},
-	props: {
-		network: {type: Object as PropType<ClientNetwork>, required: true},
-		message: {type: Object as PropType<ClientMessage>, required: true},
-	},
-	setup(props) {
-		const info = computed<SnoticeInfo>(
-			() => props.message.snotice ?? {kind: "wallops", category: "WALLOPS", fields: {}}
-		);
-		const kind = computed(() => info.value.kind);
-		const fromUser = computed(() => kind.value === "wallops" || kind.value === "wallusers");
-
-		return {info, kind, fromUser};
-	},
+const props = defineProps({
+	network: {type: Object as PropType<ClientNetwork>, required: true},
+	message: {type: Object as PropType<ClientMessage>, required: true},
 });
+
+const info = computed<SnoticeInfo>(
+	() => props.message.snotice ?? {kind: "wallops", category: "WALLOPS", fields: {}}
+);
+const kind = computed(() => info.value.kind);
+const fromUser = computed(() => kind.value === "wallops" || kind.value === "wallusers");
 </script>

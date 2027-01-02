@@ -8,6 +8,7 @@
  * (test/helpers/verdict.ts).
  */
 
+import {isoDay, sameDay} from "./days";
 import type {LoggedNotice} from "../irc/noticelog";
 import {expandV6} from "./commonality";
 import {compareWithWildcard} from "../irc/hostmask";
@@ -576,13 +577,8 @@ export function seenBefore(
 /** `21:14` today, else the bare day (`Tue`), else the date for anything a week old. */
 export function whenText(time: number, now = Date.now()): string {
 	const d = new Date(time);
-	const today = new Date(now);
-	const sameDay =
-		d.getFullYear() === today.getFullYear() &&
-		d.getMonth() === today.getMonth() &&
-		d.getDate() === today.getDate();
 
-	if (sameDay) {
+	if (sameDay(time, now)) {
 		return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(
 			2,
 			"0"
@@ -593,9 +589,7 @@ export function whenText(time: number, now = Date.now()): string {
 		return new Intl.DateTimeFormat(activeLocale(), {weekday: "short"}).format(d);
 	}
 
-	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-		d.getDate()
-	).padStart(2, "0")}`;
+	return isoDay(d);
 }
 
 /** `12 s ago`, `5 min ago`, `3 h ago`, `2 d ago`. */

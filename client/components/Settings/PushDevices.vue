@@ -45,12 +45,12 @@
 	</details>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 // The devices that get a network's pushes: every subscription the account has
 // on its server (irc/pushList.ts), which keeps one until a device takes it
 // back, so an old phone's stays. Asked for when the fold opens. This device's
 // own has no Remove: the switch above it is that, and does the rest as well.
-import {computed, defineComponent, onBeforeUnmount, onMounted, reactive, ref} from "vue";
+import {computed, onBeforeUnmount, onMounted, reactive, ref} from "vue";
 import type {PushSubscriptionRow} from "../../../shared/types/push";
 import {sinceTime} from "../../js/helpers/operFormat";
 import {pushServiceName} from "../../js/helpers/pushService";
@@ -58,81 +58,73 @@ import {useI18n} from "../../js/i18n";
 import socket from "../../js/socket";
 import webpush from "../../js/webpush";
 
-export default defineComponent({
-	name: "PushDevices",
-	props: {
-		uuid: {type: String, required: true},
-	},
-	setup(props) {
-		const {t} = useI18n();
-		const state = ref<"idle" | "loading" | "failed" | "ready">("idle");
-		const subscriptions = ref<PushSubscriptionRow[]>([]);
-		const removing = reactive(new Set<string>());
-		const removeFailed = ref(false);
+const props = defineProps({
+	uuid: {type: String, required: true},
+});
 
-		const rows = computed(() => {
-			const own = webpush.ownEndpoint(props.uuid);
+const {t} = useI18n();
+const state = ref<"idle" | "loading" | "failed" | "ready">("idle");
+const subscriptions = ref<PushSubscriptionRow[]>([]);
+const removing = reactive(new Set<string>());
+const removeFailed = ref(false);
 
-			return subscriptions.value.map((sub) => ({
-				id: sub.id,
-				own: own !== undefined && sub.endpoint === own,
-				name: pushServiceName(sub.endpoint) || t("push.devices.unknown"),
-				when: sub.renewedAt
-					? t("push.devices.renewed", {when: sinceTime(sub.renewedAt)})
-					: "",
-			}));
-		});
+const rows = computed(() => {
+	const own = webpush.ownEndpoint(props.uuid);
 
-		const load = () => {
-			state.value = "loading";
-			removeFailed.value = false;
-			socket.emit("webpush:list:ask", {network: props.uuid});
-		};
+	return subscriptions.value.map((sub) => ({
+		id: sub.id,
+		own: own !== undefined && sub.endpoint === own,
+		name: pushServiceName(sub.endpoint) || t("push.devices.unknown"),
+		when: sub.renewedAt ? t("push.devices.renewed", {when: sinceTime(sub.renewedAt)}) : "",
+	}));
+});
 
-		const onToggle = (event: Event) => {
-			if ((event.target as HTMLDetailsElement).open) {
-				load();
-			}
-		};
+const load = () => {
+	state.value = "loading";
+	removeFailed.value = false;
+	socket.emit("webpush:list:ask", {network: props.uuid});
+};
 
-		const remove = (id: string) => {
-			removing.add(id);
-			removeFailed.value = false;
-			socket.emit("webpush:list:remove", {network: props.uuid, id});
-		};
+const onToggle = (event: Event) => {
+	if ((event.target as HTMLDetailsElement).open) {
+		load();
+	}
+};
 
-		const onList = (data: {network: string; subscriptions?: PushSubscriptionRow[]}) => {
-			if (data.network !== props.uuid) {
-				return;
-			}
+const remove = (id: string) => {
+	removing.add(id);
+	removeFailed.value = false;
+	socket.emit("webpush:list:remove", {network: props.uuid, id});
+};
 
-			subscriptions.value = data.subscriptions ?? [];
-			state.value = data.subscriptions ? "ready" : "failed";
-		};
+const onList = (data: {network: string; subscriptions?: PushSubscriptionRow[]}) => {
+	if (data.network !== props.uuid) {
+		return;
+	}
 
-		const onRemoved = (data: {network: string; id: string; ok: boolean}) => {
-			if (data.network !== props.uuid || !removing.delete(data.id)) {
-				return;
-			}
+	subscriptions.value = data.subscriptions ?? [];
+	state.value = data.subscriptions ? "ready" : "failed";
+};
 
-			if (data.ok) {
-				subscriptions.value = subscriptions.value.filter(({id}) => id !== data.id);
-			} else {
-				removeFailed.value = true;
-			}
-		};
+const onRemoved = (data: {network: string; id: string; ok: boolean}) => {
+	if (data.network !== props.uuid || !removing.delete(data.id)) {
+		return;
+	}
 
-		onMounted(() => {
-			socket.on("webpush:list", onList);
-			socket.on("webpush:list:removed", onRemoved);
-		});
+	if (data.ok) {
+		subscriptions.value = subscriptions.value.filter(({id}) => id !== data.id);
+	} else {
+		removeFailed.value = true;
+	}
+};
 
-		onBeforeUnmount(() => {
-			socket.off("webpush:list", onList);
-			socket.off("webpush:list:removed", onRemoved);
-		});
+onMounted(() => {
+	socket.on("webpush:list", onList);
+	socket.on("webpush:list:removed", onRemoved);
+});
 
-		return {t, state, rows, removing, removeFailed, load, onToggle, remove};
-	},
+onBeforeUnmount(() => {
+	socket.off("webpush:list", onList);
+	socket.off("webpush:list:removed", onRemoved);
 });
 </script>

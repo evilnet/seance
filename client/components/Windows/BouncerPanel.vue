@@ -210,7 +210,7 @@
 </style>
 
 <script lang="ts">
-import {computed, defineComponent, onBeforeUnmount, ref} from "vue";
+import {computed, onBeforeUnmount, ref} from "vue";
 import {useRoute} from "vue-router";
 import {useStore} from "../../js/store";
 import {leavePage} from "../../js/router";
@@ -244,7 +244,9 @@ type Form = {
 };
 
 let requestIds = 0;
+</script>
 
+<script setup lang="ts">
 /**
  * The bouncer panel (irc/bouncer.ts): a bouncer's networks as its control
  * connection lists them, with add / edit / delete through labeled
@@ -257,197 +259,169 @@ let requestIds = 0;
  * `/bouncer/<network>`, opened from the server button in the control
  * connection's header.
  */
-export default defineComponent({
-	name: "BouncerPanel",
-	components: {PageHeader},
-	setup() {
-		const store = useStore();
-		const route = useRoute();
-		const {t} = useI18n();
 
-		// One literal t() per key: the i18n check reads call sites, never computed keys.
-		const fieldLabel = (key: FieldKey) => {
-			switch (key) {
-				case "name":
-					return t("windows.bouncer.fieldName");
-				case "host":
-					return t("windows.bouncer.fieldServer");
-				case "port":
-					return t("windows.bouncer.fieldPort");
-				case "tls":
-					return "TLS";
-				case "nickname":
-					return t("windows.bouncer.fieldNick");
-				case "username":
-					return t("windows.bouncer.fieldUsername");
-				case "realname":
-					return t("windows.bouncer.fieldRealname");
-				case "pass":
-					return t("windows.bouncer.fieldPassword");
-			}
-		};
+const store = useStore();
+const route = useRoute();
+const {t} = useI18n();
 
-		const fieldPlaceholder = (key: FieldKey) => {
-			switch (key) {
-				case "name":
-					return "Libera.Chat";
-				case "host":
-					return "irc.libera.chat";
-				case "port":
-					return t("windows.bouncer.portPlaceholder");
-				case "nickname":
-					return t("windows.bouncer.nickPlaceholder");
-				default:
-					return "";
-			}
-		};
+// One literal t() per key: the i18n check reads call sites, never computed keys.
+const fieldLabel = (key: FieldKey) => {
+	switch (key) {
+		case "name":
+			return t("windows.bouncer.fieldName");
+		case "host":
+			return t("windows.bouncer.fieldServer");
+		case "port":
+			return t("windows.bouncer.fieldPort");
+		case "tls":
+			return "TLS";
+		case "nickname":
+			return t("windows.bouncer.fieldNick");
+		case "username":
+			return t("windows.bouncer.fieldUsername");
+		case "realname":
+			return t("windows.bouncer.fieldRealname");
+		case "pass":
+			return t("windows.bouncer.fieldPassword");
+	}
+};
 
-		const stateLabel = (state: string | undefined) => {
-			switch (state) {
-				case "connected":
-					return t("windows.bouncer.stateConnected");
-				case "connecting":
-					return t("windows.bouncer.stateConnecting");
-				default:
-					return t("windows.bouncer.stateDisconnected");
-			}
-		};
+const fieldPlaceholder = (key: FieldKey) => {
+	switch (key) {
+		case "name":
+			return "Libera.Chat";
+		case "host":
+			return "irc.libera.chat";
+		case "port":
+			return t("windows.bouncer.portPlaceholder");
+		case "nickname":
+			return t("windows.bouncer.nickPlaceholder");
+		default:
+			return "";
+	}
+};
 
-		const uuid = computed(() => String(route.params.uuid));
-		const network = computed(() => store.getters.findNetwork(uuid.value));
-		const networkName = computed(() => network.value?.name ?? "");
-		// Labeled requests only (irc/bouncer.ts bouncerRequest): without
-		// labeled-response the list is shown but not changed from here.
-		const editable = computed(() => network.value?.bouncerEditable === true);
+const stateLabel = (state: string | undefined) => {
+	switch (state) {
+		case "connected":
+			return t("windows.bouncer.stateConnected");
+		case "connecting":
+			return t("windows.bouncer.stateConnecting");
+		default:
+			return t("windows.bouncer.stateDisconnected");
+	}
+};
 
-		const form = ref<Form | null>(null);
-		const busy = ref(false);
-		const error = ref("");
-		const confirming = ref<string | null>(null);
-		let pending = "";
+const uuid = computed(() => String(route.params.uuid));
+const network = computed(() => store.getters.findNetwork(uuid.value));
+const networkName = computed(() => network.value?.name ?? "");
+// Labeled requests only (irc/bouncer.ts bouncerRequest): without
+// labeled-response the list is shown but not changed from here.
+const editable = computed(() => network.value?.bouncerEditable === true);
 
-		const onReplied = (data: {id: string; ok: boolean; error?: string}) => {
-			if (data.id !== pending) {
-				return;
-			}
+const form = ref<Form | null>(null);
+const busy = ref(false);
+const error = ref("");
+const confirming = ref<string | null>(null);
+let pending = "";
 
-			pending = "";
-			busy.value = false;
-			error.value = data.ok ? "" : data.error ?? t("windows.bouncer.refused");
+const onReplied = (data: {id: string; ok: boolean; error?: string}) => {
+	if (data.id !== pending) {
+		return;
+	}
 
-			if (data.ok) {
-				form.value = null;
-				confirming.value = null;
-			}
-		};
+	pending = "";
+	busy.value = false;
+	error.value = data.ok ? "" : data.error ?? t("windows.bouncer.refused");
 
-		socket.on("bouncer:replied", onReplied);
-		onBeforeUnmount(() => socket.off("bouncer:replied", onReplied));
+	if (data.ok) {
+		form.value = null;
+		confirming.value = null;
+	}
+};
 
-		const ask = (
-			subcommand: "ADDNETWORK" | "CHANGENETWORK" | "DELNETWORK",
-			netid?: string,
-			attrs?: Record<string, string>
-		) => {
-			pending = `bouncer-${++requestIds}`;
-			busy.value = true;
-			error.value = "";
-			socket.emit("bouncer:request", {
-				network: uuid.value,
-				id: pending,
-				subcommand,
-				netid,
-				attrs,
-			});
-		};
+socket.on("bouncer:replied", onReplied);
+onBeforeUnmount(() => socket.off("bouncer:replied", onReplied));
 
-		const add = () => {
-			error.value = "";
-			form.value = {original: {}, values: {}, tls: true};
-		};
+const ask = (
+	subcommand: "ADDNETWORK" | "CHANGENETWORK" | "DELNETWORK",
+	netid?: string,
+	attrs?: Record<string, string>
+) => {
+	pending = `bouncer-${++requestIds}`;
+	busy.value = true;
+	error.value = "";
+	socket.emit("bouncer:request", {
+		network: uuid.value,
+		id: pending,
+		subcommand,
+		netid,
+		attrs,
+	});
+};
 
-		const edit = (net: SharedBouncerNetwork) => {
-			error.value = "";
-			form.value = {
-				netid: net.netid,
-				original: {...net.attrs},
-				values: {...net.attrs},
-				tls: net.attrs.tls !== "0",
-			};
-		};
+const add = () => {
+	error.value = "";
+	form.value = {original: {}, values: {}, tls: true};
+};
 
-		const submit = () => {
-			const f = form.value;
+const edit = (net: SharedBouncerNetwork) => {
+	error.value = "";
+	form.value = {
+		netid: net.netid,
+		original: {...net.attrs},
+		values: {...net.attrs},
+		tls: net.attrs.tls !== "0",
+	};
+};
 
-			if (!f) {
-				return;
-			}
+const submit = () => {
+	const f = form.value;
 
-			const attrs: Record<string, string> = {};
+	if (!f) {
+		return;
+	}
 
-			for (const key of TEXT_KEYS) {
-				const value = panelValue(key, f.values[key] ?? "");
+	const attrs: Record<string, string> = {};
 
-				// New: only what was typed (soju fills the rest in). Edit: only
-				// what changed, an emptied field as a bare key (cleared).
-				if (f.netid ? value !== (f.original[key] ?? "") : value !== "") {
-					attrs[key] = value;
-				}
-			}
+	for (const key of TEXT_KEYS) {
+		const value = panelValue(key, f.values[key] ?? "");
 
-			const tls = f.tls ? "1" : "0";
+		// New: only what was typed (soju fills the rest in). Edit: only
+		// what changed, an emptied field as a bare key (cleared).
+		if (f.netid ? value !== (f.original[key] ?? "") : value !== "") {
+			attrs[key] = value;
+		}
+	}
 
-			if (f.netid ? tls !== (f.original.tls ?? "1") : !f.tls) {
-				attrs.tls = tls;
-			}
+	const tls = f.tls ? "1" : "0";
 
-			if (!f.netid) {
-				ask("ADDNETWORK", undefined, attrs);
-			} else if (Object.keys(attrs).length > 0) {
-				ask("CHANGENETWORK", f.netid, attrs);
-			} else {
-				form.value = null;
-			}
-		};
+	if (f.netid ? tls !== (f.original.tls ?? "1") : !f.tls) {
+		attrs.tls = tls;
+	}
 
-		const remove = (netid: string) => {
-			ask("DELNETWORK", netid);
-		};
+	if (!f.netid) {
+		ask("ADDNETWORK", undefined, attrs);
+	} else if (Object.keys(attrs).length > 0) {
+		ask("CHANGENETWORK", f.netid, attrs);
+	} else {
+		form.value = null;
+	}
+};
 
-		const endpoint = (attrs: Record<string, string>) => {
-			if (!attrs.host) {
-				return "";
-			}
+const remove = (netid: string) => {
+	ask("DELNETWORK", netid);
+};
 
-			return `${attrs.host}${attrs.port ? `:${attrs.port}` : ""}${
-				attrs.tls === "0" ? "" : " (TLS)"
-			}`;
-		};
+const endpoint = (attrs: Record<string, string>) => {
+	if (!attrs.host) {
+		return "";
+	}
 
-		const close = () => {
-			leavePage();
-		};
+	return `${attrs.host}${attrs.port ? `:${attrs.port}` : ""}${attrs.tls === "0" ? "" : " (TLS)"}`;
+};
 
-		return {
-			t,
-			fieldLabel,
-			fieldPlaceholder,
-			stateLabel,
-			FIELDS,
-			network,
-			networkName,
-			editable,
-			form,
-			busy,
-			error,
-			confirming,
-			add,
-			edit,
-			submit,
-			remove,
-			endpoint,
-			close,
-		};
-	},
-});
+const close = () => {
+	leavePage();
+};
 </script>

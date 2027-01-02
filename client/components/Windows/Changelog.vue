@@ -24,7 +24,7 @@
 								})
 							"
 							><template v-slot:commit
-								><a :href="source.commit" target="_blank" rel="noopener"
+								><a :href="source.commit!" target="_blank" rel="noopener"
 									><I18nFrame :text="t('help.commitHash', {hash: KEEP})"
 										><template v-slot:hash
 											><code>{{ build.gitCommit }}</code></template
@@ -32,7 +32,7 @@
 									></a
 								></template
 							><template v-slot:since
-								><a :href="source.sinceRelease" target="_blank" rel="noopener">{{
+								><a :href="source.sinceRelease!" target="_blank" rel="noopener">{{
 									t("windows.changelog.sinceReleaseLink")
 								}}</a></template
 							></I18nFrame
@@ -68,8 +68,8 @@
 	</div>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent} from "vue";
+<script setup lang="ts">
+import {computed} from "vue";
 import {useStore} from "../../js/store";
 import {useI18n} from "../../js/i18n";
 import {buildIdentityOf, isPastRelease, sourceLinks} from "../../js/helpers/sourceLinks";
@@ -78,30 +78,14 @@ import {KEEP} from "../../js/i18n/core";
 import {leavePage} from "../../js/router";
 import PageHeader from "../PageHeader.vue";
 
-export default defineComponent({
-	name: "Changelog",
-	components: {PageHeader, I18nFrame},
-	setup() {
-		const store = useStore();
-		const {t} = useI18n();
-		const build = computed(() => buildIdentityOf(store.state.serverConfiguration));
-		const pastRelease = computed(() => isPastRelease(build.value));
-		const source = computed(() => sourceLinks(store.state.branding.links?.source, build.value));
-		const ariaLabel = computed(() => t("windows.changelog.aria"));
+const store = useStore();
+const {t} = useI18n();
+const build = computed(() => buildIdentityOf(store.state.serverConfiguration));
+const pastRelease = computed(() => isPastRelease(build.value));
+const source = computed(() => sourceLinks(store.state.branding.links?.source, build.value));
+const ariaLabel = computed(() => t("windows.changelog.aria"));
 
-		const close = () => {
-			leavePage();
-		};
-
-		return {
-			t,
-			KEEP,
-			ariaLabel,
-			build,
-			close,
-			pastRelease,
-			source,
-		};
-	},
-});
+const close = () => {
+	leavePage();
+};
 </script>

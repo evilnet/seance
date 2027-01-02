@@ -6,71 +6,62 @@
 	</div>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent, onBeforeUnmount, onMounted, PropType, ref} from "vue";
+<script setup lang="ts">
+import {computed, onBeforeUnmount, onMounted, PropType, ref} from "vue";
 import eventbus from "../js/eventbus";
 import {formatDayHeading, formatRelativeDay} from "../js/i18n/dates";
 import {useI18n} from "../js/i18n";
 import type {ClientMessage} from "../js/types";
 
-export default defineComponent({
-	name: "DateMarker",
-	props: {
-		message: {
-			type: Object as PropType<ClientMessage>,
-			required: true,
-		},
-		focused: Boolean,
+const props = defineProps({
+	message: {
+		type: Object as PropType<ClientMessage>,
+		required: true,
 	},
-	setup(props) {
-		const {t, locale} = useI18n();
+	focused: Boolean,
+});
 
-		const ms = () => props.message.time.getTime();
+const {t, locale} = useI18n();
 
-		// Reading locale.value ties the computed to the active language, so a
-		// locale change re-renders the heading (Intl itself is not reactive).
-		const localeDate = computed(() => {
-			void locale.value;
-			return formatDayHeading(ms());
-		});
+const ms = () => props.message.time.getTime();
 
-		const hoursPassed = () => {
-			return (Date.now() - ms()) / 3600000;
-		};
+// Reading locale.value ties the computed to the active language, so a
+// locale change re-renders the heading (Intl itself is not reactive).
+const localeDate = computed(() => {
+	void locale.value;
+	return formatDayHeading(ms());
+});
 
-		// Bumped at each midnight (App.vue's daychange): nothing else the
-		// label reads changes then, so without it "Today" would stay "Today".
-		const day = ref(0);
+const hoursPassed = () => {
+	return (Date.now() - ms()) / 3600000;
+};
 
-		const dayChange = () => {
-			day.value++;
+// Bumped at each midnight (App.vue's daychange): nothing else the
+// label reads changes then, so without it "Today" would stay "Today".
+const day = ref(0);
 
-			if (hoursPassed() >= 48) {
-				eventbus.off("daychange", dayChange);
-			}
-		};
+const dayChange = () => {
+	day.value++;
 
-		// Today / Yesterday / the date. The labels resolve through the
-		// catalog keys dates.today / dates.yesterday, owned by this component.
-		const friendlyDate = () => {
-			void day.value;
-			return formatRelativeDay(ms(), t);
-		};
+	if (hoursPassed() >= 48) {
+		eventbus.off("daychange", dayChange);
+	}
+};
 
-		onMounted(() => {
-			if (hoursPassed() < 48) {
-				eventbus.on("daychange", dayChange);
-			}
-		});
+// Today / Yesterday / the date. The labels resolve through the
+// catalog keys dates.today / dates.yesterday, owned by this component.
+const friendlyDate = () => {
+	void day.value;
+	return formatRelativeDay(ms(), t);
+};
 
-		onBeforeUnmount(() => {
-			eventbus.off("daychange", dayChange);
-		});
+onMounted(() => {
+	if (hoursPassed() < 48) {
+		eventbus.on("daychange", dayChange);
+	}
+});
 
-		return {
-			localeDate,
-			friendlyDate,
-		};
-	},
+onBeforeUnmount(() => {
+	eventbus.off("daychange", dayChange);
 });
 </script>
