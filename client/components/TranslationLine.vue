@@ -35,13 +35,14 @@
 			class="msg-translation-chip"
 			:aria-label="chipLabel"
 			:title="chipLabel"
-			@click.stop="openMenu"
+			@click.stop="pickerOpen = true"
 		>
 			{{ chipText }}
 		</button>
 		<SourceLanguagePicker
 			v-if="pickerOpen"
 			:anchor="chip"
+			:nick="message.self ? '' : message.from?.nick"
 			:selected="entry.from"
 			:candidates="entry.candidates"
 			:to="entry.to"
@@ -101,8 +102,6 @@
 
 <script lang="ts">
 import {computed, PropType, ref} from "vue";
-import {writeClipboard} from "../js/clipboard";
-import eventbus from "../js/eventbus";
 import {useI18n} from "../js/i18n";
 import {useStore} from "../js/store";
 import {
@@ -111,13 +110,12 @@ import {
 	readingLanguage,
 	retranslate,
 	retryTranslation,
-	showOriginal,
 } from "../js/translate/reader";
 import {translateWhyText} from "../js/helpers/translateWhy";
 import {ANSWERED, DEGENERATE, NARRATION, UNCHANGED} from "../js/translate/outgoing";
 import {languageName} from "../js/translate/languages";
 import {directionText, sourceText} from "../js/translate/labels";
-import {loadNoteText, translatedByText} from "../js/helpers/modelLabel";
+import {loadNoteText} from "../js/helpers/modelLabel";
 import {translateErrorText} from "../js/helpers/translateErrors";
 import {loadNote, parseApplePack} from "../js/translate/service";
 import type {ClientChan, ClientMessage, ClientNetwork} from "../js/types";
@@ -223,100 +221,7 @@ const download = computed(() => {
 const chip = ref<HTMLButtonElement | null>(null);
 const pickerOpen = ref(false);
 
-const retranslateFrom = (from?: string) =>
-	retranslate(props.network, props.channel, props.message, from);
-
-const pickSource = (code: string) => retranslateFrom(code);
-
-// The detector's runners-up, one click each. The line's own source is
-// not among them: "Retranslate from German" on a line already read as
-// German is just "Retranslate". An explicit source keeps the list, so
-// the way back to the detector's own guess is on the menu too.
-const alternatives = computed(() => {
-	const value = entry.value;
-
-	return (value?.candidates ?? []).filter((code) => code !== value?.from);
-});
-
-// The context menu positions itself at the pointer, and a keyboard
-// activation (Enter or Space on the chip) carries none — clientX and
-// clientY are 0, so the menu opened in the top-left corner of the
-// window, nowhere near the line it belongs to. Every way in gets the
-// same anchor instead: under the chip that was pressed, whichever of
-// the three buttons that is (only one of them carries the `chip`
-// ref, so the rect comes off the event's own target).
-const anchorOf = (event: MouseEvent): MouseEvent => {
-	const target = event.currentTarget as HTMLElement | null;
-
-	if (!target) {
-		return event;
-	}
-
-	const rect = target.getBoundingClientRect();
-
-	return new MouseEvent("click", {
-		clientX: rect.left,
-		clientY: rect.bottom,
-		bubbles: false,
-	});
-};
-
-const openMenu = (mouseEvent: MouseEvent) => {
-	const event = anchorOf(mouseEvent);
-	const by = translatedByText(entry.value?.model);
-	const sources = [
-		...alternatives.value.map((code) => ({
-			label: t("translate.menu.retranslateFrom", {language: nameOf(code)}),
-			type: "item",
-			class: "translate-retry-from",
-			action: () => retranslateFrom(code),
-		})),
-		{
-			label: t("translate.menu.retranslateFromPicker"),
-			type: "item",
-			class: "translate-retry-pick",
-			action() {
-				pickerOpen.value = true;
-			},
-		},
-	];
-
-	eventbus.emit("contextmenu:items", {
-		event,
-		items: [
-			{
-				label: t("translate.menu.copy"),
-				type: "item",
-				class: "translate-copy",
-				// Like the toolbar's Copy: nowhere to report a refused
-				// clipboard, so a failure is silent.
-				action() {
-					void writeClipboard(entry.value?.text ?? "");
-				},
-			},
-			{
-				label: t("translate.menu.retranslate"),
-				type: "item",
-				class: "translate-retry",
-				action: () => retranslateFrom(),
-			},
-			...sources,
-			{
-				label: t("translate.menu.showOriginal"),
-				type: "item",
-				class: "translate-hide",
-				action: () => showOriginal(props.message.id, true),
-			},
-			// Which model translated it, quietly at the foot.
-			...(by
-				? [
-						{type: "divider" as const},
-						{type: "note" as const, label: by, class: "translate-by"},
-				  ]
-				: []),
-		],
-	});
-};
+const pickSource = (from: string) => retranslate(props.network, props.channel, props.message, from);
 
 const retry = () => retryTranslation(props.network, props.channel, props.message);
 
