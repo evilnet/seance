@@ -15,7 +15,7 @@ import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
 
 const PORT = process.env.SEANCE_PORT ?? "8000";
 const THEME = process.env.SEANCE_THEME ?? "keeki";
-const IRCD_PORT = 9884;
+const IRCD_PORT = 9306;
 const NICK = "alice";
 const US = "hub.tiny.test";
 

@@ -19,8 +19,7 @@ import {IrcClient} from "../../../client/js/irc/client";
 import {IdAllocator} from "../../../client/js/irc/ids";
 import {SASL_TIMEOUT_MS} from "../../../client/js/irc/sasl";
 import {trustLogin, useStorageBackend} from "../../../client/js/irc/saslTrust";
-import type {Transport} from "../../../client/js/irc/types";
-import type {TransportEvent, TransportState} from "../../../client/js/irc/transport";
+import {FakeTransport} from "../../irc/support";
 
 type ModelMsg = {t: string; caps?: string[]};
 type Trace = {
@@ -37,64 +36,6 @@ type Trace = {
 const CAP_NAME: Record<string, string> = {x: "server-time", y: "message-tags", sasl: "sasl"};
 const LS_TOKEN: Record<string, string> = {...CAP_NAME, sasl: "sasl=PLAIN"};
 const MODEL_CAP = Object.fromEntries(Object.entries(CAP_NAME).map(([k, v]) => [v, k]));
-
-class FakeTransport implements Transport {
-	state: TransportState = "closed";
-	sent: string[] = [];
-	abandonCalls: string[] = [];
-	private listeners: ((ev: TransportEvent) => void)[] = [];
-
-	on(listener: (ev: TransportEvent) => void): () => void {
-		this.listeners.push(listener);
-		return () => {
-			this.listeners = this.listeners.filter((l) => l !== listener);
-		};
-	}
-
-	connect(): void {
-		this.state = "connecting";
-	}
-
-	send(line: string): void {
-		if (this.state !== "open") {
-			throw new Error("not open");
-		}
-
-		this.sent.push(line);
-	}
-
-	close(): void {
-		this.state = "closed";
-	}
-
-	abandon(reason: string): void {
-		this.abandonCalls.push(reason);
-		this.state = "reconnect-wait";
-		this.emit({
-			type: "close",
-			code: 1006,
-			reason,
-			wasClean: false,
-			willReconnect: true,
-			delayMs: 1000,
-		});
-	}
-
-	open(): void {
-		this.state = "open";
-		this.emit({type: "open", subprotocol: "text.ircv3.net"});
-	}
-
-	line(line: string): void {
-		this.emit({type: "line", line});
-	}
-
-	private emit(ev: TransportEvent): void {
-		for (const listener of [...this.listeners]) {
-			listener(ev);
-		}
-	}
-}
 
 function capList(caps: string[] | undefined, names: Record<string, string>): string {
 	return Object.keys(CAP_NAME)

@@ -13,7 +13,7 @@
 import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
 
 const PORT = process.env.SEANCE_PORT ?? "8000";
-const IRCD_PORT = 9879;
+const IRCD_PORT = 9302;
 const CHANNEL = "#contrast";
 
 export const url = `http://localhost:${PORT}/?host=127.0.0.1&port=${IRCD_PORT}&tls=false&nick=hc&join=${encodeURIComponent(

@@ -1,4 +1,5 @@
 import {expect} from "chai";
+import {growth} from "./growth";
 import {applyMarkdown} from "../../client/js/helpers/ircmessageparser/parseMarkdown";
 import parseStyle, {ParsedStyle} from "../../client/js/helpers/ircmessageparser/parseStyle";
 
@@ -764,19 +765,16 @@ describe("markdown — composition", () => {
 // A message can run to `draft/multiline`'s 16 KB, and anyone can send one
 // built to be slow: each of these took 200–360ms before the scan went linear.
 describe("markdown — cost of a hostile 16 KB message", () => {
-	const shapes: [string, string][] = [
-		["code spans", "`a".repeat(8000)],
-		["emphasis markers", "*_".repeat(8000)],
-		["a 4000-column table", "|a".repeat(4000) + "\n" + "|-".repeat(4000)],
-		["colours between markers", "\x0304a\x0305 **b** ".repeat(1500)],
+	const shapes: [string, (size: number) => string][] = [
+		["code spans", (n) => "`a".repeat(n / 2)],
+		["emphasis markers", (n) => "*_".repeat(n / 2)],
+		["a 4000-column table", (n) => "|a".repeat(n / 4) + "\n" + "|-".repeat(n / 4)],
+		["colours between markers", (n) => "\x0304a\x0305 **b** ".repeat(n / 13)],
 	];
 
 	for (const [name, text] of shapes) {
 		it(`stays fast on ${name}`, () => {
-			const fragments = parseStyle(text);
-			const started = Date.now();
-			applyMarkdown(fragments);
-			expect(Date.now() - started).to.be.below(120);
+			expect(growth((size) => applyMarkdown(parseStyle(text(size))))).to.be.below(12);
 		});
 	}
 });

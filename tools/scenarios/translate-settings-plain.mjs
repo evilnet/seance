@@ -186,10 +186,9 @@ export default async function run(page) {
 		localStorage.setItem("thelounge.translate", JSON.stringify(all));
 		${STORE}.commit("translateChannelSet", {key: "fake-0000-0000/#seance", value: all["fake-0000-0000/#seance"]});
 	})()`);
-	await page.fill("#form #input", "see you all tomorrow at the station");
-	await page.evaluate(
-		`document.querySelector("#form #input").dispatchEvent(new KeyboardEvent("keypress", {key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true}))`
-	);
+	await page.click("#form #translate-once");
+	await page.waitFor(`!!document.querySelector(".translate-panel")`, {label: "the panel opens"});
+	await page.fill("#translate-panel-input", "see you all tomorrow at the station");
 	await page.waitFor(
 		`document.getElementById("confirm-dialog-overlay")?.classList.contains("opened")`,
 		{

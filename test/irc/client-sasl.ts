@@ -19,77 +19,8 @@ import {encodeOAuthBearer, encodePlain, SASL_TIMEOUT_MS} from "../../client/js/i
 import {setTokenKeeper, TokenAnswer, TokenKeeper} from "../../client/js/irc/oauth";
 import {loginTrusted, trustLogin, useStorageBackend} from "../../client/js/irc/saslTrust";
 import {DEFAULT_BRANDING, resetBranding, setBranding} from "../../client/js/branding";
-import type {Transport} from "../../client/js/irc/types";
-import type {TransportEvent, TransportState} from "../../client/js/irc/transport";
 import {MessageType, SharedMsg} from "../../shared/types/msg";
-
-/** Minimal in-memory transport: only what registration and line feeding need. */
-class FakeTransport implements Transport {
-	state: TransportState = "closed";
-	sent: string[] = [];
-	closeCalls = 0;
-	abandonCalls: string[] = [];
-	private listeners: ((ev: TransportEvent) => void)[] = [];
-
-	on(listener: (ev: TransportEvent) => void): () => void {
-		this.listeners.push(listener);
-
-		return () => {
-			this.listeners = this.listeners.filter((l) => l !== listener);
-		};
-	}
-
-	connect(): void {
-		this.state = "connecting";
-	}
-
-	send(line: string): void {
-		if (this.state !== "open") {
-			throw new Error("WsTransport: not open");
-		}
-
-		this.sent.push(line);
-	}
-
-	close(): void {
-		this.closeCalls++;
-		this.state = "closed";
-	}
-
-	/** What WsTransport.abandon() does: a lost-connection close, then the schedule. */
-	abandon(reason: string): void {
-		this.abandonCalls.push(reason);
-		this.state = "reconnect-wait";
-		this.emit({
-			type: "close",
-			code: 1006,
-			reason,
-			wasClean: false,
-			willReconnect: true,
-			delayMs: 1000,
-		});
-		this.emit({type: "reconnecting", attempt: 1, delayMs: 1000});
-	}
-
-	open(): void {
-		this.state = "open";
-		this.emit({type: "open", subprotocol: "text.ircv3.net"});
-	}
-
-	line(line: string): void {
-		this.emit({type: "line", line});
-	}
-
-	lines(...lines: string[]): void {
-		lines.forEach((line) => this.line(line));
-	}
-
-	private emit(ev: TransportEvent): void {
-		for (const listener of [...this.listeners]) {
-			listener(ev);
-		}
-	}
-}
+import {FakeTransport} from "./support";
 
 const OFFERED_CAPS = "multi-prefix account-notify cap-notify server-time echo-message message-tags";
 
@@ -141,7 +72,7 @@ function texts(chanId: number): string[] {
 function expectAborted(transport: FakeTransport, client: IrcClient): void {
 	expect(transport.sent).to.not.include("CAP END");
 	expect(transport.sent[transport.sent.length - 1]).to.equal("QUIT :SASL authentication failed");
-	expect(transport.closeCalls).to.equal(1);
+	expect(transport.closeCalls).to.have.length(1);
 	expect(client.isQuitting).to.equal(true);
 	expect(client.isConnected).to.equal(false);
 	// The reason, why it is fatal, and what to do about it.
@@ -411,7 +342,7 @@ describe("IrcClient SASL", function () {
 			"SASL authentication failed: SASL authentication failed",
 		]);
 		expect(transport.sent[transport.sent.length - 1]).to.equal("CAP END");
-		expect(transport.closeCalls).to.equal(0);
+		expect(transport.closeCalls).to.have.length(0);
 		expect(client.account).to.equal("");
 
 		finishRegistration(transport);
@@ -432,7 +363,7 @@ describe("IrcClient SASL", function () {
 
 		expect(errors(client.lobby.id)).to.have.length(1);
 		expect(transport.sent[transport.sent.length - 1]).to.equal("CAP END");
-		expect(transport.closeCalls).to.equal(0);
+		expect(transport.closeCalls).to.have.length(0);
 	});
 
 	it("aborts before CAP LS when SASL is on but there is nothing to log in with", function () {
@@ -680,7 +611,7 @@ describe("IrcClient SASL", function () {
 				"QUIT :SASL authentication failed"
 			);
 			expect(transport.abandonCalls).to.deep.equal(["SASL failed (server)"]);
-			expect(transport.closeCalls).to.equal(0);
+			expect(transport.closeCalls).to.have.length(0);
 			expect(client.isQuitting).to.equal(false);
 			expect(client.isConnected).to.equal(false);
 			expect(errors(client.lobby.id)).to.deep.equal([
@@ -725,7 +656,7 @@ describe("IrcClient SASL", function () {
 					"QUIT :SASL authentication failed"
 				);
 				expect(transport.abandonCalls).to.have.length(1);
-				expect(transport.closeCalls).to.equal(0);
+				expect(transport.closeCalls).to.have.length(0);
 				expect(client.isQuitting).to.equal(false);
 				expect(texts(client.lobby.id)).to.not.include(saslRequiredHint());
 			} finally {
@@ -943,7 +874,7 @@ describe("IrcClient SASL: the server could not check the login", function () {
 			"QUIT :SASL authentication failed"
 		);
 		expect(transport.abandonCalls).to.have.length.greaterThan(0);
-		expect(transport.closeCalls).to.equal(0);
+		expect(transport.closeCalls).to.have.length(0);
 		expect(client.isQuitting).to.equal(false);
 		expect(rejected).to.equal(0);
 		const reported = errors(client.lobby.id);
@@ -1037,7 +968,7 @@ describe("IrcClient SASL: the server could not check the login", function () {
 
 		transport.line(":irc.test 904 alice :SASL authentication failed");
 		expect(transport.abandonCalls).to.have.length(SASL_TRUSTED_RETRIES);
-		expect(transport.closeCalls).to.equal(1);
+		expect(transport.closeCalls).to.have.length(1);
 		expect(client.isQuitting).to.equal(true);
 		expect(client.isConnected).to.equal(false);
 		// Down, but not given up: no rejection (autoconnect stays), the login kept.
@@ -1079,10 +1010,11 @@ describe("IrcClient SASL: the server could not check the login", function () {
 
 	it("ends with the report once the user has disconnected, even for a failure it would retry", function () {
 		const {client, transport} = setup();
+		transport.closesAtOnce = false;
 		offer(transport, `${OFFERED_CAPS} sasl=PLAIN`);
 		transport.line("AUTHENTICATE +");
 		client.disconnect();
-		expect(transport.closeCalls).to.equal(1);
+		expect(transport.closeCalls).to.have.length(1);
 
 		transport.line(":irc.test 904 alice :SASL authentication failed: request timed out");
 
@@ -1243,7 +1175,7 @@ describe("IrcClient SASL: a deploy that lets only accounts in", function () {
 		transport.open();
 
 		expect(transport.sent).to.deep.equal(["QUIT :Sign-in required"]);
-		expect(transport.closeCalls).to.equal(1);
+		expect(transport.closeCalls).to.have.length(1);
 		expect(client.isConnected).to.equal(false);
 		expect(client.isQuitting).to.equal(true);
 		expect(rejected()).to.equal(1);

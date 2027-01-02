@@ -1,0 +1,33 @@
+# The ps theme's contrast sweep: minutes of CPU, so it is left out of mocha's
+# run (package.json test:mocha:built) and runs when something it reads changes.
+name: ps contrast
+
+on:
+  pull_request:
+    paths: &paths
+      - "client/css/style.css"
+      - "client/js/scenes/ps/**"
+      - "client/themes/*.css"
+      - "test/scenes/ps/legibility.ts"
+      - "tools/ps/**"
+      - ".github/workflows/ps-contrast.yml"
+  push:
+    branches:
+      - develop
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  contrast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: NODE_ENV=test pnpm exec mocha --config=test/.mocharc.yml test/scenes/ps/legibility.ts

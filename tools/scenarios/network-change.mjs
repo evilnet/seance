@@ -16,6 +16,9 @@ export const url =
 	`http://localhost:${PORT}/?host=127.0.0.1&port=${IRC_PORT}` +
 	`&tls=false&nick=${NICK}&join=%23seance`;
 
+// The dial given up on below.
+export const allowWsFrameErrors = /closed before the connection is established/;
+
 const FAKES = `(() => {
 	const heard = (window.__heard = {});
 	window.seanceShell = {

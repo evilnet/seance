@@ -162,7 +162,7 @@ async function pushOff(page, net, endpoint, requestId) {
 		label: `the push checkbox for ${net.name}`,
 	});
 
-	for (const selector of ['input[name="pushEnabled"]', 'button[type="submit"]']) {
+	for (const selector of ['input[name="pushEnabled"]', '#connect button[type="submit"]']) {
 		await page.evaluate(
 			`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block: "center"})`
 		);
@@ -175,7 +175,7 @@ async function pushOff(page, net, endpoint, requestId) {
 		mark,
 		requestId,
 		"in",
-		new RegExp(`^WEBPUSH UNREGISTER ${escape(endpoint)}$`),
+		new RegExp(`(^| )WEBPUSH UNREGISTER ${escape(endpoint)}$`),
 		`the server's answer to ${net.name}'s UNREGISTER`
 	);
 }
@@ -359,9 +359,10 @@ async function permissionLate(page) {
 	await page.waitFor(`document.querySelectorAll(".network-settings-item").length === 2`, {
 		label: "the saved networks",
 	});
+	await page.sleep(1000); // a layer that just opened takes no clicks
 	await page.evaluate(`[...document.querySelectorAll(".network-settings-item")]
 		.find((li) => li.textContent.includes(${JSON.stringify(NET2.name)}))
-		.querySelector(".network-settings-actions button").click()`);
+		.querySelector(".network-settings-connect").click()`);
 	const deadline = Date.now() + 30000;
 	let sock2;
 

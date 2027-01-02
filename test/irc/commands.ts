@@ -9,78 +9,11 @@ import {commandNames} from "../../client/js/irc/commands";
 import {draftGate, sendableTranslation} from "../../client/js/translate/outgoing";
 import {loadAliases} from "../../client/js/helpers/aliases";
 import {ignoreListFor} from "../../client/js/ignore";
-import type {Transport} from "../../client/js/irc/types";
-import type {TransportEvent, TransportState} from "../../client/js/irc/transport";
 import {ChanType, SpecialChanType} from "../../shared/types/chan";
 import {MessageType, SharedMsg} from "../../shared/types/msg";
 import type {SharedNetworkChan} from "../../shared/types/network";
 import type {SharedChannelList} from "../../shared/types/channel-list";
-
-/** In-memory transport driven by the tests (same shape as test/irc/client.ts). */
-class FakeTransport implements Transport {
-	state: TransportState = "closed";
-	sent: string[] = [];
-	connectCalls = 0;
-	closeCalls: {code: number; reason: string}[] = [];
-	private listeners: ((ev: TransportEvent) => void)[] = [];
-
-	on(listener: (ev: TransportEvent) => void): () => void {
-		this.listeners.push(listener);
-
-		return () => {
-			this.listeners = this.listeners.filter((l) => l !== listener);
-		};
-	}
-
-	connect(): void {
-		this.connectCalls++;
-		this.state = "connecting";
-	}
-
-	send(line: string): void {
-		if (this.state !== "open") {
-			throw new Error("WsTransport: not open");
-		}
-
-		this.sent.push(line);
-	}
-
-	close(code = 1000, reason = ""): void {
-		this.closeCalls.push({code, reason});
-		this.state = "closed";
-	}
-
-	open(): void {
-		this.state = "open";
-		this.emit({type: "open", subprotocol: "text.ircv3.net"});
-	}
-
-	line(line: string): void {
-		this.emit({type: "line", line});
-	}
-
-	lines(...lines: string[]): void {
-		lines.forEach((line) => this.line(line));
-	}
-
-	closed(code: number, reason = ""): void {
-		this.state = "closed";
-		this.emit({
-			type: "close",
-			code,
-			reason,
-			wasClean: code === 1000,
-			willReconnect: false,
-			delayMs: undefined,
-		});
-	}
-
-	private emit(ev: TransportEvent): void {
-		for (const listener of [...this.listeners]) {
-			listener(ev);
-		}
-	}
-}
+import {FakeTransport} from "./support";
 
 interface Harness {
 	client: IrcClient;

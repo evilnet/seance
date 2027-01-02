@@ -27,7 +27,7 @@
     "test": "pnpm run --no-bail --aggregate-output --reporter=append-only --reporter-hide-prefix \"/^(lint:.*|typecheck|test:mocha)$/\"",
     "test:e2e": "pnpm build && playwright test",
     "test:mocha": "pnpm build && pnpm test:mocha:built",
-    "test:mocha:built": "NODE_ENV=test mocha --config=test/.mocharc.yml 'test/**/*.ts'",
+    "test:mocha:built": "NODE_ENV=test mocha --config=test/.mocharc.yml --ignore test/scenes/ps/legibility.ts 'test/**/*.ts'",
     "watch": "pnpm i18n:compile && vite build --watch",
     "typecheck": "tsc -p . && tsc -p client/tsconfig.vue.json --runExternalCode && tsc -p client/tsconfig.worker.json && tsc -p shared && tsc -p tools && tsc -p tools/tsconfig.ml.json"
   },

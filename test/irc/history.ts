@@ -5,66 +5,11 @@ import {IrcClient} from "../../client/js/irc/client";
 import {IdAllocator} from "../../client/js/irc/ids";
 import {registerBusHandlers} from "../../client/js/irc/bus";
 import {HISTORY_TIMEOUT_MS, pendingHistory} from "../../client/js/irc/history";
-import type {Transport} from "../../client/js/irc/types";
-import type {TransportEvent, TransportState} from "../../client/js/irc/transport";
 import {ChanType} from "../../shared/types/chan";
 import {MessageType, SharedMsg} from "../../shared/types/msg";
 import {NO_FAKE_LAG} from "../../client/js/irc/fakelag";
 import {insertMessage} from "../../client/js/helpers/messageUpdates";
-
-class FakeTransport implements Transport {
-	state: TransportState = "closed";
-	sent: string[] = [];
-	private listeners: ((ev: TransportEvent) => void)[] = [];
-
-	on(listener: (ev: TransportEvent) => void): () => void {
-		this.listeners.push(listener);
-
-		return () => {
-			this.listeners = this.listeners.filter((l) => l !== listener);
-		};
-	}
-
-	connect(): void {
-		this.state = "connecting";
-	}
-
-	send(line: string): void {
-		if (this.state !== "open") {
-			throw new Error("WsTransport: not open");
-		}
-
-		this.sent.push(line);
-	}
-
-	close(): void {
-		this.state = "closed";
-	}
-
-	open(): void {
-		this.state = "open";
-		this.emit({type: "open", subprotocol: "text.ircv3.net"});
-	}
-
-	line(line: string): void {
-		this.emit({type: "line", line});
-	}
-
-	lines(...lines: string[]): void {
-		lines.forEach((line) => this.line(line));
-	}
-
-	closed(): void {
-		this.state = "closed";
-		this.emit({type: "close", code: 1006, reason: "", wasClean: false, willReconnect: false});
-	}
-
-	private emit(ev: TransportEvent): void {
-		for (const listener of [...this.listeners]) {
-			listener(ev);
-		}
-	}
-}
+import {FakeTransport} from "./support";
 
 interface MorePayload {
 	chan: number;

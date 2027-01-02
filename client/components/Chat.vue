@@ -407,6 +407,7 @@ watch(
 	() => props.covered,
 	(covered) => {
 		if (!covered) {
+			eventbus.emit("input:focus"); // the dialog that had the focus is gone
 			channelChanged();
 		}
 	}

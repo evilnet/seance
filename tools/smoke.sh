@@ -1,5 +1,5 @@
 #!/bin/sh
-# CI's smoke check, runnable locally (make web-test): serve the built
+# CI's browser checks, runnable locally (make web-smoke): serve the built
 # public/ on a port of its own (SMOKE_PORT, default 8790), run
 # tools/scenarios/smoke.mjs and the settings budget
 # (tools/scenarios/settings-count.mjs, against its pins) in Chromium ($CHROME_BIN, else one found on PATH,
@@ -33,5 +33,59 @@ until answers; do
 	sleep 0.2
 done
 
-SEANCE_HTTP="$URL" node tools/browser-drive.mjs tools/scenarios/smoke.mjs --no-ws
-SEANCE_HTTP="$URL" node tools/browser-drive.mjs tools/scenarios/settings-count.mjs --no-ws
+# Scenarios that pass against a production build with no IRC server. They run
+# side by side, so each scenario's own servers need ports no other one uses.
+export SEANCE_HTTP="$URL" SEANCE_BASE="$URL" SEANCE_PORT="$SMOKE_PORT"
+# shellcheck disable=SC2016
+xargs -P "${SMOKE_JOBS:-4}" -I{} sh -c '
+	set -- {}
+	name=$1
+	shift
+	if out=$(node tools/browser-drive.mjs "tools/scenarios/$name.mjs" --no-ws --quiet "$@" 2>&1); then
+		echo "ok $name"
+	else
+		printf "%s\n" "$out" "FAILED $name"
+		exit 1
+	fi
+' <<'EOF'
+autocomplete-pick
+backdrop-drag
+catchup-gap-order
+catchup-hole
+channel-browser-avatars
+channel-emoji
+clock-locale
+command-leading-space
+conversation-store
+dialogs
+dormant-networks
+favorites
+forced-colors
+help-modal
+history-autoload
+i18n-frames
+i18n-language-switch
+image-cache
+image-viewer-gestures
+install-guide
+known-networks
+landscape-phone
+live-rows
+looks
+reaction-picker-keyboard --mobile --width=820 --height=1180
+scripting-editor
+search-layout
+server-messages
+session-times
+settings-count
+settings-cross-tab
+settings-modal
+settings-sync
+sidebar-compose-width
+sidebar-over-chat
+sidebar-resize
+smoke
+topic-edit
+translation-off-locale
+upload-switch
+EOF

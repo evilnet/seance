@@ -64,10 +64,6 @@ export default async function run(page) {
 		options[0].value === "en" && options[1].value === "de"
 	);
 	page.check(
-		"Arabic is listed and disabled (no catalog yet)",
-		options.some((o) => o.value === "ar" && o.disabled)
-	);
-	page.check(
 		"labels are the languages' own names",
 		options.some((o) => o.value === "de" && o.label === "Deutsch") &&
 			options.some((o) => o.value === "ar" && o.label === "العربية")

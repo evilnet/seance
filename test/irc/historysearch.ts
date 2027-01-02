@@ -15,56 +15,9 @@ import {
 } from "../../client/js/irc/historysearch";
 import {pendingHistory} from "../../client/js/irc/history";
 import {IRCU_FAKE_LAG, NO_FAKE_LAG, type FakeLagModel} from "../../client/js/irc/fakelag";
-import type {Transport} from "../../client/js/irc/types";
-import type {TransportEvent, TransportState} from "../../client/js/irc/transport";
 import {MessageType, type SharedMsg} from "../../shared/types/msg";
 import type {SearchHit, SearchStatus} from "../../shared/types/search";
-
-class FakeTransport implements Transport {
-	state: TransportState = "closed";
-	sent: string[] = [];
-	private listeners: ((ev: TransportEvent) => void)[] = [];
-
-	on(listener: (ev: TransportEvent) => void): () => void {
-		this.listeners.push(listener);
-
-		return () => {
-			this.listeners = this.listeners.filter((l) => l !== listener);
-		};
-	}
-
-	connect(): void {
-		this.state = "connecting";
-	}
-
-	send(line: string): void {
-		this.sent.push(line);
-	}
-
-	close(): void {
-		this.state = "closed";
-	}
-
-	open(): void {
-		this.state = "open";
-		this.emit({type: "open", subprotocol: "text.ircv3.net"});
-	}
-
-	line(line: string): void {
-		this.emit({type: "line", line});
-	}
-
-	closed(): void {
-		this.state = "closed";
-		this.emit({type: "close", code: 1006, reason: "", wasClean: false, willReconnect: false});
-	}
-
-	private emit(ev: TransportEvent): void {
-		for (const listener of [...this.listeners]) {
-			listener(ev);
-		}
-	}
-}
+import {FakeTransport} from "./support";
 
 interface ResultsPayload {
 	requestId: number;

@@ -74,7 +74,7 @@ async function open(page, locale, hash, selector) {
 	// so the page is reached the way a click would: by its route.
 	await page.goto(`${BASE}?_=${locale}`);
 	await page.waitFor(
-		`document.documentElement.lang === ${JSON.stringify(
+		`document.documentElement?.lang === ${JSON.stringify(
 			locale
 		)} && !!document.querySelector("#connect")`,
 		{timeout: 20000, label: `${locale} boot`}

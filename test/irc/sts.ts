@@ -10,9 +10,10 @@ import storage from "../../client/js/localStorage";
 import {IrcClient, IrcClientOptions} from "../../client/js/irc/client";
 import {IdAllocator} from "../../client/js/irc/ids";
 import * as sts from "../../client/js/irc/sts";
-import type {ConnectOptions, Transport} from "../../client/js/irc/types";
-import type {TransportEvent, TransportOptions, TransportState} from "../../client/js/irc/transport";
+import type {ConnectOptions} from "../../client/js/irc/types";
+import type {TransportOptions} from "../../client/js/irc/transport";
 import type {SharedMsg} from "../../shared/types/msg";
+import {FakeTransport} from "./support";
 
 /** Replace the localStorage wrapper with an in-memory map for the test. */
 function fakeStorage(): Map<string, string> {
@@ -21,65 +22,6 @@ function fakeStorage(): Map<string, string> {
 	sinon.stub(storage, "set").callsFake((key: string, value: string) => void data.set(key, value));
 	sinon.stub(storage, "remove").callsFake((key: string) => void data.delete(key));
 	return data;
-}
-
-class FakeTransport implements Transport {
-	state: TransportState = "closed";
-	sent: string[] = [];
-	connectCalls = 0;
-	closeCalls = 0;
-	private listeners: ((ev: TransportEvent) => void)[] = [];
-	readonly url: string;
-
-	constructor(url: string) {
-		this.url = url;
-	}
-
-	on(listener: (ev: TransportEvent) => void): () => void {
-		this.listeners.push(listener);
-
-		return () => {
-			this.listeners = this.listeners.filter((l) => l !== listener);
-		};
-	}
-
-	connect(): void {
-		this.connectCalls++;
-		this.state = "connecting";
-	}
-
-	send(line: string): void {
-		if (this.state !== "open") {
-			throw new Error("WsTransport: not open");
-		}
-
-		this.sent.push(line);
-	}
-
-	close(): void {
-		this.closeCalls++;
-		this.state = "closed";
-	}
-
-	open(): void {
-		this.state = "open";
-		this.emit({type: "open", subprotocol: "text.ircv3.net"});
-	}
-
-	line(line: string): void {
-		this.emit({type: "line", line});
-	}
-
-	closed(code = 1000): void {
-		this.state = "closed";
-		this.emit({type: "close", code, reason: "", wasClean: true, willReconnect: false});
-	}
-
-	private emit(ev: TransportEvent): void {
-		for (const listener of [...this.listeners]) {
-			listener(ev);
-		}
-	}
 }
 
 const BASE: ConnectOptions = {
@@ -109,6 +51,7 @@ function setup(overrides: Partial<IrcClientOptions> = {}): Harness {
 		bus: {dispatch},
 		transportFactory(opts: TransportOptions) {
 			const t = new FakeTransport(opts.url);
+			t.closesAtOnce = false;
 			transports.push(t);
 			return t;
 		},
@@ -288,7 +231,7 @@ describe("STS", function () {
 			plain.line(":irc.example.org CAP * LS :sts=port=8443,duration=300 server-time");
 
 			expect(plain.sent.some((l) => l.startsWith("QUIT"))).to.equal(true);
-			expect(plain.closeCalls).to.equal(1);
+			expect(plain.closeCalls).to.have.length(1);
 			expect(h.transports).to.have.length(2);
 			const secure = h.transports[1];
 			expect(secure.url).to.equal("wss://irc.example.org:8443/");
@@ -306,13 +249,13 @@ describe("STS", function () {
 			expect(sts.getPolicy("irc.example.org")).to.equal(undefined);
 
 			// The old socket's late close is ignored; the new one registers normally.
-			plain.closed();
+			plain.closed(1000);
 			expect(h.client.state).to.equal("connecting");
 			secure.open();
 			expect(secure.sent[0]).to.equal("CAP LS 302");
 			secure.line(":irc.example.org CAP * LS :sts=port=8443,duration=300 server-time");
 			expect(h.transports).to.have.length(2);
-			expect(secure.closeCalls).to.equal(0);
+			expect(secure.closeCalls).to.have.length(0);
 			expect(sts.getPolicy("irc.example.org")).to.include({port: 8443, preload: false});
 		});
 
@@ -332,7 +275,7 @@ describe("STS", function () {
 
 			plain.line(":irc.example.org CAP alice NEW :sts=port=8443,duration=300");
 			expect(plain.sent[plain.sent.length - 1]).to.equal("QUIT :STS upgrade");
-			expect(plain.closeCalls).to.equal(1);
+			expect(plain.closeCalls).to.have.length(1);
 			expect(chan.state, "torn down like any lost connection").to.equal(ChanState.PARTED);
 			expect(chan.users.size).to.equal(0);
 			expect(chan.rejoining, "the rejoin is not news").to.equal(true);
@@ -342,7 +285,7 @@ describe("STS", function () {
 			expect(secure.url).to.equal("wss://irc.example.org:8443/");
 			expect(secure.connectCalls).to.equal(1);
 
-			plain.closed(); // the old socket's late close is not ours any more
+			plain.closed(1000); // the old socket's late close is not ours any more
 			expect(h.transports).to.have.length(2);
 
 			secure.open();
@@ -389,7 +332,7 @@ describe("STS", function () {
 			h.transports[0].open();
 			h.transports[0].line(":irc.example.org CAP * LS :sts=duration=300");
 			expect(h.transports).to.have.length(1);
-			expect(h.transports[0].closeCalls).to.equal(0);
+			expect(h.transports[0].closeCalls).to.have.length(0);
 			expect(sts.getPolicy("irc.example.org")).to.equal(undefined);
 		});
 
@@ -400,7 +343,7 @@ describe("STS", function () {
 			h.transports[0].line(":irc.example.org CAP * LS :sts=port=6697,duration=600,preload");
 
 			expect(h.transports).to.have.length(1);
-			expect(h.transports[0].closeCalls).to.equal(0);
+			expect(h.transports[0].closeCalls).to.have.length(0);
 			expect(sts.getPolicy("irc.example.org")).to.deep.equal({
 				port: 8443,
 				expiresAt: T0 + 600_000,
@@ -437,7 +380,7 @@ describe("STS", function () {
 			h.transports[0].open();
 			h.transports[0].line(":irc.example.org CAP * LS :sts=duration=300");
 			clock.tick(250_000);
-			h.transports[0].closed();
+			h.transports[0].closed(1000);
 			expect(sts.getPolicy("irc.example.org")?.expiresAt).to.equal(T0 + 550_000);
 		});
 

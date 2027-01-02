@@ -1,4 +1,5 @@
 import {expect} from "chai";
+import {growth} from "./growth";
 import {judgeLink} from "../../client/js/helpers/linkSafety";
 
 describe("linkSafety (masked markdown links)", function () {
@@ -210,12 +211,12 @@ describe("linkSafety (masked markdown links)", function () {
 		});
 
 		it("reads a long label in linear time", function () {
-			const label = "a".repeat(16000);
-			const start = Date.now();
-			judgeLink(label, "https://x.example/");
-			judgeLink("a,".repeat(8000), "https://x.example/");
-			judgeLink("a.".repeat(8000) + "a", "https://x.example/");
-			expect(Date.now() - start).to.be.below(100);
+			for (const unit of ["a", "a,", "a."]) {
+				expect(
+					growth((size) => judgeLink(unit.repeat(size) + "a", "https://x.example/")),
+					unit
+				).to.be.below(12);
+			}
 		});
 
 		it("flags an e-mail label whose domain is not where the link goes", function () {

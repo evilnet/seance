@@ -15,7 +15,7 @@
 import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
 
 const PORT = process.env.SEANCE_PORT ?? "8000";
-const IRCD_PORT = 9873;
+const IRCD_PORT = 9301;
 const CHANNELS = ["#tiny", ..."abcdefghij"].map((c) => (c.length === 1 ? `#${c}` : c));
 
 export const url =

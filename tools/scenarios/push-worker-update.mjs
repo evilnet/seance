@@ -69,7 +69,7 @@ const RECORD_UPDATES = `(() => {
 
 const updates = (page) => page.evaluate(`JSON.stringify(window.__swUpdates)`).then(JSON.parse);
 
-/** Load the app and wait until the network registered (PERSISTENCE SET);
+/** Load the app and wait until the network registered (PERSISTENCE STATUS);
  * re-grant and reload if the page did not see the permission as granted. */
 async function visit(page, target) {
 	for (let i = 0; i < 3; i++) {
@@ -79,7 +79,7 @@ async function visit(page, target) {
 			label: "the chat to render",
 			timeout: 60000,
 		});
-		await waitFrame(page, before, "out", /^PERSISTENCE/, "the registration", 30000);
+		await waitFrame(page, before, "in", /PERSISTENCE STATUS/, "the registration", 30000);
 
 		if (await page.evaluate(`Notification.permission === "granted"`)) {
 			return before;

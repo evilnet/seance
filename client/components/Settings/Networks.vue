@@ -106,11 +106,12 @@
 	display: flex;
 	align-items: center;
 	gap: 0.75rem;
-	padding: 0.625rem 2.25rem 0.625rem 1rem;
+	padding-block: 0.625rem;
+	padding-inline: 1rem 2.25rem;
 }
 
 /* The chevron: the row goes on to the network's editor. */
-.network-settings-item::after {
+.network-settings-open::after {
 	content: "";
 	position: absolute;
 	inset-inline-end: 1.25rem;
@@ -123,14 +124,29 @@
 	pointer-events: none;
 }
 
-[dir="rtl"] .network-settings-item::after {
+[dir="rtl"] .network-settings-open::after {
 	transform: translateY(-50%) rotate(-45deg);
 }
 
-.network-settings-open {
+.network-settings-open,
+.network-settings-summary {
 	display: grid;
 	flex: 1 1 auto;
 	min-width: 0;
+}
+
+/* The Account page's row (Account.vue): its buttons go under the text on a
+ * phone, rather than cutting the account's name. */
+.account-settings .network-settings-item {
+	flex-wrap: wrap;
+	padding-inline-end: 1rem;
+}
+
+.network-settings-summary {
+	flex-basis: 12rem;
+}
+
+.network-settings-open {
 	color: inherit;
 	text-decoration: none;
 }
@@ -142,7 +158,7 @@
 	border-radius: inherit;
 }
 
-.network-settings-item:hover {
+.network-settings-item:has(.network-settings-open):hover {
 	background: color-mix(in srgb, var(--body-color) 4%, transparent);
 }
 

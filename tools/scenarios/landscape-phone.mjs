@@ -11,7 +11,7 @@
 // window of the same size. The viewport is re-sized from inside so one run
 // covers every shape.
 
-const BASE = "http://localhost:8001/";
+const BASE = process.env.SEANCE_HTTP ?? "http://localhost:8001/";
 
 export const url = BASE;
 

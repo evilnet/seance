@@ -81,7 +81,7 @@ const webpushOn = (page, since, requestId) =>
 		)
 		.map(frameText);
 
-/** Wait until both networks registered (one PERSISTENCE SET per socket). */
+/** Wait until both networks registered (one PERSISTENCE STATUS per socket). */
 async function waitBothRegistered(page, before) {
 	await page.waitFor(`!!document.querySelector("#chat")`, {
 		label: "the chat to render",
@@ -93,7 +93,7 @@ async function waitBothRegistered(page, before) {
 		const sockets = new Set(
 			page.wsFrames
 				.slice(before)
-				.filter((f) => f.dir === "out" && frameText(f).startsWith("PERSISTENCE"))
+				.filter((f) => f.dir === "in" && frameText(f).includes("PERSISTENCE STATUS"))
 				.map((f) => f.requestId)
 		);
 
@@ -161,7 +161,7 @@ export default async function run(page) {
 		label: "the chat to render",
 		timeout: 60000,
 	});
-	await waitFrame(page, before, "out", /^PERSISTENCE/, "the first registration");
+	await waitFrame(page, before, "in", /PERSISTENCE STATUS/, "the first registration");
 	const vapid = announcedVapid(page);
 	page.check("the server announced a VAPID key in CAP LS", Boolean(vapid));
 
@@ -358,7 +358,7 @@ export default async function run(page) {
 		label: "the push checkbox in Edit network",
 	});
 
-	for (const selector of ['input[name="pushEnabled"]', 'button[type="submit"]']) {
+	for (const selector of ['input[name="pushEnabled"]', '#connect button[type="submit"]']) {
 		await page.evaluate(
 			`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block: "center"})`
 		);
@@ -398,7 +398,7 @@ export default async function run(page) {
 		label: "the push checkbox for network 1",
 	});
 
-	for (const selector of ['input[name="pushEnabled"]', 'button[type="submit"]']) {
+	for (const selector of ['input[name="pushEnabled"]', '#connect button[type="submit"]']) {
 		await page.evaluate(
 			`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block: "center"})`
 		);

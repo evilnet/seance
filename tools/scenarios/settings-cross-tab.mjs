@@ -29,7 +29,7 @@
 
 import {openTab} from "./lib/device.mjs";
 
-export const url = "http://localhost:8000/";
+export const url = process.env.SEANCE_HTTP ?? "http://localhost:8000/";
 
 const SETTINGS = "#/settings/appearance";
 const RAW = `localStorage.getItem("settings")`;

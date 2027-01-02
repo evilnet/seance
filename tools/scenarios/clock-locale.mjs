@@ -16,7 +16,7 @@
 // the same checks from opposite sides — and the run tells you which side it
 // took.
 
-const BASE = "http://localhost:8031/";
+const BASE = process.env.SEANCE_HTTP ?? "http://localhost:8031/";
 
 export const url = `${BASE}#/settings/appearance`;
 

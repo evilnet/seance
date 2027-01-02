@@ -211,16 +211,19 @@ async function runPass(page, theme, tag, {desktop}) {
 		);
 	}
 
-	page.check(
-		`${theme}${tag}: the message gutter mirrored — time column on the right half`,
-		!!g.time && !!g.messages && g.time.left > g.messages.left + g.messages.width / 2
-	);
-	page.check(
-		`${theme}${tag}: the time column hugs the inline-start (right) edge`,
-		!!g.time && !!g.messages && g.messages.right - g.time.right <= 32
-	);
+	// ps stacks its rows: no time column.
+	if (theme !== "ps")
+		page.check(
+			`${theme}${tag}: the message gutter mirrored — time column on the right half`,
+			!!g.time && !!g.messages && g.time.left > g.messages.left + g.messages.width / 2
+		);
+	if (theme !== "ps")
+		page.check(
+			`${theme}${tag}: the time column hugs the inline-start (right) edge`,
+			!!g.time && !!g.messages && g.messages.right - g.time.right <= 32
+		);
 
-	if (desktop) {
+	if (desktop && theme !== "ps") {
 		// Column mode: [content | nick | time] mirrored — content left of the
 		// gutter. (Mobile's inline flow stacks the row, so there is no
 		// gutter to be left of; there the content itself must start at the

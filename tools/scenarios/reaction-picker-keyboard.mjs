@@ -25,7 +25,7 @@
 import {startTinyIrcd} from "./lib/tiny-ircd.mjs";
 
 const PORT = process.env.SEANCE_PORT ?? "8000";
-const IRCD_PORT = 9877;
+const IRCD_PORT = 9304;
 const CHANNEL = "#keys";
 const COUNT = 80;
 const KEYBOARD_PX = 340;

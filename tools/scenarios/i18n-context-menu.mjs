@@ -64,9 +64,11 @@ async function pass(page, settings, dir, shot) {
 		`dir=${dir} after the ${settings.locale} reload`
 	);
 
+	await page.waitFor("!!window.socket", {label: "the app booted"});
 	const faked = await page.evaluate(FAKE_NETWORK_SNIPPET);
 	page.check(`[${dir}] fake network dispatched (dev build)`, faked === true);
 
+	await page.waitFor(`!!document.querySelector("#chat .menu")`, {label: "the chat header"});
 	await page.evaluate(`document.querySelector("#chat .menu").click()`);
 	await page.waitFor(`!!document.querySelector("#context-menu")`, {
 		label: `[${dir}] context menu opened`,

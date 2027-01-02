@@ -113,6 +113,8 @@ export default async function run(page) {
 		await page.waitFor(`document.querySelector('.channel-list-item[data-name="${CHAN}"]')`, {
 			label: "joined",
 		});
+		// The row stands in the sidebar before the JOIN is answered.
+		while (joins === 0) await page.sleep(50);
 		// Said live while #hole is open: read.
 		T1 = Date.now();
 		for (const line of held()) liveSend(line);
