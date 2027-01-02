@@ -201,13 +201,13 @@ export function brandManifest(content: string): string {
 // ones (docs/resources/translation.md § Licences).
 export const chunkNotices: Record<string, string> = {
 	"js/highlighter.js":
-		"/*! prismjs 1.30.0 (and the js/prism-*.js grammar chunks) | MIT | " +
+		"/*! prismjs (and the js/prism-*.js grammar chunks) | MIT | " +
 		"Copyright (c) 2012 Lea Verou | https://github.com/PrismJS/prism */\n",
 	"js/flourite.js":
-		"/*! flourite 1.3.0 | MIT | Copyright (c) 2015 Toni Sučić, " +
+		"/*! flourite | MIT | Copyright (c) 2015 Toni Sučić, " +
 		"Copyright (c) 2024 Teknologi Umum | https://github.com/teknologi-umum/flourite */\n",
 	"js/katex.js":
-		"/*! katex 0.19.1 | MIT | Copyright (c) 2013-2024 Khan Academy and other contributors | https://katex.org */\n",
+		"/*! katex | MIT | Copyright (c) 2013-2024 Khan Academy and other contributors | https://katex.org */\n",
 	"js/code-editor.js":
 		"/*! CodeMirror 6 (@codemirror/state, view, language, commands, legacy-modes, streamparser; @lezer/common, " +
 		"highlight, lr; style-mod, w3c-keyname, crelt, @marijn/find-cluster-break) | MIT | " +
@@ -217,11 +217,11 @@ export const chunkNotices: Record<string, string> = {
 	// files beside it that can carry no comment, so their notices are here.
 	"js/lid.js":
 		"/*!\n" +
-		" * eld 2.1.1 | Copyright 2023 Nito T.M. | " +
+		" * eld | Copyright 2023 Nito T.M. | " +
 		"https://github.com/nitotm/efficient-language-detector-js\n" +
 		" * Licensed under the Apache License, Version 2.0: " +
 		"https://www.apache.org/licenses/LICENSE-2.0\n" +
-		" * fasttext.wasm.js 1.0.0 | MIT | Copyright (c) 2023 Yuns | " +
+		" * fasttext.wasm.js | MIT | Copyright (c) 2023 Yuns | " +
 		"https://github.com/yunsii/fasttext.wasm.js\n" +
 		" * fastText (compiled into fastText.common.wasm) | MIT | " +
 		"Copyright (c) 2016-present, Facebook, Inc. | https://github.com/facebookresearch/fastText\n" +
@@ -237,14 +237,14 @@ export const chunkNotices: Record<string, string> = {
 	// One `/*!` block per licence, the packages it covers inside it.
 	"js/translate-worker.js":
 		"/*!\n" +
-		" * @huggingface/transformers 4.2.0 | Copyright Hugging Face | " +
+		" * @huggingface/transformers | Copyright Hugging Face | " +
 		"https://github.com/huggingface/transformers.js\n" +
-		" * @mlc-ai/web-llm 0.2.85 | https://github.com/mlc-ai/web-llm\n" +
+		" * @mlc-ai/web-llm | https://github.com/mlc-ai/web-llm\n" +
 		" * Both licensed under the Apache License, Version 2.0: " +
 		"https://www.apache.org/licenses/LICENSE-2.0\n" +
 		" */\n" +
 		"/*!\n" +
-		" * @wllama/wllama 3.8.1 | Copyright (c) 2024 Xuan Son NGUYEN | " +
+		" * @wllama/wllama | Copyright (c) 2024 Xuan Son NGUYEN | " +
 		"https://github.com/ngxson/wllama\n" +
 		" * llama.cpp and ggml, compiled into js/wllama.wasm | " +
 		"Copyright (c) 2023-2024 The ggml authors | https://github.com/ggml-org/llama.cpp\n" +
