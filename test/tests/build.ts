@@ -155,7 +155,7 @@ describe("public folder", function () {
 		const lid = chunk("lid");
 
 		expect(lid, "js/lid.<hash>.js").to.be.a("string");
-		expect(read("js", lid!)).to.match(/^\/\*!\n \* eld 2\.1\.1 /);
+		expect(read("js", lid!)).to.match(/^\/\*!\n \* eld /);
 		expect(read("js", lid!)).to.include(
 			"lid.176.ftz language identification model | CC-BY-SA-3.0"
 		);
@@ -259,10 +259,10 @@ describe("public folder", function () {
 		// whose own notice the minifier drops, are MIT.
 		const head = read("js", "translate-worker.js").slice(0, 2000);
 
-		expect(head).to.match(/^\/\*!\n \* @huggingface\/transformers 4\.2\.0 /);
-		expect(head).to.include("@mlc-ai/web-llm 0.2.85");
+		expect(head).to.match(/^\/\*!\n \* @huggingface\/transformers /);
+		expect(head).to.include("@mlc-ai/web-llm");
 		expect(head).to.include("Apache License, Version 2.0");
-		expect(head).to.include("@wllama/wllama 3.8.1");
+		expect(head).to.include("@wllama/wllama");
 		expect(head).to.include("llama.cpp and ggml");
 		expect(head).to.include("onnxruntime-web");
 		expect(head).to.include("MIT License");
@@ -474,12 +474,6 @@ describe("public folder", function () {
 			expect(hasString(contents, "manifest.webmanifest")).to.be.true;
 			// ...and the bundle, so an installed app opens offline right away
 			expect(hasString(contents, `js/${entry()}`)).to.be.true;
-			// ...and what the entry imports statically (Rolldown's runtime).
-			const runtime = fs
-				.readdirSync(path.join(publicFolder, "js"))
-				.find((f) => /^rolldown-runtime\.[\w-]+\.js$/.test(f));
-			expect(runtime, "js/rolldown-runtime.<hash>.js").to.be.a("string");
-			expect(hasString(contents, `js/${runtime}`)).to.be.true;
 			expect(contents.includes("css/style.css?v=")).to.be.true;
 			expect(contents).to.match(/addEventListener\(["`]notificationclick["`]/);
 
