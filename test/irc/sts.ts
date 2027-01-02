@@ -98,6 +98,23 @@ describe("STS", function () {
 			});
 			expect(sts.parseStsValue("")).to.deep.equal({preload: false});
 		});
+		it("trims keys and values, and takes ports 1-65535 and durations as plain integers", function () {
+			expect(sts.parseStsValue(" PORT = 6697 , Duration = 60 ")).to.deep.equal({
+				port: 6697,
+				duration: 60,
+				preload: false,
+			});
+			expect(sts.parseStsValue("port=65535").port).to.equal(65535);
+			expect(sts.parseStsValue("port=1").port).to.equal(1);
+
+			for (const bad of ["0", "65536", "6697x", "x6697", "66.97"]) {
+				expect(sts.parseStsValue(`port=${bad}`).port, bad).to.equal(undefined);
+			}
+
+			for (const bad of ["300x", "x300", "3e2"]) {
+				expect(sts.parseStsValue(`duration=${bad}`).duration, bad).to.equal(undefined);
+			}
+		});
 	});
 
 	describe("policy store", function () {
@@ -177,6 +194,12 @@ describe("STS", function () {
 			expect(sts.allPolicies()).to.deep.equal({
 				ok: {port: 5, expiresAt: T0 + 1, preload: false},
 			});
+		});
+
+		it("leaves a stored policy alone when a value brings no duration", function () {
+			sts.applyDuration("irc.example.org", 8443, {duration: 300, preload: false});
+			sts.applyDuration("irc.example.org", 8443, {preload: false});
+			expect(sts.getPolicy("irc.example.org")?.expiresAt).to.equal(T0 + 300_000);
 		});
 	});
 

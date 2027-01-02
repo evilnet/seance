@@ -28,12 +28,16 @@ describe("highlighter — normalizeLang", () => {
 	it("knows the punctuation forms Prism's table has no alias for", () => {
 		expect(normalizeLang("c++")).to.equal("cpp");
 		expect(normalizeLang("c#")).to.equal("csharp");
+		expect(normalizeLang("f#")).to.equal("fsharp");
+		expect(normalizeLang("objective-c")).to.equal("objectivec");
 	});
 
 	it("says nothing for a tag Prism does not know", () => {
 		expect(normalizeLang("nope")).to.equal(undefined);
 		expect(normalizeLang("")).to.equal(undefined);
 		expect(normalizeLang(undefined)).to.equal(undefined);
+		// The table's own bookkeeping entry is not a language
+		expect(normalizeLang("meta")).to.equal(undefined);
 	});
 });
 
@@ -225,6 +229,22 @@ describe("highlighter — guessLanguage sees markup by its shape", () => {
 
 		expect(await guessLanguage(code)).to.not.equal("markup");
 	});
+
+	// Each of these is markup by its shape alone: flourite would not say so.
+	const shapeOnly: Record<string, string> = {
+		"an XML declaration flourite reads as C": '<?xml version="1.0"?>\n<cfg x="1"/>',
+		"a doctype flourite cannot decide on": "<!DOCTYPE note>\n<note>x</note>",
+		"a closing tag with a space before >": "<root>\n</root >",
+		"self-closing tags with digits in their names": "<a1/>\n<b2/>",
+		"self-closing tags with one attribute": "<a b/>\n<c d/>",
+		"self-closing tags with longer attributes": "<a bc/>\n<d ef/>",
+	};
+
+	for (const [name, code] of Object.entries(shapeOnly)) {
+		it(`guesses markup for ${name}`, async () => {
+			expect(await guessLanguage(code)).to.equal("markup");
+		});
+	}
 
 	it("does not turn other languages into markup", async () => {
 		expect(await guessLanguage("def add(a, b):\n    return a + b\n")).to.equal("python");

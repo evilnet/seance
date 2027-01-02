@@ -310,7 +310,7 @@ describe("closed queries (irc/closedQueries.ts)", function () {
 			const entries = Array.from({length: 40}, (_, i) =>
 				close(`nick${i}`, NOW - i * 1000 - 5000, NOW - i * 1000)
 			);
-			const value = encodeClosed(entries, 300, NOW);
+			const value = encodeClosed([...entries].reverse(), 300, NOW);
 			expect(new TextEncoder().encode(value).length).to.be.at.most(300);
 			const kept = decodeClosed(value, NOW);
 			expect(kept).to.deep.equal(entries.slice(0, kept.length));
@@ -341,7 +341,12 @@ describe("closed queries (irc/closedQueries.ts)", function () {
 
 		it("skips malformed items", function () {
 			expect(
-				decodeClosed(`x:${NOW.toString(36)} bad :: y:! z:+1`, NOW).map((e) => e.nick)
+				decodeClosed(
+					`x:${NOW.toString(36)} bad :: y:! z:+1 w:+${NOW.toString(36)} v:${NOW.toString(
+						36
+					)}++1`,
+					NOW
+				).map((e) => e.nick)
 			).to.deep.equal(["x"]);
 		});
 
@@ -726,6 +731,94 @@ describe("closed queries (irc/closedQueries.ts)", function () {
 			new ClosedQueries(h.client.uuid, (n) => n.toLowerCase()).close("bob", t0);
 			closedStorageChanged([h.client]);
 			expect(h.payloads<{chan: number}>("part")).to.deep.equal([{chan: id}]);
+		});
+	});
+});
+
+describe("closed queries: storage edges (irc/closedQueries.ts)", function () {
+	const NOW = Date.parse("2026-08-28T12:00:00.000Z");
+	const KEY = "thelounge.state.closedQueries";
+	const UNSHARED = "thelounge.state.closedUnshared";
+	const close = (nick: string, at: number, when: number) => ({nick, at, when});
+	let data: Map<string, string>;
+	let sets: number;
+	let clock: sinon.SinonFakeTimers;
+
+	beforeEach(function () {
+		data = new Map();
+		sets = 0;
+		useStorageBackend({
+			get: (k) => data.get(k) ?? null,
+			set(k, v) {
+				sets++;
+				data.set(k, v);
+			},
+			remove: (k) => void data.delete(k),
+		});
+		clock = sinon.useFakeTimers({now: NOW, toFake: ["Date"]});
+	});
+
+	afterEach(function () {
+		clock.restore();
+		setClosedQueriesKept(true);
+		useStorageBackend(null);
+	});
+
+	const stored = (): Record<string, unknown> =>
+		JSON.parse(data.get(KEY) ?? "null") as Record<string, unknown>;
+
+	it("keeps an event for thirty days, under the key other tabs listen to", function () {
+		expect(CLOSED_TTL_MS).to.equal(30 * 24 * 3600 * 1000);
+		const day = 24 * 3600 * 1000;
+		expect(encodeClosed([close("bob", NOW - 2 * day, NOW - 2 * day)], 300, NOW)).to.equal(
+			`bob:${(NOW - 2 * day).toString(36)}`
+		);
+		expect(encodeClosed([close("bob", 0, NOW - CLOSED_TTL_MS)], 300, NOW)).to.not.equal("");
+		expect(encodeClosed([close("bob", 0, NOW - CLOSED_TTL_MS - 1)], 300, NOW)).to.equal("");
+
+		new ClosedQueries("net", (s) => s).close("bob", NOW - 1000);
+		expect(data.get(KEY)).to.be.a("string");
+		expect(Object.keys(stored())).to.deep.equal(["net"]);
+	});
+
+	it("a reopen is recorded only for a held close, unless a close may still arrive", function () {
+		const closed = new ClosedQueries("net", (s) => s.toLowerCase());
+		expect(closed.reopen("nobody")).to.equal(false);
+		expect(sets).to.equal(0);
+		closed.close("bob", NOW - 1000);
+		expect(closed.reopen("carol")).to.equal(false);
+		expect(closed.reopen("carol", true)).to.equal(true);
+		expect(closed.reopen("BOB")).to.equal(true);
+		expect(closed.reopen("bob")).to.equal(false); // already open
+	});
+
+	it("a close silences its own nick only", function () {
+		const closed = new ClosedQueries("net", (s) => s);
+		closed.close("bob", NOW - 1000);
+		expect(closed.suppresses("carol", new Date(NOW - 5000))).to.equal(false);
+		expect(closed.suppresses("bob", new Date(NOW - 5000))).to.equal(true);
+	});
+
+	describe("kept or not", function () {
+		it("switching off deletes the stored closes; on again forgets this page's", function () {
+			const closed = new ClosedQueries("net", (s) => s);
+			closed.close("bob", NOW - 1000);
+			setClosedQueriesKept(false);
+			expect(data.has(KEY)).to.equal(false);
+			expect(closed.entries()).to.deep.equal([]);
+
+			closed.close("carol", NOW - 1000);
+			expect(closed.entries().map((e) => e.nick)).to.deep.equal(["carol"]);
+			setClosedQueriesKept(false); // no change: memory kept
+			expect(closed.entries().map((e) => e.nick)).to.deep.equal(["carol"]);
+
+			data.set(UNSHARED, JSON.stringify(["net"]));
+			setClosedQueriesKept(true);
+			expect(data.has(UNSHARED)).to.equal(false);
+			expect(closed.entries()).to.deep.equal([]);
+
+			setClosedQueriesKept(false);
+			expect(closed.entries()).to.deep.equal([]); // memory was cleared
 		});
 	});
 });

@@ -686,6 +686,14 @@ describe("PERSISTENCE ATTACH catch-up cursor (irc/persistence.ts)", function () 
 			expect(h.lastMessage(h.client.lobby.id).text).to.match(/^Session resumed\./);
 			expect(h.lastMessage(h.client.lobby.id).type).to.equal(MessageType.NOTICE);
 		});
+		it("hides the closing NOTICE whatever its counts", function () {
+			const h = resumed();
+			h.transport.lines(
+				":irc.test NOTICE alice :Session resumed. Replayed 12 message(s) from 3 channel(s).",
+				":irc.test NOTICE alice :Session resumed. You are in 12 channel(s)."
+			);
+			expect(h.messages()).to.deep.equal([]);
+		});
 	});
 
 	describe("standing down the per-channel catch-up", function () {

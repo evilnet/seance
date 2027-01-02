@@ -155,3 +155,12 @@ describe("push/line", function () {
 		});
 	});
 });
+
+describe("push/line: edges", function () {
+	it("reads a trailing parameter that comes first", function () {
+		expect(parsePushLine(":bob PRIVMSG :hello world")).to.deep.include({
+			target: "",
+			text: "hello world",
+		});
+	});
+});

@@ -1108,3 +1108,124 @@ describe("saved networks: provider sign-in", function () {
 		expect(saved.needsPassword(net!)).to.equal(false);
 	});
 });
+
+describe("saved-networks: storage edges", function () {
+	const UUID = "11111111-1111-4111-8111-111111111111";
+	class CountingBackend extends MemoryBackend {
+		sets = 0;
+
+		set(key: string, value: string): void {
+			this.sets++;
+			super.set(key, value);
+		}
+	}
+
+	let backend: CountingBackend;
+
+	beforeEach(function () {
+		backend = new CountingBackend();
+		saved.useStorageBackend(backend);
+	});
+
+	afterEach(function () {
+		saved.useStorageBackend(null);
+	});
+
+	describe("hostnameOf", function () {
+		it("strips every scheme it knows, and only at the start", function () {
+			for (const scheme of ["ws", "wss", "http", "https", "irc", "ircs", "WSS"]) {
+				expect(saved.hostnameOf(`${scheme}://irc.example.org:8443/path`), scheme).to.equal(
+					"irc.example.org:8443"
+				);
+			}
+
+			expect(saved.hostnameOf("abcws://def")).to.equal("abcws:");
+			expect(saved.hostnameOf("  wss://irc.example.org/x  ")).to.equal("irc.example.org");
+			expect(saved.hostnameOf("irc.example.org")).to.equal("irc.example.org");
+		});
+	});
+
+	describe("normalize", function () {
+		it("gives a fixed shape with defaults for everything left out", function () {
+			expect(saved.normalize({uuid: UUID, name: null, host: " h "})).to.deep.equal({
+				uuid: UUID,
+				name: "",
+				host: "h",
+				port: 9998,
+				tls: true,
+				nick: "",
+				join: "",
+				sasl: "",
+				saslAccount: "",
+				saslPassword: "",
+				autoconnect: false,
+				rememberPassword: false,
+				pushEnabled: true,
+				notifyEnabled: true,
+				commands: [],
+			});
+		});
+	});
+
+	describe("the list", function () {
+		it("orders by most recently used, then by name", function () {
+			backend.set(
+				saved.STORAGE_KEY,
+				JSON.stringify([
+					entry({uuid: "a", name: "A", lastUsed: 1}),
+					entry({uuid: "c", name: "C", lastUsed: 3}),
+					entry({uuid: "b", name: "B", lastUsed: 2}),
+					entry({uuid: "z", name: "Z"}),
+					entry({uuid: "y", name: "Y"}),
+				])
+			);
+			expect(saved.list().map((n) => n.uuid)).to.deep.equal(["c", "b", "a", "y", "z"]);
+		});
+
+		it("finds a matching entry by host, port and nick, all three", function () {
+			saved.save(entry({host: "wss://irc.example.org/ws"}));
+			expect(saved.findMatching("IRC.example.org", 8443, " Alice ")?.uuid).to.equal(UUID);
+			expect(saved.findMatching("other.example.org", 8443, "alice")).to.equal(undefined);
+			expect(saved.findMatching("irc.example.org", 6697, "alice")).to.equal(undefined);
+			expect(saved.findMatching("irc.example.org", 8443, "bob")).to.equal(undefined);
+		});
+	});
+
+	describe("removing a network forgets what is kept beside it", function () {
+		it("its oper preferences, its presence sync time and its notice log", async function () {
+			const operprefs = await import("../../client/js/irc/operprefs");
+			const presenceSync = await import("../../client/js/irc/presenceSync");
+			const noticelog = await import("../../client/js/irc/noticelog");
+			const removed: string[] = [];
+			noticelog.useNoticeLogBackend({
+				load: () => Promise.resolve(undefined),
+				save: () => Promise.resolve(),
+				remove(uuid) {
+					removed.push(uuid);
+					return Promise.resolve();
+				},
+			});
+			operprefs.useOperPrefsBackend(backend);
+			presenceSync.useStorageBackend(backend);
+
+			try {
+				backend.set(operprefs.OPER_PREFS_KEY, JSON.stringify({[UUID]: {wasOper: true}}));
+				backend.set(presenceSync.PRESENCE_SYNC_KEY, JSON.stringify({[UUID]: 5, other: 6}));
+				saved.save(entry());
+				saved.remove(UUID);
+
+				expect(
+					JSON.parse(backend.get(operprefs.OPER_PREFS_KEY) ?? "{}")
+				).not.to.have.property(UUID);
+				expect(JSON.parse(backend.get(presenceSync.PRESENCE_SYNC_KEY)!)).to.deep.equal({
+					other: 6,
+				});
+				expect(removed).to.deep.equal([UUID]);
+			} finally {
+				noticelog.useNoticeLogBackend(null);
+				operprefs.useOperPrefsBackend(null);
+				presenceSync.useStorageBackend(null);
+			}
+		});
+	});
+});

@@ -12,6 +12,7 @@ import {
 	isBackupKey,
 	MAX_BACKUP_BYTES,
 	networkCount,
+	type SettingsBackup,
 	useStorageBackend,
 	VERSION,
 } from "../../client/js/helpers/settingsBackup";
@@ -591,5 +592,68 @@ describe("settings backup (helpers/settingsBackup.ts)", function () {
 		expect(fileName("", new Date("2026-01-02T00:00:00Z"))).to.equal(
 			"seance-2026-01-02.seance-settings"
 		);
+	});
+
+	describe("edges", function () {
+		const encode = (text: string) => new TextEncoder().encode(text);
+		const backup = (
+			entries: Record<string, unknown>,
+			platform?: "web" | "ios" | "android"
+		): SettingsBackup => ({
+			format: FORMAT,
+			version: VERSION,
+			exportedAt: "",
+			...(platform ? {platform} : {}),
+			entries,
+		});
+
+		it("a restore that runs out of storage removes the keys it had added", function () {
+			seed();
+			const before = new Map(store);
+			useStorageBackend({
+				get: (key) => store.get(key) ?? null,
+				set: (key, value) => void (key === "thelounge.networks" || store.set(key, value)),
+				remove: (key) => void store.delete(key),
+				keys: () => [...store.keys()],
+			});
+
+			let error: unknown;
+
+			try {
+				applyBackup(
+					backup({"thelounge.aliases": {a: "b"}, "thelounge.networks": [{uuid: "n"}]}),
+					"web",
+					{}
+				);
+			} catch (e) {
+				error = e;
+			}
+
+			expect(error).to.be.instanceOf(BackupStorageError);
+			expect((error as Error).message).to.equal(
+				"There isn't room on this device to import that file. Nothing was changed."
+			);
+			expect(store).to.deep.equal(before);
+		});
+
+		it("says why a file was refused", async function () {
+			const messageOf = async (text: string) =>
+				((await failure(encode(text))) as Error)?.message;
+
+			for (const text of ["null", "5", '"x"', '{"format":"other"}']) {
+				expect(await messageOf(text), text).to.equal("not-settings");
+			}
+
+			expect(
+				await messageOf(JSON.stringify({format: FORMAT, version: "1", entries: {}}))
+			).to.equal("newer-version");
+
+			for (const entries of [null, [], "x", 5]) {
+				expect(
+					await messageOf(JSON.stringify({format: FORMAT, version: VERSION, entries})),
+					JSON.stringify(entries)
+				).to.equal("damaged");
+			}
+		});
 	});
 });

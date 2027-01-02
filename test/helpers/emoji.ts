@@ -43,7 +43,10 @@ describe("emoji catalog and reaction text (helpers/emoji.ts)", function () {
 		});
 
 		it("is loaded once and handed to every caller", async function () {
-			expect(await loadEmojiCatalog()).to.equal(catalog);
+			const again = await loadEmojiCatalog();
+
+			expect(again).to.be.an("array").with.lengthOf(9);
+			expect(again).to.equal(catalog);
 		});
 
 		it("gives every entry a name, a description and a lowercase haystack", function () {
@@ -92,6 +95,8 @@ describe("emoji catalog and reaction text (helpers/emoji.ts)", function () {
 			// Inherited from Object.prototype, not aliases
 			expect(emojiForName("constructor")).to.be.undefined;
 			expect(emojiForName(":__proto__:")).to.be.undefined;
+			expect(emojiForName("::tada::")).to.equal("🎉");
+			expect(emojiForName("ta:da")).to.be.undefined;
 			expect(first("lol")).to.equal("🍭");
 		});
 
@@ -103,6 +108,36 @@ describe("emoji catalog and reaction text (helpers/emoji.ts)", function () {
 			expect(searchEmoji(catalog, "")).to.be.empty;
 			expect(searchEmoji(catalog, "   ")).to.be.empty;
 			expect(searchEmoji(catalog, "face", 5)).to.have.lengthOf(5);
+		});
+	});
+
+	describe("ranking", function () {
+		const entry = (emoji: string, name: string, description: string) => ({
+			emoji,
+			name,
+			description,
+			keywords: "",
+			haystack: ` ${name} ${description} `.toLowerCase(),
+		});
+		const rank = (entries: ReturnType<typeof entry>[], query: string) =>
+			searchEmoji([{key: "test", label: "Test", icon: "x", emoji: entries}], query).map(
+				(hit) => hit.emoji
+			);
+
+		it("ranks the whole query typed as a name above a closer word-by-word match", function () {
+			// Word by word, "sweaty" (2 + 4) ties "sweat_smile" (2 + 4) and comes
+			// first in the catalog; the whole query naming "sweat_smile" lifts it.
+			const entries = [entry("C", "sweaty", "unsmiled"), entry("B", "sweat_smile", "grin")];
+
+			expect(rank(entries, "sweat smile")).to.deep.equal(["B", "C"]);
+			expect(rank(entries, " Sweat  Smile ")).to.deep.equal(["B", "C"]);
+			expect(rank(entries, "sweat-smile")).to.deep.equal(["B", "C"]);
+		});
+
+		it("ranks a name typed in full above a name merely started", function () {
+			const entries = [entry("E", "firework", "hot"), entry("D", "fire", "hot")];
+
+			expect(rank(entries, "fire hot")).to.deep.equal(["D", "E"]);
 		});
 	});
 
@@ -141,6 +176,8 @@ describe("emoji catalog and reaction text (helpers/emoji.ts)", function () {
 			expect(appendReaction("🎉", "nice")).to.equal("🎉 nice");
 			expect(appendReaction("nice", "🎉")).to.equal("nice 🎉");
 			expect(appendReaction("so ", "cool")).to.equal("so cool");
+			expect(appendReaction("so  ", "cool")).to.equal("so cool");
+			expect(appendReaction("so very", "cool")).to.equal("so very cool");
 			expect(appendReaction("🎉", "   ")).to.equal("🎉");
 		});
 
@@ -160,6 +197,7 @@ describe("emoji catalog and reaction text (helpers/emoji.ts)", function () {
 			expect(isEmojiOnly("lol")).to.equal(false);
 			expect(isEmojiOnly("👍 nice")).to.equal(false);
 			expect(isEmojiOnly("")).to.equal(false);
+			expect(isEmojiOnly("   ")).to.equal(false);
 		});
 
 		it("knows one emoji from several", function () {
@@ -171,6 +209,7 @@ describe("emoji catalog and reaction text (helpers/emoji.ts)", function () {
 			expect(isSingleEmoji("👍 ❤️")).to.equal(false);
 			expect(isSingleEmoji("lol")).to.equal(false);
 			expect(isSingleEmoji("")).to.equal(false);
+			expect(isSingleEmoji("x👍")).to.equal(false);
 		});
 	});
 

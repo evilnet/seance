@@ -4,7 +4,8 @@ import socket from "../../client/js/socket";
 import {IrcClient} from "../../client/js/irc/client";
 import {IdAllocator} from "../../client/js/irc/ids";
 import {registerBusHandlers} from "../../client/js/irc/bus";
-import {HISTORY_TIMEOUT_MS, pendingHistory} from "../../client/js/irc/history";
+import {HISTORY_TIMEOUT_MS, historyLimit, pendingHistory} from "../../client/js/irc/history";
+import {ISupport} from "../../client/js/irc/isupport";
 import {ChanType} from "../../shared/types/chan";
 import {MessageType, SharedMsg} from "../../shared/types/msg";
 import {NO_FAKE_LAG} from "../../client/js/irc/fakelag";
@@ -2110,5 +2111,20 @@ describe("Chat history (history.ts)", function () {
 
 			expect(shown()).to.have.length(1);
 		});
+	});
+});
+
+describe("history request helpers", function () {
+	function withIsupport(...tokens: string[]): IrcClient {
+		const isupport = new ISupport();
+		isupport.apply(["me", ...tokens, "are supported by this server"]);
+		return {isupport} as unknown as IrcClient;
+	}
+
+	it("caps the limit by ISUPPORT CHATHISTORY, and only by a positive one", function () {
+		expect(historyLimit(withIsupport("CHATHISTORY=30"), 100)).to.equal(30);
+		expect(historyLimit(withIsupport("CHATHISTORY=30"), 10)).to.equal(10);
+		expect(historyLimit(withIsupport("CHATHISTORY=0"), 100)).to.equal(100);
+		expect(historyLimit(withIsupport(), 100)).to.equal(100);
 	});
 });
